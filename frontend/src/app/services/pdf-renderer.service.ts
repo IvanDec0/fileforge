@@ -270,18 +270,6 @@ export class PdfRendererService {
     return false;
   }
 
-  // Extract a set of pages as individual Blob objects (PDF bytes). This helper is
-  // a convenience used by the client-side split implementation which uses pdf-lib.
-  async extractPagesAsBlobs(
-    pdf: any,
-    ranges: Array<{ from: number; to: number }>,
-  ): Promise<Blob[]> {
-    // Implementation note: We do not re-encode pages with pdfjs here. Instead,
-    // consumers should use `pdf-lib` to produce new PDF files client-side. This
-    // function is left as a placeholder for future page-level extraction if needed.
-    return [];
-  }
-
   async destroy(pdf: any) {
     try {
       await pdf?.destroy?.();

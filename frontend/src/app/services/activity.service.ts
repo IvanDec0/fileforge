@@ -1,6 +1,5 @@
 import {
   Injectable,
-  NgZone,
   OnDestroy,
   Signal,
   computed,
@@ -78,7 +77,6 @@ export class ActivityService implements OnDestroy {
   private readonly registry = inject(ToolRegistryService);
   private readonly toast = inject(ToastService);
   private readonly i18n = inject(I18nService);
-  private readonly zone = inject(NgZone);
 
   private readonly taskState = signal<readonly ActivityTask[]>([]);
   private readonly panelOpenState = signal(false);
@@ -735,7 +733,7 @@ export class ActivityService implements OnDestroy {
         source.subscribe({
           next: (value) => {
             try {
-              this.zone.run(() => next(value));
+              next(value);
             } catch {
               // A malformed payload must never break the activity stream.
             }

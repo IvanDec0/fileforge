@@ -1,6 +1,5 @@
 import {
   Component,
-  NgZone,
   OnDestroy,
   OnInit,
   computed,
@@ -146,7 +145,6 @@ const TERMINAL_RUN_STATUSES = new Set([
 })
 export class Automations implements OnInit, OnDestroy {
   private readonly wailsService = inject(Wails);
-  private readonly zone = inject(NgZone);
   private readonly registry = inject(ToolRegistryService);
 
   readonly i18n = inject(I18nService);
@@ -545,7 +543,7 @@ export class Automations implements OnInit, OnDestroy {
     this.wailsService.automationRun$
       ?.pipe(takeUntil(this.destroy$))
       .subscribe((event) => {
-        this.zone.run(() => this.applyRunEvent(event));
+        this.applyRunEvent(event);
       });
   }
 

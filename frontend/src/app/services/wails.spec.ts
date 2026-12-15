@@ -1,3 +1,4 @@
+import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
 import { Wails } from './wails';
@@ -8,7 +9,9 @@ describe('Wails', () => {
   let ipc: WailsIpc;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection()],
+    });
     service = TestBed.inject(Wails);
     ipc = TestBed.inject(WailsIpc);
   });

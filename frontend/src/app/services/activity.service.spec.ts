@@ -1,3 +1,4 @@
+import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
@@ -134,6 +135,7 @@ describe('ActivityService', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        provideZonelessChangeDetection(),
         { provide: Wails, useValue: wailsSpy },
         { provide: ToastService, useValue: toastSpy },
       ],
@@ -422,7 +424,10 @@ describe('ActivityService with a partial Wails double', () => {
     const partial = jasmine.createSpyObj<Wails>('Wails', ['listTools']);
 
     TestBed.configureTestingModule({
-      providers: [{ provide: Wails, useValue: partial }],
+      providers: [
+        provideZonelessChangeDetection(),
+        { provide: Wails, useValue: partial },
+      ],
     });
 
     const activity = TestBed.inject(ActivityService);

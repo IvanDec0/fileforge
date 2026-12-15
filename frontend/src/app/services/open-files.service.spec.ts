@@ -1,3 +1,4 @@
+import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
@@ -33,7 +34,9 @@ describe('OpenFilesService', () => {
     emitSpy = jasmine.createSpy('Emit').and.resolveTo(undefined);
     bridge = { On: onSpy, Emit: emitSpy } as unknown as OpenFilesEventBridge;
 
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    TestBed.configureTestingModule({
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    });
     service = TestBed.inject(OpenFilesService);
     intake = TestBed.inject(DropIntakeService);
     router = TestBed.inject(Router);

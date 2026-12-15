@@ -1,10 +1,10 @@
 import {
+  ChangeDetectorRef,
   Component,
   ElementRef,
   EventEmitter,
   inject,
   Input,
-  NgZone,
   OnDestroy,
   OnInit,
   Output,
@@ -82,15 +82,14 @@ export class FileDrop implements OnInit, OnDestroy {
 
   readonly i18n = inject(I18nService);
 
-  private readonly zone = inject(NgZone);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private nativeDropUnsubscribe: (() => void) | null = null;
 
   ngOnInit(): void {
     try {
       this.nativeDropUnsubscribe = Events.On(
         'common:WindowFilesDropped',
-        (event: unknown) =>
-          this.zone.run(() => this.handleNativeDrop(event)),
+        (event: unknown) => this.handleNativeDrop(event),
       );
     } catch {
       this.nativeDropUnsubscribe = null;
@@ -230,6 +229,9 @@ export class FileDrop implements OnInit, OnDestroy {
 
     this.dragOver = false;
     this.pathsSelected.emit(paths);
+    // Native Wails drops arrive outside Angular event handling; notify the
+    // zoneless scheduler that the plain dragOver flag changed.
+    this.changeDetector.markForCheck();
   }
 
   private formatLabel(token: string): string {

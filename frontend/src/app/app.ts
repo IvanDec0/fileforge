@@ -4,7 +4,6 @@ import {
   ElementRef,
   HostListener,
   Injector,
-  NgZone,
   ViewChild,
   afterNextRender,
   computed,
@@ -130,7 +129,6 @@ export class App {
   private readonly wails = inject(Wails);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  private readonly zone = inject(NgZone);
   private readonly globalDrop = inject(GlobalDropService);
   private readonly updates = inject(UpdateStateService);
   private readonly shortcuts = inject(ShortcutService);
@@ -501,7 +499,7 @@ export class App {
     try {
       this.nativeDropUnsubscribe = Events.On(
         'common:WindowFilesDropped',
-        (event: unknown) => this.zone.run(() => this.handleNativeDrop(event)),
+        (event: unknown) => this.handleNativeDrop(event),
       );
     } catch {
       this.nativeDropUnsubscribe = null;

@@ -1,3 +1,4 @@
+import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
@@ -12,7 +13,10 @@ describe('FileDrop', () => {
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({ language: 'en' }),
     );
-    await TestBed.configureTestingModule({ imports: [FileDrop] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [FileDrop],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
     fixture = TestBed.createComponent(FileDrop);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -35,19 +39,19 @@ describe('FileDrop', () => {
     expect(spy).toHaveBeenCalled();
   });
 
-  it('derives a readable format hint from accept', () => {
-    component.accept = '.pdf,application/pdf';
-    fixture.detectChanges();
+  it('derives a readable format hint from accept', async () => {
+    fixture.componentRef.setInput('accept', '.pdf,application/pdf');
+    await fixture.whenStable();
 
     expect(component.formatsHint()).toBe('PDF');
     expect(surface().textContent).toContain('Accepts PDF');
   });
 
-  it('renders the derived copy in Spanish when the locale is Spanish', () => {
+  it('renders the derived copy in Spanish when the locale is Spanish', async () => {
     const i18n = TestBed.inject(I18nService);
     i18n.setLocale('es');
-    component.accept = 'image/*';
-    fixture.detectChanges();
+    fixture.componentRef.setInput('accept', 'image/*');
+    await fixture.whenStable();
 
     expect(surface().getAttribute('aria-label')).toBe(
       'Zona para soltar archivos',
@@ -57,10 +61,10 @@ describe('FileDrop', () => {
     expect(surface().textContent).toContain('Acepta imágenes');
   });
 
-  it('keeps a custom hint over the derived formats', () => {
-    component.accept = 'image/*';
-    component.hint = 'Drop a PDF export here';
-    fixture.detectChanges();
+  it('keeps a custom hint over the derived formats', async () => {
+    fixture.componentRef.setInput('accept', 'image/*');
+    fixture.componentRef.setInput('hint', 'Drop a PDF export here');
+    await fixture.whenStable();
 
     const hint = fixture.nativeElement.querySelector('.file-drop-hint') as HTMLElement;
     expect(hint.textContent?.trim()).toBe('Drop a PDF export here');
@@ -96,6 +100,19 @@ describe('FileDrop', () => {
 
     expect(spy).toHaveBeenCalledOnceWith(['/tmp/one.png', '/tmp/two.png']);
     expect(component.dragOver).toBeFalse();
+  });
+
+  it('clears the dragging class after a native drop outside Angular events', async () => {
+    surface().dispatchEvent(
+      new DragEvent('dragenter', { bubbles: true, cancelable: true }),
+    );
+    await fixture.whenStable();
+    expect(surface().classList.contains('is-dragging')).toBeTrue();
+
+    component.handleNativeDrop({ data: { files: ['/tmp/dropped.png'] } });
+    await fixture.whenStable();
+
+    expect(surface().classList.contains('is-dragging')).toBeFalse();
   });
 
   it('accepts a native payload without a target id', () => {
@@ -153,12 +170,12 @@ describe('FileDrop', () => {
     expect(trigger).toHaveBeenCalledTimes(1);
   });
 
-  it('asks the host for a native picker when nativePicker is enabled', () => {
+  it('asks the host for a native picker when nativePicker is enabled', async () => {
     const browse = jasmine.createSpy('browseRequested');
     const inputClick = spyOn(component['fileInput']!.nativeElement, 'click');
     component.browseRequested.subscribe(browse);
-    component.nativePicker = true;
-    fixture.detectChanges();
+    fixture.componentRef.setInput('nativePicker', true);
+    await fixture.whenStable();
 
     surface().click();
 
@@ -166,23 +183,23 @@ describe('FileDrop', () => {
     expect(inputClick).not.toHaveBeenCalled();
   });
 
-  it('renders a custom headline', () => {
-    component.title = 'Drop images here';
-    fixture.detectChanges();
+  it('renders a custom headline', async () => {
+    fixture.componentRef.setInput('title', 'Drop images here');
+    await fixture.whenStable();
 
     expect(surface().textContent).toContain('Drop images here');
   });
 
-  it('reflects the drag state on the surface', () => {
+  it('reflects the drag state on the surface', async () => {
     surface().dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true }));
-    fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(component.dragOver).toBeTrue();
     expect(surface().classList).toContain('is-dragging');
     expect(fixture.nativeElement.classList).toContain('is-dragging');
 
     surface().dispatchEvent(new DragEvent('dragleave', { bubbles: true, cancelable: true }));
-    fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(component.dragOver).toBeFalse();
     expect(surface().classList).not.toContain('is-dragging');

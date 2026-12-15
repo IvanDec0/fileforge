@@ -1,3 +1,4 @@
+import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
@@ -212,6 +213,7 @@ describe('Duplicates', () => {
     await TestBed.configureTestingModule({
       imports: [Duplicates],
       providers: [
+        provideZonelessChangeDetection(),
         { provide: Wails, useValue: wailsSpy },
         { provide: ClipboardService, useValue: clipboardSpy },
       ],

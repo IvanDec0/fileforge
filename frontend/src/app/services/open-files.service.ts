@@ -1,4 +1,4 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Events } from '@wailsio/runtime';
 
@@ -30,7 +30,6 @@ const NATIVE_EVENTS = Events as unknown as OpenFilesEventBridge;
 @Injectable({ providedIn: 'root' })
 export class OpenFilesService {
   private readonly router = inject(Router);
-  private readonly zone = inject(NgZone);
   private readonly intake = inject(DropIntakeService);
 
   private unsubscribe: (() => void) | null = null;
@@ -45,7 +44,7 @@ export class OpenFilesService {
 
     try {
       this.unsubscribe = events.On(OPEN_FILES_EVENT, (event: unknown) =>
-        this.zone.run(() => this.handle(event)),
+        this.handle(event),
       );
     } catch {
       this.unsubscribe = null;

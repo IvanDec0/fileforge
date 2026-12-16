@@ -10,6 +10,7 @@ import {
   output,
   signal,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { Editor, type Extensions, type JSONContent } from '@tiptap/core';
 import { Highlight } from '@tiptap/extension-highlight';
@@ -21,26 +22,26 @@ import { Color, TextStyle } from '@tiptap/extension-text-style';
 import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import StarterKit from '@tiptap/starter-kit';
 import {
-  ChevronDown,
-  CircleAlert,
-  ExternalLink,
-  FileDown,
-  FilePen,
-  FilePlus,
-  FileText,
-  FileType,
-  FolderOpen,
-  Import,
-  LucideAngularModule,
-  Save,
-  SaveAll,
-  ScrollText,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide-angular';
+  LucideChevronDown as ChevronDown,
+  LucideCircleAlert as CircleAlert,
+  LucideExternalLink as ExternalLink,
+  LucideFileDown as FileDown,
+  LucideFilePen as FilePen,
+  LucideFilePlus as FilePlus,
+  LucideFileText as FileText,
+  LucideFileType as FileType,
+  LucideFolderOpen as FolderOpen,
+  LucideImport as Import,
+  LucideDynamicIcon,
+  LucideSave as Save,
+  LucideSaveAll as SaveAll,
+  LucideScrollText as ScrollText,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+  LucideZoomIn as ZoomIn,
+  LucideZoomOut as ZoomOut,
+} from '@lucide/angular';
 
 import { I18nService } from '../../services/i18n.service';
 import { Wails } from '../../services/wails';
@@ -155,8 +156,9 @@ export function createDocumentExtensions(): Extensions {
 @Component({
   selector: 'app-document-editor',
   standalone: true,
-  imports: [DocumentPageSetup, DocumentToolbar, LucideAngularModule],
+  imports: [DocumentPageSetup, DocumentToolbar, LucideDynamicIcon],
   templateUrl: './document-editor.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './document-editor.css',
 })
 export class DocumentEditor implements AfterViewInit, OnDestroy {

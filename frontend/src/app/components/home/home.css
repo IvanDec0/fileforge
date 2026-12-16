@@ -540,7 +540,7 @@
   color: var(--text-soft);
 }
 
-.home-local-main lucide-icon {
+.home-local-main svg.lucide {
   color: var(--success);
   opacity: 0.85;
 }

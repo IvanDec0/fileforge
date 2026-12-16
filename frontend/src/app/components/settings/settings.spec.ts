@@ -1,9 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 
@@ -25,6 +29,7 @@ import {
   UpdateStatus,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 const ONBOARDING_KEY = 'ff-onboarding-dismissed';
 const TOOLCHAIN_STORAGE = '/home/user/.local/share/fileforge/toolchain';
@@ -51,10 +56,13 @@ class ToolchainStateStub {
   readonly loading = signal(false);
   readonly isBusy = computed(() => this.status()?.installing === true);
 
-  refresh = jasmine.createSpy('refresh').and.resolveTo(undefined);
-  ensureStarted = jasmine.createSpy('ensureStarted').and.resolveTo(undefined);
-  install = jasmine.createSpy('install').and.resolveTo(null);
-  cancel = jasmine.createSpy('cancel').and.resolveTo(null);
+  refresh = vi.fn().mockName('refresh').mockResolvedValue(undefined);
+  ensureStarted = vi
+    .fn()
+    .mockName('ensureStarted')
+    .mockResolvedValue(undefined);
+  install = vi.fn().mockName('install').mockResolvedValue(null);
+  cancel = vi.fn().mockName('cancel').mockResolvedValue(null);
 }
 
 const TOOLCHAIN_COMPONENTS: ToolchainComponent[] = [
@@ -256,9 +264,15 @@ const UPDATE_STATUS: UpdateStatus = {
 };
 
 describe('Settings', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<Settings>;
   let component: Settings;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let toolchain: ToolchainStateStub;
   let i18n: I18nService;
 
@@ -312,7 +326,7 @@ describe('Settings', () => {
       localStorage.removeItem('ff-theme');
       localStorage.removeItem(ONBOARDING_KEY);
     } catch {
-      // Storage is available in Karma; guard keeps the spec resilient.
+      // Storage is available in the browser; guard keeps the spec resilient.
     }
     document.documentElement.removeAttribute('data-theme');
   }
@@ -320,54 +334,56 @@ describe('Settings', () => {
   beforeEach(async () => {
     resetStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'openDirectoryDialog',
-      'openFileDialog',
-      'openPath',
-      'getLocalCapabilities',
-      'getTranscriptionCapabilities',
-      'getAppInfo',
-      'getUpdateStatus',
-      'listJobHistory',
-      'trashInfo',
-      'getInsightsSettings',
-      'setInsightsEnabled',
-      'clearInsightsData',
-      'exportInsights',
-      'getMCPConfig',
-    ]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.listJobHistory.and.resolveTo({
+    wailsSpy = {
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      openFileDialog: vi.fn().mockName('Wails.openFileDialog'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      getLocalCapabilities: vi.fn().mockName('Wails.getLocalCapabilities'),
+      getTranscriptionCapabilities: vi
+        .fn()
+        .mockName('Wails.getTranscriptionCapabilities'),
+      getAppInfo: vi.fn().mockName('Wails.getAppInfo'),
+      getUpdateStatus: vi.fn().mockName('Wails.getUpdateStatus'),
+      listJobHistory: vi.fn().mockName('Wails.listJobHistory'),
+      trashInfo: vi.fn().mockName('Wails.trashInfo'),
+      getInsightsSettings: vi.fn().mockName('Wails.getInsightsSettings'),
+      setInsightsEnabled: vi.fn().mockName('Wails.setInsightsEnabled'),
+      clearInsightsData: vi.fn().mockName('Wails.clearInsightsData'),
+      exportInsights: vi.fn().mockName('Wails.exportInsights'),
+      getMCPConfig: vi.fn().mockName('Wails.getMCPConfig'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.listJobHistory.mockResolvedValue({
       success: true,
       message: '',
       entries: [],
     });
-    wailsSpy.trashInfo.and.resolveTo({
+    wailsSpy.trashInfo.mockResolvedValue({
       success: true,
       message: '',
       files: 0,
       bytes: 0,
     });
-    wailsSpy.getLocalCapabilities.and.resolveTo(CAPABILITIES);
-    wailsSpy.getTranscriptionCapabilities.and.resolveTo(TRANSCRIPTION);
-    wailsSpy.getAppInfo.and.resolveTo(APP_INFO);
-    wailsSpy.getUpdateStatus.and.resolveTo(UPDATE_STATUS);
-    wailsSpy.getInsightsSettings.and.resolveTo(INSIGHTS_SETTINGS);
-    wailsSpy.setInsightsEnabled.and.resolveTo({
+    wailsSpy.getLocalCapabilities.mockResolvedValue(CAPABILITIES);
+    wailsSpy.getTranscriptionCapabilities.mockResolvedValue(TRANSCRIPTION);
+    wailsSpy.getAppInfo.mockResolvedValue(APP_INFO);
+    wailsSpy.getUpdateStatus.mockResolvedValue(UPDATE_STATUS);
+    wailsSpy.getInsightsSettings.mockResolvedValue(INSIGHTS_SETTINGS);
+    wailsSpy.setInsightsEnabled.mockResolvedValue({
       success: true,
       message: 'Insights disabled.',
     });
-    wailsSpy.clearInsightsData.and.resolveTo({
+    wailsSpy.clearInsightsData.mockResolvedValue({
       success: true,
       message: 'Insights data cleared.',
     });
-    wailsSpy.exportInsights.and.resolveTo({
+    wailsSpy.exportInsights.mockResolvedValue({
       success: true,
       message: 'Insights exported to /tmp/fileforge-insights-90d.json.',
     });
-    wailsSpy.getMCPConfig.and.resolveTo(MCP_CONFIG);
+    wailsSpy.getMCPConfig.mockResolvedValue(MCP_CONFIG);
 
     toolchain = new ToolchainStateStub();
 
@@ -383,7 +399,7 @@ describe('Settings', () => {
     i18n = TestBed.inject(I18nService);
     fixture = TestBed.createComponent(Settings);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -392,14 +408,14 @@ describe('Settings', () => {
     resetStorage();
   });
 
-  it('renders the page, a status label and the About line in Spanish', fakeAsync(() => {
+  it('renders the page, a status label and the About line in Spanish', async () => {
     toolchain.status.set(readyToolchain());
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     i18n.setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(text).toContain('Configuración');
@@ -410,13 +426,13 @@ describe('Settings', () => {
     expect(text).toContain(
       'FileForge Desktop · herramientas de archivo locales',
     );
-  }));
+  });
 
-  it('renders the About build identity in Spanish', fakeAsync(() => {
+  it('renders the About build identity in Spanish', async () => {
     i18n.setLocale('es');
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(
       element().querySelector('.settings-about-version')?.textContent,
@@ -432,11 +448,11 @@ describe('Settings', () => {
     expect(text).toContain('Acerca de FileForge');
     expect(text).toContain('Versión');
     expect(text).toContain('Fecha de compilación');
-  }));
+  });
 
-  it('renders the updates block inside the About panel', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('renders the updates block inside the About panel', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const about = element().querySelector('.settings-about-panel');
     expect(about).not.toBeNull();
@@ -445,24 +461,25 @@ describe('Settings', () => {
       'Updates are off in this development build',
     );
     expect(wailsSpy.getUpdateStatus).toHaveBeenCalledTimes(1);
-  }));
+  });
 
-  it('defaults to keeping outputs next to the original', () => {    expect(component.defaultOutputDir()).toBe('');
-    expect(button('.settings-next-to-original').getAttribute('aria-pressed')).toBe(
-      'true',
-    );
+  it('defaults to keeping outputs next to the original', () => {
+    expect(component.defaultOutputDir()).toBe('');
+    expect(
+      button('.settings-next-to-original').getAttribute('aria-pressed'),
+    ).toBe('true');
     expect(button('.settings-choose-folder').getAttribute('aria-pressed')).toBe(
       'false',
     );
     expect(element().querySelector('.settings-path')).toBeNull();
   });
 
-  it('persists a chosen folder and clears it back to original folders', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('  /tmp/exports  ');
+  it('persists a chosen folder and clears it back to original folders', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('  /tmp/exports  ');
 
     button('.settings-choose-folder').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.defaultOutputDir()).toBe('/tmp/exports');
     expect(storedPreferences()).toEqual({
@@ -472,15 +489,15 @@ describe('Settings', () => {
       upscaleAnimeModelPath: '',
       language: '',
     });
-    expect(
-      element().querySelector('.settings-path')?.textContent,
-    ).toContain('/tmp/exports');
+    expect(element().querySelector('.settings-path')?.textContent).toContain(
+      '/tmp/exports',
+    );
     expect(button('.settings-choose-folder').getAttribute('aria-pressed')).toBe(
       'true',
     );
 
     button('.settings-reset-output').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.defaultOutputDir()).toBe('');
     expect(storedPreferences()).toEqual({
@@ -491,27 +508,27 @@ describe('Settings', () => {
       language: '',
     });
     expect(element().querySelector('.settings-path')).toBeNull();
-    expect(button('.settings-next-to-original').getAttribute('aria-pressed')).toBe(
-      'true',
-    );
-  }));
+    expect(
+      button('.settings-next-to-original').getAttribute('aria-pressed'),
+    ).toBe('true');
+  });
 
-  it('keeps the saved folder when the picker is cancelled', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/exports');
+  it('keeps the saved folder when the picker is cancelled', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/exports');
     button('.settings-choose-folder').click();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
     button('.settings-choose-folder').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.defaultOutputDir()).toBe('/tmp/exports');
-  }));
+  });
 
   it('switches the theme and reflects it with aria-pressed', () => {
     button('.settings-theme-dark').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(button('.settings-theme-dark').getAttribute('aria-pressed')).toBe(
@@ -522,7 +539,7 @@ describe('Settings', () => {
     );
 
     button('.settings-theme-light').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     expect(button('.settings-theme-light').getAttribute('aria-pressed')).toBe(
@@ -533,7 +550,7 @@ describe('Settings', () => {
   it('shows the saved conversion count and clears the history', () => {
     const recent = TestBed.inject(RecentConversionsService);
     recent.record(sampleJob());
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.recentCount()).toBe(1);
     expect(
@@ -541,7 +558,7 @@ describe('Settings', () => {
     ).toContain('1');
 
     button('.settings-clear-history').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.recentCount()).toBe(0);
     expect(recent.recent().length).toBe(0);
@@ -552,7 +569,7 @@ describe('Settings', () => {
     localStorage.setItem(ONBOARDING_KEY, '1');
 
     button('.settings-reset-onboarding').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(localStorage.getItem(ONBOARDING_KEY)).toBeNull();
     expect(element().textContent).toContain(
@@ -560,13 +577,15 @@ describe('Settings', () => {
     );
   });
 
-  it('renders local capability checks, states and OCR languages', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('renders local capability checks, states and OCR languages', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(text).toContain('Local capabilities');
-    expect(element().querySelectorAll('.settings-capability-row').length).toBe(4);
+    expect(element().querySelectorAll('.settings-capability-row').length).toBe(
+      4,
+    );
     expect(text).toContain('pdftoppm');
     expect(text).toContain('OCR page rasterizer');
     expect(text).toContain('Required');
@@ -583,10 +602,10 @@ describe('Settings', () => {
       rows[0].querySelector('.status-dot')?.getAttribute('data-state'),
     ).toBe('success');
     expect(rows[0].querySelector('.badge-success')).not.toBeNull();
-  }));
+  });
 
-  it('marks a missing required tool as missing and dangerous', fakeAsync(() => {
-    wailsSpy.getLocalCapabilities.and.resolveTo({
+  it('marks a missing required tool as missing and dangerous', async () => {
+    wailsSpy.getLocalCapabilities.mockResolvedValue({
       ...CAPABILITIES,
       checks: [
         {
@@ -601,8 +620,8 @@ describe('Settings', () => {
     });
 
     component.refreshCapabilities();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const row = element().querySelector('.settings-capability-row');
     expect(row?.textContent).toContain('Missing');
@@ -611,26 +630,26 @@ describe('Settings', () => {
       'danger',
     );
     expect(row?.textContent).toContain('Install ffmpeg for the video tools.');
-  }));
+  });
 
-  it('refreshes local capabilities from the panel', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('refreshes local capabilities from the panel', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.getLocalCapabilities).toHaveBeenCalledTimes(1);
 
     button('.settings-refresh-capabilities').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.getLocalCapabilities).toHaveBeenCalledTimes(2);
-  }));
+  });
 
-  it('shows a friendly IPC error and recovers with Retry', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('shows a friendly IPC error and recovers with Retry', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    wailsSpy.getLocalCapabilities.and.resolveTo({
+    wailsSpy.getLocalCapabilities.mockResolvedValue({
       success: false,
       message: '<!DOCTYPE html><html><body>Cannot POST /api</body></html>',
       checks: [],
@@ -638,27 +657,27 @@ describe('Settings', () => {
     });
 
     button('.settings-refresh-capabilities').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const errorText = element().textContent ?? '';
     expect(errorText).toContain('The local capability check did not run.');
     expect(errorText).not.toContain('DOCTYPE');
     expect(errorText).not.toContain('Cannot POST');
 
-    wailsSpy.getLocalCapabilities.and.resolveTo(CAPABILITIES);
+    wailsSpy.getLocalCapabilities.mockResolvedValue(CAPABILITIES);
 
     button('.settings-retry-capabilities').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.getLocalCapabilities).toHaveBeenCalledTimes(3);
     expect(element().textContent).toContain('OCR page rasterizer');
-  }));
+  });
 
-  it('shows the Whisper runtime, model and resolved paths', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('shows the Whisper runtime, model and resolved paths', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(wailsSpy.getTranscriptionCapabilities).toHaveBeenCalledWith('', '');
@@ -678,17 +697,17 @@ describe('Settings', () => {
         .querySelector('.settings-transcription-status .status-dot')
         ?.getAttribute('data-state'),
     ).toBe('success');
-    expect(button('.settings-use-detected-whisper').disabled).toBeTrue();
-  }));
+    expect(button('.settings-use-detected-whisper').disabled).toBe(true);
+  });
 
-  it('persists chosen whisper files and refreshes the status', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('persists chosen whisper files and refreshes the status', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    wailsSpy.openFileDialog.and.resolveTo('/opt/whisper-cli');
+    wailsSpy.openFileDialog.mockResolvedValue('/opt/whisper-cli');
     button('.settings-choose-whisper').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(storedPreferences()).toEqual({
       defaultOutputDir: '',
@@ -702,10 +721,10 @@ describe('Settings', () => {
       '',
     );
 
-    wailsSpy.openFileDialog.and.resolveTo('/models/ggml-medium.bin');
+    wailsSpy.openFileDialog.mockResolvedValue('/models/ggml-medium.bin');
     button('.settings-choose-whisper-model').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(storedPreferences()).toEqual({
       defaultOutputDir: '',
@@ -718,60 +737,60 @@ describe('Settings', () => {
       '/opt/whisper-cli',
       '/models/ggml-medium.bin',
     );
-    expect(button('.settings-use-detected-whisper').disabled).toBeFalse();
-  }));
+    expect(button('.settings-use-detected-whisper').disabled).toBe(false);
+  });
 
-  it('persists the advanced illustration model override', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('persists the advanced illustration model override', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(
       element().querySelector('.settings-upscale-anime-path')?.textContent,
     ).toContain('Using the bundled illustration model.');
 
-    wailsSpy.openFileDialog.and.resolveTo('/models/anime.onnx');
+    wailsSpy.openFileDialog.mockResolvedValue('/models/anime.onnx');
     button('.settings-choose-upscale-anime').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(
       element().querySelector('.settings-upscale-anime-path')?.textContent,
     ).toContain('/models/anime.onnx');
-    expect(button('.settings-clear-upscale-anime').disabled).toBeFalse();
+    expect(button('.settings-clear-upscale-anime').disabled).toBe(false);
 
     button('.settings-clear-upscale-anime').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(
       element().querySelector('.settings-upscale-anime-path')?.textContent,
     ).toContain('Using the bundled illustration model.');
-    expect(button('.settings-clear-upscale-anime').disabled).toBeTrue();
-  }));
+    expect(button('.settings-clear-upscale-anime').disabled).toBe(true);
+  });
 
-  it('ignores a cancelled whisper file picker', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('ignores a cancelled whisper file picker', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     button('.settings-choose-whisper').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.whisperPath()).toBe('');
     expect(localStorage.getItem(PREFERENCES_STORAGE_KEY)).toBeNull();
     expect(wailsSpy.getTranscriptionCapabilities).toHaveBeenCalledTimes(1);
-  }));
+  });
 
-  it('clears whisper overrides back to the detected paths', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('clears whisper overrides back to the detected paths', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    wailsSpy.openFileDialog.and.resolveTo('/opt/whisper-cli');
+    wailsSpy.openFileDialog.mockResolvedValue('/opt/whisper-cli');
     button('.settings-choose-whisper').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(button('.settings-use-detected-whisper').disabled).toBeFalse();
+    expect(button('.settings-use-detected-whisper').disabled).toBe(false);
 
     expect(wailsSpy.getTranscriptionCapabilities).toHaveBeenCalledWith(
       '/opt/whisper-cli',
@@ -779,8 +798,8 @@ describe('Settings', () => {
     );
 
     button('.settings-use-detected-whisper').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(storedPreferences()).toEqual({
       defaultOutputDir: '',
@@ -790,13 +809,13 @@ describe('Settings', () => {
       language: '',
     });
     expect(
-      wailsSpy.getTranscriptionCapabilities.calls.mostRecent().args,
+      vi.mocked(wailsSpy.getTranscriptionCapabilities).mock.lastCall,
     ).toEqual(['', '']);
-    expect(button('.settings-use-detected-whisper').disabled).toBeTrue();
-  }));
+    expect(button('.settings-use-detected-whisper').disabled).toBe(true);
+  });
 
-  it('shows setup guidance when the Whisper model is missing', fakeAsync(() => {
-    wailsSpy.getTranscriptionCapabilities.and.resolveTo({
+  it('shows setup guidance when the Whisper model is missing', async () => {
+    wailsSpy.getTranscriptionCapabilities.mockResolvedValue({
       ...TRANSCRIPTION,
       message: 'Local transcription is unavailable: install a ggml model.',
       available: false,
@@ -807,8 +826,8 @@ describe('Settings', () => {
     });
 
     component.refreshTranscription();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(text).toContain('Setup needed');
@@ -821,13 +840,13 @@ describe('Settings', () => {
         .querySelector('.settings-transcription-status .status-dot')
         ?.getAttribute('data-state'),
     ).toBe('warning');
-  }));
+  });
 
-  it('renders all managed components, storage and the ready badge', fakeAsync(() => {
+  it('renders all managed components, storage and the ready badge', async () => {
     toolchain.status.set(readyToolchain());
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(text).toContain('Tools & Models');
@@ -849,17 +868,15 @@ describe('Settings', () => {
       element().querySelector('.settings-toolchain-storage')?.textContent,
     ).toContain(TOOLCHAIN_STORAGE);
     expect(
-      element()
-        .querySelector('.settings-toolchain-head .badge')
-        ?.textContent,
+      element().querySelector('.settings-toolchain-head .badge')?.textContent,
     ).toContain('Ready');
     expect(toolchain.refresh).toHaveBeenCalled();
-  }));
+  });
 
-  it('sends the selected Whisper model to install', fakeAsync(() => {
+  it('sends the selected Whisper model to install', async () => {
     toolchain.status.set(toolchainStatus());
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     const select = element().querySelector<HTMLSelectElement>(
       '.settings-model-select',
@@ -869,37 +886,36 @@ describe('Settings', () => {
 
     select!.value = 'small';
     select!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(toolchain.install).toHaveBeenCalledWith({
       model: 'small',
       ocrLanguages: ['eng', 'spa'],
       force: false,
     });
-  }));
+  });
 
-  it('sends the updated OCR language set to install', fakeAsync(() => {
+  it('sends the updated OCR language set to install', async () => {
     toolchain.status.set(toolchainStatus());
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const spanish = element().querySelector<HTMLInputElement>(
-      '.settings-ocr-spa',
-    );
-    expect(spanish?.checked).toBeTrue();
+    const spanish =
+      element().querySelector<HTMLInputElement>('.settings-ocr-spa');
+    expect(spanish?.checked).toBe(true);
 
     spanish!.checked = false;
     spanish!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(toolchain.install).toHaveBeenCalledWith({
       model: 'medium',
       ocrLanguages: ['eng'],
       force: false,
     });
-  }));
+  });
 
-  it('shows install progress and cancels an active install', fakeAsync(() => {
+  it('shows install progress and cancels an active install', async () => {
     toolchain.status.set(
       toolchainStatus({
         installing: true,
@@ -909,9 +925,9 @@ describe('Settings', () => {
         message: 'Local tools are being installed.',
       }),
     );
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(text).toContain('Installing');
@@ -926,20 +942,20 @@ describe('Settings', () => {
 
     button('.settings-cancel-toolchain').click();
     expect(toolchain.cancel).toHaveBeenCalled();
-  }));
+  });
 
-  it('opens the toolchain storage folder', fakeAsync(() => {
+  it('opens the toolchain storage folder', async () => {
     toolchain.status.set(readyToolchain());
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     button('.settings-open-storage').click();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.openPath).toHaveBeenCalledWith(TOOLCHAIN_STORAGE);
-  }));
+  });
 
-  it('shows the install error and retries with the current options', fakeAsync(() => {
+  it('shows the install error and retries with the current options', async () => {
     toolchain.status.set(
       toolchainStatus({
         success: false,
@@ -949,9 +965,9 @@ describe('Settings', () => {
         percent: 55,
       }),
     );
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(element().textContent).toContain(
       'The Whisper model download failed.',
@@ -967,9 +983,9 @@ describe('Settings', () => {
       ocrLanguages: ['eng', 'spa'],
       force: false,
     });
-  }));
+  });
 
-  it('shows an unsupported-platform message without an install button', fakeAsync(() => {
+  it('shows an unsupported-platform message without an install button', async () => {
     toolchain.status.set(
       toolchainStatus({
         message:
@@ -978,15 +994,15 @@ describe('Settings', () => {
           'The managed toolchain is not available for linux/arm64: no verified prebuilt binaries exist for this platform.',
       }),
     );
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(element().textContent).toContain('not available for linux/arm64');
     expect(element().querySelector('.settings-install-toolchain')).toBeNull();
-  }));
+  });
 
-  it('keeps Install / repair available when an optional pack is missing', fakeAsync(() => {
+  it('keeps Install / repair available when an optional pack is missing', async () => {
     toolchain.status.set(
       toolchainStatus({
         ready: true,
@@ -997,7 +1013,8 @@ describe('Settings', () => {
             label: 'Upscale engine',
             ready: false,
             required: false,
-            detail: 'The upscale engine is not installed. Run Install / repair.',
+            detail:
+              'The upscale engine is not installed. Run Install / repair.',
           },
           {
             id: 'upscale-model',
@@ -1010,9 +1027,9 @@ describe('Settings', () => {
       }),
     );
 
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const install = element().querySelector(
       '.settings-install-toolchain',
@@ -1021,29 +1038,29 @@ describe('Settings', () => {
     expect(install?.textContent).toContain('Install / repair');
 
     install?.click();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(toolchain.install).toHaveBeenCalled();
-  }));
+  });
 
-  it('reloads dependent panels once the toolchain becomes ready', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('reloads dependent panels once the toolchain becomes ready', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
     expect(wailsSpy.getLocalCapabilities).toHaveBeenCalledTimes(1);
     expect(wailsSpy.getTranscriptionCapabilities).toHaveBeenCalledTimes(1);
 
     toolchain.status.set(readyToolchain());
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.getLocalCapabilities).toHaveBeenCalledTimes(2);
     expect(wailsSpy.getTranscriptionCapabilities).toHaveBeenCalledTimes(2);
-  }));
+  });
 
-  it('renders the statistics details and the insights link', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('renders the statistics details and the insights link', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const section = element().querySelector('.settings-insights');
     expect(section).not.toBeNull();
@@ -1064,56 +1081,56 @@ describe('Settings', () => {
     );
     expect(link?.getAttribute('href')).toBe('/insights');
     expect(wailsSpy.getInsightsSettings).toHaveBeenCalledTimes(1);
-  }));
+  });
 
-  it('persists the statistics toggle through the service', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('persists the statistics toggle through the service', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const toggle = element().querySelector<HTMLInputElement>(
       '.settings-insights-enabled',
     );
-    expect(toggle?.checked).toBeTrue();
+    expect(toggle?.checked).toBe(true);
 
     toggle!.checked = false;
     toggle!.dispatchEvent(new Event('change'));
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.setInsightsEnabled).toHaveBeenCalledWith(false);
-    expect(component.insightsEnabled()).toBeFalse();
-    expect(toggle?.checked).toBeFalse();
+    expect(component.insightsEnabled()).toBe(false);
+    expect(toggle?.checked).toBe(false);
     expect(element().textContent).toContain('Statistics recording paused.');
     expect(
       element().querySelector('.settings-insights-head .badge')?.textContent,
     ).toContain('Paused');
-  }));
+  });
 
-  it('reverts the statistics toggle when the save fails', fakeAsync(() => {
-    wailsSpy.setInsightsEnabled.and.resolveTo({
+  it('reverts the statistics toggle when the save fails', async () => {
+    wailsSpy.setInsightsEnabled.mockResolvedValue({
       success: false,
       message: 'The setting could not be saved.',
     });
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const toggle = element().querySelector<HTMLInputElement>(
       '.settings-insights-enabled',
     );
     toggle!.checked = false;
     toggle!.dispatchEvent(new Event('change'));
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.setInsightsEnabled).toHaveBeenCalledWith(false);
-    expect(component.insightsEnabled()).toBeTrue();
-    expect(toggle?.checked).toBeTrue();
+    expect(component.insightsEnabled()).toBe(true);
+    expect(toggle?.checked).toBe(true);
     expect(element().textContent).toContain('The setting could not be saved.');
-  }));
+  });
 
-  it('exports the selected range as JSON and CSV', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('exports the selected range as JSON and CSV', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const range = element().querySelector<HTMLSelectElement>(
       '.settings-insights-range',
@@ -1122,11 +1139,11 @@ describe('Settings', () => {
 
     range!.value = '90d';
     range!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     button('.settings-insights-export-json').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.exportInsights).toHaveBeenCalledWith('90d', 'json');
     expect(
@@ -1134,33 +1151,33 @@ describe('Settings', () => {
     ).toContain('/tmp/fileforge-insights-90d.json');
 
     button('.settings-insights-export-csv').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.exportInsights).toHaveBeenCalledWith('90d', 'csv');
-  }));
+  });
 
-  it('surfaces a cancelled export as an action message', fakeAsync(() => {
-    wailsSpy.exportInsights.and.resolveTo({
+  it('surfaces a cancelled export as an action message', async () => {
+    wailsSpy.exportInsights.mockResolvedValue({
       success: false,
       message: 'Export cancelled.',
     });
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     button('.settings-insights-export-json').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(element().textContent).toContain('Export cancelled.');
-  }));
+  });
 
-  it('clears statistics only after the confirmation dialog', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('clears statistics only after the confirmation dialog', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     button('.settings-insights-clear').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const dialog = element().querySelector('.settings-insights-dialog');
     expect(dialog).not.toBeNull();
@@ -1170,39 +1187,39 @@ describe('Settings', () => {
     expect(wailsSpy.clearInsightsData).not.toHaveBeenCalled();
 
     button('.settings-insights-cancel').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(element().querySelector('.settings-insights-dialog')).toBeNull();
     expect(wailsSpy.clearInsightsData).not.toHaveBeenCalled();
 
     button('.settings-insights-clear').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     button('.settings-insights-confirm').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.clearInsightsData).toHaveBeenCalledTimes(1);
     expect(wailsSpy.getInsightsSettings).toHaveBeenCalledTimes(2);
-    expect(component.insightsClearOpen()).toBeFalse();
+    expect(component.insightsClearOpen()).toBe(false);
     expect(element().textContent).toContain('Statistics cleared.');
-  }));
+  });
 
-  it('disables clearing when nothing has been recorded yet', fakeAsync(() => {
-    wailsSpy.getInsightsSettings.and.resolveTo({
+  it('disables clearing when nothing has been recorded yet', async () => {
+    wailsSpy.getInsightsSettings.mockResolvedValue({
       ...INSIGHTS_SETTINGS,
       enabled: false,
       since: 0,
       days: 0,
     });
     component.loadInsightsSettings();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(button('.settings-insights-clear').disabled).toBeTrue();
+    expect(button('.settings-insights-clear').disabled).toBe(true);
     const toggle = element().querySelector<HTMLInputElement>(
       '.settings-insights-enabled',
     );
-    expect(toggle?.checked).toBeFalse();
+    expect(toggle?.checked).toBe(false);
     expect(
       element().querySelector('.settings-insights-since')?.textContent,
     ).toContain('No records yet');
@@ -1212,5 +1229,5 @@ describe('Settings', () => {
     expect(
       element().querySelector('.settings-insights-head .badge')?.textContent,
     ).toContain('Paused');
-  }));
+  });
 });

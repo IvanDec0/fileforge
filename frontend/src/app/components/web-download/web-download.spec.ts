@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { WebDownload } from './web-download';
@@ -20,6 +23,7 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 const LINK_A = 'https://example.test/watch?v=alpha';
 const LINK_B = 'https://example.test/watch?v=beta';
@@ -102,9 +106,15 @@ function probeFailure(url: string, message: string): DownloadLinkInfoResponse {
 }
 
 describe('WebDownload', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<WebDownload>;
   let component: WebDownload;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
@@ -147,7 +157,7 @@ describe('WebDownload', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function selectOptions(index: number): string[] {
@@ -164,53 +174,56 @@ describe('WebDownload', () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openDirectoryDialog',
-      'probeDownloadLink',
-      'listTools',
-      'validateJob',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      probeDownloadLink: vi.fn().mockName('Wails.probeDownloadLink'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.resolveTo({
+    wailsSpy.inspectFiles.mockResolvedValue({
       success: true,
       message: 'ok',
       files: [],
     });
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-download',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(runningStatus(jobId)),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-download',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/downloads');
-    wailsSpy.probeDownloadLink.and.callFake((url: string) => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/downloads');
+    wailsSpy.probeDownloadLink.mockImplementation((url: string) => {
       if (url === LINK_A) {
         return Promise.resolve(
           probeVideo(LINK_A, 'Alpha clip', 'alpha', [1080, 720]),
@@ -221,12 +234,12 @@ describe('WebDownload', () => {
       }
       return Promise.resolve(probeVideo(url, url, 'entry', [720]));
     });
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -240,7 +253,7 @@ describe('WebDownload', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(WebDownload);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -252,20 +265,20 @@ describe('WebDownload', () => {
 
   it('starts empty and cannot run', () => {
     expect(component.rows()).toEqual([]);
-    expect(component.canRun()).toBeFalse();
-    expect(component.canPlan()).toBeFalse();
+    expect(component.canRun()).toBe(false);
+    expect(component.canPlan()).toBe(false);
     expect(component.primaryLabel()).toBe('Download');
     expect(component.actionHelper()).toBe('Add at least one link to download.');
   });
 
-  it('probes two links and sends one per-row request', fakeAsync(() => {
+  it('probes two links and sends one per-row request', async () => {
     component.outputDir.set('/tmp/downloads');
     component.draft.set(`${LINK_A}\n${LINK_B}`);
     component.addLinks();
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.rows().length).toBe(2);
     expect(component.rows()[0].status).toBe('ready');
@@ -281,7 +294,9 @@ describe('WebDownload', () => {
       'Best available',
       '720p · H.264 · MP4 · 30 fps · 150 MB',
     ]);
-    expect(component.rowChoiceLabel(component.rows()[0])).toBe('Best H.264 MP4');
+    expect(component.rowChoiceLabel(component.rows()[0])).toBe(
+      'Best H.264 MP4',
+    );
     expect(component.rowHint(component.rows()[0])).toBe('');
     expect(component.queueSummary()).toBe('2 videos');
 
@@ -314,17 +329,17 @@ describe('WebDownload', () => {
       ],
     });
 
-    expect(component.canRun()).toBeTrue();
+    expect(component.canRun()).toBe(true);
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-  }));
+  });
 
-  it('labels the codec and warns when the selected stream is not H.264', fakeAsync(() => {
+  it('labels the codec and warns when the selected stream is not H.264', async () => {
     component.outputDir.set('/tmp/downloads');
-    wailsSpy.probeDownloadLink.and.resolveTo(
+    wailsSpy.probeDownloadLink.mockResolvedValue(
       probeWithVideo(LINK_A, [
         videoOption(1080, 320 * 1024 * 1024),
         videoOption(720, 150 * 1024 * 1024, 30, 'vp09.00.10.08', 'webm'),
@@ -333,10 +348,10 @@ describe('WebDownload', () => {
 
     component.draft.set(LINK_A);
     component.addLinks();
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(selectOptions(0)).toEqual([
       'Best available',
@@ -344,26 +359,28 @@ describe('WebDownload', () => {
       '720p · VP9 · WEBM · 30 fps · 150 MB',
     ]);
     // Best available downloads the H.264 stream, so there is nothing to warn.
-    expect(component.rowChoiceLabel(component.rows()[0])).toBe('Best H.264 MP4');
+    expect(component.rowChoiceLabel(component.rows()[0])).toBe(
+      'Best H.264 MP4',
+    );
     expect(component.rowHint(component.rows()[0])).toBe('');
 
     component.onQualityChange(
       { target: { value: '720' } } as unknown as Event,
       LINK_A,
     );
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.rowChoiceLabel(component.rows()[0])).toBe('720p VP9 MP4');
     expect(component.rowHint(component.rows()[0])).toBe(
       'Plays best on modern players.',
     );
-  }));
+  });
 
-  it('warns when every candidate of a row is not H.264', fakeAsync(() => {
+  it('warns when every candidate of a row is not H.264', async () => {
     component.outputDir.set('/tmp/downloads');
-    wailsSpy.probeDownloadLink.and.resolveTo(
+    wailsSpy.probeDownloadLink.mockResolvedValue(
       probeWithVideo(LINK_A, [
         videoOption(720, 150 * 1024 * 1024, 30, 'vp09.00.10.08', 'webm'),
       ]),
@@ -371,10 +388,10 @@ describe('WebDownload', () => {
 
     component.draft.set(LINK_A);
     component.addLinks();
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(selectOptions(0)).toEqual([
       'Best available',
@@ -384,25 +401,22 @@ describe('WebDownload', () => {
     expect(component.rowHint(component.rows()[0])).toBe(
       'Plays best on modern players.',
     );
-  }));
+  });
 
-  it('keeps a failed probe row, names it and blocks the run', fakeAsync(() => {
+  it('keeps a failed probe row, names it and blocks the run', async () => {
     component.outputDir.set('/tmp/downloads');
-    wailsSpy.probeDownloadLink.and.callFake((url: string) =>
+    wailsSpy.probeDownloadLink.mockImplementation((url: string) =>
       Promise.resolve(
-        probeFailure(
-          url,
-          'yt-dlp does not support this site or link',
-        ),
+        probeFailure(url, 'yt-dlp does not support this site or link'),
       ),
     );
 
     component.draft.set(LINK_A);
     component.addLinks();
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.rows().length).toBe(1);
     expect(component.rows()[0].status).toBe('failed');
@@ -412,31 +426,31 @@ describe('WebDownload', () => {
     expect(component.statusNotice()?.tone).toBe('danger');
     expect(component.statusNotice()?.text).toContain(LINK_A);
     expect(component.statusNotice()?.text).toContain('could not be read');
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe(
       'Retry or remove the links that could not be read.',
     );
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
 
     // A retry re-probes and unblocks the row.
-    wailsSpy.probeDownloadLink.and.resolveTo(
+    wailsSpy.probeDownloadLink.mockResolvedValue(
       probeVideo(LINK_A, 'Alpha clip', 'alpha', [1080]),
     );
     component.retry(LINK_A);
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.rows()[0].status).toBe('ready');
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('expands a playlist in place into its links', fakeAsync(() => {
+  it('expands a playlist in place into its links', async () => {
     component.outputDir.set('/tmp/downloads');
-    wailsSpy.probeDownloadLink.and.callFake((url: string) => {
+    wailsSpy.probeDownloadLink.mockImplementation((url: string) => {
       if (url === PLAYLIST) {
         return Promise.resolve({
           ...probeVideo(PLAYLIST, 'Fixture playlist', 'PL1', []),
@@ -459,35 +473,35 @@ describe('WebDownload', () => {
 
     component.draft.set(PLAYLIST);
     component.addLinks();
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.rows().map((row) => row.url)).toEqual([LINK_A, LINK_B]);
-    expect(component.rows().every((row) => row.fromPlaylist)).toBeTrue();
-    expect(component.rows().every((row) => row.status === 'ready')).toBeTrue();
+    expect(component.rows().every((row) => row.fromPlaylist)).toBe(true);
+    expect(component.rows().every((row) => row.status === 'ready')).toBe(true);
     expect(component.statusNotice()?.text).toBe(
       'Playlist expanded into 2 links.',
     );
     expect(component.selectedPaths()).toEqual([LINK_A, LINK_B]);
-  }));
+  });
 
-  it('switches one row to audio and sends its bitrate with an mp3 item', fakeAsync(() => {
+  it('switches one row to audio and sends its bitrate with an mp3 item', async () => {
     component.outputDir.set('/tmp/downloads');
     component.draft.set(LINK_A);
     component.addLinks();
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onRowKindChange(
       { target: { value: 'audio' } } as unknown as Event,
       LINK_A,
     );
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const request = lastPlanRequest();
     expect(request.options).toEqual({
@@ -510,16 +524,16 @@ describe('WebDownload', () => {
       '192 kbps',
       '128 kbps',
     ]);
-    expect(selectOptions(0).some((label) => label.includes('p ·'))).toBeFalse();
-  }));
+    expect(selectOptions(0).some((label) => label.includes('p ·'))).toBe(false);
+  });
 
-  it('builds a mixed queue with each row own kind and quality', fakeAsync(() => {
+  it('builds a mixed queue with each row own kind and quality', async () => {
     component.outputDir.set('/tmp/downloads');
     component.draft.set(`${LINK_A}\n${LINK_B}`);
     component.addLinks();
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onQualityChange(
       { target: { value: '1080' } } as unknown as Event,
@@ -533,9 +547,9 @@ describe('WebDownload', () => {
       { target: { value: '256' } } as unknown as Event,
       LINK_B,
     );
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const [alpha, beta] = component.rows();
     expect(component.rowChoiceLabel(alpha)).toBe('1080p H.264 MP4');
@@ -564,13 +578,13 @@ describe('WebDownload', () => {
       ],
     });
     // Different per-row choices are a valid queue, not a blocker.
-    expect(component.canPlan()).toBeTrue();
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canPlan()).toBe(true);
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('copies kind and quality to all, capping rows without that height', fakeAsync(() => {
+  it('copies kind and quality to all, capping rows without that height', async () => {
     component.outputDir.set('/tmp/downloads');
-    wailsSpy.probeDownloadLink.and.callFake((url: string) =>
+    wailsSpy.probeDownloadLink.mockImplementation((url: string) =>
       Promise.resolve(
         probeVideo(
           url,
@@ -583,18 +597,18 @@ describe('WebDownload', () => {
 
     component.draft.set(`${LINK_A}\n${LINK_B}`);
     component.addLinks();
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onQualityChange(
       { target: { value: '1080' } } as unknown as Event,
       LINK_A,
     );
     component.applyChoiceToAll(LINK_A);
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const [, beta] = component.rows();
     expect(beta.kind).toBe('video');
@@ -623,7 +637,7 @@ describe('WebDownload', () => {
         audioBitrateKbps: 0,
       },
     ]);
-    expect(component.canRun()).toBeTrue();
+    expect(component.canRun()).toBe(true);
 
     // Applying an audio choice also copies the kind, even over a video row.
     component.onRowKindChange(
@@ -635,10 +649,10 @@ describe('WebDownload', () => {
       LINK_A,
     );
     component.applyChoiceToAll(LINK_A);
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.rows().every((row) => row.kind === 'audio')).toBeTrue();
+    expect(component.rows().every((row) => row.kind === 'audio')).toBe(true);
     expect(component.rows().map((row) => row.quality)).toEqual([320, 320]);
     expect(lastPlanRequest().options['items']).toEqual([
       {
@@ -660,34 +674,33 @@ describe('WebDownload', () => {
         audioBitrateKbps: 320,
       },
     ]);
-  }));
+  });
 
-  it('removes a row and keeps the queue in sync', fakeAsync(() => {    component.outputDir.set('/tmp/downloads');
+  it('removes a row and keeps the queue in sync', async () => {
+    component.outputDir.set('/tmp/downloads');
     component.draft.set(`${LINK_A}\n${LINK_B}`);
     component.addLinks();
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.removeRow(LINK_A);
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.rows().map((row) => row.url)).toEqual([LINK_B]);
     expect(component.selectedPaths()).toEqual([LINK_B]);
     expect(lastPlanRequest().inputPaths).toEqual([LINK_B]);
-  }));
+  });
 
-  it('ignores a duplicate link with a notice', fakeAsync(() => {
+  it('ignores a duplicate link with a notice', async () => {
     component.draft.set(`${LINK_A}\n${LINK_A}`);
     component.addLinks();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.rows().length).toBe(1);
-    expect(component.statusNotice()?.text).toBe(
-      '1 duplicate link ignored.',
-    );
+    expect(component.statusNotice()?.text).toBe('1 duplicate link ignored.');
     expect(wailsSpy.probeDownloadLink).toHaveBeenCalledTimes(1);
-  }));
+  });
 });

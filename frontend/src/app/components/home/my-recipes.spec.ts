@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -8,6 +17,7 @@ import {
   SaveUserRecipeRequest,
   Wails,
 } from '../../services/wails';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
 const MEGABYTE = 1024 * 1024;
 const USER_RECIPE_ID = 'recipe.user.1';
@@ -118,7 +128,7 @@ function cloneRecipe(recipe: Recipe): Recipe {
 describe('Home (My recipes)', () => {
   let fixture: ComponentFixture<Home>;
   let component: Home;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let savedRecipes: Recipe[];
 
   function query<T extends Element>(selector: string): T | null {
@@ -133,15 +143,13 @@ describe('Home (My recipes)', () => {
 
   function cardFor(label: string): HTMLElement | null {
     const cards = queryAll<HTMLElement>('.home-recipe-card');
-    return (
-      cards.find((card) => card.textContent?.includes(label)) ?? null
-    );
+    return cards.find((card) => card.textContent?.includes(label)) ?? null;
   }
 
   function inputValue(element: HTMLInputElement, value: string): void {
     element.value = value;
     element.dispatchEvent(new Event('input', { bubbles: true }));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   async function openRecipeDialog(): Promise<void> {
@@ -150,9 +158,9 @@ describe('Home (My recipes)', () => {
       throw new Error('Duplicate button not found');
     }
     duplicate.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
   }
 
   beforeEach(async () => {
@@ -160,38 +168,38 @@ describe('Home (My recipes)', () => {
     localStorage.setItem('ff-preferences', JSON.stringify({ language: 'en' }));
     savedRecipes = [];
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'listTools',
-      'isRuntimeAvailable',
-      'openPath',
-      'revealInFolder',
-      'getAutomationStatus',
-      'listRecipes',
-      'getInsights',
-      'saveUserRecipe',
-      'renameUserRecipe',
-      'deleteUserRecipe',
-      'saveFileDialog',
-      'openImportFileDialog',
-      'exportUserRecipes',
-      'importUserRecipes',
-    ]);
+    wailsSpy = {
+      listTools: vi.fn().mockName('Wails.listTools'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      getAutomationStatus: vi.fn().mockName('Wails.getAutomationStatus'),
+      listRecipes: vi.fn().mockName('Wails.listRecipes'),
+      getInsights: vi.fn().mockName('Wails.getInsights'),
+      saveUserRecipe: vi.fn().mockName('Wails.saveUserRecipe'),
+      renameUserRecipe: vi.fn().mockName('Wails.renameUserRecipe'),
+      deleteUserRecipe: vi.fn().mockName('Wails.deleteUserRecipe'),
+      saveFileDialog: vi.fn().mockName('Wails.saveFileDialog'),
+      openImportFileDialog: vi.fn().mockName('Wails.openImportFileDialog'),
+      exportUserRecipes: vi.fn().mockName('Wails.exportUserRecipes'),
+      importUserRecipes: vi.fn().mockName('Wails.importUserRecipes'),
+    } as unknown as MockedObject<Wails>;
 
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.isRuntimeAvailable.and.returnValue(false);
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
-    wailsSpy.getAutomationStatus.and.resolveTo({
+    wailsSpy.isRuntimeAvailable.mockReturnValue(false);
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.getAutomationStatus.mockResolvedValue({
       success: true,
       message: 'ok',
       totalRules: 0,
       activeRules: 0,
     });
-    wailsSpy.getInsights.and.resolveTo({
+    wailsSpy.getInsights.mockResolvedValue({
       success: true,
       message: 'ok',
       range: '7d',
@@ -222,7 +230,7 @@ describe('Home (My recipes)', () => {
       streak: 0,
       enabled: true,
     });
-    wailsSpy.listRecipes.and.callFake(() =>
+    wailsSpy.listRecipes.mockImplementation(() =>
       Promise.resolve({
         success: true,
         message: 'ok',
@@ -234,29 +242,29 @@ describe('Home (My recipes)', () => {
         ],
       }),
     );
-    wailsSpy.saveUserRecipe.and.resolveTo({
+    wailsSpy.saveUserRecipe.mockResolvedValue({
       success: true,
       message: 'user recipe saved',
       recipe: cloneRecipe(userRecipe),
     });
-    wailsSpy.renameUserRecipe.and.resolveTo({
+    wailsSpy.renameUserRecipe.mockResolvedValue({
       success: true,
       message: 'user recipe renamed',
       recipe: { ...cloneRecipe(userRecipe), name: 'Renamed' },
     });
-    wailsSpy.deleteUserRecipe.and.resolveTo({
+    wailsSpy.deleteUserRecipe.mockResolvedValue({
       success: true,
       message: 'user recipe deleted',
     });
-    wailsSpy.saveFileDialog.and.resolveTo('');
-    wailsSpy.openImportFileDialog.and.resolveTo('');
-    wailsSpy.exportUserRecipes.and.resolveTo({
+    wailsSpy.saveFileDialog.mockResolvedValue('');
+    wailsSpy.openImportFileDialog.mockResolvedValue('');
+    wailsSpy.exportUserRecipes.mockResolvedValue({
       success: true,
       message: 'exported',
       path: '/tmp/recipes.json',
       exported: 1,
     });
-    wailsSpy.importUserRecipes.and.resolveTo({
+    wailsSpy.importUserRecipes.mockResolvedValue({
       success: true,
       message: 'imported',
       imported: 1,
@@ -271,9 +279,9 @@ describe('Home (My recipes)', () => {
 
     fixture = TestBed.createComponent(Home);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -309,7 +317,7 @@ describe('Home (My recipes)', () => {
       '.recipe-duplicate',
     ) as HTMLButtonElement | null;
     duplicate?.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const preset = query<HTMLSelectElement>('#recipe-option-variantPreset');
     expect(preset).not.toBeNull();
@@ -329,12 +337,14 @@ describe('Home (My recipes)', () => {
     expect(fixture.nativeElement.textContent).toContain(
       'must be between 1 and 100 MB',
     );
-    const save = query<HTMLButtonElement>('.recipe-dialog-save') as HTMLButtonElement;
-    expect(save.disabled).toBeTrue();
+    const save = query<HTMLButtonElement>(
+      '.recipe-dialog-save',
+    ) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
 
     save.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    detectChanges(fixture);
+    await whenStable(fixture);
 
     expect(wailsSpy.saveUserRecipe).not.toHaveBeenCalled();
   });
@@ -342,7 +352,9 @@ describe('Home (My recipes)', () => {
   it('saves a duplicate and lists it under My recipes', async () => {
     await openRecipeDialog();
 
-    const name = query<HTMLInputElement>('#recipe-dialog-name') as HTMLInputElement;
+    const name = query<HTMLInputElement>(
+      '#recipe-dialog-name',
+    ) as HTMLInputElement;
     inputValue(name, 'Email under 5 MB');
     const target = query<HTMLInputElement>(
       '#recipe-option-targetSizeBytes',
@@ -357,15 +369,17 @@ describe('Home (My recipes)', () => {
       },
     ];
 
-    const save = query<HTMLButtonElement>('.recipe-dialog-save') as HTMLButtonElement;
+    const save = query<HTMLButtonElement>(
+      '.recipe-dialog-save',
+    ) as HTMLButtonElement;
     save.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.saveUserRecipe).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.saveUserRecipe.calls.mostRecent()
-      .args[0] as SaveUserRecipeRequest;
+    const request = vi.mocked(wailsSpy.saveUserRecipe).mock
+      .lastCall![0] as SaveUserRecipeRequest;
     expect(request.name).toBe('Email under 5 MB');
     expect(request.id).toBe('');
     expect(request.baseRecipeId).toBe('recipe.email_pdf');
@@ -379,33 +393,41 @@ describe('Home (My recipes)', () => {
   it('links a saved user recipe to its run page', async () => {
     savedRecipes = [cloneRecipe(userRecipe)];
     await component['loadRecipes']();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const runLink = query<HTMLAnchorElement>(
       '.home-user-recipe-card .recipe-run',
     );
-    expect(runLink?.getAttribute('href')).toBe(`/recipe/user/${USER_RECIPE_ID}`);
+    expect(runLink?.getAttribute('href')).toBe(
+      `/recipe/user/${USER_RECIPE_ID}`,
+    );
   });
 
   it('renames a user recipe through the same dialog', async () => {
     savedRecipes = [cloneRecipe(userRecipe)];
     await component['loadRecipes']();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    detectChanges(fixture);
+    await whenStable(fixture);
 
-    const rename = query<HTMLButtonElement>('.recipe-rename') as HTMLButtonElement;
+    const rename = query<HTMLButtonElement>(
+      '.recipe-rename',
+    ) as HTMLButtonElement;
     rename.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    const name = query<HTMLInputElement>('#recipe-dialog-name') as HTMLInputElement;
+    const name = query<HTMLInputElement>(
+      '#recipe-dialog-name',
+    ) as HTMLInputElement;
     inputValue(name, 'Renamed');
 
-    const save = query<HTMLButtonElement>('.recipe-dialog-save') as HTMLButtonElement;
+    const save = query<HTMLButtonElement>(
+      '.recipe-dialog-save',
+    ) as HTMLButtonElement;
     save.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
+    detectChanges(fixture);
+    await whenStable(fixture);
 
     expect(wailsSpy.renameUserRecipe).toHaveBeenCalledWith(
       USER_RECIPE_ID,
@@ -416,9 +438,9 @@ describe('Home (My recipes)', () => {
   async function loadUserRecipe(): Promise<void> {
     savedRecipes = [cloneRecipe(userRecipe)];
     await component['loadRecipes']();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
   }
 
   async function openDeleteConfirm(): Promise<HTMLButtonElement> {
@@ -427,9 +449,9 @@ describe('Home (My recipes)', () => {
     ) as HTMLButtonElement;
     remove.focus();
     remove.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     return remove;
   }
@@ -446,9 +468,9 @@ describe('Home (My recipes)', () => {
     expect(body).toContain('permanent');
     expect(body).toContain('run history stays available');
 
-    expect(
-      document.activeElement,
-    ).toBe(query<HTMLButtonElement>('.recipe-delete-cancel'));
+    expect(document.activeElement).toBe(
+      query<HTMLButtonElement>('.recipe-delete-cancel'),
+    );
   });
 
   it('cancel leaves the list untouched and makes no backend call', async () => {
@@ -459,9 +481,9 @@ describe('Home (My recipes)', () => {
       '.recipe-delete-cancel',
     ) as HTMLButtonElement;
     cancel.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.deleteUserRecipe).not.toHaveBeenCalled();
     expect(query('.recipe-delete-dialog')).toBeNull();
@@ -480,9 +502,9 @@ describe('Home (My recipes)', () => {
         cancelable: true,
       }),
     );
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.deleteUserRecipe).not.toHaveBeenCalled();
     expect(query('.recipe-delete-dialog')).toBeNull();
@@ -499,9 +521,9 @@ describe('Home (My recipes)', () => {
     ) as HTMLButtonElement;
     confirm.click();
     confirm.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.deleteUserRecipe).toHaveBeenCalledTimes(1);
     expect(wailsSpy.deleteUserRecipe).toHaveBeenCalledWith(USER_RECIPE_ID);
@@ -511,28 +533,28 @@ describe('Home (My recipes)', () => {
 
   it('shows the dialog copy in Spanish', async () => {
     component.i18n.setLocale('es');
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const duplicate = query<HTMLButtonElement>('.recipe-duplicate');
     duplicate?.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain('Duplicar receta');
   });
 
   it('treats a cancelled export dialog as a no-op', async () => {
     await loadUserRecipe();
-    wailsSpy.saveFileDialog.and.resolveTo('');
+    wailsSpy.saveFileDialog.mockResolvedValue('');
 
     const exported = query<HTMLButtonElement>(
       '.recipe-export',
     ) as HTMLButtonElement;
     exported.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.saveFileDialog).toHaveBeenCalled();
     expect(wailsSpy.exportUserRecipes).not.toHaveBeenCalled();
@@ -541,15 +563,15 @@ describe('Home (My recipes)', () => {
 
   it('passes every user recipe id to the export call', async () => {
     await loadUserRecipe();
-    wailsSpy.saveFileDialog.and.resolveTo('/tmp/recipes.json');
+    wailsSpy.saveFileDialog.mockResolvedValue('/tmp/recipes.json');
 
     const exported = query<HTMLButtonElement>(
       '.recipe-export',
     ) as HTMLButtonElement;
     exported.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.exportUserRecipes).toHaveBeenCalledWith(
       '/tmp/recipes.json',
@@ -559,8 +581,8 @@ describe('Home (My recipes)', () => {
   });
 
   it('renders imported, skipped and invalid entries after import', async () => {
-    wailsSpy.openImportFileDialog.and.resolveTo('/tmp/shared.json');
-    wailsSpy.importUserRecipes.and.resolveTo({
+    wailsSpy.openImportFileDialog.mockResolvedValue('/tmp/shared.json');
+    wailsSpy.importUserRecipes.mockResolvedValue({
       success: true,
       message: 'imported',
       imported: 2,
@@ -574,9 +596,9 @@ describe('Home (My recipes)', () => {
       '.recipe-import',
     ) as HTMLButtonElement;
     imported.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const summary = query('.home-import-summary');
     expect(summary).not.toBeNull();
@@ -589,22 +611,22 @@ describe('Home (My recipes)', () => {
   });
 
   it('passes the overwrite toggle to the import call', async () => {
-    wailsSpy.openImportFileDialog.and.resolveTo('/tmp/shared.json');
+    wailsSpy.openImportFileDialog.mockResolvedValue('/tmp/shared.json');
 
     const toggle = query<HTMLInputElement>(
       '.recipe-import-overwrite',
     ) as HTMLInputElement;
     toggle.checked = true;
     toggle.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const imported = query<HTMLButtonElement>(
       '.recipe-import',
     ) as HTMLButtonElement;
     imported.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.importUserRecipes).toHaveBeenCalledWith(
       '/tmp/shared.json',
@@ -613,15 +635,15 @@ describe('Home (My recipes)', () => {
   });
 
   it('treats a cancelled import dialog as a no-op', async () => {
-    wailsSpy.openImportFileDialog.and.resolveTo('');
+    wailsSpy.openImportFileDialog.mockResolvedValue('');
 
     const imported = query<HTMLButtonElement>(
       '.recipe-import',
     ) as HTMLButtonElement;
     imported.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.importUserRecipes).not.toHaveBeenCalled();
     expect(component.recipeMessage()).toBe('');

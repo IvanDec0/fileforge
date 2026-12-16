@@ -104,12 +104,6 @@ func coerceOptionValue(raw string) any {
 	return raw
 }
 
-// knownToolOptions returns the sorted allowed keys for a tool. It delegates to
-// the shared catalog so the CLI and the MCP server cannot disagree.
-func knownToolOptions(toolID string) (keys []string, found bool) {
-	return tooloptions.KnownKeys(toolID)
-}
-
 // unknownToolOption returns the first option key the tool does not read, or ""
 // when every key is allowed.
 func unknownToolOption(toolID string, options map[string]any) (string, []string, bool) {

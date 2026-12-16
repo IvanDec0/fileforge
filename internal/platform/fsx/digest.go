@@ -30,12 +30,6 @@ const (
 // ErrUnknownDigestAlgorithm reports an algorithm this package does not hash.
 var ErrUnknownDigestAlgorithm = errors.New("fsx: unknown digest algorithm")
 
-// DigestAlgorithms returns the supported algorithms in the order the UI lists
-// them: strongest first.
-func DigestAlgorithms() []string {
-	return []string{DigestAlgorithmSHA256, DigestAlgorithmSHA1, DigestAlgorithmMD5}
-}
-
 // NormalizeDigestAlgorithm trims and lowercases a caller-supplied name and
 // reports whether it is a supported algorithm.
 func NormalizeDigestAlgorithm(raw string) (string, bool) {

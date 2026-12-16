@@ -7,7 +7,7 @@
   @for (toast of toastService.toasts(); track toast.id) {
     <article class="toast" [attr.data-tone]="toast.tone">
       <span class="toast-icon" aria-hidden="true">
-        <lucide-icon [img]="iconFor(toast.tone)" [size]="17" [strokeWidth]="1.75"></lucide-icon>
+        <svg [lucideIcon]="iconFor(toast.tone)" [size]="17" [strokeWidth]="1.75"></svg>
       </span>
 
       <div class="toast-content">
@@ -32,7 +32,7 @@
         [attr.aria-label]="i18n.t('toast.dismissAria')"
         (click)="dismiss(toast.id)"
       >
-        <lucide-icon [img]="closeIcon" [size]="15" [strokeWidth]="1.75"></lucide-icon>
+        <svg [lucideIcon]="closeIcon" [size]="15" [strokeWidth]="1.75"></svg>
       </button>
     </article>
   }

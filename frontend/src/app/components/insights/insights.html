@@ -8,12 +8,12 @@
 
         <div class="insights-meta">
           <span class="badge badge-neutral insights-local">
-            <lucide-icon
-              [img]="shieldIcon"
+            <svg
+              [lucideIcon]="shieldIcon"
               [size]="12"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             {{ i18n.t('insights.local') }}
           </span>
           <span class="insights-local-detail">{{ i18n.t('insights.localDetail') }}</span>
@@ -47,12 +47,12 @@
           class="btn btn-secondary btn-sm insights-recap-trigger"
           (click)="openRecap()"
         >
-          <lucide-icon
-            [img]="recapIcon"
+          <svg
+            [lucideIcon]="recapIcon"
             [size]="14"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           {{ i18n.t('insights.recap.trigger') }}
         </button>
 
@@ -63,13 +63,13 @@
           [attr.aria-busy]="loading()"
           (click)="refresh()"
         >
-          <lucide-icon
-            [img]="refreshIcon"
+          <svg
+            [lucideIcon]="refreshIcon"
             [size]="14"
             [strokeWidth]="1.75"
             [class.is-spinning]="loading()"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           {{ i18n.t('insights.refresh') }}
         </button>
       </div>
@@ -94,13 +94,13 @@
     </div>
   } @else if (error() && !data()) {
     <section class="panel insights-state insights-error-state" role="alert">
-      <lucide-icon
+      <svg
         class="insights-state-icon"
-        [img]="alertIcon"
+        [lucideIcon]="alertIcon"
         [size]="22"
         [strokeWidth]="1.5"
         aria-hidden="true"
-      ></lucide-icon>
+      ></svg>
       <h2 class="insights-state-title">{{ i18n.t('insights.state.errorTitle') }}</h2>
       <p class="insights-state-body">{{ error() }}</p>
       <button
@@ -114,12 +114,12 @@
   } @else if (data()) {
     @if (error()) {
       <div class="banner banner-danger insights-error" role="alert">
-        <lucide-icon
-          [img]="alertIcon"
+        <svg
+          [lucideIcon]="alertIcon"
           [size]="16"
           [strokeWidth]="1.75"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <span class="insights-error-text">{{ error() }}</span>
         <button
           type="button"
@@ -133,13 +133,13 @@
 
     @if (isDisabled()) {
       <section class="panel insights-state insights-disabled">
-        <lucide-icon
+        <svg
           class="insights-state-icon"
-          [img]="insightsIcon"
+          [lucideIcon]="insightsIcon"
           [size]="22"
           [strokeWidth]="1.5"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <h2 class="insights-state-title">{{ i18n.t('insights.state.disabledTitle') }}</h2>
         <p class="insights-state-body">{{ i18n.t('insights.state.disabledBody') }}</p>
 
@@ -165,13 +165,13 @@
       </section>
     } @else if (showEmptyState()) {
       <section class="panel insights-state insights-empty">
-        <lucide-icon
+        <svg
           class="insights-state-icon"
-          [img]="insightsIcon"
+          [lucideIcon]="insightsIcon"
           [size]="22"
           [strokeWidth]="1.5"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <h2 class="insights-state-title">{{ i18n.t('insights.state.emptyTitle') }}</h2>
         <p class="insights-state-body">{{ i18n.t('insights.state.emptyBody') }}</p>
         <a class="btn btn-primary insights-empty-cta" routerLink="/">
@@ -195,12 +195,12 @@
                 [attr.data-direction]="delta.direction"
                 [attr.aria-label]="delta.aria"
               >
-                <lucide-icon
-                  [img]="delta.icon"
+                <svg
+                  [lucideIcon]="delta.icon"
                   [size]="12"
                   [strokeWidth]="2"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 <span aria-hidden="true">{{ delta.signed }}</span>
               </p>
             } @else {

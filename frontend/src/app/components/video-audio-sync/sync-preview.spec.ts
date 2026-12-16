@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MediaClock,
   PreviewPlan,
@@ -98,13 +99,13 @@ describe('sync-preview helpers', () => {
   });
 
   it('decides the drift warning from the ppm threshold', () => {
-    expect(shouldWarnDrift(94)).toBeTrue();
-    expect(shouldWarnDrift(-94)).toBeTrue();
-    expect(shouldWarnDrift(50)).toBeTrue();
-    expect(shouldWarnDrift(49.9)).toBeFalse();
-    expect(shouldWarnDrift(0)).toBeFalse();
-    expect(shouldWarnDrift(null)).toBeFalse();
-    expect(shouldWarnDrift(Number.NaN)).toBeFalse();
+    expect(shouldWarnDrift(94)).toBe(true);
+    expect(shouldWarnDrift(-94)).toBe(true);
+    expect(shouldWarnDrift(50)).toBe(true);
+    expect(shouldWarnDrift(49.9)).toBe(false);
+    expect(shouldWarnDrift(0)).toBe(false);
+    expect(shouldWarnDrift(null)).toBe(false);
+    expect(shouldWarnDrift(Number.NaN)).toBe(false);
   });
 
   it('derives a duck volume from the gain with a documented fallback', () => {
@@ -166,7 +167,7 @@ describe('SyncPreview', () => {
     preview.syncOnce();
     // Target is -10 s: the source has not started yet, so it pauses.
     expect(audioA.playCalls).toBe(1);
-    expect(audioA.paused).toBeTrue();
+    expect(audioA.paused).toBe(true);
     expect(audioA.currentTime).toBe(70);
   });
 
@@ -184,15 +185,15 @@ describe('SyncPreview', () => {
 
   it('applies the original-audio mode to the video element', () => {
     preview.setPlan(plan({ originalAudio: 'remove' }));
-    expect(video.muted).toBeTrue();
+    expect(video.muted).toBe(true);
     expect(video.volume).toBe(1);
 
     preview.setPlan(plan({ originalAudio: 'keep' }));
-    expect(video.muted).toBeFalse();
+    expect(video.muted).toBe(false);
     expect(video.volume).toBe(1);
 
     preview.setPlan(plan({ originalAudio: 'duck', originalGainDb: -18 }));
-    expect(video.muted).toBeFalse();
+    expect(video.muted).toBe(false);
     expect(video.volume).toBeCloseTo(0.126, 3);
   });
 
@@ -226,8 +227,8 @@ describe('SyncPreview', () => {
     // A gap pauses every source.
     video.currentTime = 20;
     preview.syncOnce();
-    expect(audioA.paused).toBeTrue();
-    expect(audioB.paused).toBeTrue();
+    expect(audioA.paused).toBe(true);
+    expect(audioB.paused).toBe(true);
   });
 
   it('pauses the audio while the video is paused', () => {
@@ -236,15 +237,15 @@ describe('SyncPreview', () => {
 
     preview.syncOnce();
 
-    expect(audioA.paused).toBeTrue();
+    expect(audioA.paused).toBe(true);
     expect(audioA.playCalls).toBe(0);
   });
 
   it('runs on requestAnimationFrame and cleans up on stop', () => {
-    const raf = spyOn(window, 'requestAnimationFrame').and.returnValue(7);
-    const cancel = spyOn(window, 'cancelAnimationFrame').and.callFake(
-      () => undefined,
-    );
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7);
+    const cancel = vi
+      .spyOn(window, 'cancelAnimationFrame')
+      .mockImplementation(() => undefined);
 
     preview.start();
     expect(raf).toHaveBeenCalledTimes(1);

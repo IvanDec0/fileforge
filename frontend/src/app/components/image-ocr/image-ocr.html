@@ -13,12 +13,12 @@
       </div>
 
       <span class="badge badge-neutral page-local">
-        <lucide-icon
-          [img]="shieldIcon"
+        <svg
+          [lucideIcon]="shieldIcon"
           [size]="12"
           [strokeWidth]="2"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         {{ i18n.t('imageOcr.page.localBadge') }}
       </span>
       <app-open-window-action />
@@ -28,12 +28,12 @@
   <div class="page-stack">
     @if (capabilityBanner(); as banner) {
       <div class="banner banner-danger error-banner" role="alert">
-        <lucide-icon
-          [img]="alertIcon"
+        <svg
+          [lucideIcon]="alertIcon"
           [size]="16"
           [strokeWidth]="1.75"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <div class="banner-copy">
           <strong>{{ banner.title }}</strong>
           <span>{{ banner.detail }}</span>
@@ -74,12 +74,12 @@
               class="btn btn-secondary btn-sm"
               (click)="chooseFiles()"
             >
-              <lucide-icon
-                [img]="folderIcon"
+              <svg
+                [lucideIcon]="folderIcon"
                 [size]="14"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               {{ i18n.t('imageOcr.intake.choose') }}
             </button>
             <button
@@ -88,12 +88,12 @@
               [disabled]="selectedPaths().length === 0"
               (click)="clear()"
             >
-              <lucide-icon
-                [img]="closeIcon"
+              <svg
+                [lucideIcon]="closeIcon"
                 [size]="14"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               {{ i18n.t('imageOcr.intake.clear') }}
             </button>
           </div>
@@ -105,12 +105,12 @@
               [class.banner-danger]="note.tone === 'danger'"
               role="alert"
             >
-              <lucide-icon
-                [img]="alertIcon"
+              <svg
+                [lucideIcon]="alertIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <span>{{ note.text }}</span>
             </div>
           }
@@ -241,24 +241,24 @@
                 class="btn btn-ghost btn-sm advanced-reset"
                 (click)="resetAdvanced()"
               >
-                <lucide-icon
-                  [img]="resetIcon"
+                <svg
+                  [lucideIcon]="resetIcon"
                   [size]="14"
                   [strokeWidth]="1.75"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 {{ i18n.t('imageOcr.advanced.reset') }}
               </button>
             </div>
           </details>
 
           <div class="banner banner-info output-note">
-            <lucide-icon
-              [img]="alertIcon"
+            <svg
+              [lucideIcon]="alertIcon"
               [size]="16"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             <div class="banner-copy">
               <strong>{{ i18n.t('imageOcr.note.title') }}</strong>
               <span
@@ -269,12 +269,12 @@
 
           @if (jobErrorCopy(); as error) {
             <div class="banner banner-danger error-banner" role="alert">
-              <lucide-icon
-                [img]="alertIcon"
+              <svg
+                [lucideIcon]="alertIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <div class="banner-copy">
                 <strong>{{ error.title }}</strong>
                 <span>{{ error.description }}</span>
@@ -284,12 +284,12 @@
 
           @if (actionMessage(); as message) {
             <div class="banner banner-warning error-banner" role="alert">
-              <lucide-icon
-                [img]="alertIcon"
+              <svg
+                [lucideIcon]="alertIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <span>{{ message }}</span>
             </div>
           }
@@ -333,12 +333,12 @@
         [class.banner-warning]="summary.tone === 'warning'"
         role="status"
       >
-        <lucide-icon
-          [img]="summary.tone === 'success' ? shieldIcon : alertIcon"
+        <svg
+          [lucideIcon]="summary.tone === 'success' ? shieldIcon : alertIcon"
           [size]="16"
           [strokeWidth]="1.75"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <span>{{ summary.text }}</span>
       </div>
     }

@@ -1,10 +1,13 @@
 import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-  ComponentFixture,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { ImageConverter } from './image-converter';
@@ -16,7 +19,10 @@ import { I18nService } from '../../services/i18n.service';
 import { PreferencesService } from '../../services/preferences.service';
 import { ShortcutService } from '../../services/shortcut.service';
 import { FormatSupportService } from '../../services/format-support.service';
-import { FakeFormatSupport, createFakeFormatSupport } from '../../../testing/format-support';
+import {
+  FakeFormatSupport,
+  createFakeFormatSupport,
+} from '../../../testing/format-support';
 import {
   FileInfo,
   JobProgressEvent,
@@ -26,11 +32,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('ImageConverter', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<ImageConverter>;
   let component: ImageConverter;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
   let formatSupport: FakeFormatSupport;
 
@@ -40,11 +53,12 @@ describe('ImageConverter', () => {
       success: true,
       message: 'ok',
       outputs: request.inputPaths.map((inputPath) => {
-        const extension = format === 'auto'
-          ? (inputPath.split('.').pop() ?? 'png').toLowerCase()
-          : format === 'jpeg'
-            ? 'jpeg'
-            : format;
+        const extension =
+          format === 'auto'
+            ? (inputPath.split('.').pop() ?? 'png').toLowerCase()
+            : format === 'jpeg'
+              ? 'jpeg'
+              : format;
         return {
           inputPath,
           outputPath: inputPath.replace(/\.[^./\\]+$/, `.${extension}`),
@@ -82,7 +96,7 @@ describe('ImageConverter', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function runningStatus(jobId: string): JobStatusResponse {
@@ -140,65 +154,70 @@ describe('ImageConverter', () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
     formatSupport = createFakeFormatSupport();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'getThumbnail',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-default',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(runningStatus(jobId)),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -215,7 +234,7 @@ describe('ImageConverter', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(ImageConverter);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -232,13 +251,12 @@ describe('ImageConverter', () => {
     expect(shortcuts.activePageTarget()?.toolId).toBe('tool.image.convert');
   });
 
-  it('plans a single image with the default WebP preset', fakeAsync(() => {
+  it('plans a single image with the default WebP preset', async () => {
     component.onPathsSelected(['/tmp/photo.jpg']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.image.convert');
     expect(request.mode).toBe('single');
     expect(request.inputPaths).toEqual(['/tmp/photo.jpg']);
@@ -253,36 +271,34 @@ describe('ImageConverter', () => {
     expect(request.options['stripMetadata']).toBeUndefined();
     expect(component.fileItems()[0].name).toBe('photo.jpg');
     expect(component.fileItems()[0].meta).toBe('2 KB · 640 × 480');
-  }));
+  });
 
-  it('plans a batch and labels the primary action with the count', fakeAsync(() => {
+  it('plans a batch and labels the primary action with the count', async () => {
     component.onPathsSelected(['/tmp/a.png', '/tmp/b.jpg']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.mode).toBe('batch');
     expect(request.inputPaths).toEqual(['/tmp/a.png', '/tmp/b.jpg']);
     expect(component.plan()?.outputs.length).toBe(2);
     expect(component.primaryLabel()).toBe('Convert 2 images');
-  }));
+  });
 
-  it('sends the JPEG preset format and quality', fakeAsync(() => {
+  it('sends the JPEG preset format and quality', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectPreset('jpeg');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['format']).toBe('jpeg');
     expect(request.options['quality']).toBe(85);
     expect(component.primaryLabel()).toBe('Convert 1 image');
-  }));
+  });
 
-  it('runs directly from the plan without a validate step', fakeAsync(() => {
-    wailsSpy.runJob.and.resolveTo({
+  it('runs directly from the plan without a validate step', async () => {
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-1',
@@ -290,66 +306,65 @@ describe('ImageConverter', () => {
     });
 
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.image.convert');
     expect(request.options['format']).toBe('webp');
     expect(wailsSpy.validateJob).not.toHaveBeenCalled();
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
     expect(component.activeJobId()).toBe('job-1');
     fixture.destroy();
-  }));
+  });
 
-  it('shows the terminal result, loads output sizes and opens files', fakeAsync(() => {
+  it('shows the terminal result, loads output sizes and opens files', async () => {
     const inputPath = '/tmp/in/photo.png';
     const outputPath = '/tmp/in/photo.webp';
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-2',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus('job-2', inputPath, outputPath),
     );
 
     component.onPathsSelected([inputPath]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    tick(1000);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.jobResult()?.status).toBe('success');
     expect(component.terminalJob()).not.toBeNull();
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
     expect(component.activeJobId()).toBe('');
 
-    const inspectedPaths = wailsSpy.inspectFiles.calls
-      .allArgs()
-      .map((args) => args[0] as string[]);
-    expect(
-      inspectedPaths.some((paths) => paths.includes(outputPath)),
-    ).toBeTrue();
+    const inspectedPaths = vi
+      .mocked(wailsSpy.inspectFiles)
+      .mock.calls.map((args) => args[0] as string[]);
+    expect(inspectedPaths.some((paths) => paths.includes(outputPath))).toBe(
+      true,
+    );
     expect(component.outputInfos()[outputPath].sizeBytes).toBe(2048);
 
     component.onOpen(outputPath);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.openPath).toHaveBeenCalledWith(outputPath);
-  }));
+  });
 
-  it('rejects unsupported extensions with a notice', fakeAsync(() => {
+  it('rejects unsupported extensions with a notice', async () => {
     component.onPathsSelected(['/tmp/one.heic', '/tmp/two.heic']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.fileItems()).toEqual([]);
@@ -357,146 +372,144 @@ describe('ImageConverter', () => {
       "2 files weren't added. HEIC isn't supported.",
     );
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('uses the chosen output folder in the plan request', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+  it('uses the chosen output folder in the plan request', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
-    const callsBefore = wailsSpy.planJob.calls.count();
+    await vi.advanceTimersByTimeAsync(0);
+    const callsBefore = vi.mocked(wailsSpy.planJob).mock.calls.length;
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('/tmp/out');
-    expect(component.isDefaultDestination()).toBeFalse();
+    expect(component.isDefaultDestination()).toBe(false);
     expect(component.destinationLabel()).toBe('/tmp/out');
 
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.outputDir).toBe('/tmp/out');
-    expect(wailsSpy.planJob.calls.count()).toBe(callsBefore + 1);
-  }));
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(callsBefore + 1);
+  });
 
-  it('seeds a new session with the saved default output folder', fakeAsync(() => {
+  it('seeds a new session with the saved default output folder', async () => {
     TestBed.inject(PreferencesService).setDefaultOutputDir('/tmp/library');
 
     const seededFixture = TestBed.createComponent(ImageConverter);
     const seededComponent = seededFixture.componentInstance;
-    seededFixture.detectChanges();
+    detectChanges(seededFixture);
 
     expect(seededComponent.outputDir()).toBe('/tmp/library');
-    expect(seededComponent.isDefaultDestination()).toBeFalse();
+    expect(seededComponent.isDefaultDestination()).toBe(false);
     expect(seededComponent.destinationLabel()).toBe('/tmp/library');
 
     seededComponent.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().outputDir).toBe('/tmp/library');
 
     seededFixture.destroy();
-  }));
+  });
 
-  it('keeps each input format with the Original preset', fakeAsync(() => {
+  it('keeps each input format with the Original preset', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectPreset('original');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['format']).toBe('auto');
     expect(request.options['quality']).toBe(85);
     expect(component.format()).toBe('auto');
     expect(component.outputBadgeLabel()).toBe('Original');
-  }));
+  });
 
-  it('overrides the preset with the advanced format select', fakeAsync(() => {
+  it('overrides the preset with the advanced format select', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onFormatChange(inputEvent('avif'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().options['format']).toBe('avif');
     expect(component.outputBadgeLabel()).toBe('AVIF');
 
     component.onFormatChange(inputEvent('tiff'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().options['format']).toBe('tiff');
     expect(component.outputBadgeLabel()).toBe('TIFF');
 
     component.onFormatChange(inputEvent('webp'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.isPresetActive(IMAGE_PRESETS[1])).toBeTrue();
-  }));
+    expect(component.isPresetActive(IMAGE_PRESETS[1])).toBe(true);
+  });
 
-  it('sends longestEdge only for the longest edge resize mode', fakeAsync(() => {
+  it('sends longestEdge only for the longest edge resize mode', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onResizeModeChange(inputEvent('longestEdge'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.onLongestEdgeInput(inputEvent('1600'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     let request = lastPlanRequest();
     expect(request.options['longestEdge']).toBe(1600);
     expect(request.options['width']).toBeUndefined();
 
     component.onResizeModeChange(inputEvent('none'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     request = lastPlanRequest();
     expect(request.options['longestEdge']).toBeUndefined();
     expect(request.options['width']).toBeUndefined();
-  }));
+  });
 
-  it('sends width only for the exact width resize mode', fakeAsync(() => {
+  it('sends width only for the exact width resize mode', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onResizeModeChange(inputEvent('width'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.onWidthInput(inputEvent('800'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     let request = lastPlanRequest();
     expect(request.options['width']).toBe(800);
     expect(request.options['longestEdge']).toBeUndefined();
 
     component.onResizeModeChange(inputEvent('none'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     request = lastPlanRequest();
     expect(request.options['width']).toBeUndefined();
-  }));
+  });
 
-  it('sends metadata and transform options only when enabled', fakeAsync(() => {
+  it('sends metadata and transform options only when enabled', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onStripMetadataToggle(checkedEvent(true));
     component.onRotateChange(inputEvent('90'));
     component.onFlipToggle('h', checkedEvent(true));
     component.onFlipToggle('v', checkedEvent(true));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     let request = lastPlanRequest();
-    expect(request.options['stripMetadata']).toBeTrue();
+    expect(request.options['stripMetadata']).toBe(true);
     expect(request.options['rotate']).toBe(90);
-    expect(request.options['flipH']).toBeTrue();
-    expect(request.options['flipV']).toBeTrue();
+    expect(request.options['flipH']).toBe(true);
+    expect(request.options['flipV']).toBe(true);
 
     component.resetAdvanced();
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     request = lastPlanRequest();
     expect(request.options['stripMetadata']).toBeUndefined();
@@ -504,14 +517,14 @@ describe('ImageConverter', () => {
     expect(request.options['flipH']).toBeUndefined();
     expect(request.options['flipV']).toBeUndefined();
     expect(request.options['format']).toBe('webp');
-  }));
+  });
 
-  it('summarizes the saved bytes after a terminal job', fakeAsync(() => {
+  it('summarizes the saved bytes after a terminal job', async () => {
     const inputPath = '/tmp/in/photo.png';
     const outputPath = '/tmp/in/photo.webp';
     const inputBytes = 200 * 1024;
     const outputBytes = 136 * 1024;
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
@@ -520,34 +533,32 @@ describe('ImageConverter', () => {
         ),
       }),
     );
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus('job-savings', inputPath, outputPath),
     );
 
     component.onPathsSelected([inputPath]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    tick(1000);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.inputTotalBytes()).toBe(inputBytes);
     expect(component.outputTotalBytes()).toBe(outputBytes);
     expect(component.savingsSummary()).toBe('Saved 64 KB (32%)');
 
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain(
-      'Saved 64 KB (32%)',
-    );
-  }));
+    detectChanges(fixture);
+    expect(fixture.nativeElement.textContent).toContain('Saved 64 KB (32%)');
+  });
 
-  it('reports when the output is larger than the input', fakeAsync(() => {
+  it('reports when the output is larger than the input', async () => {
     const inputPath = '/tmp/in/photo.png';
     const outputPath = '/tmp/in/photo.webp';
     const inputBytes = 200 * 1024;
     const outputBytes = 240 * 1024;
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
@@ -556,30 +567,30 @@ describe('ImageConverter', () => {
         ),
       }),
     );
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus('job-growth', inputPath, outputPath),
     );
 
     component.onPathsSelected([inputPath]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    tick(1000);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.savingsSummary()).toBe('Output is 40 KB larger');
-  }));
+  });
 
-  it('consumes queued drop intake paths on init', fakeAsync(() => {
+  it('consumes queued drop intake paths on init', async () => {
     TestBed.inject(DropIntakeService).queue('/image-converter', [
       '/tmp/queued-one.png',
       '/tmp/queued-two.jpg',
     ]);
 
     const queuedFixture = TestBed.createComponent(ImageConverter);
-    queuedFixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(queuedFixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(queuedFixture.componentInstance.selectedPaths()).toEqual([
       '/tmp/queued-one.png',
@@ -588,33 +599,33 @@ describe('ImageConverter', () => {
     expect(wailsSpy.planJob).toHaveBeenCalled();
 
     queuedFixture.destroy();
-  }));
+  });
 
-  it('remembers the last options and reapplies them on a fresh page', fakeAsync(() => {
+  it('remembers the last options and reapplies them on a fresh page', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onFormatChange(inputEvent('jpeg'));
     component.onRotateChange(inputEvent('90'));
     component.onStripMetadataToggle(checkedEvent(true));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const recreated = TestBed.createComponent(ImageConverter);
-    recreated.detectChanges();
-    flushMicrotasks();
+    detectChanges(recreated);
+    await vi.advanceTimersByTimeAsync(0);
 
     const page = recreated.componentInstance;
     expect(page.format()).toBe('jpeg');
     expect(page.rotate()).toBe(90);
-    expect(page.stripMetadata()).toBeTrue();
+    expect(page.stripMetadata()).toBe(true);
 
     recreated.destroy();
-  }));
+  });
 
-  it('resumes an active job after navigation', fakeAsync(() => {
+  it('resumes an active job after navigation', async () => {
     const task: ActivityTask = {
       id: 'job-resumed',
       kind: 'tool',
@@ -635,23 +646,23 @@ describe('ImageConverter', () => {
       errorMessage: '',
     };
     const activity = TestBed.inject(ActivityService);
-    spyOn(activity, 'activeJobForTool').and.returnValue(task);
+    vi.spyOn(activity, 'activeJobForTool').mockReturnValue(task);
 
     const resumedFixture = TestBed.createComponent(ImageConverter);
-    resumedFixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(resumedFixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     const resumed = resumedFixture.componentInstance;
     expect(resumed.activeJobId()).toBe('job-resumed');
     expect(resumed.jobResult()?.status).toBe('running');
-    expect(resumed.isPolling()).toBeTrue();
+    expect(resumed.isPolling()).toBe(true);
 
     resumedFixture.destroy();
-  }));
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
@@ -666,12 +677,12 @@ describe('ImageConverter', () => {
     ).toContain('Elegir archivos');
   });
 
-  it('offers run again after a run and repeats the same request once confirmed', fakeAsync(() => {
+  it('offers run again after a run and repeats the same request once confirmed', async () => {
     const inputPath = '/tmp/in/photo.png';
     const outputPath = '/tmp/in/photo.webp';
     let runs = 0;
 
-    wailsSpy.runJob.and.callFake(() => {
+    wailsSpy.runJob.mockImplementation(() => {
       runs += 1;
       return Promise.resolve({
         success: true,
@@ -680,7 +691,7 @@ describe('ImageConverter', () => {
         status: 'queued',
       });
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(
         jobId === 'job-first'
           ? terminalStatus('job-first', inputPath, outputPath)
@@ -689,17 +700,15 @@ describe('ImageConverter', () => {
     );
 
     component.onPathsSelected([inputPath]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     const planned = lastPlanRequest();
 
-    fixture.detectChanges();
-    expect(
-      fixture.nativeElement.querySelector('.result-run-again'),
-    ).toBeNull();
+    detectChanges(fixture);
+    expect(fixture.nativeElement.querySelector('.result-run-again')).toBeNull();
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const runAgain = fixture.nativeElement.querySelector(
       '.result-run-again',
@@ -707,24 +716,26 @@ describe('ImageConverter', () => {
     expect(runAgain).not.toBeNull();
 
     runAgain.click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planJob).toHaveBeenCalledWith(planned);
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
 
-    (fixture.nativeElement.querySelector(
-      '.result-run-again-confirm',
-    ) as HTMLButtonElement).click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector(
+        '.result-run-again-confirm',
+      ) as HTMLButtonElement
+    ).click();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(2);
-    expect(wailsSpy.runJob.calls.mostRecent().args[0]).toEqual(planned);
+    expect(vi.mocked(wailsSpy.runJob).mock.lastCall![0]).toEqual(planned);
     expect(component.activeJobId()).toBe('job-again');
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
     expect(component.selectedPaths()).toEqual([inputPath]);
-  }));
+  });
 
   it('round-trips the advanced disclosure state', () => {
     const element = fixture.nativeElement as HTMLElement;
@@ -732,50 +743,50 @@ describe('ImageConverter', () => {
       'details.advanced',
     ) as HTMLDetailsElement;
     expect(details).toBeTruthy();
-    expect(details.open).toBeFalse();
-    expect(component.advancedOpen()).toBeFalse();
+    expect(details.open).toBe(false);
+    expect(component.advancedOpen()).toBe(false);
 
     details.open = true;
     details.dispatchEvent(new Event('toggle'));
-    fixture.detectChanges();
-    expect(component.advancedOpen()).toBeTrue();
+    detectChanges(fixture);
+    expect(component.advancedOpen()).toBe(true);
 
     component.advancedOpen.set(false);
-    fixture.detectChanges();
-    expect(details.open).toBeFalse();
+    detectChanges(fixture);
+    expect(details.open).toBe(false);
 
     component.advancedOpen.set(true);
-    fixture.detectChanges();
-    expect(details.open).toBeTrue();
+    detectChanges(fixture);
+    expect(details.open).toBe(true);
   });
 
-  it('accepts HEIC when the runtime probe can read it', fakeAsync(() => {
+  it('accepts HEIC when the runtime probe can read it', async () => {
     formatSupport.readHEIF.set(true);
     component.onPathsSelected(['/tmp/photo.heic']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/photo.heic']);
     expect(wailsSpy.planJob).toHaveBeenCalled();
-  }));
+  });
 
   it('disables the AVIF option and explains when the build cannot write it', () => {
     formatSupport.writeAVIF.set(false);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const option = (fixture.nativeElement as HTMLElement).querySelector(
       'option[value="avif"]',
     ) as HTMLOptionElement;
-    expect(option.disabled).toBeTrue();
+    expect(option.disabled).toBe(true);
     expect(option.textContent).toContain('unavailable in this build');
   });
 
-  it('shows AVIF quality and speed only for AVIF', fakeAsync(() => {
+  it('shows AVIF quality and speed only for AVIF', async () => {
     formatSupport.writeAVIF.set(true);
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onFormatChange(inputEvent('avif'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('#image-avif-quality')).not.toBeNull();
@@ -783,9 +794,9 @@ describe('ImageConverter', () => {
     expect(element.querySelector('#image-quality')).toBeNull();
 
     component.onFormatChange(inputEvent('webp'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(element.querySelector('#image-avif-quality')).toBeNull();
     expect(element.querySelector('#image-quality')).not.toBeNull();
-  }));
+  });
 });

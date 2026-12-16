@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { PdfMerge } from './pdf-merge';
@@ -19,11 +22,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('PdfMerge', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<PdfMerge>;
   let component: PdfMerge;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
   let jobStateSubject: Subject<JobResult>;
 
@@ -145,73 +155,81 @@ describe('PdfMerge', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'getThumbnail',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'suggestOutputName',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      suggestOutputName: vi.fn().mockName('Wails.suggestOutputName'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
     jobStateSubject = new Subject<JobResult>();
-    (wailsSpy as unknown as { jobState$: unknown }).jobState$ =
-      jobStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobState$: unknown;
+      }
+    ).jobState$ = jobStateSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(runningStatus(jobId)),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.suggestOutputName.and.resolveTo({
+    wailsSpy.suggestOutputName.mockResolvedValue({
       success: true,
       message: 'no title',
       found: false,
@@ -225,7 +243,7 @@ describe('PdfMerge', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(PdfMerge);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -234,40 +252,37 @@ describe('PdfMerge', () => {
     localStorage.removeItem('ff-preferences');
   });
 
-  it('plans two PDFs and enables the primary action, while one PDF stays disabled', fakeAsync(() => {
+  it('plans two PDFs and enables the primary action, while one PDF stays disabled', async () => {
     component.onPathsSelected(['/tmp/one.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     const primary = fixture.nativeElement.querySelector(
       '.action-primary',
     ) as HTMLButtonElement;
-    expect(primary.disabled).toBeTrue();
+    expect(primary.disabled).toBe(true);
 
     component.onPathsSelected(['/tmp/two.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.pdf.merge');
     expect(request.mode).toBe('single');
     expect(request.inputPaths).toEqual(['/tmp/one.pdf', '/tmp/two.pdf']);
     expect(request.outputDir).toBe('');
-    expect(component.plan()?.success).toBeTrue();
-    expect(component.plan()?.outputs[0].outputPath).toBe(
-      '/tmp/one_merged.pdf',
-    );
-    expect(component.canRun()).toBeTrue();
+    expect(component.plan()?.success).toBe(true);
+    expect(component.plan()?.outputs[0].outputPath).toBe('/tmp/one_merged.pdf');
+    expect(component.canRun()).toBe(true);
     expect(component.primaryLabel()).toBe('Merge 2 PDFs');
-    expect(primary.disabled).toBeFalse();
-  }));
+    expect(primary.disabled).toBe(false);
+  });
 
-  it('shows a metadata suggestion and applies it when used', fakeAsync(() => {
-    wailsSpy.suggestOutputName.and.resolveTo({
+  it('shows a metadata suggestion and applies it when used', async () => {
+    wailsSpy.suggestOutputName.mockResolvedValue({
       success: true,
       message: 'pdf title',
       found: true,
@@ -276,10 +291,12 @@ describe('PdfMerge', () => {
     });
 
     component.onPathsSelected(['/tmp/one.pdf', '/tmp/two.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(wailsSpy.suggestOutputName).toHaveBeenCalledOnceWith(
+    expect(wailsSpy.suggestOutputName).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.suggestOutputName).toHaveBeenCalledWith(
       'tool.pdf.merge',
       '/tmp/one.pdf',
     );
@@ -289,13 +306,15 @@ describe('PdfMerge', () => {
     expect(row).not.toBeNull();
     expect(row.textContent).toContain('Quarterly Report');
 
-    const planCalls = wailsSpy.planJob.calls.count();
-    (row.querySelector('.output-plan-suggestion-use') as HTMLButtonElement).click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    const planCalls = vi.mocked(wailsSpy.planJob).mock.calls.length;
+    (
+      row.querySelector('.output-plan-suggestion-use') as HTMLButtonElement
+    ).click();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.customName()).toBe('Quarterly Report');
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls + 1);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls + 1);
     expect(lastPlanRequest().options['outputPath']).toBe(
       '/tmp/Quarterly Report.pdf',
     );
@@ -305,10 +324,10 @@ describe('PdfMerge', () => {
     expect(
       fixture.nativeElement.querySelector('.output-plan-suggestion'),
     ).toBeNull();
-  }));
+  });
 
-  it('leaves the plan unchanged when the suggestion is ignored', fakeAsync(() => {
-    wailsSpy.suggestOutputName.and.resolveTo({
+  it('leaves the plan unchanged when the suggestion is ignored', async () => {
+    wailsSpy.suggestOutputName.mockResolvedValue({
       success: true,
       message: 'pdf title',
       found: true,
@@ -317,8 +336,8 @@ describe('PdfMerge', () => {
     });
 
     component.onPathsSelected(['/tmp/one.pdf', '/tmp/two.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.customName()).toBe('');
     expect(lastPlanRequest().options['outputPath']).toBeUndefined();
@@ -328,36 +347,34 @@ describe('PdfMerge', () => {
     ).not.toBeNull();
 
     component.clear();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.suggestedName()).toBe('');
     expect(
       fixture.nativeElement.querySelector('.output-plan-suggestion'),
     ).toBeNull();
-  }));
+  });
 
-  it('rejects non-PDFs and duplicates with a notice', fakeAsync(() => {
-    component.onPathsSelected([
-      '/tmp/notes.txt',
-      '/tmp/a.pdf',
-      '/tmp/a.pdf',
-    ]);
-    flushMicrotasks();
+  it('rejects non-PDFs and duplicates with a notice', async () => {
+    component.onPathsSelected(['/tmp/notes.txt', '/tmp/a.pdf', '/tmp/a.pdf']);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/a.pdf']);
     expect(component.notice()?.text).toContain('notes.txt');
     expect(component.notice()?.text).toContain("isn't a PDF");
-    expect(component.notice()?.text).toContain('a.pdf is already in the queue.');
+    expect(component.notice()?.text).toContain(
+      'a.pdf is already in the queue.',
+    );
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('reordering changes the input order in the plan request', fakeAsync(() => {
+  it('reordering changes the input order in the plan request', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.moveDown('/tmp/a.pdf');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/b.pdf', '/tmp/a.pdf']);
     expect(component.fileItems().map((item) => item.name)).toEqual([
@@ -365,49 +382,48 @@ describe('PdfMerge', () => {
       'a.pdf',
     ]);
 
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.inputPaths).toEqual(['/tmp/b.pdf', '/tmp/a.pdf']);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(2);
-  }));
+  });
 
-  it('sends one page range per input in queue order', fakeAsync(() => {
+  it('sends one page range per input in queue order', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().options['inputPageRanges']).toBeUndefined();
 
     component.onPageRangeInput('/tmp/a.pdf', inputEvent('1-3'));
     component.onPageRangeInput('/tmp/b.pdf', inputEvent('5'));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().options['inputPageRanges']).toEqual(['1-3', '5']);
-  }));
+  });
 
-  it('omits page ranges when every file keeps all pages', fakeAsync(() => {
+  it('omits page ranges when every file keeps all pages', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPageRangeInput('/tmp/a.pdf', inputEvent('  '));
     component.onPageRangeInput('/tmp/b.pdf', inputEvent(''));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().options['inputPageRanges']).toBeUndefined();
-  }));
+  });
 
-  it('keeps page ranges attached to the right file after reordering', fakeAsync(() => {
+  it('keeps page ranges attached to the right file after reordering', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPageRangeInput('/tmp/a.pdf', inputEvent('1'));
     component.onPageRangeInput('/tmp/b.pdf', inputEvent('2-4'));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.moveDown('/tmp/a.pdf');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/b.pdf', '/tmp/a.pdf']);
     expect(component.pageRanges()).toEqual({
@@ -415,18 +431,18 @@ describe('PdfMerge', () => {
       '/tmp/b.pdf': '2-4',
     });
     expect(lastPlanRequest().options['inputPageRanges']).toEqual(['2-4', '1']);
-  }));
+  });
 
-  it('drag reorder changes the submitted order and keeps each page range with its file', fakeAsync(() => {
+  it('drag reorder changes the submitted order and keeps each page range with its file', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf', '/tmp/c.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPageRangeInput('/tmp/a.pdf', inputEvent('1'));
     component.onPageRangeInput('/tmp/b.pdf', inputEvent('2'));
     component.onPageRangeInput('/tmp/c.pdf', inputEvent('3'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const rows = Array.from(
       fixture.nativeElement.querySelectorAll('.file-queue-row'),
@@ -443,7 +459,7 @@ describe('PdfMerge', () => {
       }),
     );
 
-    spyOn(rows[2], 'getBoundingClientRect').and.returnValue({
+    vi.spyOn(rows[2], 'getBoundingClientRect').mockReturnValue({
       top: 0,
       bottom: 60,
       height: 60,
@@ -471,8 +487,8 @@ describe('PdfMerge', () => {
       }),
     );
 
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.selectedPaths()).toEqual([
       '/tmp/b.pdf',
@@ -494,14 +510,14 @@ describe('PdfMerge', () => {
       '3',
       '1',
     ]);
-  }));
+  });
 
-  it('ignores a drag drop on the row itself and keeps the queue order', fakeAsync(() => {
+  it('ignores a drag drop on the row itself and keeps the queue order', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    const planCalls = wailsSpy.planJob.calls.count();
+    const planCalls = vi.mocked(wailsSpy.planJob).mock.calls.length;
     const rows = Array.from(
       fixture.nativeElement.querySelectorAll('.file-queue-row'),
     ) as HTMLElement[];
@@ -515,7 +531,7 @@ describe('PdfMerge', () => {
       }),
     );
 
-    spyOn(rows[0], 'getBoundingClientRect').and.returnValue({
+    vi.spyOn(rows[0], 'getBoundingClientRect').mockReturnValue({
       top: 0,
       bottom: 60,
       height: 60,
@@ -535,24 +551,24 @@ describe('PdfMerge', () => {
       }),
     );
 
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/a.pdf', '/tmp/b.pdf']);
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls);
-  }));
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls);
+  });
 
-  it('drops the page range when its file is removed', fakeAsync(() => {
+  it('drops the page range when its file is removed', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf', '/tmp/c.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPageRangeInput('/tmp/a.pdf', inputEvent('1-2'));
     component.onPageRangeInput('/tmp/b.pdf', inputEvent('3'));
     component.onPageRangeInput('/tmp/c.pdf', inputEvent('4'));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.removeFile('/tmp/a.pdf');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.pageRanges()).toEqual({
       '/tmp/b.pdf': '3',
@@ -560,40 +576,38 @@ describe('PdfMerge', () => {
     });
     expect(lastPlanRequest().inputPaths).toEqual(['/tmp/b.pdf', '/tmp/c.pdf']);
     expect(lastPlanRequest().options['inputPageRanges']).toEqual(['3', '4']);
-  }));
+  });
 
-  it('renders one row per PDF and marks empty ranges as all pages', fakeAsync(() => {
+  it('renders one row per PDF and marks empty ranges as all pages', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const rows = fixture.nativeElement.querySelectorAll('.range-row');
     expect(rows.length).toBe(2);
-    expect(
-      fixture.nativeElement.querySelectorAll('.range-badge').length,
-    ).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.range-badge').length).toBe(
+      2,
+    );
     expect(
       fixture.nativeElement.querySelector('#pdf-merge-pages-0'),
     ).not.toBeNull();
 
     component.onPageRangeInput('/tmp/b.pdf', inputEvent('2'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(
-      fixture.nativeElement.querySelectorAll('.range-badge').length,
-    ).toBe(1);
-  }));
+    expect(fixture.nativeElement.querySelectorAll('.range-badge').length).toBe(
+      1,
+    );
+  });
 
-  it('blocks the merge when the plan rejects a page range', fakeAsync(() => {
+  it('blocks the merge when the plan rejects a page range', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) => {
-      const ranges = request.options['inputPageRanges'] as
-        | string[]
-        | undefined;
+    wailsSpy.planJob.mockImplementation((request: JobRequest) => {
+      const ranges = request.options['inputPageRanges'] as string[] | undefined;
       if (ranges?.includes('9')) {
         return Promise.resolve({
           success: false,
@@ -610,55 +624,58 @@ describe('PdfMerge', () => {
     });
 
     component.onPageRangeInput('/tmp/a.pdf', inputEvent('9'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.plan()?.success).toBeFalse();
-    expect(component.planBlocked()).toBeTrue();
+    expect(component.plan()?.success).toBe(false);
+    expect(component.planBlocked()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain(
       'page 9 is outside 1-3',
     );
     const primary = fixture.nativeElement.querySelector(
       '.action-primary',
     ) as HTMLButtonElement;
-    expect(primary.disabled).toBeTrue();
+    expect(primary.disabled).toBe(true);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('runs through runJob without a validation step and starts polling', fakeAsync(() => {
+  it('runs through runJob without a validation step and starts polling', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.pdf.merge');
     expect(request.inputPaths).toEqual(['/tmp/a.pdf', '/tmp/b.pdf']);
     expect(
-      (wailsSpy as unknown as { validateJob?: unknown }).validateJob,
+      (
+        wailsSpy as unknown as {
+          validateJob?: unknown;
+        }
+      ).validateJob,
     ).toBeUndefined();
     expect(wailsSpy.getJobStatus).toHaveBeenCalled();
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
     expect(component.activeJobId()).toBe('job-1');
 
     fixture.destroy();
-  }));
+  });
 
-  it('drives progress and the terminal result from job events', fakeAsync(() => {
+  it('drives progress and the terminal result from job events', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
 
     jobProgressSubject.next({
       jobId: 'job-1',
@@ -672,7 +689,7 @@ describe('PdfMerge', () => {
         etaSeconds: 3,
       },
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.jobResult()?.status).toBe('running');
     expect(component.jobResult()?.progress.stage).toBe('merge');
@@ -680,16 +697,16 @@ describe('PdfMerge', () => {
 
     const completed = successStatus('job-1', '/tmp/a_merged.pdf');
     jobStateSubject.next(completed.result!);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.terminalJob()?.status).toBe('success');
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
     expect(component.activeJobId()).toBe('');
     expect(component.outputInfos()['/tmp/a_merged.pdf'].sizeBytes).toBe(4096);
-  }));
+  });
 
-  it('resumes an active job after navigation and follows its events', fakeAsync(() => {
+  it('resumes an active job after navigation and follows its events', async () => {
     const task: ActivityTask = {
       id: 'job-resumed',
       kind: 'tool',
@@ -710,17 +727,17 @@ describe('PdfMerge', () => {
       errorMessage: '',
     };
     const activity = TestBed.inject(ActivityService);
-    spyOn(activity, 'activeJobForTool').and.returnValue(task);
-    wailsSpy.getJobStatus.and.resolveTo(runningStatus('job-resumed'));
+    vi.spyOn(activity, 'activeJobForTool').mockReturnValue(task);
+    wailsSpy.getJobStatus.mockResolvedValue(runningStatus('job-resumed'));
 
     const resumedFixture = TestBed.createComponent(PdfMerge);
-    resumedFixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(resumedFixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     const resumed = resumedFixture.componentInstance;
     expect(resumed.activeJobId()).toBe('job-resumed');
     expect(resumed.jobResult()?.status).toBe('running');
-    expect(resumed.isPolling()).toBeTrue();
+    expect(resumed.isPolling()).toBe(true);
 
     jobProgressSubject.next({
       jobId: 'job-resumed',
@@ -733,7 +750,7 @@ describe('PdfMerge', () => {
         message: 'Writing the merged PDF',
       },
     });
-    resumedFixture.detectChanges();
+    detectChanges(resumedFixture);
 
     expect(resumed.jobResult()?.progress.stage).toBe('finalize');
     expect(resumedFixture.nativeElement.textContent).toContain(
@@ -742,121 +759,117 @@ describe('PdfMerge', () => {
 
     const completed = successStatus('job-resumed', '/tmp/a_merged.pdf');
     jobStateSubject.next(completed.result!);
-    flushMicrotasks();
-    resumedFixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(resumedFixture);
 
     expect(resumed.terminalJob()?.status).toBe('success');
-    expect(resumed.isPolling()).toBeFalse();
+    expect(resumed.isPolling()).toBe(false);
     expect(resumed.activeJobId()).toBe('');
 
     resumedFixture.destroy();
-  }));
+  });
 
-  it('loads output details on terminal success and opens the result', fakeAsync(() => {
+  it('loads output details on terminal success and opens the result', async () => {
     const outputPath = '/tmp/a_merged.pdf';
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-2',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(successStatus('job-2', outputPath));
+    wailsSpy.getJobStatus.mockResolvedValue(successStatus('job-2', outputPath));
 
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.terminalJob()?.status).toBe('success');
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
     expect(component.activeJobId()).toBe('');
 
-    const inspectedPaths = wailsSpy.inspectFiles.calls
-      .allArgs()
-      .map((args) => args[0] as string[]);
+    const inspectedPaths = vi
+      .mocked(wailsSpy.inspectFiles)
+      .mock.calls.map((args) => args[0] as string[]);
     expect(
       inspectedPaths.some(
-        (paths) =>
-          paths.length === 1 && paths[0] === outputPath,
+        (paths) => paths.length === 1 && paths[0] === outputPath,
       ),
-    ).toBeTrue();
+    ).toBe(true);
     expect(component.outputInfos()[outputPath].sizeBytes).toBe(4096);
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain('PDF converted');
 
     void component.onOpen(outputPath);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.openPath).toHaveBeenCalledWith(outputPath);
 
     void component.onReveal(outputPath);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.revealInFolder).toHaveBeenCalledWith(outputPath);
 
     fixture.destroy();
-  }));
+  });
 
-  it('uses the chosen folder in the plan request', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+  it('uses the chosen folder in the plan request', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('/tmp/out');
-    expect(component.isDefaultDestination()).toBeFalse();
+    expect(component.isDefaultDestination()).toBe(false);
     expect(component.destinationLabel()).toBe('/tmp/out');
 
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.outputDir).toBe('/tmp/out');
     expect(component.plan()?.outputs[0].outputPath).toBe(
       '/tmp/out/a_merged.pdf',
     );
 
     component.useFirstPdfFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('');
     expect(component.destinationLabel()).toBe('Next to the first PDF');
-    const resetRequest = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const resetRequest = vi.mocked(wailsSpy.planJob).mock
+      .lastCall![0] as JobRequest;
     expect(resetRequest.outputDir).toBe('');
-  }));
+  });
 
-  it('builds options.outputPath from a custom file name', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+  it('builds options.outputPath from a custom file name', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onCustomNameInput({
       target: { value: 'Final.PDF' },
     } as unknown as Event);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
-    let request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    let request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['outputPath']).toBe('/tmp/out/Final.pdf');
     expect(component.plan()?.outputs[0].outputPath).toBe('/tmp/out/Final.pdf');
 
     component.onCustomNameInput({
       target: { value: 'nested/Final' },
     } as unknown as Event);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
-    expect(component.customNameInvalid()).toBeTrue();
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
+    expect(component.customNameInvalid()).toBe(true);
     expect(request.options['outputPath']).toBeUndefined();
     expect(fixture.nativeElement.textContent).toContain(
       'Use a file name, not a path.',
@@ -864,34 +877,33 @@ describe('PdfMerge', () => {
     const primary = fixture.nativeElement.querySelector(
       '.action-primary',
     ) as HTMLButtonElement;
-    expect(primary.disabled).toBeTrue();
-  }));
+    expect(primary.disabled).toBe(true);
+  });
 
-  it('keeps Windows separators when joining a custom name', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('C:\\Out');
+  it('keeps Windows separators when joining a custom name', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('C:\\Out');
 
     component.onPathsSelected(['C:\\Docs\\a.pdf', 'C:\\Docs\\b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onCustomNameInput({
       target: { value: 'Final' },
     } as unknown as Event);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['outputPath']).toBe('C:\\Out\\Final.pdf');
-  }));
+  });
 
-  it('keeps the plan as the source of truth when the custom name exists', fakeAsync(() => {
+  it('keeps the plan as the source of truth when the custom name exists', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.planJob.and.callFake(() =>
+    wailsSpy.planJob.mockImplementation(() =>
       Promise.resolve({
         success: false,
         message: 'output file already exists',
@@ -907,12 +919,12 @@ describe('PdfMerge', () => {
     component.onCustomNameInput({
       target: { value: 'taken' },
     } as unknown as Event);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.plan()?.success).toBeFalse();
-    expect(component.planBlocked()).toBeTrue();
+    expect(component.plan()?.success).toBe(false);
+    expect(component.planBlocked()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain(
       'A file with that name already exists.',
     );
@@ -920,45 +932,46 @@ describe('PdfMerge', () => {
     const primary = fixture.nativeElement.querySelector(
       '.action-primary',
     ) as HTMLButtonElement;
-    expect(primary.disabled).toBeTrue();
+    expect(primary.disabled).toBe(true);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('retries a failed merge with the same inputs and options', fakeAsync(() => {
-    wailsSpy.runJob.and.resolveTo({
+  it('retries a failed merge with the same inputs and options', async () => {
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-3',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(failedStatus('job-3'));
+    wailsSpy.getJobStatus.mockResolvedValue(failedStatus('job-3'));
 
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.terminalJob()?.status).toBe('failed');
 
     void component.retry();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(2);
-    const firstRequest = wailsSpy.runJob.calls.first().args[0] as JobRequest;
-    const retryRequest = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const firstRequest = vi.mocked(wailsSpy.runJob).mock
+      .calls[0][0] as JobRequest;
+    const retryRequest = vi.mocked(wailsSpy.runJob).mock
+      .lastCall![0] as JobRequest;
     expect(retryRequest.inputPaths).toEqual(firstRequest.inputPaths);
     expect(retryRequest.options).toEqual(firstRequest.options);
 
     fixture.destroy();
-  }));
+  });
 
   it('no longer exposes the old validate step or confirmation modal', () => {
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).not.toContain('Check settings');
@@ -972,59 +985,59 @@ describe('PdfMerge', () => {
     expect(legacy['cancelRunOrderConfirmation']).toBeUndefined();
   });
 
-  it('reset clears inputs and the custom name but keeps the output folder', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+  it('reset clears inputs and the custom name but keeps the output folder', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onCustomNameInput({
       target: { value: 'custom' },
     } as unknown as Event);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.reset();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.fileItems()).toEqual([]);
     expect(component.customName()).toBe('');
     expect(component.plan()).toBeNull();
     expect(component.outputDir()).toBe('/tmp/out');
-  }));
+  });
 
   it('round-trips the advanced disclosure state', () => {
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const details = element.querySelector(
       'details.advanced',
     ) as HTMLDetailsElement;
     expect(details).toBeTruthy();
-    expect(details.open).toBeFalse();
-    expect(component.advancedOpen()).toBeFalse();
+    expect(details.open).toBe(false);
+    expect(component.advancedOpen()).toBe(false);
 
     details.open = true;
     details.dispatchEvent(new Event('toggle'));
-    fixture.detectChanges();
-    expect(component.advancedOpen()).toBeTrue();
+    detectChanges(fixture);
+    expect(component.advancedOpen()).toBe(true);
 
     component.advancedOpen.set(false);
-    fixture.detectChanges();
-    expect(details.open).toBeFalse();
+    detectChanges(fixture);
+    expect(details.open).toBe(false);
 
     component.advancedOpen.set(true);
-    fixture.detectChanges();
-    expect(details.open).toBeTrue();
+    detectChanges(fixture);
+    expect(details.open).toBe(true);
   });
 
-  it('offers run again after a merge and repeats the same request once confirmed', fakeAsync(() => {
+  it('offers run again after a merge and repeats the same request once confirmed', async () => {
     let runs = 0;
-    wailsSpy.runJob.and.callFake(() => {
+    wailsSpy.runJob.mockImplementation(() => {
       runs += 1;
       return Promise.resolve({
         success: true,
@@ -1035,15 +1048,17 @@ describe('PdfMerge', () => {
     });
 
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     const planned = lastPlanRequest();
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    jobStateSubject.next(successStatus('job-first', '/tmp/a_merged.pdf').result!);
-    flushMicrotasks();
-    fixture.detectChanges();
+    jobStateSubject.next(
+      successStatus('job-first', '/tmp/a_merged.pdf').result!,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const runAgain = fixture.nativeElement.querySelector(
       '.result-run-again',
@@ -1051,31 +1066,33 @@ describe('PdfMerge', () => {
     expect(runAgain).not.toBeNull();
 
     runAgain.click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planJob).toHaveBeenCalledWith(planned);
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
 
-    (fixture.nativeElement.querySelector(
-      '.result-run-again-confirm',
-    ) as HTMLButtonElement).click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector(
+        '.result-run-again-confirm',
+      ) as HTMLButtonElement
+    ).click();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(2);
-    expect(wailsSpy.runJob.calls.mostRecent().args[0]).toEqual(planned);
+    expect(vi.mocked(wailsSpy.runJob).mock.lastCall![0]).toEqual(planned);
     expect(component.activeJobId()).toBe('job-again');
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
     expect(component.selectedPaths()).toEqual(['/tmp/a.pdf', '/tmp/b.pdf']);
-  }));
+  });
 
-  it('renders the page copy in Spanish', fakeAsync(() => {
+  it('renders the page copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
 
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
@@ -1085,5 +1102,5 @@ describe('PdfMerge', () => {
     expect(
       element.querySelector('.toolbar .btn-secondary')?.textContent,
     ).toContain('Elegir PDF');
-  }));
+  });
 });

@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { EMPTY, Subject } from 'rxjs';
 
@@ -22,6 +25,7 @@ import {
   RecipeOptionKind,
   Wails,
 } from '../../services/wails';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
 const EMAIL_RECIPE_ID = 'recipe.email_pdf';
 const WEB_RECIPE_ID = 'recipe.web_image_set';
@@ -190,22 +194,26 @@ function statusResponse(result: RecipeResult): RecipeStatusResponse {
   return { success: true, found: true, message: result.status, result };
 }
 
-function createWailsSpy(): jasmine.SpyObj<Wails> {
-  const spy = jasmine.createSpyObj<Wails>('Wails', [
-    'listRecipes',
-    'planRecipe',
-    'inspectFiles',
-    'runRecipe',
-    'getRecipeStatus',
-    'cancelRecipe',
-    'openFileDialog',
-    'openMultipleFilesDialog',
-    'openDirectoryDialog',
-    'openPath',
-    'revealInFolder',
-  ]);
+function createWailsSpy(): MockedObject<Wails> {
+  const spy = {
+    listRecipes: vi.fn().mockName('Wails.listRecipes'),
+    planRecipe: vi.fn().mockName('Wails.planRecipe'),
+    inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+    runRecipe: vi.fn().mockName('Wails.runRecipe'),
+    getRecipeStatus: vi.fn().mockName('Wails.getRecipeStatus'),
+    cancelRecipe: vi.fn().mockName('Wails.cancelRecipe'),
+    openFileDialog: vi.fn().mockName('Wails.openFileDialog'),
+    openMultipleFilesDialog: vi.fn().mockName('Wails.openMultipleFilesDialog'),
+    openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+    openPath: vi.fn().mockName('Wails.openPath'),
+    revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+  } as unknown as MockedObject<Wails>;
   // The component subscribes to the live recipe stream in its constructor.
-  (spy as unknown as { recipeProgress$: unknown }).recipeProgress$ = EMPTY;
+  (
+    spy as unknown as {
+      recipeProgress$: unknown;
+    }
+  ).recipeProgress$ = EMPTY;
   return spy;
 }
 
@@ -219,9 +227,15 @@ function clearPreferences(): void {
 }
 
 describe('RecipeRun (Email PDF)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<RecipeRun>;
   let component: RecipeRun;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let recipeStateSubject: Subject<RecipeResult>;
 
   function query<T extends Element>(selector: string): T | null {
@@ -265,9 +279,7 @@ describe('RecipeRun (Email PDF)', () => {
     };
   }
 
-  function recipeResult(
-    overrides: Partial<RecipeResult> = {},
-  ): RecipeResult {
+  function recipeResult(overrides: Partial<RecipeResult> = {}): RecipeResult {
     return {
       jobId: 'recipe-job-1',
       recipeId: EMAIL_RECIPE_ID,
@@ -376,44 +388,47 @@ describe('RecipeRun (Email PDF)', () => {
     clearPreferences();
     wailsSpy = createWailsSpy();
 
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [emailPdfRecipe, webImageSetRecipe],
     });
-    wailsSpy.planRecipe.and.callFake((request: RecipeRequest) =>
+    wailsSpy.planRecipe.mockImplementation((request: RecipeRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.runRecipe.and.resolveTo({
+    wailsSpy.runRecipe.mockResolvedValue({
       success: true,
       message: 'recipe submitted',
       jobId: 'recipe-job-1',
       status: 'queued',
     });
-    wailsSpy.getRecipeStatus.and.resolveTo(
+    wailsSpy.getRecipeStatus.mockResolvedValue(
       statusResponse(runningRecipeResult()),
     );
-    wailsSpy.cancelRecipe.and.resolveTo({
+    wailsSpy.cancelRecipe.mockResolvedValue({
       success: true,
       found: true,
       message: 'cancel requested',
       result: runningRecipeResult(),
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
     recipeStateSubject = new Subject<RecipeResult>();
-    (wailsSpy as unknown as { recipeState$: unknown }).recipeState$ =
-      recipeStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        recipeState$: unknown;
+      }
+    ).recipeState$ = recipeStateSubject.asObservable();
 
     await TestBed.configureTestingModule({
       imports: [RecipeRun],
@@ -425,7 +440,7 @@ describe('RecipeRun (Email PDF)', () => {
 
     fixture = TestBed.createComponent(RecipeRun);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -433,32 +448,34 @@ describe('RecipeRun (Email PDF)', () => {
   });
 
   it('loads the curated recipe and shows the default 10 MB target', async () => {
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.recipe()?.id).toBe(EMAIL_RECIPE_ID);
     expect(component.optionValues()['targetSizeBytes']).toBe('10');
     expect(component.optionFields().map((field) => field.key)).toEqual([
       'targetSizeBytes',
     ]);
-    expect(component.multipleInputs()).toBeTrue();
-    expect(query<HTMLInputElement>('#recipe-option-targetSizeBytes')?.value).toBe('10');
+    expect(component.multipleInputs()).toBe(true);
+    expect(
+      query<HTMLInputElement>('#recipe-option-targetSizeBytes')?.value,
+    ).toBe('10');
     expect(fixture.nativeElement.textContent).toContain('Email PDF');
     expect(fixture.nativeElement.textContent).toContain('Optimize to target');
     expect(fixture.nativeElement.textContent).toContain('Target size');
   });
 
   it('keeps the local fallback when the recipe catalog is unavailable', async () => {
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: false,
       message: 'ipc error',
       recipes: [],
     });
 
     const fresh = TestBed.createComponent(RecipeRun);
-    fresh.detectChanges();
-    await fresh.whenStable();
-    fresh.detectChanges();
+    detectChanges(fresh);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fresh);
 
     expect(fresh.componentInstance.recipe()?.id).toBe(EMAIL_RECIPE_ID);
     expect(fresh.componentInstance.steps().map((step) => step.name)).toEqual([
@@ -466,79 +483,78 @@ describe('RecipeRun (Email PDF)', () => {
       'Optimize to target',
     ]);
     expect(
-      (fresh.nativeElement.querySelector('#recipe-option-targetSizeBytes') as HTMLInputElement)
-        .value,
+      (
+        fresh.nativeElement.querySelector(
+          '#recipe-option-targetSizeBytes',
+        ) as HTMLInputElement
+      ).value,
     ).toBe('10');
     fresh.destroy();
   });
 
-  it('filters non-PDF drops and shows a warning', fakeAsync(() => {
-    component.onPathsSelected([
-      '/tmp/notes.txt',
-      '/tmp/a.pdf',
-      '/tmp/a.pdf',
-    ]);
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('filters non-PDF drops and shows a warning', async () => {
+    component.onPathsSelected(['/tmp/notes.txt', '/tmp/a.pdf', '/tmp/a.pdf']);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.selectedPaths()).toEqual(['/tmp/a.pdf']);
     expect(component.notice()).toContain('notes.txt');
     expect(component.notice()).toContain("isn't a PDF");
     expect(component.notice()).toContain('a.pdf is already in the queue.');
     expect(fixture.nativeElement.textContent).toContain("isn't a PDF");
-  }));
+  });
 
-  it('plans with the target bytes after files are selected', fakeAsync(() => {
+  it('plans with the target bytes after files are selected', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.planRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const request = vi.mocked(wailsSpy.planRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(request.recipeId).toBe(EMAIL_RECIPE_ID);
     expect(request.inputPaths).toEqual(['/tmp/a.pdf']);
     expect(request.outputDir).toBe('');
     expect(request.options).toEqual({ targetSizeBytes: TARGET_BYTES });
-    expect(component.plan()?.success).toBeTrue();
-    expect(component.planBlocked()).toBeFalse();
-  }));
+    expect(component.plan()?.success).toBe(true);
+    expect(component.planBlocked()).toBe(false);
+  });
 
-  it('runs, observes to terminal and shows the verified result', fakeAsync(() => {
-    wailsSpy.getRecipeStatus.and.resolveTo(statusResponse(recipeResult()));
+  it('runs, observes to terminal and shows the verified result', async () => {
+    wailsSpy.getRecipeStatus.mockResolvedValue(statusResponse(recipeResult()));
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runRecipe).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const request = vi.mocked(wailsSpy.runRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(request.recipeId).toBe(EMAIL_RECIPE_ID);
     expect(request.options).toEqual({ targetSizeBytes: TARGET_BYTES });
     expect(wailsSpy.getRecipeStatus).toHaveBeenCalledWith('recipe-job-1');
     expect(component.terminalResult()?.status).toBe('success');
     expect(component.resultJob()?.toolId).toBe(EMAIL_RECIPE_ID);
     expect(component.resultJob()?.items?.length).toBe(1);
-    expect(component.verification()?.success).toBeTrue();
+    expect(component.verification()?.success).toBe(true);
 
     const text = fixture.nativeElement.textContent as string;
     expect(query('app-result-card')).not.toBeNull();
     expect(text).toContain('1 PDF prepared');
     expect(text).toContain('Verified');
     expect(text).toContain('2/2 checks passed');
-  }));
+  });
 
-  it('shows the partial result message instead of the retry copy', fakeAsync(() => {
-    wailsSpy.getRecipeStatus.and.resolveTo(
+  it('shows the partial result message instead of the retry copy', async () => {
+    wailsSpy.getRecipeStatus.mockResolvedValue(
       statusResponse(
         recipeResult({
           status: 'partial_success',
@@ -549,13 +565,13 @@ describe('RecipeRun (Email PDF)', () => {
     );
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.terminalResult()?.status).toBe('partial_success');
     expect(component.resultJob()?.items?.length).toBe(1);
@@ -569,83 +585,90 @@ describe('RecipeRun (Email PDF)', () => {
       'Email PDF created, but it is 12.4 MB: above the 10 MB target.',
     );
     expect(text).not.toContain('Retry them below');
-  }));
+  });
 
-  it('cancels a running recipe and settles on the terminal state event', fakeAsync(() => {
-    wailsSpy.getRecipeStatus.and.resolveTo(
+  it('cancels a running recipe and settles on the terminal state event', async () => {
+    wailsSpy.getRecipeStatus.mockResolvedValue(
       statusResponse(runningRecipeResult()),
     );
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.isRunning()).toBeTrue();
-    expect(query<HTMLButtonElement>('.action-row .btn-ghost')?.textContent).toContain(
-      'Cancel',
-    );
+    expect(component.isRunning()).toBe(true);
+    expect(
+      query<HTMLButtonElement>('.action-row .btn-ghost')?.textContent,
+    ).toContain('Cancel');
 
     void component.cancel();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.cancelRecipe).toHaveBeenCalledWith('recipe-job-1');
-    expect(component.cancelRequested()).toBeTrue();
+    expect(component.cancelRequested()).toBe(true);
     expect(
       query<HTMLButtonElement>('.action-row .btn-ghost')?.textContent,
     ).toContain('Cancelling…');
 
     recipeStateSubject.next(cancelledRecipeResult());
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.terminalResult()?.status).toBe('cancelled');
-    expect(component.isRunning()).toBeFalse();
+    expect(component.isRunning()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain(
       'Cancelled — no output was written.',
     );
-  }));
+  });
 
-  it('blocks the run when the target is invalid', fakeAsync(() => {
+  it('blocks the run when the target is invalid', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const target = query<HTMLInputElement>(
       '#recipe-option-targetSizeBytes',
     ) as HTMLInputElement;
     target.value = '0';
     target.dispatchEvent(new Event('input'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.optionsInvalid()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
+    expect(component.optionsInvalid()).toBe(true);
+    expect(component.canRun()).toBe(false);
     expect(
-      (query<HTMLButtonElement>('.action-primary') as HTMLButtonElement).disabled,
-    ).toBeTrue();
+      (query<HTMLButtonElement>('.action-primary') as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
     expect(fixture.nativeElement.textContent).toContain(
       'Target size must be between 1 and 100 MB.',
     );
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runRecipe).not.toHaveBeenCalled();
-  }));
+  });
 });
 
 describe('RecipeRun (Web image set)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<RecipeRun>;
   let component: RecipeRun;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let recipeProgressSubject: Subject<RecipeProgressEvent>;
   let recipeStateSubject: Subject<RecipeResult>;
 
@@ -777,15 +800,15 @@ describe('RecipeRun (Web image set)', () => {
     clearPreferences();
     wailsSpy = createWailsSpy();
 
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [emailPdfRecipe, webImageSetRecipe],
     });
-    wailsSpy.planRecipe.and.callFake((request: RecipeRequest) =>
+    wailsSpy.planRecipe.mockImplementation((request: RecipeRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
@@ -793,32 +816,38 @@ describe('RecipeRun (Web image set)', () => {
       }),
     );
     recipeProgressSubject = new Subject<RecipeProgressEvent>();
-    (wailsSpy as unknown as { recipeProgress$: unknown }).recipeProgress$ =
-      recipeProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        recipeProgress$: unknown;
+      }
+    ).recipeProgress$ = recipeProgressSubject.asObservable();
     recipeStateSubject = new Subject<RecipeResult>();
-    (wailsSpy as unknown as { recipeState$: unknown }).recipeState$ =
-      recipeStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        recipeState$: unknown;
+      }
+    ).recipeState$ = recipeStateSubject.asObservable();
 
-    wailsSpy.runRecipe.and.resolveTo({
+    wailsSpy.runRecipe.mockResolvedValue({
       success: true,
       message: 'recipe submitted',
       jobId: 'web-job-1',
       status: 'queued',
     });
-    wailsSpy.getRecipeStatus.and.resolveTo(
+    wailsSpy.getRecipeStatus.mockResolvedValue(
       statusResponse(webRecipeResult()),
     );
-    wailsSpy.cancelRecipe.and.resolveTo({
+    wailsSpy.cancelRecipe.mockResolvedValue({
       success: true,
       found: true,
       message: 'cancel requested',
       result: webRecipeResult(),
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [RecipeRun],
@@ -830,7 +859,7 @@ describe('RecipeRun (Web image set)', () => {
 
     fixture = TestBed.createComponent(RecipeRun);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -838,12 +867,12 @@ describe('RecipeRun (Web image set)', () => {
   });
 
   it('loads the web recipe, hides the target field and shows the details', async () => {
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.recipe()?.id).toBe(WEB_RECIPE_ID);
     expect(component.optionFields()).toEqual([]);
-    expect(component.multipleInputs()).toBeFalse();
+    expect(component.multipleInputs()).toBe(false);
     expect(query('#recipe-option-targetSizeBytes')).toBeNull();
 
     const text = fixture.nativeElement.textContent as string;
@@ -851,73 +880,75 @@ describe('RecipeRun (Web image set)', () => {
     expect(text).toContain('No upscaling');
     expect(text).toContain('WebP + JPEG');
     expect(text).toContain('ZIP + srcset');
-    expect(text).toContain('WebP and JPEG at the widths your source can support');
+    expect(text).toContain(
+      'WebP and JPEG at the widths your source can support',
+    );
     expect(text).toContain('The recipe chooses the output formats.');
   });
 
-  it('rejects a GIF or other non-image drop with a warning', fakeAsync(() => {
+  it('rejects a GIF or other non-image drop with a warning', async () => {
     component.onPathsSelected(['/tmp/in/animation.gif']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.notice()).toContain('animation.gif');
     expect(component.notice()).toContain("isn't an image");
 
     component.onPathsSelected(['/tmp/in/notes.txt']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.notice()).toContain('notes.txt');
-  }));
+  });
 
-  it('keeps only the first image and plans with one input', fakeAsync(() => {
+  it('keeps only the first image and plans with one input', async () => {
     component.onPathsSelected(['/tmp/in/hero.png', '/tmp/in/thumb.jpg']);
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.selectedPaths()).toEqual(['/tmp/in/hero.png']);
     expect(component.notice()).toContain('Only the first image is used.');
     expect(component.fileItems()[0]?.meta).toContain('720 × 480 px');
 
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.planRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const request = vi.mocked(wailsSpy.planRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(request.recipeId).toBe(WEB_RECIPE_ID);
     expect(request.inputPaths).toEqual(['/tmp/in/hero.png']);
-  }));
+  });
 
-  it('plans without a target size option', fakeAsync(() => {
+  it('plans without a target size option', async () => {
     component.onPathsSelected(['/tmp/in/hero.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    const request = wailsSpy.planRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const request = vi.mocked(wailsSpy.planRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(request.options).toEqual({});
-    expect('targetSizeBytes' in request.options).toBeFalse();
+    expect('targetSizeBytes' in request.options).toBe(false);
     expect(component.optionFields()).toEqual([]);
-  }));
+  });
 
-  it('shows live recipe progress from recipes/progress while running', fakeAsync(() => {
-    wailsSpy.getRecipeStatus.and.resolveTo(
+  it('shows live recipe progress from recipes/progress while running', async () => {
+    wailsSpy.getRecipeStatus.mockResolvedValue(
       statusResponse(runningWebRecipeResult()),
     );
 
     component.onPathsSelected(['/tmp/in/hero.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.isRunning()).toBeTrue();
+    expect(component.isRunning()).toBe(true);
     expect(component.runJobId()).toBe('web-job-1');
     // Before the event the seeded snapshot marks step 2 as active.
     expect(component.steps()[1].state).toBe('running');
@@ -933,7 +964,7 @@ describe('RecipeRun (Web image set)', () => {
       message: '1600 px WebP',
       percent: 37,
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.progressPercent()).toBe(37);
     expect(component.steps()[0].state).toBe('running');
@@ -955,7 +986,7 @@ describe('RecipeRun (Web image set)', () => {
       message: 'Someone else',
       percent: 99,
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.progressPercent()).toBe(37);
     expect(fixture.nativeElement.textContent).toContain('1600 px WebP');
@@ -963,22 +994,22 @@ describe('RecipeRun (Web image set)', () => {
 
     // Reset the run so the observer is released before fakeAsync exits.
     component.resetRun();
-    fixture.detectChanges();
-  }));
+    detectChanges(fixture);
+  });
 
-  it('runs, observes to terminal and lists all six verified outputs', fakeAsync(() => {
+  it('runs, observes to terminal and lists all six verified outputs', async () => {
     component.onPathsSelected(['/tmp/in/hero.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runRecipe).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const request = vi.mocked(wailsSpy.runRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(request.recipeId).toBe(WEB_RECIPE_ID);
     expect(request.options).toEqual({});
     expect(component.terminalResult()?.status).toBe('success');
@@ -992,13 +1023,19 @@ describe('RecipeRun (Web image set)', () => {
     expect(text).toContain('6 files prepared');
     expect(text).toContain('Verified');
     expect(text).toContain('6/6 checks passed');
-  }));
+  });
 });
 
 describe('RecipeRun (Social clip)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<RecipeRun>;
   let component: RecipeRun;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function query<T extends Element>(selector: string): T | null {
     return fixture.nativeElement.querySelector(selector) as T | null;
@@ -1099,41 +1136,41 @@ describe('RecipeRun (Social clip)', () => {
     clearPreferences();
     wailsSpy = createWailsSpy();
 
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [emailPdfRecipe, webImageSetRecipe, socialClipRecipe],
     });
-    wailsSpy.planRecipe.and.callFake((request: RecipeRequest) =>
+    wailsSpy.planRecipe.mockImplementation((request: RecipeRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(videoFileInfo),
       }),
     );
-    wailsSpy.runRecipe.and.resolveTo({
+    wailsSpy.runRecipe.mockResolvedValue({
       success: true,
       message: 'recipe submitted',
       jobId: 'social-job-1',
       status: 'queued',
     });
-    wailsSpy.getRecipeStatus.and.resolveTo(
+    wailsSpy.getRecipeStatus.mockResolvedValue(
       statusResponse(socialRecipeResult()),
     );
-    wailsSpy.cancelRecipe.and.resolveTo({
+    wailsSpy.cancelRecipe.mockResolvedValue({
       success: true,
       found: true,
       message: 'cancel requested',
       result: socialRecipeResult(),
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [RecipeRun],
@@ -1145,20 +1182,20 @@ describe('RecipeRun (Social clip)', () => {
 
     fixture = TestBed.createComponent(RecipeRun);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
     fixture.destroy();
   });
 
-  it('loads the Social clip recipe and shows the video details', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('loads the Social clip recipe and shows the video details', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.recipe()?.id).toBe(SOCIAL_RECIPE_ID);
     expect(component.optionFields()).toEqual([]);
-    expect(component.multipleInputs()).toBeFalse();
+    expect(component.multipleInputs()).toBe(false);
     expect(query('#recipe-option-targetSizeBytes')).toBeNull();
 
     expect(component.inputTitle()).toBe('Video');
@@ -1175,55 +1212,55 @@ describe('RecipeRun (Social clip)', () => {
     expect(text).toContain('JPEG frame from the first second');
 
     component.onPathsSelected(['/tmp/in/clip.mp4']);
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const meta = component.fileItems()[0]?.meta ?? '';
     expect(meta).toContain('160 × 120 px');
     expect(meta).toContain('0:01');
-  }));
+  });
 
-  it('rejects a non-video drop with a warning', fakeAsync(() => {
+  it('rejects a non-video drop with a warning', async () => {
     component.onPathsSelected(['/tmp/in/notes.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.notice()).toContain('notes.pdf');
     expect(component.notice()).toContain("isn't a video");
     expect(fixture.nativeElement.textContent).toContain("isn't a video");
-  }));
+  });
 
-  it('plans with one input and no options', fakeAsync(() => {
+  it('plans with one input and no options', async () => {
     component.onPathsSelected(['/tmp/in/clip.mp4']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.planRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const request = vi.mocked(wailsSpy.planRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(request.recipeId).toBe(SOCIAL_RECIPE_ID);
     expect(request.inputPaths).toEqual(['/tmp/in/clip.mp4']);
     expect(request.options).toEqual({});
     expect(component.optionFields()).toEqual([]);
-  }));
+  });
 
-  it('runs, observes to terminal and lists the three verified outputs', fakeAsync(() => {
+  it('runs, observes to terminal and lists the three verified outputs', async () => {
     component.onPathsSelected(['/tmp/in/clip.mp4']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runRecipe).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const request = vi.mocked(wailsSpy.runRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(request.recipeId).toBe(SOCIAL_RECIPE_ID);
     expect(request.options).toEqual({});
     expect(component.terminalResult()?.status).toBe('success');
@@ -1237,13 +1274,19 @@ describe('RecipeRun (Social clip)', () => {
     expect(text).toContain('3 files prepared');
     expect(text).toContain('Verified');
     expect(text).toContain('3/3 checks passed');
-  }));
+  });
 });
 
 describe('RecipeRun (Clean scan)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<RecipeRun>;
   let component: RecipeRun;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function query<T extends Element>(selector: string): T | null {
     return fixture.nativeElement.querySelector(selector) as T | null;
@@ -1335,7 +1378,7 @@ describe('RecipeRun (Clean scan)', () => {
     clearPreferences();
     wailsSpy = createWailsSpy();
 
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [
@@ -1345,61 +1388,64 @@ describe('RecipeRun (Clean scan)', () => {
         cleanScanRecipe,
       ],
     });
-    wailsSpy.planRecipe.and.callFake((request: RecipeRequest) =>
+    wailsSpy.planRecipe.mockImplementation((request: RecipeRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(cleanScanFileInfo),
       }),
     );
-    wailsSpy.runRecipe.and.resolveTo({
+    wailsSpy.runRecipe.mockResolvedValue({
       success: true,
       message: 'recipe submitted',
       jobId: 'clean-job-1',
       status: 'queued',
     });
-    wailsSpy.getRecipeStatus.and.resolveTo(
+    wailsSpy.getRecipeStatus.mockResolvedValue(
       statusResponse(cleanScanResult()),
     );
-    wailsSpy.cancelRecipe.and.resolveTo({
+    wailsSpy.cancelRecipe.mockResolvedValue({
       success: true,
       found: true,
       message: 'cancel requested',
       result: cleanScanResult(),
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [RecipeRun],
       providers: [
         { provide: Wails, useValue: wailsSpy },
-        { provide: ActivatedRoute, useValue: createRoute(CLEAN_SCAN_RECIPE_ID) },
+        {
+          provide: ActivatedRoute,
+          useValue: createRoute(CLEAN_SCAN_RECIPE_ID),
+        },
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(RecipeRun);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
     fixture.destroy();
   });
 
-  it('loads the Clean scan recipe, hides the target and shows both step details', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('loads the Clean scan recipe, hides the target and shows both step details', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.recipe()?.id).toBe(CLEAN_SCAN_RECIPE_ID);
     expect(component.optionFields()).toEqual([]);
-    expect(component.multipleInputs()).toBeFalse();
+    expect(component.multipleInputs()).toBe(false);
     expect(query('#recipe-option-targetSizeBytes')).toBeNull();
     expect(component.inputTitle()).toBe('PDFs');
     expect(component.chooseLabel()).toBe('Choose PDF');
@@ -1412,46 +1458,46 @@ describe('RecipeRun (Clean scan)', () => {
     expect(text).toContain('Rasterize at 300 DPI and recognize text locally');
     expect(text).toContain('Page count and extracted text');
     expect(text).toContain('The recipe chooses the output formats.');
-  }));
+  });
 
-  it('plans one PDF with no options', fakeAsync(() => {
+  it('plans one PDF with no options', async () => {
     component.onPathsSelected(['/tmp/in/report.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.planRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const request = vi.mocked(wailsSpy.planRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(request.recipeId).toBe(CLEAN_SCAN_RECIPE_ID);
     expect(request.inputPaths).toEqual(['/tmp/in/report.pdf']);
     expect(request.outputDir).toBe('');
     expect(request.options).toEqual({});
     expect(component.optionFields()).toEqual([]);
-    expect(component.plan()?.outputs.map((output) => output.outputPath)).toEqual(
-      CLEAN_SCAN_OUTPUTS,
-    );
-  }));
+    expect(
+      component.plan()?.outputs.map((output) => output.outputPath),
+    ).toEqual(CLEAN_SCAN_OUTPUTS);
+  });
 
-  it('runs, observes to terminal and lists both verified outputs', fakeAsync(() => {
+  it('runs, observes to terminal and lists both verified outputs', async () => {
     component.onPathsSelected(['/tmp/in/report.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runRecipe).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const request = vi.mocked(wailsSpy.runRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(request.recipeId).toBe(CLEAN_SCAN_RECIPE_ID);
     expect(request.options).toEqual({});
     expect(component.terminalResult()?.status).toBe('success');
     expect(component.resultJob()?.items?.length).toBe(2);
     expect(component.resultJob()?.toolId).toBe(CLEAN_SCAN_RECIPE_ID);
-    expect(component.verification()?.success).toBeTrue();
+    expect(component.verification()?.success).toBe(true);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('report_clean.pdf');
@@ -1459,16 +1505,25 @@ describe('RecipeRun (Clean scan)', () => {
     expect(text).toContain('2 files prepared');
     expect(text).toContain('Verified');
     expect(text).toContain('4/4 checks passed');
-  }));
+  });
 });
 
 describe('RecipeRun (Burned-in subtitles)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const BURNED_RECIPE_ID = 'recipe.burned_subtitles';
-  const BURNED_OUTPUTS = ['/tmp/in/lecture_subtitled.mp4', '/tmp/in/lecture_subtitled.srt'];
+  const BURNED_OUTPUTS = [
+    '/tmp/in/lecture_subtitled.mp4',
+    '/tmp/in/lecture_subtitled.srt',
+  ];
 
   let fixture: ComponentFixture<RecipeRun>;
   let component: RecipeRun;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function query<T extends Element>(selector: string): T | null {
     return fixture.nativeElement.querySelector(selector) as T | null;
@@ -1514,7 +1569,8 @@ describe('RecipeRun (Burned-in subtitles)', () => {
       jobId: 'burned-job-1',
       recipeId: BURNED_RECIPE_ID,
       status: 'success',
-      message: 'Burned-in subtitles ready: lecture_subtitled.mp4 and lecture_subtitled.srt.',
+      message:
+        'Burned-in subtitles ready: lecture_subtitled.mp4 and lecture_subtitled.srt.',
       currentStep: 3,
       totalSteps: 3,
       steps: [
@@ -1571,7 +1627,7 @@ describe('RecipeRun (Burned-in subtitles)', () => {
     wailsSpy = createWailsSpy();
 
     // The catalog predates the new recipe: the local fallback must cover it.
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [
@@ -1581,34 +1637,34 @@ describe('RecipeRun (Burned-in subtitles)', () => {
         cleanScanRecipe,
       ],
     });
-    wailsSpy.planRecipe.and.callFake((request: RecipeRequest) =>
+    wailsSpy.planRecipe.mockImplementation((request: RecipeRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(videoFileInfo),
       }),
     );
-    wailsSpy.runRecipe.and.resolveTo({
+    wailsSpy.runRecipe.mockResolvedValue({
       success: true,
       message: 'recipe submitted',
       jobId: 'burned-job-1',
       status: 'queued',
     });
-    wailsSpy.getRecipeStatus.and.resolveTo(statusResponse(burnedResult()));
-    wailsSpy.cancelRecipe.and.resolveTo({
+    wailsSpy.getRecipeStatus.mockResolvedValue(statusResponse(burnedResult()));
+    wailsSpy.cancelRecipe.mockResolvedValue({
       success: true,
       found: true,
       message: 'cancel requested',
       result: burnedResult(),
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [RecipeRun],
@@ -1620,21 +1676,21 @@ describe('RecipeRun (Burned-in subtitles)', () => {
 
     fixture = TestBed.createComponent(RecipeRun);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
     fixture.destroy();
   });
 
-  it('loads the local fallback as a one-video recipe with three steps', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('loads the local fallback as a one-video recipe with three steps', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.recipe()?.id).toBe(BURNED_RECIPE_ID);
     expect(component.recipe()?.name).toBe('Burned-in subtitles');
     expect(component.optionFields()).toEqual([]);
-    expect(component.multipleInputs()).toBeFalse();
+    expect(component.multipleInputs()).toBe(false);
     expect(query('#recipe-option-targetSizeBytes')).toBeNull();
 
     expect(component.inputTitle()).toBe('Video');
@@ -1642,9 +1698,8 @@ describe('RecipeRun (Burned-in subtitles)', () => {
     expect(component.chooseLabel()).toBe('Choose video');
     expect(component.acceptAttribute()).toBe('.mp4,.mov,.mkv,.webm,.avi');
 
-    const accept = query<HTMLInputElement>('.file-drop-input')?.getAttribute(
-      'accept',
-    );
+    const accept =
+      query<HTMLInputElement>('.file-drop-input')?.getAttribute('accept');
     expect(accept).toBe('.mp4,.mov,.mkv,.webm,.avi');
 
     const text = fixture.nativeElement.textContent as string;
@@ -1655,32 +1710,34 @@ describe('RecipeRun (Burned-in subtitles)', () => {
     expect(text).toContain('Transcribe audio');
     expect(text).toContain('Whisper writes timed subtitles locally');
     expect(text).toContain('Burn subtitles');
-    expect(text).toContain('ffmpeg renders the cues into the picture; audio is copied');
+    expect(text).toContain(
+      'ffmpeg renders the cues into the picture; audio is copied',
+    );
     expect(text).toContain('Verify sync');
     expect(text).toContain('Duration, cues and rendered frames are checked');
-  }));
+  });
 
-  it('plans and runs the burned-in subtitles recipe with no options', fakeAsync(() => {
+  it('plans and runs the burned-in subtitles recipe with no options', async () => {
     component.onPathsSelected(['/tmp/in/lecture.mp4']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(1);
-    const planRequest = wailsSpy.planRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const planRequest = vi.mocked(wailsSpy.planRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(planRequest.recipeId).toBe(BURNED_RECIPE_ID);
     expect(planRequest.inputPaths).toEqual(['/tmp/in/lecture.mp4']);
     expect(planRequest.options).toEqual({});
     expect(component.optionFields()).toEqual([]);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runRecipe).toHaveBeenCalledTimes(1);
-    const runRequest = wailsSpy.runRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const runRequest = vi.mocked(wailsSpy.runRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(runRequest.recipeId).toBe(BURNED_RECIPE_ID);
     expect(runRequest.options).toEqual({});
 
@@ -1688,7 +1745,7 @@ describe('RecipeRun (Burned-in subtitles)', () => {
     expect(text).toContain('lecture_subtitled.mp4');
     expect(text).toContain('lecture_subtitled.srt');
     expect(text).toContain('Verified');
-  }));
+  });
 });
 
 describe('RecipeRun (Spanish)', () => {
@@ -1701,7 +1758,7 @@ describe('RecipeRun (Spanish)', () => {
   beforeEach(async () => {
     clearPreferences();
     const wailsSpy = createWailsSpy();
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [emailPdfRecipe],
@@ -1716,7 +1773,7 @@ describe('RecipeRun (Spanish)', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(RecipeRun);
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -1728,9 +1785,9 @@ describe('RecipeRun (Spanish)', () => {
     const i18n = TestBed.inject(I18nService);
     i18n.setLocale('es');
 
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('RECETA');
@@ -1771,7 +1828,7 @@ describe('RecipeRun (Spanish)', () => {
 
     target.value = '0';
     target.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain(
       'Tamaño objetivo debe estar entre 1 y 100 MB.',
@@ -1786,8 +1843,13 @@ describe('RecipeRun (Spanish)', () => {
   });
 });
 
-
 describe('RecipeRun (user recipe)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const USER_RECIPE_ID = 'recipe.user.42';
   const USER_TARGET_BYTES = 5 * 1024 * 1024;
 
@@ -1815,7 +1877,7 @@ describe('RecipeRun (user recipe)', () => {
 
   let fixture: ComponentFixture<RecipeRun>;
   let component: RecipeRun;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function query<T extends Element>(selector: string): T | null {
     return fixture.nativeElement.querySelector(selector) as T | null;
@@ -1831,12 +1893,12 @@ describe('RecipeRun (user recipe)', () => {
     clearPreferences();
     wailsSpy = createWailsSpy();
 
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [emailPdfRecipe, userRecipe],
     });
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
@@ -1851,7 +1913,7 @@ describe('RecipeRun (user recipe)', () => {
         })),
       }),
     );
-    wailsSpy.planRecipe.and.callFake((request: RecipeRequest) =>
+    wailsSpy.planRecipe.mockImplementation((request: RecipeRequest) =>
       Promise.resolve({
         success: true,
         message: 'Ready to email 1 PDF.',
@@ -1871,13 +1933,13 @@ describe('RecipeRun (user recipe)', () => {
         warnings: [],
       }),
     );
-    wailsSpy.runRecipe.and.resolveTo({
+    wailsSpy.runRecipe.mockResolvedValue({
       success: true,
       message: 'recipe submitted',
       jobId: 'user-job-1',
       status: 'queued',
     });
-    wailsSpy.getRecipeStatus.and.resolveTo({
+    wailsSpy.getRecipeStatus.mockResolvedValue({
       success: true,
       found: true,
       message: 'success',
@@ -1895,11 +1957,11 @@ describe('RecipeRun (user recipe)', () => {
         endedAt: 2,
       },
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [RecipeRun],
@@ -1911,21 +1973,21 @@ describe('RecipeRun (user recipe)', () => {
 
     fixture = TestBed.createComponent(RecipeRun);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
   });
 
   afterEach(() => {
     fixture.destroy();
   });
 
-  it('loads the user recipe, hides the built-in target and runs with saved overrides', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('loads the user recipe, hides the built-in target and runs with saved overrides', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.recipe()?.id).toBe(USER_RECIPE_ID);
-    expect(component.recipe()?.userDefined).toBeTrue();
+    expect(component.recipe()?.userDefined).toBe(true);
     expect(component.optionFields()).toEqual([]);
     expect(component.userOptionSummaries()).toEqual([
       { key: 'targetSizeBytes', label: 'Target size', value: '5 MB' },
@@ -1939,34 +2001,40 @@ describe('RecipeRun (user recipe)', () => {
     );
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    const planRequest = wailsSpy.planRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const planRequest = vi.mocked(wailsSpy.planRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(planRequest.recipeId).toBe(USER_RECIPE_ID);
     expect(planRequest.options).toEqual({});
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    const runRequest = wailsSpy.runRecipe.calls.mostRecent()
-      .args[0] as RecipeRequest;
+    const runRequest = vi.mocked(wailsSpy.runRecipe).mock
+      .lastCall![0] as RecipeRequest;
     expect(runRequest.recipeId).toBe(USER_RECIPE_ID);
     expect(runRequest.options).toEqual({});
     expect(component.terminalResult()?.recipeId).toBe(USER_RECIPE_ID);
 
     component.resetRun();
-    fixture.detectChanges();
-  }));
+    detectChanges(fixture);
+  });
 });
 
 describe('RecipeRun (generic option schema)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<RecipeRun>;
   let component: RecipeRun;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function query<T extends Element>(selector: string): T | null {
     return fixture.nativeElement.querySelector(selector) as T | null;
@@ -1997,15 +2065,15 @@ describe('RecipeRun (generic option schema)', () => {
     clearPreferences();
     wailsSpy = createWailsSpy();
 
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [emailPdfRecipe, webImageSetRecipe],
     });
-    wailsSpy.planRecipe.and.callFake((request: RecipeRequest) =>
+    wailsSpy.planRecipe.mockImplementation((request: RecipeRequest) =>
       Promise.resolve(emailPlan(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
@@ -2020,17 +2088,17 @@ describe('RecipeRun (generic option schema)', () => {
         })),
       }),
     );
-    wailsSpy.runRecipe.and.resolveTo({
+    wailsSpy.runRecipe.mockResolvedValue({
       success: true,
       message: 'recipe submitted',
       jobId: 'email-job-1',
       status: 'queued',
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [RecipeRun],
@@ -2042,9 +2110,9 @@ describe('RecipeRun (generic option schema)', () => {
 
     fixture = TestBed.createComponent(RecipeRun);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -2069,15 +2137,16 @@ describe('RecipeRun (generic option schema)', () => {
     );
   });
 
-  it('re-plans after a short debounce and sends canonical bytes', fakeAsync(() => {
+  it('re-plans after a short debounce and sends canonical bytes', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(1);
     expect(
-      (wailsSpy.planRecipe.calls.mostRecent().args[0] as RecipeRequest).options,
+      (vi.mocked(wailsSpy.planRecipe).mock.lastCall![0] as RecipeRequest)
+        .options,
     ).toEqual({ targetSizeBytes: TARGET_BYTES });
 
     const input = query<HTMLInputElement>(
@@ -2085,29 +2154,30 @@ describe('RecipeRun (generic option schema)', () => {
     ) as HTMLInputElement;
     input.value = '5';
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     // Nothing is planned before the debounce elapses.
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(1);
-    tick(249);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(249);
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(1);
 
-    tick(1);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(2);
     expect(
-      (wailsSpy.planRecipe.calls.mostRecent().args[0] as RecipeRequest).options,
+      (vi.mocked(wailsSpy.planRecipe).mock.lastCall![0] as RecipeRequest)
+        .options,
     ).toEqual({ targetSizeBytes: 5 * 1024 * 1024 });
-  }));
+  });
 
-  it('blocks a fractional or out-of-range integer with an inline message', fakeAsync(() => {
+  it('blocks a fractional or out-of-range integer with an inline message', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const input = query<HTMLInputElement>(
       '#recipe-option-targetSizeBytes',
@@ -2115,34 +2185,40 @@ describe('RecipeRun (generic option schema)', () => {
 
     input.value = '2.5';
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.optionErrors()['targetSizeBytes']).toContain(
       'whole number',
     );
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain(
       'Target size must be a whole number (MB).',
     );
 
     input.value = '500';
     input.dispatchEvent(new Event('input'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.optionErrors()['targetSizeBytes']).toBe(
       'Target size must be between 1 and 100 MB.',
     );
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runRecipe).not.toHaveBeenCalled();
-  }));
+  });
 });
 
 describe('RecipeRun (built-in enum option)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const ENUM_OUTPUTS = ['/tmp/in/hero-1600.webp'];
 
   const enumRecipe: Recipe = {
@@ -2166,7 +2242,7 @@ describe('RecipeRun (built-in enum option)', () => {
 
   let fixture: ComponentFixture<RecipeRun>;
   let component: RecipeRun;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function query<T extends Element>(selector: string): T | null {
     return fixture.nativeElement.querySelector(selector) as T | null;
@@ -2176,12 +2252,12 @@ describe('RecipeRun (built-in enum option)', () => {
     clearPreferences();
     wailsSpy = createWailsSpy();
 
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [emailPdfRecipe, enumRecipe],
     });
-    wailsSpy.planRecipe.and.callFake((request: RecipeRequest) =>
+    wailsSpy.planRecipe.mockImplementation((request: RecipeRequest) =>
       Promise.resolve({
         success: true,
         message: 'Ready to build 1 file.',
@@ -2198,7 +2274,7 @@ describe('RecipeRun (built-in enum option)', () => {
         warnings: [],
       }),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
@@ -2213,17 +2289,17 @@ describe('RecipeRun (built-in enum option)', () => {
         })),
       }),
     );
-    wailsSpy.runRecipe.and.resolveTo({
+    wailsSpy.runRecipe.mockResolvedValue({
       success: true,
       message: 'recipe submitted',
       jobId: 'enum-job-1',
       status: 'queued',
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [RecipeRun],
@@ -2235,16 +2311,16 @@ describe('RecipeRun (built-in enum option)', () => {
 
     fixture = TestBed.createComponent(RecipeRun);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
   });
 
   afterEach(() => {
     fixture.destroy();
   });
 
-  it('renders a select with the declared values and sends the chosen value', fakeAsync(() => {
+  it('renders a select with the declared values and sends the chosen value', async () => {
     const select = query<HTMLSelectElement>(
       '#recipe-option-variantPreset',
     ) as HTMLSelectElement;
@@ -2255,28 +2331,36 @@ describe('RecipeRun (built-in enum option)', () => {
     expect(fixture.nativeElement.textContent).toContain('1200 / 600 px');
 
     component.onPathsSelected(['/tmp/in/hero.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(
-      (wailsSpy.planRecipe.calls.mostRecent().args[0] as RecipeRequest).options,
+      (vi.mocked(wailsSpy.planRecipe).mock.lastCall![0] as RecipeRequest)
+        .options,
     ).toEqual({ variantPreset: 'standard' });
 
     select.value = 'compact';
     select.dispatchEvent(new Event('change'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(2);
     expect(
-      (wailsSpy.planRecipe.calls.mostRecent().args[0] as RecipeRequest).options,
+      (vi.mocked(wailsSpy.planRecipe).mock.lastCall![0] as RecipeRequest)
+        .options,
     ).toEqual({ variantPreset: 'compact' });
-  }));
+  });
 });
 
 describe('RecipeRun (built-in boolean option)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   const ARCHIVE_ID = 'recipe.archive_document';
   const ARCHIVE_OUTPUTS = ['/tmp/in/contract_archived.pdf'];
 
@@ -2319,7 +2403,7 @@ describe('RecipeRun (built-in boolean option)', () => {
 
   let fixture: ComponentFixture<RecipeRun>;
   let component: RecipeRun;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function query<T extends Element>(selector: string): T | null {
     return fixture.nativeElement.querySelector(selector) as T | null;
@@ -2353,15 +2437,15 @@ describe('RecipeRun (built-in boolean option)', () => {
     clearPreferences();
     wailsSpy = createWailsSpy();
 
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [emailPdfRecipe, archiveRecipe],
     });
-    wailsSpy.planRecipe.and.callFake((request: RecipeRequest) =>
+    wailsSpy.planRecipe.mockImplementation((request: RecipeRequest) =>
       Promise.resolve(archivePlan(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
@@ -2376,17 +2460,17 @@ describe('RecipeRun (built-in boolean option)', () => {
         })),
       }),
     );
-    wailsSpy.runRecipe.and.resolveTo({
+    wailsSpy.runRecipe.mockResolvedValue({
       success: true,
       message: 'recipe submitted',
       jobId: 'archive-job-1',
       status: 'queued',
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [RecipeRun],
@@ -2398,9 +2482,9 @@ describe('RecipeRun (built-in boolean option)', () => {
 
     fixture = TestBed.createComponent(RecipeRun);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -2408,47 +2492,50 @@ describe('RecipeRun (built-in boolean option)', () => {
     clearPreferences();
   });
 
-  it('renders the checkbox off by default and omits the key until ticked', fakeAsync(() => {
+  it('renders the checkbox off by default and omits the key until ticked', async () => {
     const checkbox = query<HTMLInputElement>(
       '#recipe-option-writeSidecar',
     ) as HTMLInputElement;
     expect(checkbox).not.toBeNull();
-    expect(checkbox.checked).toBeFalse();
+    expect(checkbox.checked).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('SHA-256 sidecar');
 
     component.onPathsSelected(['/tmp/in/contract.docx']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(
-      (wailsSpy.planRecipe.calls.mostRecent().args[0] as RecipeRequest).options,
+      (vi.mocked(wailsSpy.planRecipe).mock.lastCall![0] as RecipeRequest)
+        .options,
     ).toEqual({});
 
     checkbox.checked = true;
     checkbox.dispatchEvent(new Event('change'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planRecipe).toHaveBeenCalledTimes(2);
     expect(
-      (wailsSpy.planRecipe.calls.mostRecent().args[0] as RecipeRequest).options,
+      (vi.mocked(wailsSpy.planRecipe).mock.lastCall![0] as RecipeRequest)
+        .options,
     ).toEqual({ writeSidecar: true });
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(
-      (wailsSpy.runRecipe.calls.mostRecent().args[0] as RecipeRequest).options,
+      (vi.mocked(wailsSpy.runRecipe).mock.lastCall![0] as RecipeRequest)
+        .options,
     ).toEqual({ writeSidecar: true });
-  }));
+  });
 
-  it('sends the sidecar in Spanish and translates the new copy', fakeAsync(() => {
+  it('sends the sidecar in Spanish and translates the new copy', async () => {
     const i18n = TestBed.inject(I18nService);
     i18n.setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Archivo SHA-256');
@@ -2461,5 +2548,5 @@ describe('RecipeRun (built-in boolean option)', () => {
     );
 
     i18n.setLocale('en');
-  }));
+  });
 });

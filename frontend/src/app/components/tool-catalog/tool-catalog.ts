@@ -1,14 +1,14 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  Activity,
-  ArrowUpRight,
-  Inbox,
-  LucideAngularModule,
-  RefreshCw,
-  type LucideIconData,
-} from 'lucide-angular';
+  LucideActivity as Activity,
+  LucideArrowUpRight as ArrowUpRight,
+  LucideInbox as Inbox,
+  LucideDynamicIcon,
+  LucideRefreshCw as RefreshCw,
+  type LucideIconInput,
+} from '@lucide/angular';
 
 import type { ToolDefinition } from '../../config/tools';
 import { I18nService } from '../../services/i18n.service';
@@ -18,8 +18,9 @@ import { ToolCatalogEntry, Wails } from '../../services/wails';
 @Component({
   selector: 'app-tool-catalog',
   standalone: true,
-  imports: [CommonModule, RouterLink, LucideAngularModule],
+  imports: [CommonModule, RouterLink, LucideDynamicIcon],
   templateUrl: './tool-catalog.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './tool-catalog.css',
 })
 export class ToolCatalog implements OnInit {
@@ -128,7 +129,7 @@ export class ToolCatalog implements OnInit {
     return this.registry.findById(tool.manifest.toolId);
   }
 
-  toolIcon(tool: ToolCatalogEntry): LucideIconData {
+  toolIcon(tool: ToolCatalogEntry): LucideIconInput {
     return this.toolDefinition(tool)?.icon ?? this.activityIcon;
   }
 

@@ -243,7 +243,7 @@
   color: var(--muted);
 }
 
-.drop-empty lucide-icon {
+.drop-empty svg.lucide {
   color: var(--muted);
   opacity: 0.85;
 }

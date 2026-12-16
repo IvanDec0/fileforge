@@ -1,12 +1,12 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  RotateCcw,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideRotateCcw as RotateCcw,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -192,7 +192,7 @@ function normalizeOptions(
   selector: 'app-image-converter',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -201,6 +201,7 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-converter.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-converter.css',
 })
 export class ImageConverter implements OnDestroy, OnInit {

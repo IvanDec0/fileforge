@@ -1,17 +1,18 @@
 import {
+  ChangeDetectorRef,
   Component,
   ElementRef,
   EventEmitter,
   inject,
   Input,
-  NgZone,
   OnDestroy,
   OnInit,
   Output,
   ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { Events } from '@wailsio/runtime';
-import { CloudUpload, LucideAngularModule } from 'lucide-angular';
+import { LucideCloudUpload as CloudUpload, LucideDynamicIcon } from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';
@@ -44,9 +45,10 @@ interface NativeDropPayload {
 @Component({
   selector: 'app-file-drop',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './file-drop.html',
   styleUrl: './file-drop.css',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     '[class.is-dragging]': 'dragOver',
   },
@@ -82,15 +84,14 @@ export class FileDrop implements OnInit, OnDestroy {
 
   readonly i18n = inject(I18nService);
 
-  private readonly zone = inject(NgZone);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private nativeDropUnsubscribe: (() => void) | null = null;
 
   ngOnInit(): void {
     try {
       this.nativeDropUnsubscribe = Events.On(
         'common:WindowFilesDropped',
-        (event: unknown) =>
-          this.zone.run(() => this.handleNativeDrop(event)),
+        (event: unknown) => this.handleNativeDrop(event),
       );
     } catch {
       this.nativeDropUnsubscribe = null;
@@ -230,6 +231,9 @@ export class FileDrop implements OnInit, OnDestroy {
 
     this.dragOver = false;
     this.pathsSelected.emit(paths);
+    // Native Wails drops arrive outside Angular event handling; notify the
+    // zoneless scheduler that the plain dragOver flag changed.
+    this.changeDetector.markForCheck();
   }
 
   private formatLabel(token: string): string {

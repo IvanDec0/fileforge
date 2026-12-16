@@ -13,8 +13,9 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/disintegration/imaging"
-	"github.com/fogleman/gg"
+	"fileforge-desktop/internal/imaging"
+	"fileforge-desktop/internal/raster"
+
 	"github.com/h2non/bimg"
 	_ "golang.org/x/image/bmp"
 	"golang.org/x/image/font"
@@ -156,7 +157,7 @@ func ApplyWatermark(input []byte, opts WatermarkOptions) ([]byte, WatermarkOutco
 		return nil, WatermarkOutcome{}, fmt.Errorf("decode image: invalid dimensions %dx%d", width, height)
 	}
 
-	gc := gg.NewContextForImage(imaging.Clone(decoded))
+	gc := raster.NewContextForImage(imaging.Clone(decoded))
 
 	outcome := WatermarkOutcome{
 		Anchor: resolved.anchor,
@@ -518,7 +519,7 @@ func watermarkMeasureText(text string, face font.Face, fontSize int) watermarkTe
 // box, or renders a tiled stamp when tile mode is on. It returns the font size
 // actually drawn: the block is shrunk until it fits both inset dimensions, and
 // it errors instead of clipping when even the 12 px floor cannot fit.
-func watermarkDrawText(gc *gg.Context, opts watermarkResolvedOptions, width, height, fontSize, margin int) (int, error) {
+func watermarkDrawText(gc *raster.Context, opts watermarkResolvedOptions, width, height, fontSize, margin int) (int, error) {
 	if opts.tile {
 		return watermarkDrawTiledText(gc, opts, fontSize)
 	}
@@ -658,7 +659,7 @@ func watermarkRenderInk(text string, face font.Face, fontSize int) (*image.RGBA,
 		canvasHeight = 1
 	}
 
-	canvas := gg.NewContext(canvasWidth, canvasHeight)
+	canvas := raster.NewContext(canvasWidth, canvasHeight)
 	canvas.SetFontFace(face)
 	canvas.SetColor(color.NRGBA{R: 255, G: 255, B: 255, A: 255})
 	for index, line := range block.lines {
@@ -726,7 +727,7 @@ func watermarkRenderTileStamp(text string, bold bool, fontSize int, fill color.N
 // copied into a full-size overlay, and the font shrinks until the stamp fits
 // the canvas width; a stamp still too wide at the 12 px floor is a clear error
 // instead of a huge allocation.
-func watermarkDrawTiledText(gc *gg.Context, opts watermarkResolvedOptions, fontSize int) (int, error) {
+func watermarkDrawTiledText(gc *raster.Context, opts watermarkResolvedOptions, fontSize int) (int, error) {
 	canvasWidth := gc.Width()
 	canvasHeight := gc.Height()
 
@@ -846,7 +847,7 @@ func watermarkDrawTiledText(gc *gg.Context, opts watermarkResolvedOptions, fontS
 // Lanczos, applies the opacity on the NRGBA alpha channel (no premultiplication
 // bugs) and draws it against the selected anchor. It returns the drawn logo
 // width in pixels.
-func watermarkDrawLogo(gc *gg.Context, opts watermarkResolvedOptions, width, height, margin int) (int, error) {
+func watermarkDrawLogo(gc *raster.Context, opts watermarkResolvedOptions, width, height, margin int) (int, error) {
 	normalizedLogo, normalizeErr := watermarkNormalizeOrientation(opts.logo)
 	if normalizeErr != nil {
 		return 0, fmt.Errorf("normalize logo orientation: %w", normalizeErr)

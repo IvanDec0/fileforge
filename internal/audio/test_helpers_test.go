@@ -24,15 +24,6 @@ func (p stubRuntimeProbe) Check(context.Context) error {
 	return p.err
 }
 
-func allAudioEncoders() map[string]struct{} {
-	encoders := make(map[string]struct{})
-	for _, name := range engine.AllEncoderNames() {
-		encoders[name] = struct{}{}
-	}
-
-	return encoders
-}
-
 func encoderProbe(encoders ...string) *engine.EncoderProbe {
 	if len(encoders) == 0 {
 		encoders = engine.AllEncoderNames()
@@ -218,25 +209,4 @@ func assertNoOrphanFFmpeg(t *testing.T, pattern string) {
 	}
 
 	t.Fatalf("an ffmpeg process is still running for %s", pattern)
-}
-
-func hasArgSequence(args []string, want ...string) bool {
-	if len(want) == 0 {
-		return true
-	}
-
-	for index := 0; index+len(want) <= len(args); index++ {
-		matched := true
-		for offset, value := range want {
-			if args[index+offset] != value {
-				matched = false
-				break
-			}
-		}
-		if matched {
-			return true
-		}
-	}
-
-	return false
 }

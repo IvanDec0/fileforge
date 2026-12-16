@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import { signal } from '@angular/core';
 
 import { ActivityService, ActivityTask } from '../services/activity.service';
@@ -29,12 +30,14 @@ function task(overrides: Partial<ActivityTask> = {}): ActivityTask {
 
 function activityStub(job: ActivityTask | null, recipe: ActivityTask | null) {
   return {
-    activeJobForTool: jasmine
-      .createSpy('activeJobForTool')
-      .and.callFake(() => job),
-    activeRecipeFor: jasmine
-      .createSpy('activeRecipeFor')
-      .and.callFake(() => recipe),
+    activeJobForTool: vi
+      .fn()
+      .mockName('activeJobForTool')
+      .mockImplementation(() => job),
+    activeRecipeFor: vi
+      .fn()
+      .mockName('activeRecipeFor')
+      .mockImplementation(() => recipe),
   } as unknown as ActivityService;
 }
 
@@ -46,7 +49,7 @@ describe('resumeToolJob', () => {
       code: 'EXEC_IO_TRANSIENT',
       message: 'stale',
     });
-    const startObserving = jasmine.createSpy('startObserving');
+    const startObserving = vi.fn().mockName('startObserving');
 
     const resumed = resumeToolJob({
       activity: activityStub(task(), null),
@@ -57,7 +60,7 @@ describe('resumeToolJob', () => {
       startObserving,
     });
 
-    expect(resumed).toBeTrue();
+    expect(resumed).toBe(true);
     expect(activeJobId()).toBe('job-1');
     expect(jobError()).toBeNull();
     expect(jobResult()?.status).toBe('running');
@@ -68,7 +71,7 @@ describe('resumeToolJob', () => {
   });
 
   it('does nothing when the page already owns a job', () => {
-    const startObserving = jasmine.createSpy('startObserving');
+    const startObserving = vi.fn().mockName('startObserving');
     const resumed = resumeToolJob({
       activity: activityStub(task(), null),
       toolId: 'tool.image.compress',
@@ -78,12 +81,12 @@ describe('resumeToolJob', () => {
       startObserving,
     });
 
-    expect(resumed).toBeFalse();
+    expect(resumed).toBe(false);
     expect(startObserving).not.toHaveBeenCalled();
   });
 
   it('does nothing when no job is active for the tool', () => {
-    const startObserving = jasmine.createSpy('startObserving');
+    const startObserving = vi.fn().mockName('startObserving');
     const resumed = resumeToolJob({
       activity: activityStub(null, null),
       toolId: 'tool.image.compress',
@@ -93,7 +96,7 @@ describe('resumeToolJob', () => {
       startObserving,
     });
 
-    expect(resumed).toBeFalse();
+    expect(resumed).toBe(false);
     expect(startObserving).not.toHaveBeenCalled();
   });
 });
@@ -101,30 +104,36 @@ describe('resumeToolJob', () => {
 describe('resumeRecipeRun', () => {
   it('adopts the active recipe run and starts observing', () => {
     const runJobId = signal('');
-    const startObserving = jasmine.createSpy('startObserving');
+    const startObserving = vi.fn().mockName('startObserving');
 
     const resumed = resumeRecipeRun({
-      activity: activityStub(null, task({ id: 'recipe-job-1', kind: 'recipe' })),
+      activity: activityStub(
+        null,
+        task({ id: 'recipe-job-1', kind: 'recipe' }),
+      ),
       recipeId: 'recipe.email_pdf',
       runJobId,
       startObserving,
     });
 
-    expect(resumed).toBeTrue();
+    expect(resumed).toBe(true);
     expect(runJobId()).toBe('recipe-job-1');
     expect(startObserving).toHaveBeenCalled();
   });
 
   it('does nothing when the page already owns a run', () => {
-    const startObserving = jasmine.createSpy('startObserving');
+    const startObserving = vi.fn().mockName('startObserving');
     const resumed = resumeRecipeRun({
-      activity: activityStub(null, task({ id: 'recipe-job-1', kind: 'recipe' })),
+      activity: activityStub(
+        null,
+        task({ id: 'recipe-job-1', kind: 'recipe' }),
+      ),
       recipeId: 'recipe.email_pdf',
       runJobId: signal('recipe-existing'),
       startObserving,
     });
 
-    expect(resumed).toBeFalse();
+    expect(resumed).toBe(false);
     expect(startObserving).not.toHaveBeenCalled();
   });
 });

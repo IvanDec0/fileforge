@@ -1,11 +1,11 @@
-import { Component, computed, signal, WritableSignal } from '@angular/core';
+import { Component, computed, signal, WritableSignal, ChangeDetectionStrategy } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -84,7 +84,7 @@ function isChapterMode(value: unknown): value is ChapterMode {
   selector: 'app-audio-chapters',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -92,6 +92,7 @@ function isChapterMode(value: unknown): value is ChapterMode {
     JobCard,
   ],
   templateUrl: './audio-chapters.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['../audio/audio-tools.css', './audio-chapters.css'],
 })
 export class AudioChapters extends AudioToolPage {

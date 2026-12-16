@@ -14,7 +14,7 @@
   margin-top: 3px;
 }
 
-.page-local lucide-icon {
+.page-local svg.lucide {
   color: var(--success);
   opacity: 0.85;
 }
@@ -483,7 +483,7 @@
   outline-offset: 1px;
 }
 
-.slot-action lucide-icon {
+.slot-action svg.lucide {
   display: inline-flex;
   width: 11px;
   height: 11px;

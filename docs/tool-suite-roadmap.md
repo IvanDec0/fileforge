@@ -33,7 +33,7 @@ La referencia de completitud es explícita: **MVP + DoD** (global y por herramie
 
 | Área / Tool | Estado | Nota breve |
 |---|---|---|
-| Plataforma base Wails + Angular | Implementado | Wails v3.1, servicios tipados, bindings generados y frontend Angular 21 |
+| Plataforma base Wails + Angular | Implementado | Wails v3.1, servicios tipados, bindings generados y frontend Angular 22 |
 | Registro de tools y motor de jobs | Implementado | Un registro instanciado por el composition root y un motor con cola, límites por clase, cancelación y persistencia |
 | `tool.image.crop` | Implementado | Single + batch, preview backend y salida no destructiva |
 | `tool.image.annotate` | Implementado | Texto, flecha, rectángulo, **blur** y **redacción** en orden determinístico |
@@ -763,8 +763,8 @@ Checklist mínimo transversal:
 - [ ] Smoke de reinicio con jobs `interrupted`.
 
 El repositorio no incorpora un framework E2E. La verificación automática actual es
-`task verify` (Go: 1.184 funciones de test) y `task verify:frontend` (Karma: 746
-specs); los escenarios de batch, retry y reinicio están cubiertos por tests de Go,
+`task verify` (Go: 1.184 funciones de test) y `task verify:frontend` (Vitest en modo
+browser: 1.534 specs); los escenarios de batch, retry y reinicio están cubiertos por tests de Go,
 no por smoke de navegador.
 
 ---

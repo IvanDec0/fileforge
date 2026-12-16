@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { VideoMerge } from './video-merge';
@@ -21,11 +24,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('VideoMerge', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<VideoMerge>;
   let component: VideoMerge;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
@@ -127,7 +137,7 @@ describe('VideoMerge', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function storedValues(): Record<string, unknown> {
@@ -136,7 +146,11 @@ describe('VideoMerge', () => {
       return {};
     }
     return (
-      (JSON.parse(raw) as { values?: Record<string, unknown> }).values ?? {}
+      (
+        JSON.parse(raw) as {
+          values?: Record<string, unknown>;
+        }
+      ).values ?? {}
     );
   }
 
@@ -150,65 +164,70 @@ describe('VideoMerge', () => {
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-default',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(runningStatus(jobId)),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -222,7 +241,7 @@ describe('VideoMerge', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(VideoMerge);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -232,24 +251,23 @@ describe('VideoMerge', () => {
     clearToolStorage();
   });
 
-  it('requires at least two videos', fakeAsync(() => {
+  it('requires at least two videos', async () => {
     component.onPathsSelected(['/tmp/a.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/a.mp4']);
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.primaryLabel()).toBe('Merge videos');
     expect(component.actionHelper()).toBe('Add one more video to merge.');
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('plans a merge with the default preset', fakeAsync(() => {
+  it('plans a merge with the default preset', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.video.merge');
     expect(request.mode).toBe('single');
     expect(request.inputPaths).toEqual(['/tmp/a.mp4', '/tmp/b.mov']);
@@ -259,14 +277,14 @@ describe('VideoMerge', () => {
     expect(component.plan()?.outputs[0].outputPath).toBe('/tmp/a_merged.mp4');
     expect(component.primaryLabel()).toBe('Merge 2 videos');
     expect(component.fileItems()[0].meta).toBe('2 KB · 1:23');
-  }));
+  });
 
-  it('reorders the queue and refreshes the plan input order', fakeAsync(() => {
+  it('reorders the queue and refreshes the plan input order', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov', '/tmp/c.mkv']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.moveDown('/tmp/a.mp4');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual([
       '/tmp/b.mov',
@@ -274,135 +292,130 @@ describe('VideoMerge', () => {
       '/tmp/c.mkv',
     ]);
 
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.inputPaths).toEqual([
       '/tmp/b.mov',
       '/tmp/a.mp4',
       '/tmp/c.mkv',
     ]);
     expect(component.primaryLabel()).toBe('Merge 3 videos');
-  }));
+  });
 
-  it('uses the selected preset and the chosen folder in the plan', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+  it('uses the selected preset and the chosen folder in the plan', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectPreset('webm-balanced');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    let request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    let request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['targetFormat']).toBe('webm');
     expect(request.options['qualityPreset']).toBe('medium');
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('/tmp/out');
     expect(component.destinationLabel()).toBe('/tmp/out');
-    request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.outputDir).toBe('/tmp/out');
     expect(component.plan()?.outputs[0].outputPath).toBe(
       '/tmp/out/a_merged.webm',
     );
 
     component.useFirstVideoFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.outputDir()).toBe('');
     expect(component.destinationLabel()).toBe('Next to the first video');
-  }));
+  });
 
-  it('sends removeAudio only when audio is removed', fakeAsync(() => {
+  it('sends removeAudio only when audio is removed', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    let request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
-    expect('removeAudio' in request.options).toBeFalse();
+    let request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
+    expect('removeAudio' in request.options).toBe(false);
 
     component.onRemoveAudioToggle(checkedEvent(true));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
-    expect(request.options['removeAudio']).toBeTrue();
-    expect(component.removeAudio()).toBeTrue();
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
+    expect(request.options['removeAudio']).toBe(true);
+    expect(component.removeAudio()).toBe(true);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    const runRequest = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
-    expect(runRequest.options['removeAudio']).toBeTrue();
+    const runRequest = vi.mocked(wailsSpy.runJob).mock
+      .lastCall![0] as JobRequest;
+    expect(runRequest.options['removeAudio']).toBe(true);
 
     component.onRemoveAudioToggle(checkedEvent(false));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
-    expect('removeAudio' in request.options).toBeFalse();
-  }));
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
+    expect('removeAudio' in request.options).toBe(false);
+  });
 
-  it('omits transition options when the transition is None', fakeAsync(() => {
+  it('omits transition options when the transition is None', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
-    expect('transition' in request.options).toBeFalse();
-    expect('transitionDuration' in request.options).toBeFalse();
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
+    expect('transition' in request.options).toBe(false);
+    expect('transitionDuration' in request.options).toBe(false);
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     const durationInput = fixture.nativeElement.querySelector(
       '#video-merge-transition-duration',
     );
     expect(durationInput).toBeNull();
-  }));
+  });
 
-  it('sends both transition options for a crossfade', fakeAsync(() => {
+  it('sends both transition options for a crossfade', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onTransitionChange(valueEvent('crossfade'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    let request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    let request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['transition']).toBe('crossfade');
     expect(request.options['transitionDuration']).toBe(0.5);
 
     component.onTransitionDurationInput(valueEvent('1.5'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['transitionDuration']).toBe(1.5);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    const runRequest = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const runRequest = vi.mocked(wailsSpy.runJob).mock
+      .lastCall![0] as JobRequest;
     expect(runRequest.options['transition']).toBe('crossfade');
     expect(runRequest.options['transitionDuration']).toBe(1.5);
-  }));
+  });
 
-  it('blocks the action and shows an inline error for an invalid crossfade duration', fakeAsync(() => {
+  it('blocks the action and shows an inline error for an invalid crossfade duration', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onTransitionChange(valueEvent('crossfade'));
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.onTransitionDurationInput(valueEvent('5'));
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.transitionDurationInvalid()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
+    expect(component.transitionDurationInvalid()).toBe(true);
+    expect(component.canRun()).toBe(false);
 
     const error = fixture.nativeElement.querySelector(
       '.field-error',
@@ -412,72 +425,70 @@ describe('VideoMerge', () => {
     const primary = fixture.nativeElement.querySelector(
       '.action-primary',
     ) as HTMLButtonElement;
-    expect(primary.disabled).toBeTrue();
+    expect(primary.disabled).toBe(true);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('refreshes the plan when the transition changes', fakeAsync(() => {
+  it('refreshes the plan when the transition changes', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
-    const plannedOnce = wailsSpy.planJob.calls.count();
+    await vi.advanceTimersByTimeAsync(0);
+    const plannedOnce = vi.mocked(wailsSpy.planJob).mock.calls.length;
 
     component.onTransitionChange(valueEvent('crossfade'));
-    flushMicrotasks();
-    expect(wailsSpy.planJob.calls.count()).toBe(plannedOnce + 1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(plannedOnce + 1);
 
     component.onTransitionDurationInput(valueEvent('1.2'));
-    tick(199);
-    flushMicrotasks();
-    expect(wailsSpy.planJob.calls.count()).toBe(plannedOnce + 1);
+    await vi.advanceTimersByTimeAsync(199);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(plannedOnce + 1);
 
-    tick(1);
-    flushMicrotasks();
-    expect(wailsSpy.planJob.calls.count()).toBe(plannedOnce + 2);
+    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(plannedOnce + 2);
 
-    let request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    let request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['transitionDuration']).toBe(1.2);
 
     component.onTransitionChange(valueEvent('none'));
-    flushMicrotasks();
-    expect(wailsSpy.planJob.calls.count()).toBe(plannedOnce + 3);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(plannedOnce + 3);
 
-    request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
-    expect('transition' in request.options).toBeFalse();
-    expect('transitionDuration' in request.options).toBeFalse();
-  }));
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
+    expect('transition' in request.options).toBe(false);
+    expect('transitionDuration' in request.options).toBe(false);
+  });
 
-  it('sends crossfade and removeAudio together', fakeAsync(() => {
+  it('sends crossfade and removeAudio together', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onTransitionChange(valueEvent('crossfade'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.onRemoveAudioToggle(checkedEvent(true));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.options['transition']).toBe('crossfade');
     expect(request.options['transitionDuration']).toBe(0.5);
-    expect(request.options['removeAudio']).toBeTrue();
-  }));
+    expect(request.options['removeAudio']).toBe(true);
+  });
 
-  it('loads video thumbnails for the queue and keeps the icon on failure', fakeAsync(() => {
-    wailsSpy.getThumbnail.and.callFake((path: string) =>
+  it('loads video thumbnails for the queue and keeps the icon on failure', async () => {
+    wailsSpy.getThumbnail.mockImplementation((path: string) =>
       Promise.resolve(
         path === '/tmp/a.mp4' ? 'data:image/webp;base64,abc' : null,
       ),
     );
 
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.getThumbnail).toHaveBeenCalledWith('/tmp/a.mp4', 160);
     expect(wailsSpy.getThumbnail).toHaveBeenCalledWith('/tmp/b.mov', 160);
@@ -485,124 +496,123 @@ describe('VideoMerge', () => {
       'data:image/webp;base64,abc',
     );
     expect(component.fileItems()[1].thumbnailUrl).toBeUndefined();
-  }));
+  });
 
-  it('runs without a validate step and shows the terminal result', fakeAsync(() => {
+  it('runs without a validate step and shows the terminal result', async () => {
     const outputPath = '/tmp/a_merged.mp4';
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-2',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus('job-2', '/tmp/a.mp4', outputPath),
     );
 
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.video.merge');
     expect(request.mode).toBe('single');
     expect(request.inputPaths).toEqual(['/tmp/a.mp4', '/tmp/b.mov']);
     expect(wailsSpy.validateJob).not.toHaveBeenCalled();
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
     expect(component.terminalJob()?.status).toBe('success');
     expect(component.outputInfos()[outputPath].sizeBytes).toBe(2048);
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain('1 video converted');
 
     void component.onOpen(outputPath);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.openPath).toHaveBeenCalledWith(outputPath);
-  }));
+  });
 
-  it('rejects non-video files with a plain notice', fakeAsync(() => {
+  it('rejects non-video files with a plain notice', async () => {
     component.onPathsSelected(['/tmp/notes.txt', '/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.notice()?.text).toBe(
       "notes.txt, photo.png weren't added because they aren't videos.",
     );
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('fills the target from a chip and forces a re-encode', fakeAsync(() => {
+  it('fills the target from a chip and forces a re-encode', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.onMergeModeChange(valueEvent('copy'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.effectiveMergeMode()).toBe('copy');
 
     const chip = fixture.nativeElement.querySelector(
       '[data-preset="discord"]',
     ) as HTMLButtonElement;
     chip.click();
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.target.targetMb()).toBe(9.5);
-    expect(component.target.sizeBytes()).toBe(9_961_472);
+    expect(component.target.sizeBytes()).toBe(9961472);
     expect(component.effectiveMergeMode()).toBe('reencode');
 
     const request = lastPlanRequest();
-    expect(request.options['targetSizeBytes']).toBe(9_961_472);
+    expect(request.options['targetSizeBytes']).toBe(9961472);
     expect(request.options['mergeMode']).toBe('reencode');
 
     const select = fixture.nativeElement.querySelector(
       '#video-merge-mode',
     ) as HTMLSelectElement;
-    expect(select.disabled).toBeTrue();
+    expect(select.disabled).toBe(true);
     expect(select.value).toBe('reencode');
-  }));
+  });
 
-  it('restores the chosen merge mode when the target is cleared', fakeAsync(() => {
+  it('restores the chosen merge mode when the target is cleared', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onMergeModeChange(valueEvent('copy'));
     component.selectTargetPreset(DESTINATION_PRESETS[0]);
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.onTargetInput(valueEvent(''));
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.target.hasTarget()).toBeFalse();
+    expect(component.target.hasTarget()).toBe(false);
     expect(component.mergeMode()).toBe('copy');
     expect(component.effectiveMergeMode()).toBe('copy');
     expect(lastPlanRequest().options['mergeMode']).toBe('copy');
-    expect('targetSizeBytes' in lastPlanRequest().options).toBeFalse();
+    expect('targetSizeBytes' in lastPlanRequest().options).toBe(false);
 
     const select = fixture.nativeElement.querySelector(
       '#video-merge-mode',
     ) as HTMLSelectElement;
-    expect(select.disabled).toBeFalse();
+    expect(select.disabled).toBe(false);
     expect(select.value).toBe('copy');
-  }));
+  });
 
-  it('remembers and restores the target with the merge mode', fakeAsync(() => {
+  it('remembers and restores the target with the merge mode', async () => {
     seedOptions({ mergeMode: 'copy', targetMb: 16 });
 
     const recreated = TestBed.createComponent(VideoMerge);
-    recreated.detectChanges();
-    flushMicrotasks();
+    detectChanges(recreated);
+    await vi.advanceTimersByTimeAsync(0);
     const page = recreated.componentInstance;
 
     expect(page.target.targetMb()).toBe(16);
@@ -610,34 +620,33 @@ describe('VideoMerge', () => {
     expect(page.effectiveMergeMode()).toBe('reencode');
 
     page.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
-    expect(request.options['targetSizeBytes']).toBe(16_777_216);
+    await vi.advanceTimersByTimeAsync(0);
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
+    expect(request.options['targetSizeBytes']).toBe(16777216);
     expect(request.options['mergeMode']).toBe('reencode');
 
     recreated.destroy();
-  }));
+  });
 
-  it('saves the target and the chosen merge mode after a run', fakeAsync(() => {
+  it('saves the target and the chosen merge mode after a run', async () => {
     component.onPathsSelected(['/tmp/a.mp4', '/tmp/b.mov']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onMergeModeChange(valueEvent('copy'));
     component.selectTargetPreset(DESTINATION_PRESETS[2]);
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(storedValues()['targetMb']).toBe(25);
     expect(storedValues()['mergeMode']).toBe('copy');
-  }));
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';

@@ -1,11 +1,11 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import {
   BYTES_PER_MB,
@@ -154,7 +154,7 @@ function characterCount(value: string): number {
   selector: 'app-pdf-optimize',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -164,6 +164,7 @@ function characterCount(value: string): number {
     PresetBarComponent,
   ],
   templateUrl: './pdf-optimize.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-optimize.css',
 })
 export class PdfOptimize implements OnDestroy, OnInit {

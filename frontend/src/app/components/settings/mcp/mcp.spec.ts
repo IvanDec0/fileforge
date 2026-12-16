@@ -1,13 +1,23 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SettingsMCP } from './mcp';
 import { I18nService } from '../../../services/i18n.service';
 import { MCPConfigResult, Wails } from '../../../services/wails';
+import { detectChanges, whenStable } from '../../../../testing/fixture';
 
 describe('SettingsMCP', () => {
   let fixture: ComponentFixture<SettingsMCP>;
   let component: SettingsMCP;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function result(overrides: Partial<MCPConfigResult> = {}): MCPConfigResult {
     return {
@@ -19,7 +29,13 @@ describe('SettingsMCP', () => {
         allow: ['tool.audio.', 'tool.pdf.merge'],
         deny: ['tool.files.', 'tool.pdf.protect'],
         defaults: {
-          allow: ['tool.audio.', 'tool.doc.', 'tool.image.', 'tool.pdf.', 'tool.video.'],
+          allow: [
+            'tool.audio.',
+            'tool.doc.',
+            'tool.image.',
+            'tool.pdf.',
+            'tool.video.',
+          ],
           deny: ['tool.files.', 'tool.pdf.protect'],
         },
         serveCommand: 'fileforge-cli mcp serve',
@@ -29,18 +45,18 @@ describe('SettingsMCP', () => {
   }
 
   beforeEach(async () => {
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'getMCPConfig',
-      'openDirectoryDialog',
-      'addMCPRoot',
-      'removeMCPRoot',
-      'allowMCPTool',
-      'denyMCPTool',
-      'resetMCPGrants',
-    ]);
-    wailsSpy.getMCPConfig.and.resolveTo(result());
-    wailsSpy.openDirectoryDialog.and.resolveTo('/home/tester/Photos');
-    wailsSpy.addMCPRoot.and.callFake((path: string) =>
+    wailsSpy = {
+      getMCPConfig: vi.fn().mockName('Wails.getMCPConfig'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      addMCPRoot: vi.fn().mockName('Wails.addMCPRoot'),
+      removeMCPRoot: vi.fn().mockName('Wails.removeMCPRoot'),
+      allowMCPTool: vi.fn().mockName('Wails.allowMCPTool'),
+      denyMCPTool: vi.fn().mockName('Wails.denyMCPTool'),
+      resetMCPGrants: vi.fn().mockName('Wails.resetMCPGrants'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.getMCPConfig.mockResolvedValue(result());
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/home/tester/Photos');
+    wailsSpy.addMCPRoot.mockImplementation((path: string) =>
       Promise.resolve(
         result({
           config: {
@@ -50,12 +66,12 @@ describe('SettingsMCP', () => {
         }),
       ),
     );
-    wailsSpy.removeMCPRoot.and.resolveTo(
+    wailsSpy.removeMCPRoot.mockResolvedValue(
       result({ config: { ...result().config, allowedRoots: [] } }),
     );
-    wailsSpy.allowMCPTool.and.resolveTo(result());
-    wailsSpy.denyMCPTool.and.resolveTo(result());
-    wailsSpy.resetMCPGrants.and.resolveTo(result());
+    wailsSpy.allowMCPTool.mockResolvedValue(result());
+    wailsSpy.denyMCPTool.mockResolvedValue(result());
+    wailsSpy.resetMCPGrants.mockResolvedValue(result());
 
     await TestBed.configureTestingModule({
       imports: [SettingsMCP],
@@ -65,9 +81,9 @@ describe('SettingsMCP', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(SettingsMCP);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -101,20 +117,23 @@ describe('SettingsMCP', () => {
 
   it('adds and removes an allowed folder through the folder picker', async () => {
     buttonByText('Add folder').click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.openDirectoryDialog).toHaveBeenCalled();
-    expect(wailsSpy.addMCPRoot).toHaveBeenCalledOnceWith('/home/tester/Photos');
+    expect(wailsSpy.addMCPRoot).toHaveBeenCalledTimes(1);
+    expect(wailsSpy.addMCPRoot).toHaveBeenCalledWith('/home/tester/Photos');
     expect(text()).toContain('/home/tester/Photos');
 
     const remove = fixture.nativeElement.querySelector(
       '[aria-label="Remove /home/tester/Photos from the allowed folders"]',
     ) as HTMLButtonElement;
     remove.click();
-    await fixture.whenStable();
+    await whenStable(fixture);
 
-    expect(wailsSpy.removeMCPRoot).toHaveBeenCalledOnceWith('/home/tester/Photos');
+    expect(wailsSpy.removeMCPRoot).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.removeMCPRoot).toHaveBeenCalledWith('/home/tester/Photos');
   });
 
   it('adds and removes an allow entry', async () => {
@@ -123,20 +142,24 @@ describe('SettingsMCP', () => {
     ) as HTMLInputElement;
     input.value = 'tool.pdf.split';
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     buttonByText('Add', 0).click();
-    await fixture.whenStable();
+    await whenStable(fixture);
 
-    expect(wailsSpy.allowMCPTool).toHaveBeenCalledOnceWith('tool.pdf.split');
+    expect(wailsSpy.allowMCPTool).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.allowMCPTool).toHaveBeenCalledWith('tool.pdf.split');
 
     const remove = fixture.nativeElement.querySelector(
       '[aria-label="Remove tool.pdf.merge from the Allow list"]',
     ) as HTMLButtonElement;
     remove.click();
-    await fixture.whenStable();
+    await whenStable(fixture);
 
-    expect(wailsSpy.denyMCPTool).toHaveBeenCalledOnceWith('tool.pdf.merge');
+    expect(wailsSpy.denyMCPTool).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.denyMCPTool).toHaveBeenCalledWith('tool.pdf.merge');
   });
 
   it('adds and removes a deny entry', async () => {
@@ -145,26 +168,30 @@ describe('SettingsMCP', () => {
     ) as HTMLInputElement;
     input.value = 'tool.pdf.merge';
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     buttonByText('Add', 1).click();
-    await fixture.whenStable();
+    await whenStable(fixture);
 
-    expect(wailsSpy.denyMCPTool).toHaveBeenCalledOnceWith('tool.pdf.merge');
+    expect(wailsSpy.denyMCPTool).toHaveBeenCalledTimes(1);
 
-    wailsSpy.allowMCPTool.calls.reset();
+    expect(wailsSpy.denyMCPTool).toHaveBeenCalledWith('tool.pdf.merge');
+
+    wailsSpy.allowMCPTool.mockClear();
     const remove = fixture.nativeElement.querySelector(
       '[aria-label="Remove tool.files. from the Deny list"]',
     ) as HTMLButtonElement;
     remove.click();
-    await fixture.whenStable();
+    await whenStable(fixture);
 
-    expect(wailsSpy.allowMCPTool).toHaveBeenCalledOnceWith('tool.files.');
+    expect(wailsSpy.allowMCPTool).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.allowMCPTool).toHaveBeenCalledWith('tool.files.');
   });
 
   it('asks for confirmation before resetting the grants', async () => {
     buttonByText('Reset to defaults').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const dialog = (fixture.nativeElement as HTMLElement).querySelector(
       '[role="dialog"]',
@@ -173,14 +200,14 @@ describe('SettingsMCP', () => {
     expect(wailsSpy.resetMCPGrants).not.toHaveBeenCalled();
 
     component.cancelResetConfirm();
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(wailsSpy.resetMCPGrants).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
 
     buttonByText('Reset to defaults').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     buttonByText('Reset grants').click();
-    await fixture.whenStable();
+    await whenStable(fixture);
 
     expect(wailsSpy.resetMCPGrants).toHaveBeenCalled();
   });
@@ -192,7 +219,7 @@ describe('SettingsMCP', () => {
   });
 
   it('renders a localized error when the configuration cannot be read', async () => {
-    wailsSpy.getMCPConfig.and.resolveTo(
+    wailsSpy.getMCPConfig.mockResolvedValue(
       result({
         success: false,
         message: 'The MCP configuration could not be read: permission denied',
@@ -202,7 +229,7 @@ describe('SettingsMCP', () => {
     );
 
     await component.refresh();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const alert = fixture.nativeElement.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain(
@@ -217,7 +244,7 @@ describe('SettingsMCP', () => {
     ) as HTMLInputElement;
     input.value = 'not-a-tool';
     input.dispatchEvent(new Event('input'));
-    wailsSpy.allowMCPTool.and.resolveTo(
+    wailsSpy.allowMCPTool.mockResolvedValue(
       result({
         success: false,
         message: 'tool grant "not-a-tool" must start with "tool."',
@@ -227,8 +254,8 @@ describe('SettingsMCP', () => {
     );
 
     buttonByText('Add').click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const alert = fixture.nativeElement.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('The tool grant is not valid.');

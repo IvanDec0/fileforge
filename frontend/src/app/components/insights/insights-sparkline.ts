@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 
 import { I18nService } from '../../services/i18n.service';
 import type { InsightsDay } from '../../services/wails';
@@ -24,6 +24,7 @@ const PADDING = 6;
   selector: 'app-insights-sparkline',
   standalone: true,
   templateUrl: './insights-sparkline.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './insights-sparkline.css',
 })
 export class InsightsSparkline {

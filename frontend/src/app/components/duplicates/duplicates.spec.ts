@@ -1,3 +1,13 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
@@ -16,6 +26,7 @@ import {
   JobProgress,
   Wails,
 } from '../../services/wails';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
 const EMPTY_TOTALS: DuplicateScanTotals = {
   filesScanned: 0,
@@ -35,7 +46,9 @@ const DONE_PROGRESS: JobProgress = {
   message: '',
 };
 
-function sampleGroup(overrides: Partial<DuplicateScanGroup> = {}): DuplicateScanGroup {
+function sampleGroup(
+  overrides: Partial<DuplicateScanGroup> = {},
+): DuplicateScanGroup {
   return {
     hash: 'hash-a',
     sizeBytes: 1024,
@@ -64,8 +77,8 @@ function sampleScan(
     brokenFiles: [],
     totals: EMPTY_TOTALS,
     warnings: [],
-    startedAt: Date.now() - 60_000,
-    endedAt: Date.now() - 30_000,
+    startedAt: Date.now() - 60000,
+    endedAt: Date.now() - 30000,
     ...overrides,
   };
 }
@@ -76,7 +89,7 @@ const EMPTY_PLAN = {
   mode: 'exact',
   comparisons: 0,
   caps: {
-    maxFiles: 20_000,
+    maxFiles: 20000,
     maxCandidates: 0,
     frameSamples: 0,
     maxDistance: 5,
@@ -90,8 +103,8 @@ const EMPTY_PLAN = {
 describe('Duplicates', () => {
   let fixture: ComponentFixture<Duplicates>;
   let component: Duplicates;
-  let wailsSpy: jasmine.SpyObj<Wails>;
-  let clipboardSpy: jasmine.SpyObj<ClipboardService>;
+  let wailsSpy: MockedObject<Wails>;
+  let clipboardSpy: MockedObject<ClipboardService>;
   let progressSubject: Subject<DuplicateScanProgressEvent>;
   let stateSubject: Subject<DuplicateScanState>;
 
@@ -124,7 +137,7 @@ describe('Duplicates', () => {
     }
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function setCheckbox(selector: string, checked: boolean): void {
@@ -134,11 +147,11 @@ describe('Duplicates', () => {
     }
     input.checked = checked;
     input.dispatchEvent(new Event('change', { bubbles: true }));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   async function open(scans: DuplicateScanState[] = []): Promise<void> {
-    wailsSpy.listDuplicateScans.and.resolveTo({
+    wailsSpy.listDuplicateScans.mockResolvedValue({
       success: true,
       message: 'scans listed',
       scans,
@@ -146,16 +159,16 @@ describe('Duplicates', () => {
 
     fixture = TestBed.createComponent(Duplicates);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
   }
 
   async function addFolder(path: string): Promise<void> {
-    wailsSpy.openDirectoryDialog.and.resolveTo(path);
+    wailsSpy.openDirectoryDialog.mockResolvedValue(path);
     click('.duplicates-add-folder');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
   }
 
   beforeEach(async () => {
@@ -164,54 +177,60 @@ describe('Duplicates', () => {
     progressSubject = new Subject<DuplicateScanProgressEvent>();
     stateSubject = new Subject<DuplicateScanState>();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'listDuplicateScans',
-      'startDuplicateScan',
-      'previewDuplicateScan',
-      'getDuplicateScan',
-      'cancelDuplicateScan',
-      'openDirectoryDialog',
-      'revealInFolder',
-      'getThumbnail',
-    ]);
+    wailsSpy = {
+      listDuplicateScans: vi.fn().mockName('Wails.listDuplicateScans'),
+      startDuplicateScan: vi.fn().mockName('Wails.startDuplicateScan'),
+      previewDuplicateScan: vi.fn().mockName('Wails.previewDuplicateScan'),
+      getDuplicateScan: vi.fn().mockName('Wails.getDuplicateScan'),
+      cancelDuplicateScan: vi.fn().mockName('Wails.cancelDuplicateScan'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
 
-    wailsSpy.listDuplicateScans.and.resolveTo({
+    wailsSpy.listDuplicateScans.mockResolvedValue({
       success: true,
       message: '',
       scans: [],
     });
-    wailsSpy.getDuplicateScan.and.resolveTo({
+    wailsSpy.getDuplicateScan.mockResolvedValue({
       success: false,
       message: 'scan not found',
       found: false,
     });
-    wailsSpy.startDuplicateScan.and.resolveTo({
+    wailsSpy.startDuplicateScan.mockResolvedValue({
       success: false,
       message: 'not started',
     });
-    wailsSpy.previewDuplicateScan.and.resolveTo({ ...EMPTY_PLAN });
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.cancelDuplicateScan.and.resolveTo({
+    wailsSpy.previewDuplicateScan.mockResolvedValue({ ...EMPTY_PLAN });
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.cancelDuplicateScan.mockResolvedValue({
       success: true,
       message: 'cancellation requested',
     });
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
-    clipboardSpy = jasmine.createSpyObj<ClipboardService>('ClipboardService', [
-      'writeText',
-    ]);
-    clipboardSpy.writeText.and.resolveTo(true);
+    clipboardSpy = {
+      writeText: vi.fn().mockName('ClipboardService.writeText'),
+    } as unknown as MockedObject<ClipboardService>;
+    clipboardSpy.writeText.mockResolvedValue(true);
 
     (
-      wailsSpy as unknown as { duplicateProgress$: unknown }
+      wailsSpy as unknown as {
+        duplicateProgress$: unknown;
+      }
     ).duplicateProgress$ = progressSubject.asObservable();
-    (wailsSpy as unknown as { duplicateState$: unknown }).duplicateState$ =
-      stateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        duplicateState$: unknown;
+      }
+    ).duplicateState$ = stateSubject.asObservable();
 
     await TestBed.configureTestingModule({
       imports: [Duplicates],
       providers: [
+        provideZonelessChangeDetection(),
         { provide: Wails, useValue: wailsSpy },
         { provide: ClipboardService, useValue: clipboardSpy },
       ],
@@ -226,18 +245,18 @@ describe('Duplicates', () => {
     await open();
 
     expect(DUPLICATES_DEFAULT_MIN_SIZE_KIB * 1024).toBe(4096);
-    expect(DUPLICATES_DEFAULT_MAX_FILES).toBe(20_000);
+    expect(DUPLICATES_DEFAULT_MAX_FILES).toBe(20000);
     expect(component.folders()).toEqual([]);
-    expect(component.recursive()).toBeTrue();
+    expect(component.recursive()).toBe(true);
     expect(component.minSizeKiB()).toBe('4');
     expect(component.extensionsText()).toBe('');
     expect(component.maxFilesText()).toBe('20000');
-    expect(component.unlimitedFiles()).toBeFalse();
+    expect(component.unlimitedFiles()).toBe(false);
 
     const recursive = query<HTMLInputElement>('#duplicates-recursive');
     const minSize = query<HTMLInputElement>('#duplicates-min-size');
     const maxFiles = query<HTMLInputElement>('#duplicates-max-files');
-    expect(recursive?.checked).toBeTrue();
+    expect(recursive?.checked).toBe(true);
     expect(minSize?.value).toBe('4');
     expect(maxFiles?.value).toBe('20000');
     expect(text('.duplicates-folders-empty')).toContain('No folders yet');
@@ -255,7 +274,7 @@ describe('Duplicates', () => {
     expect(queryAll('.duplicates-folder').length).toBe(2);
 
     click('.duplicates-remove-folder');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.folders()).toEqual(['/tmp/archive']);
     expect(queryAll('.duplicates-folder').length).toBe(1);
@@ -271,12 +290,12 @@ describe('Duplicates', () => {
     setInput('#duplicates-extensions', 'JPG, .png, jpg');
     setInput('#duplicates-max-files', '100');
 
-    wailsSpy.startDuplicateScan.and.resolveTo({
+    wailsSpy.startDuplicateScan.mockResolvedValue({
       success: true,
       message: 'scan started',
       scanId: 'scan_9',
     });
-    wailsSpy.getDuplicateScan.and.resolveTo({
+    wailsSpy.getDuplicateScan.mockResolvedValue({
       success: true,
       message: 'scan found',
       found: true,
@@ -284,13 +303,18 @@ describe('Duplicates', () => {
         scanId: 'scan_9',
         status: 'running',
         success: false,
-        progress: { current: 0, total: 0, stage: 'walking', message: 'Scanning folders' },
+        progress: {
+          current: 0,
+          total: 0,
+          stage: 'walking',
+          message: 'Scanning folders',
+        },
       }),
     });
 
     click('.duplicates-start');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.startDuplicateScan).toHaveBeenCalledWith({
       directories: ['/tmp/photos'],
@@ -306,22 +330,22 @@ describe('Duplicates', () => {
     await open();
     await addFolder('/tmp/photos');
 
-    wailsSpy.startDuplicateScan.and.resolveTo({
+    wailsSpy.startDuplicateScan.mockResolvedValue({
       success: true,
       message: 'scan started',
       scanId: 'scan_9',
     });
 
     click('.duplicates-start');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.startDuplicateScan).toHaveBeenCalledWith({
       directories: ['/tmp/photos'],
       recursive: true,
       minSizeBytes: 4096,
       extensions: [],
-      maxFiles: 20_000,
+      maxFiles: 20000,
     });
   });
 
@@ -330,18 +354,18 @@ describe('Duplicates', () => {
     await addFolder('/tmp/photos');
     setCheckbox('#duplicates-unlimited-files', true);
 
-    wailsSpy.startDuplicateScan.and.resolveTo({
+    wailsSpy.startDuplicateScan.mockResolvedValue({
       success: true,
       message: 'scan started',
       scanId: 'scan_9',
     });
 
     click('.duplicates-start');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.startDuplicateScan).toHaveBeenCalledWith(
-      jasmine.objectContaining({ maxFiles: -1 }),
+      expect.objectContaining({ maxFiles: -1 }),
     );
   });
 
@@ -349,8 +373,8 @@ describe('Duplicates', () => {
     await open();
 
     click('.duplicates-start');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.startDuplicateScan).not.toHaveBeenCalled();
     expect(text('.banner-danger')).toContain('Add at least one folder');
@@ -362,7 +386,12 @@ describe('Duplicates', () => {
         scanId: 'scan_1',
         status: 'running',
         success: false,
-        progress: { current: 0, total: 0, stage: 'walking', message: 'Scanning folders' },
+        progress: {
+          current: 0,
+          total: 0,
+          stage: 'walking',
+          message: 'Scanning folders',
+        },
       }),
     ]);
 
@@ -377,7 +406,7 @@ describe('Duplicates', () => {
         message: 'Hashed 5 of 10 files',
       },
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(text('.duplicates-progress-percent')).toBe('50%');
     expect(text('.duplicates-progress-detail')).toBe('5 / 10 files hashed');
@@ -402,7 +431,7 @@ describe('Duplicates', () => {
       status: 'running',
       progress: { current: 9, total: 10, stage: 'hashing', message: '' },
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(query('.duplicates-progress-percent')).toBeNull();
     expect(text('.duplicates-progress-stage')).toContain('Walking folders');
@@ -419,8 +448,8 @@ describe('Duplicates', () => {
     ]);
 
     click('.duplicates-cancel');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.cancelDuplicateScan).toHaveBeenCalledWith('scan_1');
     expect(text('.banner-warning')).toContain('Cancellation requested');
@@ -434,7 +463,11 @@ describe('Duplicates', () => {
           filesScanned: 10,
           filesHashed: 6,
           groups: 2,
-          wastedBytes: 3 * 1024 * 1024, filesProbed: 0, bytesScanned: 0, bytesHashed: 0, comparisons: 0,
+          wastedBytes: 3 * 1024 * 1024,
+          filesProbed: 0,
+          bytesScanned: 0,
+          bytesHashed: 0,
+          comparisons: 0,
         },
         groups: [
           sampleGroup({
@@ -453,8 +486,14 @@ describe('Duplicates', () => {
           }),
         ],
         warnings: [
-          { path: '/tmp/a/locked.bin', message: 'could not read file: permission denied' },
-          { message: 'stopped after the file cap of 20000 files; some files were not scanned' },
+          {
+            path: '/tmp/a/locked.bin',
+            message: 'could not read file: permission denied',
+          },
+          {
+            message:
+              'stopped after the file cap of 20000 files; some files were not scanned',
+          },
         ],
       }),
     ]);
@@ -513,19 +552,28 @@ describe('Duplicates', () => {
     await open([
       sampleScan({
         scanId: 'scan_1',
-        totals: { filesScanned: 2, filesHashed: 2, groups: 1, wastedBytes: 1024, filesProbed: 0, bytesScanned: 0, bytesHashed: 0, comparisons: 0 },
+        totals: {
+          filesScanned: 2,
+          filesHashed: 2,
+          groups: 1,
+          wastedBytes: 1024,
+          filesProbed: 0,
+          bytesScanned: 0,
+          bytesHashed: 0,
+          comparisons: 0,
+        },
         groups: [sampleGroup()],
       }),
     ]);
 
     click('.duplicates-reveal');
-    await fixture.whenStable();
+    await whenStable(fixture);
 
     expect(wailsSpy.revealInFolder).toHaveBeenCalledWith('/tmp/photos/a.bin');
 
     click('.duplicates-copy');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(clipboardSpy.writeText).toHaveBeenCalledWith('/tmp/photos/a.bin');
     expect(text('.banner-success')).toContain('Path copied');
@@ -550,7 +598,9 @@ describe('Duplicates', () => {
     // The whole page, not just the results, stays read-only: the only
     // non-result buttons add or remove scan folders and start/cancel a scan.
     const pageActions = (
-      Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLElement[]
+      Array.from(
+        fixture.nativeElement.querySelectorAll('button'),
+      ) as HTMLElement[]
     )
       .map(
         (button) =>
@@ -561,19 +611,28 @@ describe('Duplicates', () => {
   });
 
   it('shows an error and claims no success when the clipboard is unavailable', async () => {
-    clipboardSpy.writeText.and.resolveTo(false);
+    clipboardSpy.writeText.mockResolvedValue(false);
 
     await open([
       sampleScan({
         scanId: 'scan_1',
-        totals: { filesScanned: 2, filesHashed: 2, groups: 1, wastedBytes: 1024, filesProbed: 0, bytesScanned: 0, bytesHashed: 0, comparisons: 0 },
+        totals: {
+          filesScanned: 2,
+          filesHashed: 2,
+          groups: 1,
+          wastedBytes: 1024,
+          filesProbed: 0,
+          bytesScanned: 0,
+          bytesHashed: 0,
+          comparisons: 0,
+        },
         groups: [sampleGroup()],
       }),
     ]);
 
     click('.duplicates-copy');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(clipboardSpy.writeText).toHaveBeenCalledWith('/tmp/photos/a.bin');
     expect(text('.banner-danger')).toContain('The path could not be copied');
@@ -592,7 +651,16 @@ describe('Duplicates', () => {
     await open([
       sampleScan({
         scanId: 'scan_1',
-        totals: { filesScanned: 5, filesHashed: 5, groups: 1, wastedBytes: 4096, filesProbed: 0, bytesScanned: 0, bytesHashed: 0, comparisons: 0 },
+        totals: {
+          filesScanned: 5,
+          filesHashed: 5,
+          groups: 1,
+          wastedBytes: 4096,
+          filesProbed: 0,
+          bytesScanned: 0,
+          bytesHashed: 0,
+          comparisons: 0,
+        },
         groups: [
           sampleGroup({ sizeBytes: 1024, count: 5, wastedBytes: 4096, paths }),
         ],
@@ -603,13 +671,13 @@ describe('Duplicates', () => {
     expect(text('.duplicates-toggle-paths')).toBe('Show all 5 paths');
 
     click('.duplicates-toggle-paths');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(queryAll('.duplicates-path').length).toBe(5);
     expect(text('.duplicates-toggle-paths')).toBe('Show fewer');
 
     click('.duplicates-toggle-paths');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(queryAll('.duplicates-path').length).toBe(3);
   });
@@ -620,13 +688,22 @@ describe('Duplicates', () => {
     await open([
       sampleScan({
         scanId: 'scan_new',
-        startedAt: now - 10_000,
-        totals: { filesScanned: 4, filesHashed: 2, groups: 1, wastedBytes: 2048, filesProbed: 0, bytesScanned: 0, bytesHashed: 0, comparisons: 0 },
+        startedAt: now - 10000,
+        totals: {
+          filesScanned: 4,
+          filesHashed: 2,
+          groups: 1,
+          wastedBytes: 2048,
+          filesProbed: 0,
+          bytesScanned: 0,
+          bytesHashed: 0,
+          comparisons: 0,
+        },
         groups: [sampleGroup({ wastedBytes: 2048 })],
       }),
       sampleScan({
         scanId: 'scan_old',
-        startedAt: now - 120_000,
+        startedAt: now - 120000,
         totals: EMPTY_TOTALS,
         groups: [],
       }),
@@ -642,7 +719,7 @@ describe('Duplicates', () => {
       (row.textContent ?? '').includes('No duplicates'),
     );
     olderRow?.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.activeScanId()).toBe('scan_old');
     expect(query('.duplicates-empty')).not.toBeNull();
@@ -650,7 +727,7 @@ describe('Duplicates', () => {
   });
 
   it('reports a history failure without inventing a result', async () => {
-    wailsSpy.listDuplicateScans.and.resolveTo({
+    wailsSpy.listDuplicateScans.mockResolvedValue({
       success: false,
       message: 'wails/runtime error: Cannot POST',
       scans: [],
@@ -658,11 +735,13 @@ describe('Duplicates', () => {
 
     fixture = TestBed.createComponent(Duplicates);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    expect(text('.banner-danger')).toContain('Previous scans could not be listed');
+    expect(text('.banner-danger')).toContain(
+      'Previous scans could not be listed',
+    );
     expect(query('.duplicates-results')).toBeNull();
     expect(query('.duplicates-history-list')).toBeNull();
   });
@@ -672,7 +751,7 @@ describe('Duplicates', () => {
     await addFolder('/tmp/photos');
 
     clickAll('.duplicates-mode')[1].click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.mode()).toBe('similarImages');
     expect(component.maxFilesText()).toBe('500000');
@@ -685,38 +764,38 @@ describe('Duplicates', () => {
     range.value = '12';
     range.dispatchEvent(new Event('input', { bubbles: true }));
     range.dispatchEvent(new Event('change', { bubbles: true }));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.maxDistance()).toBe(12);
     expect(component.thresholdWarning()).toContain('high');
 
-    wailsSpy.previewDuplicateScan.and.resolveTo({
+    wailsSpy.previewDuplicateScan.mockResolvedValue({
       ...EMPTY_PLAN,
       mode: 'similarImages',
-      comparisons: 12_497_500,
+      comparisons: 12497500,
       caps: {
         ...EMPTY_PLAN.caps,
-        maxFiles: 500_000,
-        maxCandidates: 5_000,
+        maxFiles: 500000,
+        maxCandidates: 5000,
         maxDistance: 12,
       },
       warnings: ['Images are capped at 5000 per run.'],
     });
-    wailsSpy.startDuplicateScan.and.resolveTo({
+    wailsSpy.startDuplicateScan.mockResolvedValue({
       success: true,
       message: 'scan started',
       scanId: 'scan_sim',
     });
 
     click('.duplicates-start');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.startDuplicateScan).toHaveBeenCalledWith(
-      jasmine.objectContaining({
+      expect.objectContaining({
         mode: 'similarImages',
         maxDistance: 12,
-        maxFiles: 500_000,
+        maxFiles: 500000,
       }),
     );
     expect(text('.duplicates-plan')).toContain('Images are capped at 5000');
@@ -724,7 +803,7 @@ describe('Duplicates', () => {
   });
 
   it('renders similar groups with the representative, distances and frames', async () => {
-    wailsSpy.getThumbnail.and.resolveTo('data:image/webp;base64,abc');
+    wailsSpy.getThumbnail.mockResolvedValue('data:image/webp;base64,abc');
 
     await open([
       sampleScan({
@@ -766,8 +845,8 @@ describe('Duplicates', () => {
         ],
       }),
     ]);
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(queryAll('.duplicates-similar-group').length).toBe(1);
     expect(queryAll('.duplicates-similar-member').length).toBe(2);
@@ -866,9 +945,9 @@ describe('Duplicates', () => {
     expect(text('.duplicates-broken-list')).toContain('Image decode failed');
     expect(text('.duplicates-broken-list')).toContain('unexpected EOF');
     expect(text('.duplicates-broken-list')).toContain('Invalid PDF');
-    expect(queryAll('.duplicates-stat dd').map((entry) => entry.textContent?.trim())).toContain(
-      '2',
-    );
+    expect(
+      queryAll('.duplicates-stat dd').map((entry) => entry.textContent?.trim()),
+    ).toContain('2');
   });
 
   it('restores the scanned mode from history', async () => {

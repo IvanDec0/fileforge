@@ -1,17 +1,17 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  FolderOpen,
-  Image as ImageIcon,
-  LayoutGrid,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideArrowDown as ArrowDown,
+  LucideArrowLeft as ArrowLeft,
+  LucideArrowRight as ArrowRight,
+  LucideArrowUp as ArrowUp,
+  LucideFolderOpen as FolderOpen,
+  LucideImage as ImageIcon,
+  LucideLayoutGrid as LayoutGrid,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -191,7 +191,7 @@ function gridShape(perPage: PerPage, orientation: Orientation): ImagesGrid {
   selector: 'app-pdf-from-images',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     OutputPlanCard,
@@ -199,6 +199,7 @@ function gridShape(perPage: PerPage, orientation: Orientation): ImagesGrid {
     JobCard,
   ],
   templateUrl: './pdf-from-images.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-from-images.css',
 })
 export class PdfFromImages implements OnDestroy, OnInit {

@@ -334,52 +334,6 @@ func nullID() json.RawMessage {
 	return json.RawMessage("null")
 }
 
-func (s *Server) handleLine(ctx context.Context, line []byte) *rpcResponse {
-	trimmed := bytes.TrimSpace(line)
-	if len(trimmed) == 0 {
-		return nil
-	}
-
-	var raw json.RawMessage
-	if err := json.Unmarshal(trimmed, &raw); err != nil {
-		return &rpcResponse{JSONRPC: "2.0", ID: nullID(), Error: &rpcError{Code: codeParseError, Message: "Parse error: invalid JSON"}}
-	}
-	trimmed = bytes.TrimSpace(raw)
-	if len(trimmed) == 0 {
-		return &rpcResponse{JSONRPC: "2.0", ID: nullID(), Error: &rpcError{Code: codeParseError, Message: "Parse error: empty message"}}
-	}
-	if trimmed[0] == '[' {
-		return &rpcResponse{JSONRPC: "2.0", ID: nullID(), Error: &rpcError{Code: codeInvalidRequest, Message: "Invalid Request: batch messages are not supported"}}
-	}
-	if trimmed[0] != '{' {
-		return &rpcResponse{JSONRPC: "2.0", ID: nullID(), Error: &rpcError{Code: codeInvalidRequest, Message: "Invalid Request: expected a JSON object"}}
-	}
-
-	var request rpcRequest
-	if err := json.Unmarshal(trimmed, &request); err != nil {
-		return &rpcResponse{JSONRPC: "2.0", ID: nullID(), Error: &rpcError{Code: codeInvalidRequest, Message: "Invalid Request: malformed message"}}
-	}
-
-	id, idErr := normalizeID(request.ID)
-	if idErr != nil {
-		return &rpcResponse{JSONRPC: "2.0", ID: nullID(), Error: &rpcError{Code: codeInvalidRequest, Message: idErr.Error()}}
-	}
-	if request.JSONRPC != "2.0" {
-		return &rpcResponse{JSONRPC: "2.0", ID: idOrNull(id), Error: &rpcError{Code: codeInvalidRequest, Message: `Invalid Request: jsonrpc must be "2.0"`}}
-	}
-	if strings.TrimSpace(request.Method) == "" {
-		return &rpcResponse{JSONRPC: "2.0", ID: idOrNull(id), Error: &rpcError{Code: codeInvalidRequest, Message: "Invalid Request: method is required"}}
-	}
-
-	response := s.dispatch(ctx, request, id != nil)
-	if response == nil {
-		return nil
-	}
-	response.ID = idOrNull(id)
-
-	return response
-}
-
 func idOrNull(id json.RawMessage) json.RawMessage {
 	if len(id) == 0 {
 		return nullID()

@@ -38,10 +38,10 @@ This will compile your project and store the build artifacts in the `dist/` dire
 
 ## Running unit tests
 
-To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:
+Unit tests run with Vitest in browser mode through Angular's `@angular/build:unit-test` builder. The Playwright browser provider uses a Chromium-based browser resolved from `CHROME_BIN` (the verification script auto-detects Brave/Chromium when it is unset):
 
 ```bash
-ng test
+CHROME_BIN=/usr/bin/brave npx ng test --watch=false
 ```
 
 ## Running end-to-end tests

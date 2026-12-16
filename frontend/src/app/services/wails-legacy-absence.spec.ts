@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { Wails } from './wails';
 
 describe('Wails legacy IPC absence', () => {

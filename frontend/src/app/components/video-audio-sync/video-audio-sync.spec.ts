@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { VideoAudioSync } from './video-audio-sync';
@@ -20,15 +23,22 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 const VIDEO = '/tmp/in/clip.mp4';
 const SOURCE = '/tmp/in/rec.wav';
 const OTHER_SOURCE = '/tmp/in/room.mp3';
 
 describe('VideoAudioSync', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<VideoAudioSync>;
   let component: VideoAudioSync;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
   function probe(path: string): MediaProbeResponse {
@@ -128,21 +138,21 @@ describe('VideoAudioSync', () => {
     return { target: { checked: value } } as unknown as Event;
   }
 
-  function settle(): void {
-    flushMicrotasks();
-    tick(400);
-    flushMicrotasks();
+  async function settle(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(400);
+    await vi.advanceTimersByTimeAsync(0);
   }
 
-  function selectVideoAndSource(): void {
+  async function selectVideoAndSource(): Promise<void> {
     component.onVideoPaths([VIDEO]);
-    settle();
+    await settle();
     component.onAudioPaths([SOURCE]);
-    settle();
+    await settle();
   }
 
   function lastRunRequest(): JobRequest {
-    return wailsSpy.runJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
   }
 
   function storedValues(): Record<string, unknown> {
@@ -153,93 +163,102 @@ describe('VideoAudioSync', () => {
       return {};
     }
     return (
-      (JSON.parse(raw) as { values?: Record<string, unknown> }).values ?? {}
+      (
+        JSON.parse(raw) as {
+          values?: Record<string, unknown>;
+        }
+      ).values ?? {}
     );
   }
 
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'registerMediaPath',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'probeMedia',
-      'analyzeMediaPeaks',
-      'detectMediaSync',
-      'renderSyncPreview',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      registerMediaPath: vi.fn().mockName('Wails.registerMediaPath'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      probeMedia: vi.fn().mockName('Wails.probeMedia'),
+      analyzeMediaPeaks: vi.fn().mockName('Wails.analyzeMediaPeaks'),
+      detectMediaSync: vi.fn().mockName('Wails.detectMediaSync'),
+      renderSyncPreview: vi.fn().mockName('Wails.renderSyncPreview'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo({
+    wailsSpy.getJobStatus.mockResolvedValue({
       success: true,
       message: 'missing',
       found: false,
     });
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.registerMediaPath.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.registerMediaPath.mockResolvedValue({
       success: true,
       url: '/media/token',
       message: 'ok',
     });
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
     });
-    wailsSpy.probeMedia.and.callFake((path: string) =>
+    wailsSpy.probeMedia.mockImplementation((path: string) =>
       Promise.resolve(probe(path)),
     );
-    wailsSpy.analyzeMediaPeaks.and.callFake((request) =>
+    wailsSpy.analyzeMediaPeaks.mockImplementation((request) =>
       Promise.resolve(peaks(request)),
     );
-    wailsSpy.detectMediaSync.and.resolveTo({
+    wailsSpy.detectMediaSync.mockResolvedValue({
       success: true,
       message: 'Sync measured.',
       offsetSeconds: 3.276,
@@ -272,7 +291,7 @@ describe('VideoAudioSync', () => {
       referenceDurationSeconds: 600,
       sourceDurationSeconds: 120,
     });
-    wailsSpy.renderSyncPreview.and.resolveTo({
+    wailsSpy.renderSyncPreview.mockResolvedValue({
       success: true,
       message: 'ok',
       url: '/media/preview',
@@ -287,7 +306,7 @@ describe('VideoAudioSync', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(VideoAudioSync);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -302,14 +321,14 @@ describe('VideoAudioSync', () => {
     expect(component.videoPath()).toBe('');
     expect(component.audioSources()).toEqual([]);
     expect(component.segments()).toEqual([]);
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe('Add a video to start.');
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
   });
 
-  it('probes the video, loads both waveforms and fills the offset after detect', fakeAsync(() => {
+  it('probes the video, loads both waveforms and fills the offset after detect', async () => {
     component.onVideoPaths([VIDEO]);
-    settle();
+    await settle();
 
     expect(component.videoPath()).toBe(VIDEO);
     expect(component.durationSeconds()).toBe(600);
@@ -319,20 +338,20 @@ describe('VideoAudioSync', () => {
     expect(component.referencePeaks()?.min.length).toBe(4);
 
     component.onAudioPaths([SOURCE]);
-    settle();
+    await settle();
 
     expect(component.audioSources().map((source) => source.path)).toEqual([
       SOURCE,
     ]);
     expect(component.activeSourcePath()).toBe(SOURCE);
     expect(component.sourcePeaks()?.max.length).toBe(4);
-    const requests = wailsSpy.analyzeMediaPeaks.calls
-      .allArgs()
-      .map(([request]) => request.path);
+    const requests = vi
+      .mocked(wailsSpy.analyzeMediaPeaks)
+      .mock.calls.map(([request]) => request.path);
     expect(requests).toContain(SOURCE);
 
     void component.detect();
-    settle();
+    await settle();
 
     expect(wailsSpy.detectMediaSync).toHaveBeenCalledWith({
       referencePath: VIDEO,
@@ -346,16 +365,16 @@ describe('VideoAudioSync', () => {
     expect(component.confidencePercent()).toBe(87);
     expect(component.residuals().length).toBe(3);
     expect(component.residuals()[2].text).toBe('+6 ms');
-    expect(component.residuals()[2].warn).toBeTrue();
+    expect(component.residuals()[2].warn).toBe(true);
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('High confidence');
     expect(text).toContain('+6 ms');
-  }));
+  });
 
-  it('blocks the export on low confidence until the ear check is ticked', fakeAsync(() => {
-    wailsSpy.detectMediaSync.and.resolveTo({
+  it('blocks the export on low confidence until the ear check is ticked', async () => {
+    wailsSpy.detectMediaSync.mockResolvedValue({
       success: true,
       message: 'Sync measured.',
       offsetSeconds: 0.4,
@@ -367,30 +386,30 @@ describe('VideoAudioSync', () => {
       sourceDurationSeconds: 120,
     });
 
-    selectVideoAndSource();
+    await selectVideoAndSource();
     void component.detect();
-    settle();
+    await settle();
 
     expect(component.confidenceLevel()).toBe('low');
     expect(component.confidenceLabel()).toBe('Could not measure');
-    expect(component.earCheckRequired()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
+    expect(component.earCheckRequired()).toBe(true);
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe(
       'Tick "I checked the sync by ear" to export a low-confidence result.',
     );
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain(
       'I checked the sync by ear',
     );
 
     component.onEarCheckChange(checked(true));
-    expect(component.canRun()).toBeTrue();
-    settle();
-  }));
+    expect(component.canRun()).toBe(true);
+    await settle();
+  });
 
-  it('keeps the manual offset editable and shows the message when detect fails', fakeAsync(() => {
-    wailsSpy.detectMediaSync.and.resolveTo({
+  it('keeps the manual offset editable and shows the message when detect fails', async () => {
+    wailsSpy.detectMediaSync.mockResolvedValue({
       success: false,
       message: 'The files could not be analyzed.',
       offsetSeconds: 0,
@@ -402,30 +421,30 @@ describe('VideoAudioSync', () => {
       sourceDurationSeconds: 0,
     });
 
-    selectVideoAndSource();
+    await selectVideoAndSource();
     component.onOffsetInput(event('1500'));
     expect(component.offsetSeconds()).toBe(1.5);
 
     void component.detect();
-    settle();
+    await settle();
 
     expect(component.detectState()).toBe('failed');
     expect(component.detectMessage()).toBe('The files could not be analyzed.');
     expect(component.offsetSeconds()).toBe(1.5);
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     const input = fixture.nativeElement.querySelector(
       '#sync-offset-ms',
     ) as HTMLInputElement;
-    expect(input.disabled).toBeFalse();
+    expect(input.disabled).toBe(false);
     expect(input.value).toBe('1500');
     expect(fixture.nativeElement.textContent).toContain(
       'The files could not be analyzed.',
     );
-  }));
+  });
 
-  it('switches modes without dropping the loaded media', fakeAsync(() => {
-    selectVideoAndSource();
+  it('switches modes without dropping the loaded media', async () => {
+    await selectVideoAndSource();
 
     component.setMode('sections');
 
@@ -433,14 +452,14 @@ describe('VideoAudioSync', () => {
     expect(component.videoPath()).toBe(VIDEO);
     expect(component.audioSources().length).toBe(1);
     expect(component.fileItems().length).toBe(1);
-    settle();
-  }));
+    await settle();
+  });
 
-  it('keeps one source in replace mode and a list in sections mode', fakeAsync(() => {
+  it('keeps one source in replace mode and a list in sections mode', async () => {
     component.onAudioPaths([SOURCE]);
-    settle();
+    await settle();
     component.onAudioPaths([OTHER_SOURCE]);
-    settle();
+    await settle();
 
     expect(component.audioSources().map((source) => source.path)).toEqual([
       OTHER_SOURCE,
@@ -448,63 +467,63 @@ describe('VideoAudioSync', () => {
 
     component.setMode('sections');
     component.onAudioPaths([SOURCE]);
-    settle();
+    await settle();
 
     expect(component.audioSources().length).toBe(2);
-    expect(component.isSourceUsed(SOURCE)).toBeFalse();
+    expect(component.isSourceUsed(SOURCE)).toBe(false);
 
     component.removeAudioSource(OTHER_SOURCE);
-    settle();
+    await settle();
 
     expect(component.audioSources().map((source) => source.path)).toEqual([
       SOURCE,
     ]);
-  }));
+  });
 
-  it('refuses to run with an invalid segment row', fakeAsync(() => {
+  it('refuses to run with an invalid segment row', async () => {
     component.setMode('sections');
     component.onVideoPaths([VIDEO]);
-    settle();
+    await settle();
     component.onAudioPaths([SOURCE]);
-    settle();
+    await settle();
 
     component.currentTime.set(10);
     component.addSegmentAtPlayhead();
-    settle();
+    await settle();
 
     expect(component.segments().length).toBe(1);
-    expect(component.segmentsValid()).toBeTrue();
+    expect(component.segmentsValid()).toBe(true);
 
     component.onSegmentNumberInput(0, 'videoEnd', event('5'));
-    settle();
+    await settle();
 
     expect(component.segmentIssues().length).toBeGreaterThan(0);
     expect(component.segmentIssueFor(0)).toBe('End must be after start.');
-    expect(component.segmentsValid()).toBeFalse();
-    expect(component.canRun()).toBeFalse();
+    expect(component.segmentsValid()).toBe(false);
+    expect(component.canRun()).toBe(false);
 
     void component.run();
-    settle();
+    await settle();
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain(
       'End must be after start.',
     );
-  }));
+  });
 
-  it('builds the exact replace request without an output path', fakeAsync(() => {
-    selectVideoAndSource();
+  it('builds the exact replace request without an output path', async () => {
+    await selectVideoAndSource();
 
     component.onOffsetInput(event('2500'));
     component.onSourceStartInput(event('0.25'));
     component.onSourceGainInput(event('-3'));
     component.onBitrateChange(event('192'));
     component.onNormalizeChange(checked(true));
-    settle();
+    await settle();
 
     void component.run();
-    settle();
+    await settle();
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
     const request = lastRunRequest();
@@ -522,26 +541,26 @@ describe('VideoAudioSync', () => {
       audioBitrateKbps: 192,
       normalize: true,
     });
-    expect('outputPath' in request.options).toBeFalse();
-  }));
+    expect('outputPath' in request.options).toBe(false);
+  });
 
-  it('builds the exact sections request', fakeAsync(() => {
+  it('builds the exact sections request', async () => {
     component.setMode('sections');
     component.onVideoPaths([VIDEO]);
-    settle();
+    await settle();
     component.onAudioPaths([SOURCE]);
-    settle();
+    await settle();
 
     component.currentTime.set(12.5);
     component.addSegmentAtPlayhead();
-    settle();
+    await settle();
 
     component.setOriginalAudio('duck');
     component.onOriginalGainInput(event('-21'));
-    settle();
+    await settle();
 
     void component.run();
-    settle();
+    await settle();
 
     const request = lastRunRequest();
     expect(request.options).toEqual({
@@ -562,33 +581,33 @@ describe('VideoAudioSync', () => {
         },
       ],
     });
-    expect('sourcePath' in request.options).toBeFalse();
-  }));
+    expect('sourcePath' in request.options).toBe(false);
+  });
 
-  it('surfaces the render failure message', fakeAsync(() => {
-    wailsSpy.renderSyncPreview.and.resolveTo({
+  it('surfaces the render failure message', async () => {
+    wailsSpy.renderSyncPreview.mockResolvedValue({
       success: false,
       message: 'ffmpeg is not available.',
       url: '',
     });
 
-    selectVideoAndSource();
+    await selectVideoAndSource();
     void component.renderPreview();
-    settle();
+    await settle();
 
-    expect(component.renderLoading()).toBeFalse();
+    expect(component.renderLoading()).toBe(false);
     expect(component.renderPreviewUrl()).toBeNull();
     expect(component.renderMessage()).toBe('ffmpeg is not available.');
-  }));
+  });
 
-  it('plays the rendered preview through the preferred URL', fakeAsync(() => {
-    selectVideoAndSource();
+  it('plays the rendered preview through the preferred URL', async () => {
+    await selectVideoAndSource();
     void component.renderPreview();
-    settle();
+    await settle();
 
     expect(wailsSpy.renderSyncPreview).toHaveBeenCalled();
-    const request = wailsSpy.renderSyncPreview.calls.mostRecent()
-      .args[0] as unknown as Record<string, unknown>;
+    const request = vi.mocked(wailsSpy.renderSyncPreview).mock
+      .lastCall![0] as unknown as Record<string, unknown>;
     expect(request['videoPath']).toBe(VIDEO);
     expect(request['spanSeconds']).toBe(8);
     expect(request['mode']).toBe('replace');
@@ -598,10 +617,10 @@ describe('VideoAudioSync', () => {
     expect(component.renderPreviewUrl()).toBe(
       'http://127.0.0.1:4567/media/preview',
     );
-  }));
+  });
 
-  it('shows the drift line and switches to sections from it', fakeAsync(() => {
-    wailsSpy.detectMediaSync.and.resolveTo({
+  it('shows the drift line and switches to sections from it', async () => {
+    wailsSpy.detectMediaSync.mockResolvedValue({
       success: true,
       message: 'Sync measured.',
       offsetSeconds: 0.1,
@@ -613,9 +632,9 @@ describe('VideoAudioSync', () => {
       sourceDurationSeconds: 120,
     });
 
-    selectVideoAndSource();
+    await selectVideoAndSource();
     void component.detect();
-    settle();
+    await settle();
 
     expect(component.driftLine()).toBe(
       '+94 ppm — long recordings drift; re-sync by sections',
@@ -623,34 +642,34 @@ describe('VideoAudioSync', () => {
 
     component.switchToSections();
     expect(component.mode()).toBe('sections');
-    settle();
-  }));
+    await settle();
+  });
 
-  it('remembers the mode and output options, never the media or offsets', fakeAsync(() => {
-    selectVideoAndSource();
+  it('remembers the mode and output options, never the media or offsets', async () => {
+    await selectVideoAndSource();
     component.setOriginalAudio('duck');
     component.onBitrateChange(event('320'));
     component.onNormalizeChange(checked(true));
     component.onOffsetInput(event('2500'));
-    settle();
+    await settle();
 
     void component.run();
-    settle();
+    await settle();
 
     const stored = storedValues();
     expect(stored['mode']).toBe('replace');
     expect(stored['originalAudio']).toBe('duck');
     expect(stored['audioBitrateKbps']).toBe(320);
-    expect(stored['normalize']).toBeTrue();
-    expect(stored['frameSnap']).toBeTrue();
-    expect('sourcePath' in stored).toBeFalse();
-    expect('offsetSeconds' in stored).toBeFalse();
-    expect('segments' in stored).toBeFalse();
-  }));
+    expect(stored['normalize']).toBe(true);
+    expect(stored['frameSnap']).toBe(true);
+    expect('sourcePath' in stored).toBe(false);
+    expect('offsetSeconds' in stored).toBe(false);
+    expect('segments' in stored).toBe(false);
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.page-title')?.textContent).toContain(

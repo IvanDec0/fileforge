@@ -18,41 +18,6 @@ func EnsureDiskDir(dir string) (string, error) {
 	return dir, nil
 }
 
-// WriteSpillFile writes data to a file named by jobID under dir and returns the full path.
-func WriteSpillFile(dir, jobID string, data []byte) (string, error) {
-	if dir == "" {
-		dir = filepath.Join(os.TempDir(), "fileforge-previews")
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("preview: write spill mkdir: %w", err)
-	}
-	// use jobID as filename safe component
-	fname := filepath.Join(dir, jobID+cacheEntrySuffix)
-	// write to temp file first then rename
-	tmp, err := os.CreateTemp(dir, "spill-*")
-	if err != nil {
-		return "", fmt.Errorf("preview: tmpfile: %w", err)
-	}
-	// ensure secure perms
-	if err := tmp.Chmod(0o600); err != nil {
-		// ignore chmod error
-	}
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		os.Remove(tmp.Name())
-		return "", fmt.Errorf("preview: write tmp: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmp.Name())
-		return "", fmt.Errorf("preview: close tmp: %w", err)
-	}
-	if err := os.Rename(tmp.Name(), fname); err != nil {
-		os.Remove(tmp.Name())
-		return "", fmt.Errorf("preview: rename spill: %w", err)
-	}
-	return fname, nil
-}
-
 // WriteCacheEntry writes data and a small meta file containing the mime type
 // to the cache directory under a stable filename derived from keyBase.
 func WriteCacheEntry(dir, keyBase string, data []byte, contentType string) (string, error) {

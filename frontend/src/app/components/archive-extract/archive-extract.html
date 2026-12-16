@@ -11,7 +11,7 @@
       </div>
 
       <span class="badge badge-neutral page-local">
-        <lucide-icon [img]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
         {{ i18n.t('archiveExtract.localBadge') }}
       </span>
       <app-open-window-action />
@@ -27,7 +27,7 @@
             <p class="panel-sub">{{ i18n.t('archiveExtract.intake.sub') }}</p>
           </div>
           <span class="badge badge-neutral">
-            <lucide-icon [img]="archiveIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="archiveIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
             {{ i18n.t('archiveExtract.intake.badge') }}
           </span>
         </div>
@@ -45,7 +45,7 @@
 
           <div class="toolbar" role="group" [attr.aria-label]="i18n.t('archiveExtract.intake.title')">
             <button type="button" class="btn btn-secondary btn-sm" (click)="chooseArchive()">
-              <lucide-icon [img]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
               {{ i18n.t('archiveExtract.intake.choose') }}
             </button>
             <button
@@ -54,7 +54,7 @@
               [disabled]="selectedPaths().length === 0"
               (click)="clear()"
             >
-              <lucide-icon [img]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
               {{ i18n.t('archiveExtract.intake.clear') }}
             </button>
           </div>
@@ -66,7 +66,7 @@
               [class.banner-danger]="note.tone === 'danger'"
               role="alert"
             >
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <span>{{ note.text }}</span>
             </div>
           }
@@ -113,7 +113,7 @@
 
           <div class="field password-field">
             <label class="label" for="archive-extract-password">
-              <lucide-icon [img]="lockIcon" [size]="13" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="lockIcon" [size]="13" [strokeWidth]="2" aria-hidden="true"></svg>
               {{ i18n.t('archiveExtract.password.label') }}
             </label>
             <input
@@ -158,7 +158,7 @@
           @if (planWarnings().length > 0) {
             <div class="warning-list" role="status" [attr.aria-label]="i18n.t('archiveExtract.warnings.title')">
               <span class="label">
-                <lucide-icon [img]="alertIcon" [size]="13" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="alertIcon" [size]="13" [strokeWidth]="2" aria-hidden="true"></svg>
                 {{ i18n.t('archiveExtract.warnings.title') }}
               </span>
               <ul>
@@ -171,7 +171,7 @@
 
           @if (jobErrorCopy(); as error) {
             <div class="banner banner-danger error-banner" role="alert">
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <div class="banner-copy">
                 <strong>{{ error.title }}</strong>
                 <span>{{ error.description }}</span>
@@ -181,7 +181,7 @@
 
           @if (actionMessage(); as message) {
             <div class="banner banner-warning error-banner" role="alert">
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <span>{{ message }}</span>
             </div>
           }

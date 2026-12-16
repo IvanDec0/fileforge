@@ -7,15 +7,16 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
-  Download,
-  LucideAngularModule,
-  Save,
-  Trash2,
-  Upload,
-  Wand2,
-} from 'lucide-angular';
+  LucideDownload as Download,
+  LucideDynamicIcon,
+  LucideSave as Save,
+  LucideTrash2 as Trash2,
+  LucideUpload as Upload,
+  LucideWand2 as Wand2,
+} from '@lucide/angular';
 
 import { I18nService } from '../../../services/i18n.service';
 import {
@@ -52,8 +53,9 @@ type NameMode = 'idle' | 'save' | 'rename';
 @Component({
   selector: 'app-preset-bar',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './preset-bar.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './preset-bar.css',
 })
 export class PresetBarComponent implements OnInit {

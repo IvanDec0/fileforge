@@ -379,12 +379,6 @@ func parseBurnProgress(line string) (microseconds int64, done bool, ok bool) {
 	return sample.Microseconds, sample.Done, true
 }
 
-// parseBurnTimestamp parses ffmpeg's HH:MM:SS.ffffff timestamps into
-// microseconds through the shared parser.
-func parseBurnTimestamp(value string) (int64, bool) {
-	return parseFFmpegTimestamp(value)
-}
-
 // burnPercent maps the rendered position to the 5-99 range reserved for the
 // render stage. It returns the lower bound when the duration or position is
 // unusable, so callers only need to clamp the upper edge.

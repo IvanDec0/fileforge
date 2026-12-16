@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { ImageCrop } from './image-crop';
@@ -21,11 +24,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('ImageCrop', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<ImageCrop>;
   let component: ImageCrop;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
   function firstDir(path: string): string {
@@ -54,10 +64,7 @@ describe('ImageCrop', () => {
   function planResponse(request: JobRequest): PlanJobResponse {
     const outputs = request.inputPaths.map((inputPath) => {
       const dir = request.outputDir || firstDir(inputPath);
-      const name = `${fileStem(inputPath)}_cropped.${outputExtension(
-        inputPath,
-        request,
-      )}`;
+      const name = `${fileStem(inputPath)}_cropped.${outputExtension(inputPath, request)}`;
       return {
         inputPath,
         outputPath: dir ? `${dir}/${name}` : name,
@@ -129,7 +136,7 @@ describe('ImageCrop', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function primaryButton(): HTMLButtonElement {
@@ -141,41 +148,46 @@ describe('ImageCrop', () => {
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'getThumbnail',
-      'getImagePreviewSource',
-      'getImageCropPreview',
-      'getImageCropSuggestion',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      getImagePreviewSource: vi.fn().mockName('Wails.getImagePreviewSource'),
+      getImageCropPreview: vi.fn().mockName('Wails.getImageCropPreview'),
+      getImageCropSuggestion: vi.fn().mockName('Wails.getImageCropSuggestion'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.getImagePreviewSource.and.resolveTo({
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.getImagePreviewSource.mockResolvedValue({
       success: true,
       message: 'ok',
       dataBase64: 'AA==',
@@ -183,7 +195,7 @@ describe('ImageCrop', () => {
       width: 100,
       height: 80,
     });
-    wailsSpy.getImageCropPreview.and.resolveTo({
+    wailsSpy.getImageCropPreview.mockResolvedValue({
       success: true,
       message: 'ok',
       dataBase64: 'AA==',
@@ -191,7 +203,7 @@ describe('ImageCrop', () => {
       width: 20,
       height: 20,
     });
-    wailsSpy.getImageCropSuggestion.and.resolveTo({
+    wailsSpy.getImageCropSuggestion.mockResolvedValue({
       success: true,
       message: 'No uniform border was found.',
       found: false,
@@ -200,34 +212,34 @@ describe('ImageCrop', () => {
       width: 0,
       height: 0,
     });
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'crop-job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(status(jobId, 'running', [])),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'crop-job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -241,7 +253,7 @@ describe('ImageCrop', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(ImageCrop);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -251,9 +263,9 @@ describe('ImageCrop', () => {
     clearToolStorage();
   });
 
-  it('plans one image as single with the default crop options', fakeAsync(() => {
+  it('plans one image as single with the default crop options', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
     const request = lastPlanRequest();
@@ -279,33 +291,33 @@ describe('ImageCrop', () => {
     expect(component.cropSizeLabel()).toBe('100 × 80 px');
     expect(component.imageSizeLabel()).toBe('100 × 80 px');
     expect(component.primaryLabel()).toBe('Crop image');
-    expect(component.canRun()).toBeTrue();
+    expect(component.canRun()).toBe(true);
 
-    fixture.detectChanges();
-    expect(primaryButton().disabled).toBeFalse();
-  }));
+    detectChanges(fixture);
+    expect(primaryButton().disabled).toBe(false);
+  });
 
-  it('plans a batch automatically for two images', fakeAsync(() => {
+  it('plans a batch automatically for two images', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.onPathsSelected(['/tmp/b.jpg']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const request = lastPlanRequest();
     expect(request.mode).toBe('batch');
     expect(request.inputPaths).toEqual(['/tmp/a.png', '/tmp/b.jpg']);
     expect(component.plan()?.outputs.length).toBe(2);
-    expect(component.isBatch()).toBeTrue();
+    expect(component.isBatch()).toBe(true);
     expect(component.primaryLabel()).toBe('Crop 2 images');
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain(
       'The same crop applies to every image.',
     );
-  }));
+  });
 
-  it('changes the crop and plan options when a ratio preset is selected', fakeAsync(() => {
-    wailsSpy.getImagePreviewSource.and.resolveTo({
+  it('changes the crop and plan options when a ratio preset is selected', async () => {
+    wailsSpy.getImagePreviewSource.mockResolvedValue({
       success: true,
       message: 'ok',
       dataBase64: 'AA==',
@@ -315,19 +327,19 @@ describe('ImageCrop', () => {
     });
 
     component.onPathsSelected(['/tmp/wide.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectRatio('4:3');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const request = lastPlanRequest();
     expect(request.options['ratioPreset']).toBe('4:3');
     expect(request.options['width']).toBe(120);
     expect(request.options['height']).toBe(90);
-    expect(
-      (request.options['width'] as number) * 3,
-    ).toBe((request.options['height'] as number) * 4);
+    expect((request.options['width'] as number) * 3).toBe(
+      (request.options['height'] as number) * 4,
+    );
     expect(component.cropSizeLabel()).toBe('120 × 90 px');
 
     const active = fixture.nativeElement.querySelector(
@@ -338,50 +350,50 @@ describe('ImageCrop', () => {
     ) as HTMLButtonElement;
     expect(active.getAttribute('aria-pressed')).toBe('true');
     expect(free.getAttribute('aria-pressed')).toBe('false');
-  }));
+  });
 
-  it('debounces bounds edits before planning', fakeAsync(() => {
+  it('debounces bounds edits before planning', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    const planCalls = wailsSpy.planJob.calls.count();
+    await vi.advanceTimersByTimeAsync(0);
+    const planCalls = vi.mocked(wailsSpy.planJob).mock.calls.length;
 
     component.onBoundsInput('width', inputEvent('90'));
-    flushMicrotasks();
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls);
 
-    tick(199);
-    flushMicrotasks();
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls);
+    await vi.advanceTimersByTimeAsync(199);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls);
 
-    tick(1);
-    flushMicrotasks();
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls + 1);
+    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls + 1);
     expect(lastPlanRequest().options['width']).toBe(90);
-  }));
+  });
 
-  it('adds the chosen output format and omits it for preserve original', fakeAsync(() => {
+  it('adds the chosen output format and omits it for preserve original', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onFormatChange(inputEvent('webp'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.format()).toBe('webp');
     expect(lastPlanRequest().options['format']).toBe('webp');
 
     component.onFormatChange(inputEvent(''));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.format()).toBe('');
     expect(lastPlanRequest().options['format']).toBeUndefined();
-  }));
+  });
 
-  it('adds output size, rotation and flips to the plan', fakeAsync(() => {
+  it('adds output size, rotation and flips to the plan', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onOutputSizeInput('width', inputEvent('240'));
     component.onOutputSizeInput('height', inputEvent('160'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     let request = lastPlanRequest();
     expect(request.options['outputWidth']).toBe(240);
@@ -392,33 +404,33 @@ describe('ImageCrop', () => {
     component.onRotateChange(inputEvent('90'));
     component.onFlipToggle('h', checkedEvent(true));
     component.onFlipToggle('v', checkedEvent(true));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     request = lastPlanRequest();
     expect(request.options['rotate']).toBe(90);
-    expect(request.options['flipH']).toBeTrue();
-    expect(request.options['flipV']).toBeTrue();
+    expect(request.options['flipH']).toBe(true);
+    expect(request.options['flipV']).toBe(true);
     expect(request.options['outputWidth']).toBe(240);
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain(
       'Transforms apply after cropping. Preview shows the crop.',
     );
-  }));
+  });
 
-  it('omits empty output sizes and disabled transforms', fakeAsync(() => {
+  it('omits empty output sizes and disabled transforms', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onOutputSizeInput('width', inputEvent('0'));
     component.onOutputSizeInput('height', inputEvent(''));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onRotateChange(inputEvent('0'));
     component.onFlipToggle('h', checkedEvent(false));
     component.onFlipToggle('v', checkedEvent(false));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const request = lastPlanRequest();
     expect(request.options['outputWidth']).toBeUndefined();
@@ -426,28 +438,28 @@ describe('ImageCrop', () => {
     expect(request.options['rotate']).toBeUndefined();
     expect(request.options['flipH']).toBeUndefined();
     expect(request.options['flipV']).toBeUndefined();
-  }));
+  });
 
-  it('reset transforms clears the crop transform options', fakeAsync(() => {
+  it('reset transforms clears the crop transform options', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onOutputSizeInput('width', inputEvent('240'));
     component.onOutputSizeInput('height', inputEvent('160'));
     component.onRotateChange(inputEvent('270'));
     component.onFlipToggle('h', checkedEvent(true));
     component.onFlipToggle('v', checkedEvent(true));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.resetTransforms();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputWidth()).toBeNull();
     expect(component.outputHeight()).toBeNull();
     expect(component.rotate()).toBe(0);
-    expect(component.flipH()).toBeFalse();
-    expect(component.flipV()).toBeFalse();
+    expect(component.flipH()).toBe(false);
+    expect(component.flipV()).toBe(false);
 
     const request = lastPlanRequest();
     expect(request.options['outputWidth']).toBeUndefined();
@@ -455,40 +467,40 @@ describe('ImageCrop', () => {
     expect(request.options['rotate']).toBeUndefined();
     expect(request.options['flipH']).toBeUndefined();
     expect(request.options['flipV']).toBeUndefined();
-  }));
+  });
 
-  it('blocks the action for an empty or out-of-bounds crop', fakeAsync(() => {
+  it('blocks the action for an empty or out-of-bounds crop', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    const planCalls = wailsSpy.planJob.calls.count();
+    await vi.advanceTimersByTimeAsync(0);
+    const planCalls = vi.mocked(wailsSpy.planJob).mock.calls.length;
 
     component.onBoundsInput('width', inputEvent(''));
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.crop()).toBeNull();
-    expect(component.canRun()).toBeFalse();
-    expect(primaryButton().disabled).toBeTrue();
+    expect(component.canRun()).toBe(false);
+    expect(primaryButton().disabled).toBe(true);
     expect(component.actionHelper()).toContain('Enter whole numbers');
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls);
 
     component.onBoundsInput('width', inputEvent('500'));
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.canRun()).toBeFalse();
-    expect(primaryButton().disabled).toBeTrue();
+    expect(component.canRun()).toBe(false);
+    expect(primaryButton().disabled).toBe(true);
     expect(component.actionHelper()).toContain('stay inside the image');
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls);
-  }));
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls);
+  });
 
-  it('shows a failed plan inline and blocks the action', fakeAsync(() => {
+  it('shows a failed plan inline and blocks the action', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.planJob.and.resolveTo({
+    wailsSpy.planJob.mockResolvedValue({
       success: false,
       message: 'The folder is not available.',
       outputs: [],
@@ -500,51 +512,50 @@ describe('ImageCrop', () => {
     });
 
     component.selectRatio('1:1');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.planBlocked()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
-    expect(primaryButton().disabled).toBeTrue();
+    expect(component.planBlocked()).toBe(true);
+    expect(component.canRun()).toBe(false);
+    expect(primaryButton().disabled).toBe(true);
     expect(
       fixture.nativeElement.querySelector('.output-plan-error'),
     ).not.toBeNull();
-  }));
+  });
 
-  it('runs from the fresh plan without a validation step', fakeAsync(() => {
+  it('runs from the fresh plan without a validation step', async () => {
     component.onPathsSelected(['/tmp/a.png', '/tmp/b.jpg']);
-    flushMicrotasks();
-    const planCalls = wailsSpy.planJob.calls.count();
+    await vi.advanceTimersByTimeAsync(0);
+    const planCalls = vi.mocked(wailsSpy.planJob).mock.calls.length;
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls + 1);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls + 1);
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.image.crop');
     expect(request.mode).toBe('batch');
     expect(request.inputPaths).toEqual(['/tmp/a.png', '/tmp/b.jpg']);
     expect(request.options['ratioPreset']).toBe('free');
     expect(wailsSpy.validateJob).not.toHaveBeenCalled();
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
     expect(component.activeJobId()).toBe('crop-job-1');
 
     component.reset();
-  }));
+  });
 
-  it('inspects terminal results and opens the cropped file', fakeAsync(() => {
+  it('inspects terminal results and opens the cropped file', async () => {
     const inputPath = '/tmp/in/photo.png';
     const outputPath = '/tmp/in/photo_cropped.png';
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'crop-job-2',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('crop-job-2', 'success', [
         {
           inputPath,
@@ -558,42 +569,42 @@ describe('ImageCrop', () => {
     );
 
     component.onPathsSelected([inputPath]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.jobResult()?.status).toBe('success');
     expect(component.terminalJob()).not.toBeNull();
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
     expect(component.activeJobId()).toBe('');
     expect(fixture.nativeElement.textContent).toContain('1 image cropped');
 
-    const inspectedPaths = wailsSpy.inspectFiles.calls
-      .allArgs()
-      .map((args) => args[0] as string[]);
-    expect(
-      inspectedPaths.some((paths) => paths.includes(outputPath)),
-    ).toBeTrue();
+    const inspectedPaths = vi
+      .mocked(wailsSpy.inspectFiles)
+      .mock.calls.map((args) => args[0] as string[]);
+    expect(inspectedPaths.some((paths) => paths.includes(outputPath))).toBe(
+      true,
+    );
 
     const openButton = fixture.nativeElement.querySelector(
       '.result-open',
     ) as HTMLButtonElement;
     openButton.click();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.openPath).toHaveBeenCalledWith(outputPath);
-  }));
+  });
 
-  it('retries only failed inputs with the same crop settings', fakeAsync(() => {
-    wailsSpy.runJob.and.resolveTo({
+  it('retries only failed inputs with the same crop settings', async () => {
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'crop-retry-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('crop-retry-1', 'partial_success', [
         {
           inputPath: '/tmp/a.png',
@@ -617,37 +628,37 @@ describe('ImageCrop', () => {
     );
 
     component.onPathsSelected(['/tmp/a.png', '/tmp/b.jpg']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onFormatChange(inputEvent('png'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.jobResult()?.status).toBe('partial_success');
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'crop-retry-2',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('crop-retry-2', 'running', []),
     );
 
     void component.retryFailed();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/b.jpg']);
 
-    const runCalls = wailsSpy.runJob.calls.allArgs();
+    const runCalls = vi.mocked(wailsSpy.runJob).mock.calls;
     const retryRequest = runCalls[runCalls.length - 1][0] as JobRequest;
     expect(retryRequest.mode).toBe('single');
     expect(retryRequest.inputPaths).toEqual(['/tmp/b.jpg']);
@@ -660,38 +671,38 @@ describe('ImageCrop', () => {
     expect(retryRequest.options['ratioPreset']).toBe('free');
 
     component.reset();
-  }));
+  });
 
-  it('uses the chosen destination folder in the plan', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+  it('uses the chosen destination folder in the plan', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    const planCalls = wailsSpy.planJob.calls.count();
+    await vi.advanceTimersByTimeAsync(0);
+    const planCalls = vi.mocked(wailsSpy.planJob).mock.calls.length;
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('/tmp/out');
     expect(component.destinationLabel()).toBe('/tmp/out');
-    expect(component.isDefaultDestination()).toBeFalse();
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls + 1);
+    expect(component.isDefaultDestination()).toBe(false);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls + 1);
     expect(lastPlanRequest().outputDir).toBe('/tmp/out');
     expect(component.plan()?.outputs[0].outputPath).toBe(
       '/tmp/out/photo_cropped.png',
     );
 
     component.useOriginalFolders();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('');
     expect(component.destinationLabel()).toBe('Next to each image');
     expect(lastPlanRequest().outputDir).toBe('');
-  }));
+  });
 
-  it('rejects non-images and duplicates with a notice', fakeAsync(() => {
+  it('rejects non-images and duplicates with a notice', async () => {
     component.onPathsSelected(['/tmp/notes.txt']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.notice()?.text).toContain('notes.txt');
@@ -699,17 +710,17 @@ describe('ImageCrop', () => {
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
     component.onPathsSelected(['/tmp/a.png', '/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/a.png']);
     expect(component.notice()?.text).toContain(
       'a.png is already in the queue.',
     );
     expect(component.fileItems().length).toBe(1);
-  }));
+  });
 
-  it('fills the crop fields from the border suggestion and refreshes the preview', fakeAsync(() => {
-    wailsSpy.getImageCropSuggestion.and.resolveTo({
+  it('fills the crop fields from the border suggestion and refreshes the preview', async () => {
+    wailsSpy.getImageCropSuggestion.mockResolvedValue({
       success: true,
       message: 'Detected a uniform border on all four edges.',
       found: true,
@@ -722,14 +733,17 @@ describe('ImageCrop', () => {
     });
 
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    const previewCalls = wailsSpy.getImageCropPreview.calls.count();
-    const planCalls = wailsSpy.planJob.calls.count();
+    await vi.advanceTimersByTimeAsync(0);
+    const previewCalls = vi.mocked(wailsSpy.getImageCropPreview).mock.calls
+      .length;
+    const planCalls = vi.mocked(wailsSpy.planJob).mock.calls.length;
 
     void component.detectBorders();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(wailsSpy.getImageCropSuggestion).toHaveBeenCalledOnceWith(
+    expect(wailsSpy.getImageCropSuggestion).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.getImageCropSuggestion).toHaveBeenCalledWith(
       '/tmp/photo.png',
     );
     expect(component.bounds()).toEqual({
@@ -739,24 +753,26 @@ describe('ImageCrop', () => {
       height: '50',
     });
     expect(component.suggestionNotice()).toBe('');
-    expect(wailsSpy.getImageCropPreview.calls.count()).toBe(previewCalls + 1);
-
-    const previewRequest = wailsSpy.getImageCropPreview.calls.mostRecent()
-      .args[0];
-    expect(previewRequest).toEqual(
-      jasmine.objectContaining({ x: 10, y: 12, width: 70, height: 50 }),
+    expect(vi.mocked(wailsSpy.getImageCropPreview).mock.calls.length).toBe(
+      previewCalls + 1,
     );
 
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls + 1);
+    const previewRequest = vi.mocked(wailsSpy.getImageCropPreview).mock
+      .lastCall![0];
+    expect(previewRequest).toEqual(
+      expect.objectContaining({ x: 10, y: 12, width: 70, height: 50 }),
+    );
+
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls + 1);
     const request = lastPlanRequest();
     expect(request.options['x']).toBe(10);
     expect(request.options['y']).toBe(12);
     expect(request.options['width']).toBe(70);
     expect(request.options['height']).toBe(50);
-  }));
+  });
 
-  it('shows a notice when no border suggestion is found', fakeAsync(() => {
-    wailsSpy.getImageCropSuggestion.and.resolveTo({
+  it('shows a notice when no border suggestion is found', async () => {
+    wailsSpy.getImageCropSuggestion.mockResolvedValue({
       success: true,
       message: 'No uniform border was found.',
       found: false,
@@ -768,11 +784,11 @@ describe('ImageCrop', () => {
     });
 
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.detectBorders();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.bounds()).toEqual({
       x: '0',
@@ -784,32 +800,32 @@ describe('ImageCrop', () => {
     expect(
       fixture.nativeElement.querySelector('.suggestion-notice')?.textContent,
     ).toContain('No uniform border was found');
-  }));
+  });
 
-  it('disables the border action while detection is running', fakeAsync(() => {
+  it('disables the border action while detection is running', async () => {
     let resolveSuggestion!: (value: ImageCropSuggestionResponse) => void;
-    wailsSpy.getImageCropSuggestion.and.returnValue(
+    wailsSpy.getImageCropSuggestion.mockReturnValue(
       new Promise<ImageCropSuggestionResponse>((resolve) => {
         resolveSuggestion = resolve;
       }),
     );
 
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const button = fixture.nativeElement.querySelector(
       '.suggestion-action',
     ) as HTMLButtonElement;
-    expect(button.disabled).toBeFalse();
+    expect(button.disabled).toBe(false);
     expect(button.textContent).toContain('Auto-detect borders');
 
     void component.detectBorders();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.suggestionLoading()).toBeTrue();
-    expect(button.disabled).toBeTrue();
+    expect(component.suggestionLoading()).toBe(true);
+    expect(button.disabled).toBe(true);
     expect(button.textContent).toContain('Detecting');
 
     resolveSuggestion({
@@ -821,12 +837,12 @@ describe('ImageCrop', () => {
       width: 0,
       height: 0,
     });
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.suggestionLoading()).toBeFalse();
-    expect(button.disabled).toBeFalse();
-  }));
+    expect(component.suggestionLoading()).toBe(false);
+    expect(button.disabled).toBe(false);
+  });
 
   it('renders the file-first page without the legacy mode and path controls', () => {
     const element = fixture.nativeElement as HTMLElement;
@@ -835,9 +851,7 @@ describe('ImageCrop', () => {
     expect(element.querySelector('.page-title')?.textContent).toContain(
       'Image',
     );
-    expect(element.querySelector('.page-title')?.textContent).toContain(
-      'Crop',
-    );
+    expect(element.querySelector('.page-title')?.textContent).toContain('Crop');
     expect(element.querySelectorAll('.page-head a').length).toBe(0);
 
     expect(element.querySelector('#crop-mode')).toBeNull();
@@ -851,7 +865,7 @@ describe('ImageCrop', () => {
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';

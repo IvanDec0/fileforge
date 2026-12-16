@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { InsightsTimeSaved } from './insights-time-saved';
@@ -9,6 +18,7 @@ import {
   TimeSavedMethodologyRow,
   Wails,
 } from '../../services/wails';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
 function makeTool(overrides: Partial<InsightsToolRow> = {}): InsightsToolRow {
   return {
@@ -49,7 +59,7 @@ const methodology: TimeSavedMethodologyRow[] = [
 describe('InsightsTimeSaved', () => {
   let fixture: ComponentFixture<InsightsTimeSaved>;
   let component: InsightsTimeSaved;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   beforeEach(async () => {
     localStorage.setItem(
@@ -57,10 +67,10 @@ describe('InsightsTimeSaved', () => {
       JSON.stringify({ language: 'en' }),
     );
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'getInsightsMethodology',
-    ]);
-    wailsSpy.getInsightsMethodology.and.resolveTo({
+    wailsSpy = {
+      getInsightsMethodology: vi.fn().mockName('Wails.getInsightsMethodology'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.getInsightsMethodology.mockResolvedValue({
       success: true,
       message: 'ok',
       rows: methodology,
@@ -85,9 +95,9 @@ describe('InsightsTimeSaved', () => {
   ): Promise<void> {
     fixture.componentRef.setInput('timeSaved', timeSaved);
     fixture.componentRef.setInput('tools', tools);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
   }
 
   function text(): string {
@@ -95,10 +105,7 @@ describe('InsightsTimeSaved', () => {
   }
 
   it('renders the estimated total next to the unestimated items', async () => {
-    await render(
-      { minutes: 90, itemsWithoutBaseline: 4 },
-      [makeTool()],
-    );
+    await render({ minutes: 90, itemsWithoutBaseline: 4 }, [makeTool()]);
 
     const value = fixture.nativeElement.querySelector(
       '.insights-saved-value',
@@ -179,7 +186,7 @@ describe('InsightsTimeSaved', () => {
   });
 
   it('reports a methodology failure without hiding the estimate', async () => {
-    wailsSpy.getInsightsMethodology.and.resolveTo({
+    wailsSpy.getInsightsMethodology.mockResolvedValue({
       success: false,
       message: 'backend offline',
       rows: [],

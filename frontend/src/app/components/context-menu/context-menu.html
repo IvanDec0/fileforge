@@ -22,13 +22,13 @@
         (click)="onItemClick(item)"
       >
         @if (item.icon) {
-          <lucide-icon
+          <svg
             class="context-menu-icon"
-            [img]="item.icon"
+            [lucideIcon]="item.icon"
             [size]="14"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
         }
         <span class="context-menu-label">{{ item.label }}</span>
       </button>

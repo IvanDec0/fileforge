@@ -1,6 +1,11 @@
-import { Component, OnInit } from '@angular/core';
+import { describe, expect, it } from 'vitest';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { RouteReuseStrategy, provideRouter, withRouterConfig } from '@angular/router';
+import {
+  RouteReuseStrategy,
+  provideRouter,
+  withRouterConfig,
+} from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { ReloadRouteReuseStrategy } from './app-route-reuse.strategy';
@@ -9,6 +14,7 @@ import { DropIntakeService } from './services/drop-intake.service';
 @Component({
   selector: 'app-reload-stub',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: '{{ label }}',
 })
 class ReloadStub implements OnInit {
@@ -42,6 +48,8 @@ describe('same URL intake reload', () => {
     TestBed.inject(DropIntakeService).queue('/stub', ['/tmp/queued.png']);
     await harness.navigateByUrl('/stub');
 
-    expect(harness.routeNativeElement?.textContent).toContain('/tmp/queued.png');
+    expect(harness.routeNativeElement?.textContent).toContain(
+      '/tmp/queued.png',
+    );
   });
 });

@@ -1,10 +1,18 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import { FormatSupportService } from './format-support.service';
 import { Wails } from './wails';
 
 describe('FormatSupportService', () => {
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let service: FormatSupportService;
 
   function capability(id: string, available: boolean) {
@@ -27,7 +35,9 @@ describe('FormatSupportService', () => {
   }
 
   beforeEach(() => {
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', ['getLocalCapabilities']);
+    wailsSpy = {
+      getLocalCapabilities: vi.fn().mockName('Wails.getLocalCapabilities'),
+    } as unknown as MockedObject<Wails>;
     TestBed.configureTestingModule({
       providers: [{ provide: Wails, useValue: wailsSpy }],
     });
@@ -35,7 +45,7 @@ describe('FormatSupportService', () => {
   });
 
   it('maps the capability rows to the three format signals', async () => {
-    wailsSpy.getLocalCapabilities.and.resolveTo(
+    wailsSpy.getLocalCapabilities.mockResolvedValue(
       response([
         capability('heif-read', true),
         capability('avif-read', true),
@@ -45,14 +55,14 @@ describe('FormatSupportService', () => {
 
     await service.ensureLoaded();
 
-    expect(service.readHEIF()).toBeTrue();
-    expect(service.readAVIF()).toBeTrue();
-    expect(service.writeAVIF()).toBeFalse();
-    expect(service.loading()).toBeFalse();
+    expect(service.readHEIF()).toBe(true);
+    expect(service.readAVIF()).toBe(true);
+    expect(service.writeAVIF()).toBe(false);
+    expect(service.loading()).toBe(false);
   });
 
   it('probes the backend only once', async () => {
-    wailsSpy.getLocalCapabilities.and.resolveTo(
+    wailsSpy.getLocalCapabilities.mockResolvedValue(
       response([capability('avif-write', true)]),
     );
 
@@ -63,13 +73,13 @@ describe('FormatSupportService', () => {
   });
 
   it('leaves every format unavailable when the capability read fails', async () => {
-    wailsSpy.getLocalCapabilities.and.rejectWith(new Error('ipc down'));
+    wailsSpy.getLocalCapabilities.mockRejectedValue(new Error('ipc down'));
 
     await service.ensureLoaded();
 
-    expect(service.readHEIF()).toBeFalse();
-    expect(service.readAVIF()).toBeFalse();
-    expect(service.writeAVIF()).toBeFalse();
-    expect(service.loading()).toBeFalse();
+    expect(service.readHEIF()).toBe(false);
+    expect(service.readAVIF()).toBe(false);
+    expect(service.writeAVIF()).toBe(false);
+    expect(service.loading()).toBe(false);
   });
 });

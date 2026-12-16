@@ -13,8 +13,9 @@ import {
   inject,
   signal,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
-import { LucideAngularModule } from 'lucide-angular';
+import { LucideDynamicIcon } from '@lucide/angular';
 
 import { ContextMenuItem } from './context-menu.types';
 
@@ -43,8 +44,9 @@ interface MenuPosition {
 @Component({
   selector: 'app-context-menu',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './context-menu.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './context-menu.css',
 })
 export class ContextMenu implements OnChanges, AfterViewChecked, OnDestroy {

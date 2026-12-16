@@ -30,7 +30,7 @@
   height: 26px;
 }
 
-.doc-local lucide-icon {
+.doc-local svg.lucide {
   color: var(--success);
   opacity: 0.85;
 }
@@ -59,7 +59,7 @@
   margin-bottom: 14px;
 }
 
-.draft-banner lucide-icon {
+.draft-banner svg.lucide {
   flex: none;
   color: var(--info);
 }
@@ -696,17 +696,17 @@
   line-height: 1.45;
 }
 
-.doc-notice lucide-icon {
+.doc-notice svg.lucide {
   flex: none;
   margin-top: 1px;
   color: var(--info);
 }
 
-.doc-notice.is-success lucide-icon {
+.doc-notice.is-success svg.lucide {
   color: var(--success);
 }
 
-.doc-notice.is-error lucide-icon {
+.doc-notice.is-error svg.lucide {
   color: var(--danger);
 }
 

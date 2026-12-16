@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import { routes } from '../app.routes';
@@ -65,7 +66,9 @@ describe('ToolRegistryService', () => {
   });
 
   it('normalises URLs with queries, hashes and trailing slashes', () => {
-    expect(service.findByRoute('/pdf-merge?mode=batch#output')?.name).toBe('PDF Merge');
+    expect(service.findByRoute('/pdf-merge?mode=batch#output')?.name).toBe(
+      'PDF Merge',
+    );
     expect(service.findByRoute('/pdf-merge/')?.name).toBe('PDF Merge');
     expect(service.findByRoute('pdf-merge')?.name).toBe('PDF Merge');
   });
@@ -81,20 +84,25 @@ describe('ToolRegistryService', () => {
     const ocr = service.findByRoute('/pdf-ocr');
     const transcribe = service.findByRoute('/video-transcribe');
 
-    expect(home && service.isTool(home)).toBeFalse();
-    expect(system && service.isTool(system)).toBeFalse();
-    expect(automations && service.isTool(automations)).toBeFalse();
-    expect(duplicates && service.isTool(duplicates)).toBeFalse();
-    expect(insights && service.isTool(insights)).toBeFalse();
-    expect(settings && service.isTool(settings)).toBeFalse();
-    expect(tool && service.isTool(tool)).toBeTrue();
-    expect(ocr && service.isTool(ocr)).toBeTrue();
-    expect(transcribe && service.isTool(transcribe)).toBeTrue();
+    expect(home && service.isTool(home)).toBe(false);
+    expect(system && service.isTool(system)).toBe(false);
+    expect(automations && service.isTool(automations)).toBe(false);
+    expect(duplicates && service.isTool(duplicates)).toBe(false);
+    expect(insights && service.isTool(insights)).toBe(false);
+    expect(settings && service.isTool(settings)).toBe(false);
+    expect(tool && service.isTool(tool)).toBe(true);
+    expect(ocr && service.isTool(ocr)).toBe(true);
+    expect(transcribe && service.isTool(transcribe)).toBe(true);
   });
 
   it('groups every navigation entry exactly once, with Recipes after Workspace', () => {
-    const toolGroups = service.navGroups.filter((group) => group.id !== 'recipes');
-    const grouped = toolGroups.reduce((total, group) => total + group.items.length, 0);
+    const toolGroups = service.navGroups.filter(
+      (group) => group.id !== 'recipes',
+    );
+    const grouped = toolGroups.reduce(
+      (total, group) => total + group.items.length,
+      0,
+    );
 
     expect(service.navGroups.length).toBe(10);
     expect(grouped).toBe(service.navigation.length);
@@ -271,7 +279,9 @@ describe('ToolRegistryService', () => {
   });
 
   it('registers the duplicates page as a non-tool system entry', () => {
-    const systemGroup = service.navGroups.find((group) => group.id === 'system');
+    const systemGroup = service.navGroups.find(
+      (group) => group.id === 'system',
+    );
     expect(systemGroup?.items.map((item) => item.id)).toEqual([
       'system.status',
       'system.automations',
@@ -312,43 +322,44 @@ describe('ToolRegistryService', () => {
 
   it('keeps English overlays byte-identical to the canonical config', () => {
     for (const entry of service.navigation) {
-      expect(service.toolName(entry))
-        .withContext(`name for ${entry.id}`)
-        .toBe(entry.name);
-      expect(service.navName(entry))
-        .withContext(`navName for ${entry.id}`)
-        .toBe(entry.navName);
-      expect(service.toolDescription(entry))
-        .withContext(`description for ${entry.id}`)
-        .toBe(entry.description);
+      expect(service.toolName(entry), `name for ${entry.id}`).toBe(entry.name);
+      expect(service.navName(entry), `navName for ${entry.id}`).toBe(
+        entry.navName,
+      );
+      expect(
+        service.toolDescription(entry),
+        `description for ${entry.id}`,
+      ).toBe(entry.description);
     }
 
     for (const entry of service.recipeNav) {
-      expect(service.toolName(entry))
-        .withContext(`name for ${entry.id}`)
-        .toBe(entry.name);
-      expect(service.navName(entry))
-        .withContext(`navName for ${entry.id}`)
-        .toBe(entry.navName);
-      expect(service.toolDescription(entry))
-        .withContext(`description for ${entry.id}`)
-        .toBe(entry.description);
+      expect(service.toolName(entry), `name for ${entry.id}`).toBe(entry.name);
+      expect(service.navName(entry), `navName for ${entry.id}`).toBe(
+        entry.navName,
+      );
+      expect(
+        service.toolDescription(entry),
+        `description for ${entry.id}`,
+      ).toBe(entry.description);
     }
 
     for (const recipe of service.recipes) {
-      expect(service.recipeName(recipe))
-        .withContext(`recipe name for ${recipe.id}`)
-        .toBe(recipe.fallback.name);
-      expect(service.recipeDescription(recipe))
-        .withContext(`recipe description for ${recipe.id}`)
-        .toBe(recipe.fallback.description);
+      expect(service.recipeName(recipe), `recipe name for ${recipe.id}`).toBe(
+        recipe.fallback.name,
+      );
+      expect(
+        service.recipeDescription(recipe),
+        `recipe description for ${recipe.id}`,
+      ).toBe(recipe.fallback.description);
     }
   });
 
   it('resolves English overlays for tools, recipes and groups by default', () => {
     const merge = service.findByRoute('/pdf-merge');
     const emailPdf = service.findRecipeByRoute('/recipe/email-pdf');
-    const recipesGroup = service.navGroups.find((group) => group.id === 'recipes');
+    const recipesGroup = service.navGroups.find(
+      (group) => group.id === 'recipes',
+    );
 
     expect(merge && service.toolName(merge)).toBe('PDF Merge');
     expect(merge && service.navName(merge)).toBe('Merge');
@@ -369,7 +380,9 @@ describe('ToolRegistryService', () => {
 
     const merge = service.findByRoute('/pdf-merge');
     const emailPdf = service.findRecipeByRoute('/recipe/email-pdf');
-    const recipesGroup = service.navGroups.find((group) => group.id === 'recipes');
+    const recipesGroup = service.navGroups.find(
+      (group) => group.id === 'recipes',
+    );
     const pdfGroup = service.navGroups.find((group) => group.id === 'pdf');
     const rotate = service.findByRoute('/pdf-rotate');
     const removePages = service.findByRoute('/pdf-remove-pages');
@@ -386,7 +399,9 @@ describe('ToolRegistryService', () => {
     expect(removePages && service.toolName(removePages)).toBe(
       'Eliminar páginas de PDF',
     );
-    expect(removePages && service.navName(removePages)).toBe('Eliminar páginas');
+    expect(removePages && service.navName(removePages)).toBe(
+      'Eliminar páginas',
+    );
     expect(reorder && service.toolName(reorder)).toBe(
       'Reordenar páginas de PDF',
     );
@@ -424,21 +439,24 @@ describe('ToolRegistryService', () => {
     );
 
     for (const tool of service.tools) {
-      expect(declaredRoutes.has(tool.route))
-        .withContext(`route ${tool.route} is declared in app.routes.ts`)
-        .toBeTrue();
+      expect(
+        declaredRoutes.has(tool.route),
+        `route ${tool.route} is declared in app.routes.ts`,
+      ).toBe(true);
     }
 
     for (const entry of service.navigation) {
-      expect(declaredRoutes.has(entry.route))
-        .withContext(`route ${entry.route} is declared in app.routes.ts`)
-        .toBeTrue();
+      expect(
+        declaredRoutes.has(entry.route),
+        `route ${entry.route} is declared in app.routes.ts`,
+      ).toBe(true);
     }
 
     for (const recipe of service.recipeNav) {
-      expect(declaredRoutes.has(recipe.route))
-        .withContext(`recipe route ${recipe.route} is declared in app.routes.ts`)
-        .toBeTrue();
+      expect(
+        declaredRoutes.has(recipe.route),
+        `recipe route ${recipe.route} is declared in app.routes.ts`,
+      ).toBe(true);
     }
   });
 });

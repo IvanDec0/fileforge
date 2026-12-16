@@ -5,15 +5,16 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -134,7 +135,7 @@ function joinWords(values: readonly string[], conjunction: string): string {
   standalone: true,
   imports: [
     RouterLink,
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -143,6 +144,7 @@ function joinWords(values: readonly string[], conjunction: string): string {
     JobCard,
   ],
   templateUrl: './video-transcribe.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-transcribe.css',
 })
 export class VideoTranscribe implements OnDestroy, OnInit {

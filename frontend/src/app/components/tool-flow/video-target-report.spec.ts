@@ -1,16 +1,16 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { VideoTargetReport } from './video-target-report';
 import { I18nService } from '../../services/i18n.service';
 import { JobResult } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('VideoTargetReport', () => {
   let fixture: ComponentFixture<VideoTargetReport>;
   let component: VideoTargetReport;
 
-  function jobWithDetails(
-    details: Record<string, unknown> | null,
-  ): JobResult {
+  function jobWithDetails(details: Record<string, unknown> | null): JobResult {
     return {
       jobId: 'job-1',
       success: true,
@@ -40,8 +40,8 @@ describe('VideoTargetReport', () => {
 
   function metDetails(): Record<string, unknown> {
     return {
-      targetSizeBytes: 9_961_472,
-      actualSizeBytes: 8_900_000,
+      targetSizeBytes: 9961472,
+      actualSizeBytes: 8900000,
       targetBitrateKbps: 1480,
       floorKbps: 800,
       floorApplied: false,
@@ -71,7 +71,7 @@ describe('VideoTargetReport', () => {
 
   it('renders actual size, bitrate and the met state from the details map', () => {
     component.job = jobWithDetails(metDetails());
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = panel();
     expect(element).not.toBeNull();
@@ -80,22 +80,22 @@ describe('VideoTargetReport', () => {
     expect(text).toContain('Target met');
     expect(text).not.toContain('Not met');
     expect(
-      element?.querySelector('.video-target-state')?.classList.contains(
-        'is-met',
-      ),
-    ).toBeTrue();
+      element
+        ?.querySelector('.video-target-state')
+        ?.classList.contains('is-met'),
+    ).toBe(true);
     expect(element?.querySelector('.video-target-floor')).toBeNull();
   });
 
   it('reports a best-effort miss and the applied floor', () => {
     component.job = jobWithDetails({
       ...metDetails(),
-      actualSizeBytes: 12_000_000,
+      actualSizeBytes: 12000000,
       targetBitrateKbps: 1200,
       floorApplied: true,
       targetMet: false,
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = panel();
     const text = element?.textContent ?? '';
@@ -103,15 +103,15 @@ describe('VideoTargetReport', () => {
     expect(text).toContain('Not met (best effort)');
     expect(text).toContain('Floor of 800 kbps applied');
     expect(
-      element?.querySelector('.video-target-state')?.classList.contains(
-        'is-miss',
-      ),
-    ).toBeTrue();
+      element
+        ?.querySelector('.video-target-state')
+        ?.classList.contains('is-miss'),
+    ).toBe(true);
   });
 
   it('renders nothing when the item carries no details map', () => {
     component.job = jobWithDetails(null);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.rows()).toEqual([]);
     expect(panel()).toBeNull();
@@ -119,7 +119,7 @@ describe('VideoTargetReport', () => {
 
   it('ignores a details map without the target measurements', () => {
     component.job = jobWithDetails({ attempts: 2 });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.rows()).toEqual([]);
     expect(panel()).toBeNull();
@@ -127,7 +127,7 @@ describe('VideoTargetReport', () => {
 
   it('renders no panel for a null job', () => {
     component.job = null;
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(panel()).toBeNull();
   });
@@ -139,7 +139,7 @@ describe('VideoTargetReport', () => {
       floorApplied: true,
       targetMet: false,
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = panel()?.textContent ?? '';
     expect(text).toContain('Resultado del objetivo');

@@ -4,28 +4,28 @@ import {
   ElementRef,
   HostListener,
   Injector,
-  NgZone,
   ViewChild,
   afterNextRender,
   computed,
   effect,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Events } from '@wailsio/runtime';
 import { filter } from 'rxjs';
 import {
-  Activity,
-  ChevronDown,
-  LucideAngularModule,
-  Menu,
-  Moon,
-  Search,
-  Sun,
-  X,
-} from 'lucide-angular';
+  LucideActivity as Activity,
+  LucideChevronDown as ChevronDown,
+  LucideDynamicIcon,
+  LucideMenu as Menu,
+  LucideMoon as Moon,
+  LucideSearch as Search,
+  LucideSun as Sun,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { RecipeDefinition } from './config/recipes';
 import {
@@ -110,7 +110,7 @@ function writeRailGroupPreference(preference: RailGroupPreference): void {
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
-    LucideAngularModule,
+    LucideDynamicIcon,
     CommandPalette,
     GlobalDrop,
     ToolchainSetup,
@@ -119,6 +119,7 @@ function writeRailGroupPreference(preference: RailGroupPreference): void {
     ToastHost,
   ],
   templateUrl: './app.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.css',
 })
 export class App {
@@ -130,7 +131,6 @@ export class App {
   private readonly wails = inject(Wails);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
-  private readonly zone = inject(NgZone);
   private readonly globalDrop = inject(GlobalDropService);
   private readonly updates = inject(UpdateStateService);
   private readonly shortcuts = inject(ShortcutService);
@@ -501,7 +501,7 @@ export class App {
     try {
       this.nativeDropUnsubscribe = Events.On(
         'common:WindowFilesDropped',
-        (event: unknown) => this.zone.run(() => this.handleNativeDrop(event)),
+        (event: unknown) => this.handleNativeDrop(event),
       );
     } catch {
       this.nativeDropUnsubscribe = null;

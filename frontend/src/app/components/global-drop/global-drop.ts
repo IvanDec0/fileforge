@@ -8,9 +8,10 @@ import {
   computed,
   effect,
   inject,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { ArrowRight, CloudUpload, FileSearch, LucideAngularModule, X } from 'lucide-angular';
+import { LucideArrowRight as ArrowRight, LucideCloudUpload as CloudUpload, LucideFileSearch as FileSearch, LucideDynamicIcon, LucideX as X } from '@lucide/angular';
 
 import type { ToolDefinition } from '../../config/tools';
 import { DropIntakeService } from '../../services/drop-intake.service';
@@ -28,8 +29,9 @@ import { recommendDropTools, summarizeDropFiles } from './drop-recommendations';
 @Component({
   selector: 'app-global-drop',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './global-drop.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './global-drop.css',
 })
 export class GlobalDrop {

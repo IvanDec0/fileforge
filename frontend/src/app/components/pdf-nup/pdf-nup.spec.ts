@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { PdfNUp } from './pdf-nup';
 import { I18nService } from '../../services/i18n.service';
@@ -15,11 +18,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('PdfNUp', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<PdfNUp>;
   let component: PdfNUp;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
     return {
@@ -71,59 +81,65 @@ describe('PdfNUp', () => {
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-nup',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo({
+    wailsSpy.getJobStatus.mockResolvedValue({
       success: true,
       message: 'running',
       found: false,
     });
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-nup',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({ success: true, message: 'ok', tools: [] });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      tools: [],
+    });
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -137,7 +153,7 @@ describe('PdfNUp', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(PdfNUp);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -149,77 +165,85 @@ describe('PdfNUp', () => {
 
   it('renders the 2-up A4 portrait defaults', () => {
     expect(perSheetButton(2).getAttribute('aria-pressed')).toBe('true');
-    expect(orientationButton('portrait').getAttribute('aria-pressed')).toBe('true');
+    expect(orientationButton('portrait').getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     expect(component.outputBadge()).toBe('2-up · A4 · Portrait');
     expect(component.outputPagesLabel()).toBe('Add PDFs to see the page count');
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(bindingButton('long')).toBeNull();
   });
 
-  it('updates the output page readout from the inspected page counts', fakeAsync(() => {
+  it('updates the output page readout from the inspected page counts', async () => {
     component.onPathsSelected(['/tmp/in/report.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.outputPagesLabel()).toBe('3 pages');
 
     component.selectPerSheet(4);
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.outputPagesLabel()).toBe('2 pages');
 
-    component.onBookletToggle({ target: { checked: true } } as unknown as Event);
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    component.onBookletToggle({
+      target: { checked: true },
+    } as unknown as Event);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.outputPagesLabel()).toBe('2 pages');
 
     component.selectPerSheet(2);
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.outputPagesLabel()).toBe('4 pages');
-  }));
+  });
 
-  it('disables 9 and 16 in booklet mode and falls back to 2-up', fakeAsync(() => {
+  it('disables 9 and 16 in booklet mode and falls back to 2-up', async () => {
     component.selectPerSheet(9);
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.perSheet()).toBe(9);
-    expect(perSheetButton(9).disabled).toBeFalse();
+    expect(perSheetButton(9).disabled).toBe(false);
 
-    component.onBookletToggle({ target: { checked: true } } as unknown as Event);
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    component.onBookletToggle({
+      target: { checked: true },
+    } as unknown as Event);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.perSheet()).toBe(2);
-    expect(perSheetButton(9).disabled).toBeTrue();
-    expect(perSheetButton(16).disabled).toBeTrue();
-    expect(perSheetButton(8).disabled).toBeFalse();
+    expect(perSheetButton(9).disabled).toBe(true);
+    expect(perSheetButton(16).disabled).toBe(true);
+    expect(perSheetButton(8).disabled).toBe(false);
     expect(bindingButton('long')).not.toBeNull();
     expect(bindingButton('long')?.getAttribute('aria-pressed')).toBe('true');
-  }));
+  });
 
-  it('sends exactly the manifest option keys', fakeAsync(() => {
+  it('sends exactly the manifest option keys', async () => {
     component.onPathsSelected(['/tmp/in/report.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectPaper('Letter');
     component.selectOrientation('landscape');
     component.onBorderToggle({ target: { checked: true } } as unknown as Event);
-    component.onBookletToggle({ target: { checked: true } } as unknown as Event);
+    component.onBookletToggle({
+      target: { checked: true },
+    } as unknown as Event);
     component.selectBinding('short');
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.pdf.nup');
     expect(request.mode).toBe('single');
     expect(request.options).toEqual({
@@ -230,26 +254,26 @@ describe('PdfNUp', () => {
       booklet: true,
       binding: 'short',
     });
-  }));
+  });
 
-  it('accepts the paper select through the DOM', fakeAsync(() => {
+  it('accepts the paper select through the DOM', async () => {
     component.onPathsSelected(['/tmp/in/report.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const select = fixture.nativeElement.querySelector(
       '#pdf-nup-paper',
     ) as HTMLSelectElement;
     select.value = 'A3';
     select.dispatchEvent(new Event('change'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.paper()).toBe('A3');
-  }));
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain('Más páginas');
     expect(fixture.nativeElement.textContent).toContain('Páginas por hoja');

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Wails, JobProgressEvent } from './wails';
 import { Events } from '@wailsio/runtime';
@@ -10,12 +11,18 @@ describe('Wails jobProgress$', () => {
     service = TestBed.inject(Wails);
   });
 
-  it('jobProgress$ emits when native Events.On handler receives an event', (done) => {
+  it('jobProgress$ emits when native Events.On handler receives an event', async () => {
     const payload: JobProgressEvent = {
       jobId: 'job-1',
       toolId: 'tool.pdf.merge',
       status: 'running',
-      progress: { current: 1, total: 2, stage: 'processing', message: 'half', etaSeconds: 10 },
+      progress: {
+        current: 1,
+        total: 2,
+        stage: 'processing',
+        message: 'half',
+        etaSeconds: 10,
+      },
     };
 
     // Try to spy on Events.On to capture the registered handler so we can
@@ -25,11 +32,14 @@ describe('Wails jobProgress$', () => {
     let registeredHandler: any = null;
     let spyInstalled = false;
     try {
-      spyOn(Events as any, 'On').and.callFake((topic: string, handler: any) => {
+      vi.spyOn(Events as any, 'On').mockImplementation(((
+        topic: string,
+        handler: any,
+      ) => {
         registeredHandler = handler;
         // return a noop unsubscribe
         return () => {};
-      });
+      }) as any);
       spyInstalled = true;
     } catch (e) {
       // spy failed (property might be non-writable) — we'll use fallback below
@@ -42,7 +52,6 @@ describe('Wails jobProgress$', () => {
         expect(v.toolId).toBe(payload.toolId);
         expect(v.status).toBe(payload.status);
         expect(v.progress.current).toBe(payload.progress.current);
-        done();
       } finally {
         sub.unsubscribe();
       }
@@ -57,10 +66,9 @@ describe('Wails jobProgress$', () => {
       // fallback: access private subject and next the payload
       const subj = (service as any).jobProgressSubject as any | null;
       if (!subj) {
-        // ensureJobProgressRegistered should have created it when subscribing
-        // but if it's not present, fail the test explicitly.
-        done.fail(new Error('Unable to capture event handler or jobProgressSubject'));
-        return;
+        throw new Error(
+          'Unable to capture event handler or jobProgressSubject',
+        );
       }
       subj.next(payload);
     }

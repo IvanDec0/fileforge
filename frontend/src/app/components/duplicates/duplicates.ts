@@ -1,22 +1,22 @@
 import {
   Component,
-  NgZone,
   OnDestroy,
   OnInit,
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
-  Copy,
-  FolderSearch,
-  LucideAngularModule,
-  Plus,
-  ScanSearch,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideCopy as Copy,
+  LucideFolderSearch as FolderSearch,
+  LucideDynamicIcon,
+  LucidePlus as Plus,
+  LucideScanSearch as ScanSearch,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 import { Subject, takeUntil } from 'rxjs';
 
 import {
@@ -100,14 +100,14 @@ export const DUPLICATE_MODE_OPTIONS: readonly ModeOption[] = [
 @Component({
   selector: 'app-duplicates',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './duplicates.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './duplicates.css',
 })
 export class Duplicates implements OnInit, OnDestroy {
   private readonly wailsService = inject(Wails);
   private readonly clipboard = inject(ClipboardService);
-  private readonly zone = inject(NgZone);
 
   readonly i18n = inject(I18nService);
 
@@ -341,13 +341,13 @@ export class Duplicates implements OnInit, OnDestroy {
     this.wailsService.duplicateProgress$
       ?.pipe(takeUntil(this.destroy$))
       .subscribe((event) => {
-        this.zone.run(() => this.applyProgressEvent(event));
+        this.applyProgressEvent(event);
       });
 
     this.wailsService.duplicateState$
       ?.pipe(takeUntil(this.destroy$))
       .subscribe((state) => {
-        this.zone.run(() => this.applyStateEvent(state));
+        this.applyStateEvent(state);
       });
   }
 
@@ -1018,12 +1018,10 @@ export class Duplicates implements OnInit, OnDestroy {
         continue;
       }
       void this.wailsService.getThumbnail(path, 96).then((url) => {
-        this.zone.run(() => {
-          this.thumbnails.update((current) => {
-            const next = new Map(current);
-            next.set(path, url);
-            return next;
-          });
+        this.thumbnails.update((current) => {
+          const next = new Map(current);
+          next.set(path, url);
+          return next;
         });
       });
     }

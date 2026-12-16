@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   formatDelta,
   formatDurationMs,
@@ -78,8 +79,8 @@ describe('insights formatting', () => {
       expect(formatDurationMs(1000)).toBe('1 s');
       expect(formatDurationMs(1200)).toBe('1.2 s');
       expect(formatDurationMs(60500)).toBe('1 min');
-      expect(formatDurationMs(3_600_000)).toBe('1 h');
-      expect(formatDurationMs(5_400_000)).toBe('1.5 h');
+      expect(formatDurationMs(3600000)).toBe('1 h');
+      expect(formatDurationMs(5400000)).toBe('1.5 h');
     });
   });
 

@@ -6,21 +6,22 @@ import {
   Output,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
-  Check,
-  Copy,
-  ExternalLink,
-  FolderOpen,
-  LucideAngularModule,
-  Redo2,
-  RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  TriangleAlert,
-  Undo2,
-  X,
-} from 'lucide-angular';
+  LucideCheck as Check,
+  LucideCopy as Copy,
+  LucideExternalLink as ExternalLink,
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideRedo2 as Redo2,
+  LucideRotateCcw as RotateCcw,
+  LucideShieldAlert as ShieldAlert,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideUndo2 as Undo2,
+  LucideX as X,
+} from '@lucide/angular';
 import {
   FileInfo,
   JobError,
@@ -138,8 +139,9 @@ interface CopyMessage {
 @Component({
   selector: 'app-result-card',
   standalone: true,
-  imports: [LucideAngularModule, ContextMenu],
+  imports: [LucideDynamicIcon, ContextMenu],
   templateUrl: './result-card.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './result-card.css',
 })
 export class ResultCard implements DoCheck {

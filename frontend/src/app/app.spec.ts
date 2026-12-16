@@ -1,4 +1,16 @@
-import { Component } from '@angular/core';
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import {
+  Component,
+  provideZonelessChangeDetection,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { EMPTY } from 'rxjs';
@@ -8,8 +20,14 @@ import { findShortcutById, formatShortcutLabel } from './config/shortcuts';
 import { GlobalDropService } from './services/global-drop.service';
 import { ShortcutService } from './services/shortcut.service';
 import { ToolchainStatus, Wails } from './services/wails';
+import { detectChanges } from '../testing/fixture';
 
-@Component({ selector: 'app-test-deep-link', standalone: true, template: '' })
+@Component({
+  selector: 'app-test-deep-link',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: '',
+})
 class TestDeepLinkPage {}
 
 const TEST_ROUTES = [{ path: 'image-crop', component: TestDeepLinkPage }];
@@ -26,20 +44,26 @@ const TOOLCHAIN_FALLBACK: ToolchainStatus = {
   ocrLanguages: [],
 };
 
-function createWailsStub(): jasmine.SpyObj<Wails> {
-  const stub = jasmine.createSpyObj<Wails>('Wails', [
-    'isRuntimeAvailable',
-    'getToolchainStatus',
-    'getToolchainInstallState',
-    'startToolchainInstall',
-    'cancelToolchainInstall',
-  ]);
-  stub.isRuntimeAvailable.and.returnValue(false);
-  stub.getToolchainStatus.and.resolveTo(TOOLCHAIN_FALLBACK);
-  stub.getToolchainInstallState.and.resolveTo(TOOLCHAIN_FALLBACK);
-  stub.startToolchainInstall.and.resolveTo(TOOLCHAIN_FALLBACK);
-  stub.cancelToolchainInstall.and.resolveTo(TOOLCHAIN_FALLBACK);
-  (stub as unknown as { toolchainInstall$: unknown }).toolchainInstall$ = EMPTY;
+function createWailsStub(): MockedObject<Wails> {
+  const stub = {
+    isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+    getToolchainStatus: vi.fn().mockName('Wails.getToolchainStatus'),
+    getToolchainInstallState: vi
+      .fn()
+      .mockName('Wails.getToolchainInstallState'),
+    startToolchainInstall: vi.fn().mockName('Wails.startToolchainInstall'),
+    cancelToolchainInstall: vi.fn().mockName('Wails.cancelToolchainInstall'),
+  } as unknown as MockedObject<Wails>;
+  stub.isRuntimeAvailable.mockReturnValue(false);
+  stub.getToolchainStatus.mockResolvedValue(TOOLCHAIN_FALLBACK);
+  stub.getToolchainInstallState.mockResolvedValue(TOOLCHAIN_FALLBACK);
+  stub.startToolchainInstall.mockResolvedValue(TOOLCHAIN_FALLBACK);
+  stub.cancelToolchainInstall.mockResolvedValue(TOOLCHAIN_FALLBACK);
+  (
+    stub as unknown as {
+      toolchainInstall$: unknown;
+    }
+  ).toolchainInstall$ = EMPTY;
   return stub;
 }
 
@@ -53,6 +77,7 @@ describe('App', () => {
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
+        provideZonelessChangeDetection(),
         provideRouter(TEST_ROUTES),
         { provide: Wails, useValue: createWailsStub() },
       ],
@@ -63,7 +88,7 @@ describe('App', () => {
 
   it('creates the app shell', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.componentInstance).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.app-frame')).toBeTruthy();
@@ -71,16 +96,18 @@ describe('App', () => {
 
   it('renders the FileForge brand block', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.rail-brand-wordmark')?.textContent).toContain('FILEFORGE');
+    expect(
+      compiled.querySelector('.rail-brand-wordmark')?.textContent,
+    ).toContain('FILEFORGE');
     expect(compiled.querySelector('.rail-brand-mark')).toBeTruthy();
   });
 
   it('pins Home, Settings, Status, Automations and Duplicates in order', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const labels = (
       Array.from(
@@ -99,14 +126,16 @@ describe('App', () => {
 
   it('renders every collapsible group closed by default', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const headers = Array.from(
       fixture.nativeElement.querySelectorAll('.rail-group-toggle'),
     ) as HTMLButtonElement[];
 
     expect(
-      headers.map((header) => header.querySelector('.rail-group-label')?.textContent?.trim()),
+      headers.map((header) =>
+        header.querySelector('.rail-group-label')?.textContent?.trim(),
+      ),
     ).toEqual([
       'Image',
       'PDF',
@@ -117,45 +146,57 @@ describe('App', () => {
       'Insights',
       'Recipes',
     ]);
-    expect(headers.every((header) => header.getAttribute('aria-expanded') === 'false')).toBeTrue();
-    expect(headers.every((header) => header.getAttribute('aria-controls'))).toBeTrue();
+    expect(
+      headers.every(
+        (header) => header.getAttribute('aria-expanded') === 'false',
+      ),
+    ).toBe(true);
+    expect(
+      headers.every((header) => header.getAttribute('aria-controls')),
+    ).toBe(true);
   });
 
   it('toggles a rail group, persists the choice and restores it', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const header = (): HTMLButtonElement =>
-      fixture.nativeElement.querySelector('.rail-group-toggle') as HTMLButtonElement;
+      fixture.nativeElement.querySelector(
+        '.rail-group-toggle',
+      ) as HTMLButtonElement;
     const region = (): HTMLElement =>
       fixture.nativeElement.querySelector('#rail-group-image') as HTMLElement;
 
-    expect(region().hidden).toBeTrue();
+    expect(region().hidden).toBe(true);
 
     header().click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(header().getAttribute('aria-expanded')).toBe('true');
-    expect(region().hidden).toBeFalse();
-    expect(JSON.parse(localStorage.getItem(RAIL_GROUP_STORAGE_KEY) ?? '{}')).toEqual({
+    expect(region().hidden).toBe(false);
+    expect(
+      JSON.parse(localStorage.getItem(RAIL_GROUP_STORAGE_KEY) ?? '{}'),
+    ).toEqual({
       image: true,
     });
 
     header().click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(header().getAttribute('aria-expanded')).toBe('false');
-    expect(region().hidden).toBeTrue();
-    expect(JSON.parse(localStorage.getItem(RAIL_GROUP_STORAGE_KEY) ?? '{}')).toEqual({
+    expect(region().hidden).toBe(true);
+    expect(
+      JSON.parse(localStorage.getItem(RAIL_GROUP_STORAGE_KEY) ?? '{}'),
+    ).toEqual({
       image: false,
     });
 
     header().click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     fixture.destroy();
 
     const reloaded = TestBed.createComponent(App);
-    reloaded.detectChanges();
+    detectChanges(reloaded);
     const reloadedHeader = reloaded.nativeElement.querySelector(
       '.rail-group-toggle',
     ) as HTMLButtonElement;
@@ -167,20 +208,23 @@ describe('App', () => {
     await router.navigateByUrl('/image-crop');
 
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const header = fixture.nativeElement.querySelector(
       '.rail-group-toggle',
     ) as HTMLButtonElement;
     expect(header.getAttribute('aria-expanded')).toBe('true');
-    expect((fixture.nativeElement.querySelector('#rail-group-image') as HTMLElement).hidden).toBeFalse();
+    expect(
+      (fixture.nativeElement.querySelector('#rail-group-image') as HTMLElement)
+        .hidden,
+    ).toBe(false);
     // The reveal is a default, not a manual choice: it must not be persisted.
     expect(localStorage.getItem(RAIL_GROUP_STORAGE_KEY)).toBeNull();
   });
 
   it('does not render an empty rail group', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const groups = Array.from(
       fixture.nativeElement.querySelectorAll('.rail-group'),
@@ -199,7 +243,7 @@ describe('App', () => {
 
   it('renders each pinned destination exactly once', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const links = Array.from(
       fixture.nativeElement.querySelectorAll('.rail-nav .nav-item'),
@@ -208,14 +252,20 @@ describe('App', () => {
       link.querySelector('.nav-item-label')?.textContent?.trim(),
     );
 
-    for (const pinned of ['Home', 'Settings', 'Status', 'Automations', 'Duplicates']) {
+    for (const pinned of [
+      'Home',
+      'Settings',
+      'Status',
+      'Automations',
+      'Duplicates',
+    ]) {
       expect(labels.filter((label) => label === pinned).length).toBe(1);
     }
   });
 
   it('uses a native button for the group header so keyboard activation works', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const header = fixture.nativeElement.querySelector(
       '.rail-group-toggle',
@@ -225,7 +275,7 @@ describe('App', () => {
     // browser; the component installs no key handler that could swallow it.
     expect(header.tagName).toBe('BUTTON');
     expect(header.type).toBe('button');
-    expect(header.disabled).toBeFalse();
+    expect(header.disabled).toBe(false);
     expect(header.tabIndex).toBe(0);
 
     const enter = new KeyboardEvent('keydown', {
@@ -234,20 +284,22 @@ describe('App', () => {
       cancelable: true,
     });
     header.dispatchEvent(enter);
-    expect(enter.defaultPrevented).toBeFalse();
+    expect(enter.defaultPrevented).toBe(false);
 
     // The click the browser synthesises for Enter/Space toggles the group and
     // the header node survives the re-render, so focus is not lost.
     header.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(header.getAttribute('aria-expanded')).toBe('true');
-    expect(fixture.nativeElement.querySelector('.rail-group-toggle')).toBe(header);
+    expect(fixture.nativeElement.querySelector('.rail-group-toggle')).toBe(
+      header,
+    );
   });
 
   it('renders the Audio group in the rail', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const groups = Array.from(
       fixture.nativeElement.querySelectorAll('.rail-group'),
@@ -273,49 +325,68 @@ describe('App', () => {
 
   it('opens the command palette with Ctrl+K', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'k',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.querySelector('.palette')).toBeTruthy();
   });
 
   it('opens the command palette with Meta+K', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'K', metaKey: true, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'K',
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.querySelector('.palette')).toBeTruthy();
   });
 
   it('closes the command palette with Escape', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'k',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.querySelector('.palette')).toBeTruthy();
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.querySelector('.palette')).toBeNull();
   });
 
   it('shows the registry label in the palette trigger', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const shortcuts = TestBed.inject(ShortcutService);
     const expected = formatShortcutLabel(
@@ -324,17 +395,20 @@ describe('App', () => {
     );
 
     expect(
-      (fixture.nativeElement.querySelector('.palette-trigger-kbd') as HTMLElement)
-        .textContent?.trim(),
+      (
+        fixture.nativeElement.querySelector(
+          '.palette-trigger-kbd',
+        ) as HTMLElement
+      ).textContent?.trim(),
     ).toBe(expected);
   });
 
   it('opens settings with Ctrl+,', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
-    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(
-      true,
-    );
+    detectChanges(fixture);
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigateByUrl')
+      .mockResolvedValue(true);
 
     document.dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -350,7 +424,7 @@ describe('App', () => {
 
   it('opens the shortcut sheet with ?', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     document.dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -360,32 +434,40 @@ describe('App', () => {
         cancelable: true,
       }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.querySelector('.shortcut-sheet')).toBeTruthy();
   });
 
   it('closes the shortcut sheet with Escape', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: '?',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.querySelector('.shortcut-sheet')).toBeTruthy();
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.querySelector('.shortcut-sheet')).toBeNull();
   });
 
   it('ignores shell shortcuts typed into a form field', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
     const input = document.createElement('input');
     document.body.appendChild(input);
 
@@ -397,7 +479,7 @@ describe('App', () => {
         cancelable: true,
       }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.querySelector('.palette')).toBeNull();
     input.remove();
@@ -405,32 +487,49 @@ describe('App', () => {
 
   it('ignores shell shortcuts while a dialog is open', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'k',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl');
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigateByUrl')
+      .mockResolvedValue(true);
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: ',', ctrlKey: true, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: ',',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
     );
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: '?', shiftKey: true, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: '?',
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(navigate).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelectorAll('[role="dialog"]').length).toBe(
-      1,
-    );
+    expect(
+      fixture.nativeElement.querySelectorAll('[role="dialog"]').length,
+    ).toBe(1);
   });
 
   it('ignores a default-prevented shell shortcut', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const event = new KeyboardEvent('keydown', {
       key: 'k',
@@ -440,20 +539,23 @@ describe('App', () => {
     });
     event.preventDefault();
     document.dispatchEvent(event);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.querySelector('.palette')).toBeNull();
   });
 
   it('routes page shortcuts to the registered controller', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const shortcuts = TestBed.inject(ShortcutService);
     const page = {
       toolId: 'tool.test',
-      requestOpenFiles: jasmine.createSpy('requestOpenFiles').and.returnValue(true),
-      requestRun: jasmine.createSpy('requestRun').and.returnValue(true),
+      requestOpenFiles: vi
+        .fn()
+        .mockName('requestOpenFiles')
+        .mockReturnValue(true),
+      requestRun: vi.fn().mockName('requestRun').mockReturnValue(true),
     };
     shortcuts.registerPage(page);
 
@@ -466,26 +568,28 @@ describe('App', () => {
     document.dispatchEvent(event);
 
     expect(page.requestRun).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBeTrue();
+    expect(event.defaultPrevented).toBe(true);
     shortcuts.unregisterPage(page);
   });
 
   it('opens the activity drawer from the topbar trigger', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const trigger = fixture.nativeElement.querySelector(
       '.activity-trigger',
     ) as HTMLButtonElement;
     trigger.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(fixture.nativeElement.querySelector('.activity-drawer')).toBeTruthy();
+    expect(
+      fixture.nativeElement.querySelector('.activity-drawer'),
+    ).toBeTruthy();
   });
 
   it('ignores a shell drop event owned by a local file drop target', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     fixture.componentInstance.handleNativeDrop({
       data: {
@@ -493,15 +597,15 @@ describe('App', () => {
         dropTargetDetails: { id: 'ff-drop-2' },
       },
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(globalDrop.open()).toBeFalse();
+    expect(globalDrop.open()).toBe(false);
     expect(fixture.nativeElement.querySelector('.drop-backdrop')).toBeNull();
   });
 
   it('opens the global drop overlay for an app shell drop', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     fixture.componentInstance.handleNativeDrop({
       data: {
@@ -509,36 +613,38 @@ describe('App', () => {
         dropTargetDetails: { id: 'app-shell-drop' },
       },
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(globalDrop.open()).toBeTrue();
+    expect(globalDrop.open()).toBe(true);
     expect(fixture.nativeElement.querySelector('.drop-backdrop')).toBeTruthy();
-    expect(fixture.nativeElement.querySelector('.drop-card-name')?.textContent).toContain(
-      'Image Convert',
-    );
+    expect(
+      fixture.nativeElement.querySelector('.drop-card-name')?.textContent,
+    ).toContain('Image Convert');
   });
 
   it('opens the global drop overlay for a drop without a target', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    fixture.componentInstance.handleNativeDrop({ data: { files: ['/tmp/notes.md'] } });
-    fixture.detectChanges();
+    fixture.componentInstance.handleNativeDrop({
+      data: { files: ['/tmp/notes.md'] },
+    });
+    detectChanges(fixture);
 
-    expect(globalDrop.open()).toBeTrue();
-    expect(fixture.nativeElement.querySelector('.drop-card-name')?.textContent).toContain(
-      'Markdown → PDF',
-    );
+    expect(globalDrop.open()).toBe(true);
+    expect(
+      fixture.nativeElement.querySelector('.drop-card-name')?.textContent,
+    ).toContain('Markdown → PDF');
   });
 
   it('ignores malformed shell drop payloads', () => {
     const fixture = TestBed.createComponent(App);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     fixture.componentInstance.handleNativeDrop({ data: { files: [42, ''] } });
     fixture.componentInstance.handleNativeDrop(null);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(globalDrop.open()).toBeFalse();
+    expect(globalDrop.open()).toBe(false);
   });
 });

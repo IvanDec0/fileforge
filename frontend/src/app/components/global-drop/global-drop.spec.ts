@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
@@ -6,6 +7,7 @@ import { DropIntakeService } from '../../services/drop-intake.service';
 import { GlobalDropService } from '../../services/global-drop.service';
 import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('GlobalDrop', () => {
   let fixture: ComponentFixture<GlobalDrop>;
@@ -28,7 +30,7 @@ describe('GlobalDrop', () => {
     intake = TestBed.inject(DropIntakeService);
     router = TestBed.inject(Router);
     fixture = TestBed.createComponent(GlobalDrop);
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -39,19 +41,22 @@ describe('GlobalDrop', () => {
 
   function show(paths: string[]): void {
     drop.show(paths);
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function cardNames(): string[] {
     return Array.from(
-      fixture.nativeElement.querySelectorAll('.drop-card-name') as NodeListOf<HTMLElement>,
+      fixture.nativeElement.querySelectorAll(
+        '.drop-card-name',
+      ) as NodeListOf<HTMLElement>,
     ).map((element) => element.textContent?.trim() ?? '');
   }
 
   function text(selector: string): string {
     return (
-      (fixture.nativeElement.querySelector(selector) as HTMLElement | null)?.textContent?.trim() ??
-      ''
+      (
+        fixture.nativeElement.querySelector(selector) as HTMLElement | null
+      )?.textContent?.trim() ?? ''
     );
   }
 
@@ -81,7 +86,9 @@ describe('GlobalDrop', () => {
     expect(cardNames()).toContain('Image Resize');
     expect(cardNames()).toContain('Anonymize Faces');
     expect(text('.drop-files-types')).toBe('AVIF · HEIC');
-    expect(fixture.nativeElement.querySelector('.drop-files-warning')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
   });
 
   it('only offers PDF Merge when there are at least two PDFs', () => {
@@ -136,7 +143,9 @@ describe('GlobalDrop', () => {
 
     show(['/tmp/book.epub']);
     expect(cardNames()).toEqual(['Document → Markdown']);
-    expect(fixture.nativeElement.querySelector('.drop-files-warning')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
   });
 
   it('only offers Video Merge when there are at least two videos', () => {
@@ -170,7 +179,9 @@ describe('GlobalDrop', () => {
     expect(cardNames()).toContain('GIF Export');
     expect(cardNames()).toContain('Contact Sheet');
     expect(cardNames()).toContain('Anonymize Faces in Video');
-    expect(fixture.nativeElement.querySelector('.drop-files-warning')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
   });
 
   it('recommends the audio tools for audio files', () => {
@@ -183,14 +194,18 @@ describe('GlobalDrop', () => {
       'Audio Chapters',
       'Audio Tags',
     ]);
-    expect(fixture.nativeElement.querySelector('.drop-files-warning')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
   });
 
   it('recommends archive extraction for archives', () => {
     show(['/tmp/bundle.zip']);
 
     expect(cardNames()).toEqual(['Extract Archive']);
-    expect(fixture.nativeElement.querySelector('.drop-files-warning')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
   });
 
   it('recommends archive extraction for TAR, TGZ and gzipped TAR inputs', () => {
@@ -198,7 +213,9 @@ describe('GlobalDrop', () => {
 
     expect(cardNames()).toEqual(['Extract Archive']);
     expect(text('.drop-files-types')).toBe('TAR · TGZ · GZ');
-    expect(fixture.nativeElement.querySelector('.drop-files-warning')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
   });
 
   it('counts supported and unsupported files in the same drop', () => {
@@ -212,7 +229,9 @@ describe('GlobalDrop', () => {
     show(['/tmp/page.htm']);
 
     expect(cardNames()).toEqual(['Document → Markdown']);
-    expect(fixture.nativeElement.querySelector('.drop-files-warning')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
   });
 
   it('recommends the audio tools for WMA and AIFF inputs', () => {
@@ -226,14 +245,18 @@ describe('GlobalDrop', () => {
       'Audio Tags',
     ]);
     expect(text('.drop-files-types')).toBe('WMA · AIFF');
-    expect(fixture.nativeElement.querySelector('.drop-files-warning')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
   });
 
   it('recommends the document editor for .ffdoc files', () => {
     show(['/tmp/letter.ffdoc']);
 
     expect(cardNames()).toEqual(['Document Editor']);
-    expect(fixture.nativeElement.querySelector('.drop-files-warning')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
   });
 
   it('combines the relevant tools for mixed file types', () => {
@@ -280,13 +303,27 @@ describe('GlobalDrop', () => {
   });
 
   it('summarises the first four names and collapses the rest', () => {
-    show(['/tmp/one.png', '/tmp/two.png', '/tmp/three.png', '/tmp/four.png', '/tmp/five.png']);
+    show([
+      '/tmp/one.png',
+      '/tmp/two.png',
+      '/tmp/three.png',
+      '/tmp/four.png',
+      '/tmp/five.png',
+    ]);
 
     const names = Array.from(
-      fixture.nativeElement.querySelectorAll('.drop-file-name') as NodeListOf<HTMLElement>,
+      fixture.nativeElement.querySelectorAll(
+        '.drop-file-name',
+      ) as NodeListOf<HTMLElement>,
     ).map((element) => element.textContent?.trim() ?? '');
 
-    expect(names).toEqual(['one.png', 'two.png', 'three.png', 'four.png', '+ 1 more']);
+    expect(names).toEqual([
+      'one.png',
+      'two.png',
+      'three.png',
+      'four.png',
+      '+ 1 more',
+    ]);
   });
 
   it('trims, de-duplicates and ignores blanks before summarising', () => {
@@ -297,48 +334,60 @@ describe('GlobalDrop', () => {
   });
 
   it('queues the paths and navigates when a tool card is clicked', () => {
-    const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     show(['/tmp/one.pdf', '/tmp/two.pdf']);
 
-    (fixture.nativeElement.querySelector('.drop-card') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('.drop-card') as HTMLButtonElement
+    ).click();
+    detectChanges(fixture);
 
     expect(intake.take('/pdf-merge')).toEqual(['/tmp/one.pdf', '/tmp/two.pdf']);
     expect(navigate).toHaveBeenCalledWith('/pdf-merge');
-    expect(drop.open()).toBeFalse();
+    expect(drop.open()).toBe(false);
   });
 
   it('closes from the close button', () => {
     show(['/tmp/photo.png']);
 
-    (fixture.nativeElement.querySelector('.drop-close') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('.drop-close') as HTMLButtonElement
+    ).click();
+    detectChanges(fixture);
 
-    expect(drop.open()).toBeFalse();
+    expect(drop.open()).toBe(false);
     expect(fixture.nativeElement.querySelector('.drop-backdrop')).toBeNull();
   });
 
   it('closes on a backdrop click but not on a panel click', () => {
     show(['/tmp/photo.png']);
 
-    (fixture.nativeElement.querySelector('#global-drop') as HTMLElement).click();
-    fixture.detectChanges();
-    expect(drop.open()).toBeTrue();
+    (
+      fixture.nativeElement.querySelector('#global-drop') as HTMLElement
+    ).click();
+    detectChanges(fixture);
+    expect(drop.open()).toBe(true);
 
-    (fixture.nativeElement.querySelector('.drop-backdrop') as HTMLElement).click();
-    fixture.detectChanges();
-    expect(drop.open()).toBeFalse();
+    (
+      fixture.nativeElement.querySelector('.drop-backdrop') as HTMLElement
+    ).click();
+    detectChanges(fixture);
+    expect(drop.open()).toBe(false);
   });
 
   it('closes with Escape', () => {
     show(['/tmp/photo.png']);
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(drop.open()).toBeFalse();
+    expect(drop.open()).toBe(false);
   });
 
   it('shows an empty state for unsupported files', () => {
@@ -348,9 +397,13 @@ describe('GlobalDrop', () => {
     expect(text('.drop-empty-title')).toBe('No tool handles these files yet.');
     expect(text('.drop-files-warning')).toBe('2 unsupported');
 
-    (fixture.nativeElement.querySelector('.drop-empty .btn') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(drop.open()).toBeFalse();
+    (
+      fixture.nativeElement.querySelector(
+        '.drop-empty .btn',
+      ) as HTMLButtonElement
+    ).click();
+    detectChanges(fixture);
+    expect(drop.open()).toBe(false);
   });
 
   it('renders the overlay and empty state in Spanish', () => {
@@ -377,8 +430,10 @@ describe('GlobalDrop', () => {
   it('marks the panel as a native drop target', () => {
     show(['/tmp/photo.png']);
 
-    const panel = fixture.nativeElement.querySelector('#global-drop') as HTMLElement;
-    expect(panel.hasAttribute('data-file-drop-target')).toBeTrue();
+    const panel = fixture.nativeElement.querySelector(
+      '#global-drop',
+    ) as HTMLElement;
+    expect(panel.hasAttribute('data-file-drop-target')).toBe(true);
     expect(panel.getAttribute('role')).toBe('dialog');
   });
 });

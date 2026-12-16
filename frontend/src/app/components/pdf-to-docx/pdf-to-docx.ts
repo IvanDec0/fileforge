@@ -4,22 +4,23 @@ import {
   OnInit,
   computed,
   inject,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  Bold,
-  FolderOpen,
-  Image as ImageIcon,
-  LayoutTemplate,
-  type LucideIconData,
-  LucideAngularModule,
-  Palette,
-  ShieldCheck,
-  Table,
-  TriangleAlert,
-  Type,
-  X,
-} from 'lucide-angular';
+  LucideBold as Bold,
+  LucideFolderOpen as FolderOpen,
+  LucideImage as ImageIcon,
+  LucideLayoutTemplate as LayoutTemplate,
+  type LucideIconInput,
+  LucideDynamicIcon,
+  LucidePalette as Palette,
+  LucideShieldCheck as ShieldCheck,
+  LucideTable as Table,
+  LucideTriangleAlert as TriangleAlert,
+  LucideType as Type,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -63,7 +64,7 @@ export interface ResultSummary {
 
 export interface FidelityFeature {
   id: string;
-  icon: LucideIconData;
+  icon: LucideIconInput;
   title: string;
   detail: string;
 }
@@ -113,7 +114,7 @@ export const FIDELITY_FEATURES: readonly FidelityFeature[] = [
   standalone: true,
   imports: [
     RouterLink,
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -122,6 +123,7 @@ export const FIDELITY_FEATURES: readonly FidelityFeature[] = [
     JobCard,
   ],
   templateUrl: './pdf-to-docx.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-to-docx.css',
 })
 export class PdfToDocx implements OnDestroy, OnInit {

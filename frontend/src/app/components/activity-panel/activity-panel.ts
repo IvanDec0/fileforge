@@ -10,14 +10,15 @@ import {
   effect,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { Router } from '@angular/router';
 import {
-  Activity,
-  type LucideIconData,
-  LucideAngularModule,
-  X,
-} from 'lucide-angular';
+  LucideActivity as Activity,
+  type LucideIconInput,
+  LucideDynamicIcon,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { RECIPES, type RecipeDefinition } from '../../config/recipes';
 import { type ToolCategory, type ToolDefinition } from '../../config/tools';
@@ -43,8 +44,9 @@ type ActivityChipTone = 'success' | 'warning' | 'danger' | 'info';
 @Component({
   selector: 'app-activity-panel',
   standalone: true,
-  imports: [NgTemplateOutlet, LucideAngularModule],
+  imports: [NgTemplateOutlet, LucideDynamicIcon],
   templateUrl: './activity-panel.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './activity-panel.css',
 })
 export class ActivityPanel {
@@ -134,7 +136,7 @@ export class ActivityPanel {
       : null;
   }
 
-  iconFor(task: ActivityTask): LucideIconData {
+  iconFor(task: ActivityTask): LucideIconInput {
     return this.toolFor(task)?.icon ?? this.recipeFor(task)?.icon ?? this.fallbackIcon;
   }
 

@@ -13,12 +13,12 @@
       </div>
 
       <span class="badge badge-neutral page-local">
-        <lucide-icon
-          [img]="shieldIcon"
+        <svg
+          [lucideIcon]="shieldIcon"
           [size]="12"
           [strokeWidth]="2"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         {{ i18n.t('automations.page.localBadge') }}
       </span>
     </div>
@@ -27,12 +27,12 @@
   <div class="page-stack">
     @if (errorMessage(); as message) {
       <div class="banner banner-danger" role="alert">
-        <lucide-icon
-          [img]="alertIcon"
+        <svg
+          [lucideIcon]="alertIcon"
           [size]="16"
           [strokeWidth]="1.75"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <span>{{ message }}</span>
       </div>
     }
@@ -43,12 +43,12 @@
         role="status"
         aria-live="polite"
       >
-        <lucide-icon
-          [img]="message.tone === 'success' ? shieldIcon : alertIcon"
+        <svg
+          [lucideIcon]="message.tone === 'success' ? shieldIcon : alertIcon"
           [size]="16"
           [strokeWidth]="1.75"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <span>{{ message.text }}</span>
       </div>
     }
@@ -71,12 +71,12 @@
           class="btn btn-primary btn-sm automation-new-rule"
           (click)="openCreateForm()"
         >
-          <lucide-icon
-            [img]="plusIcon"
+          <svg
+            [lucideIcon]="plusIcon"
             [size]="14"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           {{ i18n.t('automations.rules.new') }}
         </button>
       </div>
@@ -133,11 +133,11 @@
         <div class="panel-head">
           <div class="automation-templates-head">
             <span class="automation-templates-icon" aria-hidden="true">
-              <lucide-icon
-                [img]="templateIcon"
+              <svg
+                [lucideIcon]="templateIcon"
                 [size]="18"
                 [strokeWidth]="1.75"
-              ></lucide-icon>
+              ></svg>
             </span>
             <div>
               <h2 id="automation-templates-title" class="panel-title">
@@ -174,12 +174,12 @@
                   [disabled]="templateInstalling() || templatePreviewLoading()"
                   (click)="chooseTemplateFolder(template)"
                 >
-                  <lucide-icon
-                    [img]="folderIcon"
+                  <svg
+                    [lucideIcon]="folderIcon"
                     [size]="14"
                     [strokeWidth]="1.75"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                   {{ i18n.t('automations.template.chooseFolder') }}
                 </button>
               </div>
@@ -253,12 +253,12 @@
                         class="banner banner-warning automation-template-warning"
                         role="status"
                       >
-                        <lucide-icon
-                          [img]="alertIcon"
+                        <svg
+                          [lucideIcon]="alertIcon"
                           [size]="16"
                           [strokeWidth]="1.75"
                           aria-hidden="true"
-                        ></lucide-icon>
+                        ></svg>
                         <ul class="automation-template-warning-list">
                           @for (warning of templateWarningList(); track warning) {
                             <li>{{ warning }}</li>
@@ -288,12 +288,12 @@
                       class="banner banner-danger automation-template-error"
                       role="alert"
                     >
-                      <lucide-icon
-                        [img]="alertIcon"
+                      <svg
+                        [lucideIcon]="alertIcon"
                         [size]="16"
                         [strokeWidth]="1.75"
                         aria-hidden="true"
-                      ></lucide-icon>
+                      ></svg>
                       <span>{{ message }}</span>
                     </div>
                   }
@@ -395,12 +395,12 @@
                 class="btn btn-secondary btn-sm automation-watch-folder"
                 (click)="chooseWatchFolder()"
               >
-                <lucide-icon
-                  [img]="folderIcon"
+                <svg
+                  [lucideIcon]="folderIcon"
                   [size]="14"
                   [strokeWidth]="1.75"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 {{ i18n.t('automations.form.chooseFolder') }}
               </button>
             </div>
@@ -588,12 +588,12 @@
                         "
                         (click)="removeDocumentCondition(index)"
                       >
-                        <lucide-icon
-                          [img]="closeIcon"
+                        <svg
+                          [lucideIcon]="closeIcon"
                           [size]="12"
                           [strokeWidth]="2"
                           aria-hidden="true"
-                        ></lucide-icon>
+                        ></svg>
                       </button>
                     </li>
                   }
@@ -668,12 +668,12 @@
                         "
                         (click)="removeOcrCondition(index)"
                       >
-                        <lucide-icon
-                          [img]="closeIcon"
+                        <svg
+                          [lucideIcon]="closeIcon"
                           [size]="12"
                           [strokeWidth]="2"
                           aria-hidden="true"
-                        ></lucide-icon>
+                        ></svg>
                       </button>
                     </li>
                   }
@@ -819,12 +819,12 @@
                   class="btn btn-secondary btn-sm automation-output-folder"
                   (click)="chooseOutputFolder()"
                 >
-                  <lucide-icon
-                    [img]="folderIcon"
+                  <svg
+                    [lucideIcon]="folderIcon"
                     [size]="14"
                     [strokeWidth]="1.75"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                   {{ i18n.t('automations.form.chooseFolder') }}
                 </button>
                 @if (formOutputDir()) {
@@ -859,12 +859,12 @@
                   class="btn btn-secondary btn-sm automation-target-folder"
                   (click)="chooseTargetFolder()"
                 >
-                  <lucide-icon
-                    [img]="folderIcon"
+                  <svg
+                    [lucideIcon]="folderIcon"
                     [size]="14"
                     [strokeWidth]="1.75"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                   {{ i18n.t('automations.form.chooseFolder') }}
                 </button>
               </div>
@@ -980,12 +980,12 @@
                   [disabled]="previewLoading() || saving()"
                   (click)="preview()"
                 >
-                  <lucide-icon
-                    [img]="previewIcon"
+                  <svg
+                    [lucideIcon]="previewIcon"
                     [size]="14"
                     [strokeWidth]="1.75"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                   {{
                     previewLoading()
                       ? i18n.t('automations.organize.previewing')
@@ -1089,12 +1089,12 @@
                               class="organize-preview-destination mono"
                               [title]="move.destination"
                             >
-                              <lucide-icon
-                                [img]="arrowIcon"
+                              <svg
+                                [lucideIcon]="arrowIcon"
                                 [size]="12"
                                 [strokeWidth]="1.75"
                                 aria-hidden="true"
-                              ></lucide-icon>
+                              ></svg>
                               {{ move.destination }}
                             </span>
                           } @else if (move.reason) {
@@ -1212,12 +1212,12 @@
 
     @if (!loading() && rules().length === 0 && !formOpen()) {
       <div class="empty-state automation-empty">
-        <lucide-icon
-          [img]="workflowIcon"
+        <svg
+          [lucideIcon]="workflowIcon"
           [size]="22"
           [strokeWidth]="1.5"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <strong>{{ i18n.t('automations.empty.title') }}</strong>
         <p>
           {{ i18n.t('automations.empty.body') }}
@@ -1300,12 +1300,12 @@
               "
               (click)="openEditForm(rule)"
             >
-              <lucide-icon
-                [img]="editIcon"
+              <svg
+                [lucideIcon]="editIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
             </button>
             <button
               type="button"
@@ -1315,12 +1315,12 @@
               "
               (click)="requestDelete(rule)"
             >
-              <lucide-icon
-                [img]="trashIcon"
+              <svg
+                [lucideIcon]="trashIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
             </button>
           </div>
         </div>
@@ -1328,12 +1328,12 @@
         <div class="panel-body automation-rule-body">
           @if (rule.runtimeStatus === 'degraded' && rule.runtimeReason) {
             <div class="banner banner-danger" role="alert">
-              <lucide-icon
-                [img]="alertIcon"
+              <svg
+                [lucideIcon]="alertIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <span>{{ rule.runtimeReason }}</span>
             </div>
           }
@@ -1354,12 +1354,12 @@
               <span class="automation-rule-summary-action">{{
                 actionLabel(rule.action)
               }}</span>
-              <lucide-icon
-                [img]="arrowIcon"
+              <svg
+                [lucideIcon]="arrowIcon"
                 [size]="12"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <span
                 class="automation-rule-summary-target mono"
                 [title]="targetFolderLabel(rule)"

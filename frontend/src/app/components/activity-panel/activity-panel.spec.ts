@@ -1,10 +1,23 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vi,
+} from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { WritableSignal, computed, signal } from '@angular/core';
 
 import { ActivityPanel } from './activity-panel';
-import { ActivityService, type ActivityTask } from '../../services/activity.service';
+import {
+  ActivityService,
+  type ActivityTask,
+} from '../../services/activity.service';
 import { I18nService } from '../../services/i18n.service';
+import { detectChanges } from '../../../testing/fixture';
 
 function activityTask(overrides: Partial<ActivityTask> = {}): ActivityTask {
   return {
@@ -35,10 +48,10 @@ describe('ActivityPanel', () => {
   let panelOpen: WritableSignal<boolean>;
   let activeTasks: WritableSignal<readonly ActivityTask[]>;
   let recentTasks: WritableSignal<readonly ActivityTask[]>;
-  let closePanel: jasmine.Spy;
-  let cancelTask: jasmine.Spy;
-  let dismissTask: jasmine.Spy;
-  let clearFinished: jasmine.Spy;
+  let closePanel: Mock;
+  let cancelTask: Mock;
+  let dismissTask: Mock;
+  let clearFinished: Mock;
 
   beforeEach(async () => {
     localStorage.setItem('ff-preferences', JSON.stringify({ language: 'en' }));
@@ -46,12 +59,13 @@ describe('ActivityPanel', () => {
     activeTasks = signal<readonly ActivityTask[]>([]);
     recentTasks = signal<readonly ActivityTask[]>([]);
 
-    closePanel = jasmine
-      .createSpy('closePanel')
-      .and.callFake(() => panelOpen.set(false));
-    cancelTask = jasmine.createSpy('cancelTask').and.resolveTo('');
-    dismissTask = jasmine.createSpy('dismissTask');
-    clearFinished = jasmine.createSpy('clearFinished');
+    closePanel = vi
+      .fn()
+      .mockName('closePanel')
+      .mockImplementation(() => panelOpen.set(false));
+    cancelTask = vi.fn().mockName('cancelTask').mockResolvedValue('');
+    dismissTask = vi.fn().mockName('dismissTask');
+    clearFinished = vi.fn().mockName('clearFinished');
 
     const activity = {
       tasks: computed(() => [...activeTasks(), ...recentTasks()]),
@@ -59,12 +73,21 @@ describe('ActivityPanel', () => {
       recentTasks: recentTasks.asReadonly(),
       runningCount: computed(() => activeTasks().length),
       panelOpen: panelOpen.asReadonly(),
-      openPanel: jasmine.createSpy('openPanel').and.callFake(() => panelOpen.set(true)),
+      openPanel: vi
+        .fn()
+        .mockName('openPanel')
+        .mockImplementation(() => panelOpen.set(true)),
       closePanel,
-      togglePanel: jasmine.createSpy('togglePanel'),
-      activeJobForTool: jasmine.createSpy('activeJobForTool').and.returnValue(null),
-      activeRecipeFor: jasmine.createSpy('activeRecipeFor').and.returnValue(null),
-      refresh: jasmine.createSpy('refresh').and.resolveTo(),
+      togglePanel: vi.fn().mockName('togglePanel'),
+      activeJobForTool: vi
+        .fn()
+        .mockName('activeJobForTool')
+        .mockReturnValue(null),
+      activeRecipeFor: vi
+        .fn()
+        .mockName('activeRecipeFor')
+        .mockReturnValue(null),
+      refresh: vi.fn().mockName('refresh').mockResolvedValue(undefined),
       cancelTask,
       dismissTask,
       clearFinished,
@@ -80,7 +103,7 @@ describe('ActivityPanel', () => {
 
     router = TestBed.inject(Router);
     fixture = TestBed.createComponent(ActivityPanel);
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -91,13 +114,14 @@ describe('ActivityPanel', () => {
 
   function open(): void {
     panelOpen.set(true);
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function text(selector: string): string {
     return (
-      (fixture.nativeElement.querySelector(selector) as HTMLElement | null)
-        ?.textContent?.trim() ?? ''
+      (
+        fixture.nativeElement.querySelector(selector) as HTMLElement | null
+      )?.textContent?.trim() ?? ''
     );
   }
 
@@ -111,7 +135,9 @@ describe('ActivityPanel', () => {
 
   it('renders nothing while the panel is closed', () => {
     expect(fixture.nativeElement.querySelector('.activity-drawer')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.activity-backdrop')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.activity-backdrop'),
+    ).toBeNull();
   });
 
   it('renders running and recent tasks with percent text', () => {
@@ -149,7 +175,7 @@ describe('ActivityPanel', () => {
     expect(text('.activity-clear')).toBe('Clear finished');
     expect(
       (compiled.querySelector('.activity-clear') as HTMLButtonElement).disabled,
-    ).toBeTrue();
+    ).toBe(true);
   });
 
   it('renders the drawer copy in Spanish', () => {
@@ -202,19 +228,25 @@ describe('ActivityPanel', () => {
     activeTasks.set([task]);
     open();
 
-    (fixture.nativeElement.querySelector('.activity-cancel') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector(
+        '.activity-cancel',
+      ) as HTMLButtonElement
+    ).click();
+    detectChanges(fixture);
 
     expect(cancelTask).toHaveBeenCalledWith(task);
   });
 
   it('opens the owning route and closes the panel', () => {
-    const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     activeTasks.set([activityTask({ route: '/pdf-merge' })]);
     open();
 
-    (fixture.nativeElement.querySelector('.activity-open') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector('.activity-open') as HTMLButtonElement
+    ).click();
+    detectChanges(fixture);
 
     expect(navigate).toHaveBeenCalledWith('/pdf-merge');
     expect(closePanel).toHaveBeenCalled();
@@ -227,8 +259,12 @@ describe('ActivityPanel', () => {
     ]);
     open();
 
-    (fixture.nativeElement.querySelector('.activity-clear') as HTMLButtonElement).click();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector(
+        '.activity-clear',
+      ) as HTMLButtonElement
+    ).click();
+    detectChanges(fixture);
 
     expect(clearFinished).toHaveBeenCalled();
   });
@@ -237,11 +273,15 @@ describe('ActivityPanel', () => {
     open();
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(closePanel).toHaveBeenCalled();
-    expect(panelOpen()).toBeFalse();
+    expect(panelOpen()).toBe(false);
   });
 });

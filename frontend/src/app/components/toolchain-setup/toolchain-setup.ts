@@ -1,6 +1,6 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
-import { LucideAngularModule, TriangleAlert, Wrench } from 'lucide-angular';
+import { LucideDynamicIcon, LucideTriangleAlert as TriangleAlert, LucideWrench as Wrench } from '@lucide/angular';
 
 import { I18nService } from '../../services/i18n.service';
 import { ToolchainStateService } from '../../services/toolchain-state.service';
@@ -19,8 +19,9 @@ const FALLBACK_OCR_LANGUAGES = ['eng', 'spa'];
 @Component({
   selector: 'app-toolchain-setup',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './toolchain-setup.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './toolchain-setup.css',
 })
 export class ToolchainSetup implements OnInit {

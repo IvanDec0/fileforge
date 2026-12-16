@@ -5,17 +5,18 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  FolderOpen,
-  ImageUpscale as ImageUpscaleIcon,
-  LucideAngularModule,
-  RefreshCw,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideImageUpscale as ImageUpscaleIcon,
+  LucideDynamicIcon,
+  LucideRefreshCw as RefreshCw,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -141,7 +142,7 @@ function normalizeOptions(
   standalone: true,
   imports: [
     RouterLink,
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -150,6 +151,7 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-upscale.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-upscale.css',
 })
 export class ImageUpscale implements OnDestroy, OnInit {

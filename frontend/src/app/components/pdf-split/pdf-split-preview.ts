@@ -9,12 +9,13 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
-  Check,
-  LucideAngularModule,
-  TriangleAlert,
-} from 'lucide-angular';
+  LucideCheck as Check,
+  LucideDynamicIcon,
+  LucideTriangleAlert as TriangleAlert,
+} from '@lucide/angular';
 
 import { I18nService } from '../../services/i18n.service';
 import { PdfRendererService } from '../../services/pdf-renderer.service';
@@ -76,8 +77,9 @@ const RANGE_TOKEN = /^(\d+)(?:\s*-\s*(\d+))?$/;
 @Component({
   selector: 'app-pdf-split-preview',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './pdf-split-preview.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-split-preview.css',
 })
 export class PdfSplitPreview implements OnChanges, OnDestroy {

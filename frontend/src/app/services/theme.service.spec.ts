@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import { THEME_STORAGE_KEY, ThemeService } from './theme.service';
@@ -9,7 +10,7 @@ describe('ThemeService', () => {
     try {
       localStorage.removeItem(storageKey);
     } catch {
-      // Storage is available in Karma; guard keeps the spec resilient.
+      // Storage is available in the browser; guard keeps the spec resilient.
     }
     document.documentElement.removeAttribute('data-theme');
   }
@@ -29,7 +30,7 @@ describe('ThemeService', () => {
     service.set('light');
 
     expect(service.theme()).toBe('light');
-    expect(service.isDark()).toBeFalse();
+    expect(service.isDark()).toBe(false);
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     expect(localStorage.getItem(storageKey)).toBe('light');
   });
@@ -41,14 +42,14 @@ describe('ThemeService', () => {
     service.toggle();
 
     expect(service.theme()).toBe('light');
-    expect(service.isDark()).toBeFalse();
+    expect(service.isDark()).toBe(false);
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
     expect(localStorage.getItem(storageKey)).toBe('light');
 
     service.toggle();
 
     expect(service.theme()).toBe('dark');
-    expect(service.isDark()).toBeTrue();
+    expect(service.isDark()).toBe(true);
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(localStorage.getItem(storageKey)).toBe('dark');
   });
@@ -59,7 +60,7 @@ describe('ThemeService', () => {
     const service = TestBed.inject(ThemeService);
 
     expect(service.theme()).toBe('light');
-    expect(service.isDark()).toBeFalse();
+    expect(service.isDark()).toBe(false);
   });
 
   it('falls back to the persisted theme when no attribute is present', () => {

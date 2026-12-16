@@ -9,22 +9,23 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
-  ArrowDown,
-  ArrowUp,
-  CopyPlus,
-  FolderOpen,
-  Layers,
-  LucideAngularModule,
-  PenTool,
-  Redo2,
-  ShieldCheck,
-  Trash2,
-  TriangleAlert,
-  Undo2,
-  X,
-} from 'lucide-angular';
+  LucideArrowDown as ArrowDown,
+  LucideArrowUp as ArrowUp,
+  LucideCopyPlus as CopyPlus,
+  LucideFolderOpen as FolderOpen,
+  LucideLayers as Layers,
+  LucideDynamicIcon,
+  LucidePenTool as PenTool,
+  LucideRedo2 as Redo2,
+  LucideShieldCheck as ShieldCheck,
+  LucideTrash2 as Trash2,
+  LucideTriangleAlert as TriangleAlert,
+  LucideUndo2 as Undo2,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -174,7 +175,7 @@ interface CommitOptions {
   selector: 'app-image-annotate',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -183,6 +184,7 @@ interface CommitOptions {
     JobCard,
   ],
   templateUrl: './image-annotate.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-annotate.css',
 })
 export class ImageAnnotate implements OnDestroy, OnInit {

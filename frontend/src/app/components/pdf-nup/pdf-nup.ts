@@ -1,12 +1,12 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
-  FolderOpen,
-  Layers,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideLayers as Layers,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -119,7 +119,7 @@ export function nupOutputPageCount(
   selector: 'app-pdf-nup',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -128,6 +128,7 @@ export function nupOutputPageCount(
     JobCard,
   ],
   templateUrl: './pdf-nup.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-nup.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfNUp extends PdfPageOpsToolPage {

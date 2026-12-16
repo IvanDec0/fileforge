@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { VideoContactSheet } from './video-contact-sheet';
 import { I18nService } from '../../services/i18n.service';
@@ -15,11 +18,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('VideoContactSheet', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<VideoContactSheet>;
   let component: VideoContactSheet;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
     const options = request.options ?? {};
@@ -83,7 +93,7 @@ describe('VideoContactSheet', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function runButton(): HTMLButtonElement {
@@ -96,71 +106,73 @@ describe('VideoContactSheet', () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'verifyJob',
-      'openPath',
-      'revealInFolder',
-      'openFileDialog',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      verifyJob: vi.fn().mockName('Wails.verifyJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openFileDialog: vi.fn().mockName('Wails.openFileDialog'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-sheet',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo({
+    wailsSpy.getJobStatus.mockResolvedValue({
       success: true,
       message: 'running',
       found: false,
     });
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-sheet',
     });
-    wailsSpy.verifyJob.and.resolveTo({
+    wailsSpy.verifyJob.mockResolvedValue({
       success: true,
       message: 'ok',
       outputs: [],
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -174,7 +186,7 @@ describe('VideoContactSheet', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(VideoContactSheet);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -191,16 +203,16 @@ describe('VideoContactSheet', () => {
     expect(component.format()).toBe('jpeg');
     expect(component.quality()).toBe(90);
     expect(component.tileCount()).toBe(16);
-    expect(component.canRun()).toBeFalse();
-    expect(runButton().disabled).toBeTrue();
+    expect(component.canRun()).toBe(false);
+    expect(runButton().disabled).toBe(true);
   });
 
-  it('plans the default 4×4 sheet and renders the tile readout', fakeAsync(() => {
+  it('plans the default 4×4 sheet and renders the tile readout', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const request = lastPlanRequest();
     expect(request.toolId).toBe('tool.video.contact_sheet');
@@ -220,20 +232,20 @@ describe('VideoContactSheet', () => {
       '16 tiles',
     );
     expect(element.textContent).toContain('1280 × 720 px');
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('updates the tile readout live and reports the sampled count', fakeAsync(() => {
+  it('updates the tile readout live and reports the sampled count', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onGridInput('cols', inputEvent('6'));
     component.onIntervalInput(inputEvent('5'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.tileCount()).toBe(24);
     expect(component.sampleCount()).toBe(5);
@@ -241,36 +253,36 @@ describe('VideoContactSheet', () => {
       '.tile-count-readout',
     );
     expect(readout?.textContent).toContain('5 of 24 sampled');
-  }));
+  });
 
-  it('disables the run when the grid is invalid', fakeAsync(() => {
+  it('disables the run when the grid is invalid', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onGridInput('rows', inputEvent('9'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.gridError()).toContain('1 and 8');
-    expect(component.canRun()).toBeFalse();
-    expect(runButton().disabled).toBeTrue();
+    expect(component.canRun()).toBe(false);
+    expect(runButton().disabled).toBe(true);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Rows and columns must be between 1 and 8.',
     );
-  }));
+  });
 
-  it('sends format and quality in the plan request', fakeAsync(() => {
+  it('sends format and quality in the plan request', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onFormatChange(inputEvent('png'));
     component.onQualityInput(inputEvent('70'));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     const request = lastPlanRequest();
     expect(request.options?.['format']).toBe('png');
     expect(request.options?.['quality']).toBe(70);
-  }));
+  });
 });

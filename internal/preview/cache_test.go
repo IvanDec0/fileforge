@@ -224,3 +224,23 @@ func TestDiskUsageCountsOnlySpillFiles(t *testing.T) {
 		t.Fatalf("expected only .bin files to count, got %d", usage)
 	}
 }
+
+func TestCacheNumCountersScalesWithMemoryCap(t *testing.T) {
+	tests := []struct {
+		name string
+		cap  int64
+		want int64
+	}{
+		{name: "tiny", cap: 8, want: 1_000},
+		{name: "one MiB", cap: 1 << 20, want: 1_024},
+		{name: "default 100 MiB", cap: 100 << 20, want: 102_400},
+		{name: "huge capped", cap: 4 << 30, want: 1_000_000},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := cacheNumCounters(test.cap); got != test.want {
+				t.Fatalf("cacheNumCounters(%d) = %d, want %d", test.cap, got, test.want)
+			}
+		})
+	}
+}

@@ -1,7 +1,10 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { provideZonelessChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
 import { FileDrop } from './file-drop';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
 describe('FileDrop', () => {
   let fixture: ComponentFixture<FileDrop>;
@@ -12,10 +15,13 @@ describe('FileDrop', () => {
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({ language: 'en' }),
     );
-    await TestBed.configureTestingModule({ imports: [FileDrop] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [FileDrop],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
     fixture = TestBed.createComponent(FileDrop);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -28,26 +34,29 @@ describe('FileDrop', () => {
   }
 
   it('should emit filesSelected when input change', () => {
-    const spy = jasmine.createSpy('filesSelected');
+    const spy = vi.fn().mockName('filesSelected');
     component.filesSelected.subscribe(spy);
     const file = new File(['x'], 'a.pdf', { type: 'application/pdf' });
-    component['emitFiles']({ item: (i: number) => (i === 0 ? file : null), length: 1 } as unknown as FileList);
+    component['emitFiles']({
+      item: (i: number) => (i === 0 ? file : null),
+      length: 1,
+    } as unknown as FileList);
     expect(spy).toHaveBeenCalled();
   });
 
-  it('derives a readable format hint from accept', () => {
-    component.accept = '.pdf,application/pdf';
-    fixture.detectChanges();
+  it('derives a readable format hint from accept', async () => {
+    fixture.componentRef.setInput('accept', '.pdf,application/pdf');
+    await whenStable(fixture);
 
     expect(component.formatsHint()).toBe('PDF');
     expect(surface().textContent).toContain('Accepts PDF');
   });
 
-  it('renders the derived copy in Spanish when the locale is Spanish', () => {
+  it('renders the derived copy in Spanish when the locale is Spanish', async () => {
     const i18n = TestBed.inject(I18nService);
     i18n.setLocale('es');
-    component.accept = 'image/*';
-    fixture.detectChanges();
+    fixture.componentRef.setInput('accept', 'image/*');
+    await whenStable(fixture);
 
     expect(surface().getAttribute('aria-label')).toBe(
       'Zona para soltar archivos',
@@ -57,34 +66,40 @@ describe('FileDrop', () => {
     expect(surface().textContent).toContain('Acepta imágenes');
   });
 
-  it('keeps a custom hint over the derived formats', () => {
-    component.accept = 'image/*';
-    component.hint = 'Drop a PDF export here';
-    fixture.detectChanges();
+  it('keeps a custom hint over the derived formats', async () => {
+    fixture.componentRef.setInput('accept', 'image/*');
+    fixture.componentRef.setInput('hint', 'Drop a PDF export here');
+    await whenStable(fixture);
 
-    const hint = fixture.nativeElement.querySelector('.file-drop-hint') as HTMLElement;
+    const hint = fixture.nativeElement.querySelector(
+      '.file-drop-hint',
+    ) as HTMLElement;
     expect(hint.textContent?.trim()).toBe('Drop a PDF export here');
   });
 
   it('wires aria-describedby to the hint line', () => {
-    const hint = fixture.nativeElement.querySelector('.file-drop-hint') as HTMLElement;
+    const hint = fixture.nativeElement.querySelector(
+      '.file-drop-hint',
+    ) as HTMLElement;
     expect(surface().getAttribute('role')).toBe('button');
     expect(surface().getAttribute('aria-describedby')).toBe(hint.id);
     expect(hint.id).toBe(component.hintId);
   });
 
   it('exposes a unique native drop target id', () => {
-    expect(surface().hasAttribute('data-file-drop-target')).toBeTrue();
+    expect(surface().hasAttribute('data-file-drop-target')).toBe(true);
     expect(surface().id).toBe(component.dropId);
 
     const second = TestBed.createComponent(FileDrop);
-    second.detectChanges();
-    const secondSurface = second.nativeElement.querySelector('.file-drop') as HTMLElement;
+    detectChanges(second);
+    const secondSurface = second.nativeElement.querySelector(
+      '.file-drop',
+    ) as HTMLElement;
     expect(secondSurface.id).not.toBe(surface().id);
   });
 
   it('emits native dropped paths for its own drop target', () => {
-    const spy = jasmine.createSpy('pathsSelected');
+    const spy = vi.fn().mockName('pathsSelected');
     component.pathsSelected.subscribe(spy);
 
     component.handleNativeDrop({
@@ -94,21 +109,38 @@ describe('FileDrop', () => {
       },
     });
 
-    expect(spy).toHaveBeenCalledOnceWith(['/tmp/one.png', '/tmp/two.png']);
-    expect(component.dragOver).toBeFalse();
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    expect(spy).toHaveBeenCalledWith(['/tmp/one.png', '/tmp/two.png']);
+    expect(component.dragOver).toBe(false);
+  });
+
+  it('clears the dragging class after a native drop outside Angular events', async () => {
+    surface().dispatchEvent(
+      new DragEvent('dragenter', { bubbles: true, cancelable: true }),
+    );
+    await whenStable(fixture);
+    expect(surface().classList.contains('is-dragging')).toBe(true);
+
+    component.handleNativeDrop({ data: { files: ['/tmp/dropped.png'] } });
+    await whenStable(fixture);
+
+    expect(surface().classList.contains('is-dragging')).toBe(false);
   });
 
   it('accepts a native payload without a target id', () => {
-    const spy = jasmine.createSpy('pathsSelected');
+    const spy = vi.fn().mockName('pathsSelected');
     component.pathsSelected.subscribe(spy);
 
     component.handleNativeDrop({ data: { files: ['C:\\tmp\\one.png'] } });
 
-    expect(spy).toHaveBeenCalledOnceWith(['C:\\tmp\\one.png']);
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    expect(spy).toHaveBeenCalledWith(['C:\\tmp\\one.png']);
   });
 
   it('ignores native drops aimed at another drop target', () => {
-    const spy = jasmine.createSpy('pathsSelected');
+    const spy = vi.fn().mockName('pathsSelected');
     component.pathsSelected.subscribe(spy);
 
     component.handleNativeDrop({
@@ -122,43 +154,64 @@ describe('FileDrop', () => {
   });
 
   it('emits paths from browser drops when files expose a webview path', () => {
-    const spy = jasmine.createSpy('pathsSelected');
+    const spy = vi.fn().mockName('pathsSelected');
     component.pathsSelected.subscribe(spy);
-    const file = Object.assign(new File(['x'], 'a.png', { type: 'image/png' }), {
-      path: '/tmp/a.png',
-    });
+    const file = Object.assign(
+      new File(['x'], 'a.png', { type: 'image/png' }),
+      {
+        path: '/tmp/a.png',
+      },
+    );
 
     component['emitPaths']({
       item: (i: number) => (i === 0 ? file : null),
       length: 1,
     } as unknown as FileList);
 
-    expect(spy).toHaveBeenCalledOnceWith(['/tmp/a.png']);
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    expect(spy).toHaveBeenCalledWith(['/tmp/a.png']);
   });
 
   it('opens the picker on Space without scrolling', () => {
-    const trigger = spyOn(component, 'triggerFileInput');
-    const event = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    const trigger = vi
+      .spyOn(component, 'triggerFileInput')
+      .mockReturnValue(undefined);
+    const event = new KeyboardEvent('keydown', {
+      key: ' ',
+      bubbles: true,
+      cancelable: true,
+    });
 
     surface().dispatchEvent(event);
 
-    expect(event.defaultPrevented).toBeTrue();
+    expect(event.defaultPrevented).toBe(true);
     expect(trigger).toHaveBeenCalledTimes(1);
   });
 
   it('opens the picker on Enter', () => {
-    const trigger = spyOn(component, 'triggerFileInput');
-    surface().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    const trigger = vi
+      .spyOn(component, 'triggerFileInput')
+      .mockReturnValue(undefined);
+    surface().dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
 
     expect(trigger).toHaveBeenCalledTimes(1);
   });
 
-  it('asks the host for a native picker when nativePicker is enabled', () => {
-    const browse = jasmine.createSpy('browseRequested');
-    const inputClick = spyOn(component['fileInput']!.nativeElement, 'click');
+  it('asks the host for a native picker when nativePicker is enabled', async () => {
+    const browse = vi.fn().mockName('browseRequested');
+    const inputClick = vi
+      .spyOn(component['fileInput']!.nativeElement, 'click')
+      .mockReturnValue(undefined);
     component.browseRequested.subscribe(browse);
-    component.nativePicker = true;
-    fixture.detectChanges();
+    fixture.componentRef.setInput('nativePicker', true);
+    await whenStable(fixture);
 
     surface().click();
 
@@ -166,25 +219,29 @@ describe('FileDrop', () => {
     expect(inputClick).not.toHaveBeenCalled();
   });
 
-  it('renders a custom headline', () => {
-    component.title = 'Drop images here';
-    fixture.detectChanges();
+  it('renders a custom headline', async () => {
+    fixture.componentRef.setInput('title', 'Drop images here');
+    await whenStable(fixture);
 
     expect(surface().textContent).toContain('Drop images here');
   });
 
-  it('reflects the drag state on the surface', () => {
-    surface().dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true }));
-    fixture.detectChanges();
+  it('reflects the drag state on the surface', async () => {
+    surface().dispatchEvent(
+      new DragEvent('dragover', { bubbles: true, cancelable: true }),
+    );
+    await whenStable(fixture);
 
-    expect(component.dragOver).toBeTrue();
+    expect(component.dragOver).toBe(true);
     expect(surface().classList).toContain('is-dragging');
     expect(fixture.nativeElement.classList).toContain('is-dragging');
 
-    surface().dispatchEvent(new DragEvent('dragleave', { bubbles: true, cancelable: true }));
-    fixture.detectChanges();
+    surface().dispatchEvent(
+      new DragEvent('dragleave', { bubbles: true, cancelable: true }),
+    );
+    await whenStable(fixture);
 
-    expect(component.dragOver).toBeFalse();
+    expect(component.dragOver).toBe(false);
     expect(surface().classList).not.toContain('is-dragging');
     expect(fixture.nativeElement.classList).not.toContain('is-dragging');
   });

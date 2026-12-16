@@ -11,25 +11,26 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
-  ArrowUpRight,
-  Copy,
-  Download,
-  ExternalLink,
-  FolderOpen,
-  LucideAngularModule,
-  Pencil,
-  Play,
-  Search,
-  SearchX,
-  ShieldCheck,
-  Trash2,
-  Upload,
-  Workflow,
-  X,
-} from 'lucide-angular';
+  LucideArrowUpRight as ArrowUpRight,
+  LucideCopy as Copy,
+  LucideDownload as Download,
+  LucideExternalLink as ExternalLink,
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucidePencil as Pencil,
+  LucidePlay as Play,
+  LucideSearch as Search,
+  LucideSearchX as SearchX,
+  LucideShieldCheck as ShieldCheck,
+  LucideTrash2 as Trash2,
+  LucideUpload as Upload,
+  LucideWorkflow as Workflow,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { RecipeDefinition, RECIPES } from '../../config/recipes';
 import {
@@ -89,8 +90,9 @@ function normalize(value: string): string {
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [RouterLink, LucideAngularModule, RecipeOptionFields, HomeWeekly],
+  imports: [RouterLink, LucideDynamicIcon, RecipeOptionFields, HomeWeekly],
   templateUrl: './home.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './home.css',
 })
 export class Home implements OnInit {

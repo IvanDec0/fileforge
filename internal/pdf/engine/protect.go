@@ -72,15 +72,6 @@ type ProtectOutcome struct {
 	PasswordRequired bool
 }
 
-// permissionMask isolates the four user-facing permission bits from the
-// reserved bits pdfcpu writes into /P.
-const permissionMask = int(model.PermissionPrintRev2) |
-	int(model.PermissionPrintRev3) |
-	int(model.PermissionExtract) |
-	int(model.PermissionExtractRev3) |
-	int(model.PermissionModify) |
-	int(model.PermissionModAnnFillForm)
-
 // PermissionFlagsFor maps the four checkboxes to pdfcpu's permission set.
 func PermissionFlagsFor(permissions ProtectPermissions) model.PermissionFlags {
 	flags := model.PermissionsNone

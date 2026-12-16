@@ -9,7 +9,7 @@
       [disabled]="!canUndo()"
       (click)="undo()"
     >
-      <lucide-icon [img]="icons.undo" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.undo" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -20,7 +20,7 @@
       [disabled]="!canRedo()"
       (click)="redo()"
     >
-      <lucide-icon [img]="icons.redo" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.redo" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
   </div>
 
@@ -40,7 +40,7 @@
         <option value="2">Heading 2</option>
         <option value="3">Heading 3</option>
       </select>
-      <lucide-icon class="tb-chevron" [img]="icons.chevron" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+      <svg class="tb-chevron" [lucideIcon]="icons.chevron" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
     </label>
 
     <label class="tb-select-wrap">
@@ -56,7 +56,7 @@
           <option [value]="style">{{ paragraphStyleLabel(style) }}</option>
         }
       </select>
-      <lucide-icon class="tb-chevron" [img]="icons.chevron" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+      <svg class="tb-chevron" [lucideIcon]="icons.chevron" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
     </label>
   </div>
 
@@ -73,7 +73,7 @@
       [attr.aria-pressed]="active('bold')"
       (click)="toggleBold()"
     >
-      <lucide-icon [img]="icons.bold" [size]="15" [strokeWidth]="2.2" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.bold" [size]="15" [strokeWidth]="2.2" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -85,7 +85,7 @@
       [attr.aria-pressed]="active('italic')"
       (click)="toggleItalic()"
     >
-      <lucide-icon [img]="icons.italic" [size]="15" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.italic" [size]="15" [strokeWidth]="2" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -97,7 +97,7 @@
       [attr.aria-pressed]="active('underline')"
       (click)="toggleUnderline()"
     >
-      <lucide-icon [img]="icons.underline" [size]="15" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.underline" [size]="15" [strokeWidth]="2" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -109,7 +109,7 @@
       [attr.aria-pressed]="active('strike')"
       (click)="toggleStrike()"
     >
-      <lucide-icon [img]="icons.strike" [size]="15" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.strike" [size]="15" [strokeWidth]="2" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -121,7 +121,7 @@
       [attr.aria-pressed]="active('code')"
       (click)="toggleCode()"
     >
-      <lucide-icon [img]="icons.code" [size]="15" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.code" [size]="15" [strokeWidth]="2" aria-hidden="true"></svg>
     </button>
   </div>
 
@@ -139,7 +139,7 @@
         [attr.aria-expanded]="colorMenuOpen()"
         (click)="toggleMenu('color')"
       >
-        <lucide-icon [img]="icons.color" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="icons.color" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
         <span
           class="tb-color-dot"
           [style.background]="currentColor() || '#1f1b16'"
@@ -164,7 +164,7 @@
             }
           </div>
           <button type="button" class="tb-popover-action" data-action="clear-color" (click)="clearColor()">
-            <lucide-icon [img]="icons.erase" [size]="13" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.erase" [size]="13" [strokeWidth]="1.9" aria-hidden="true"></svg>
             Clear colour
           </button>
         </div>
@@ -182,7 +182,7 @@
         [attr.aria-expanded]="highlightMenuOpen()"
         (click)="toggleMenu('highlight')"
       >
-        <lucide-icon [img]="icons.highlight" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="icons.highlight" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
         <span
           class="tb-color-dot"
           [style.background]="currentHighlight() || '#fef08a'"
@@ -207,7 +207,7 @@
             }
           </div>
           <button type="button" class="tb-popover-action" data-action="clear-highlight" (click)="clearHighlight()">
-            <lucide-icon [img]="icons.erase" [size]="13" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.erase" [size]="13" [strokeWidth]="1.9" aria-hidden="true"></svg>
             Clear highlight
           </button>
         </div>
@@ -231,16 +231,16 @@
       >
         @switch (alignment) {
           @case ('left') {
-            <lucide-icon [img]="icons.alignLeft" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.alignLeft" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
           }
           @case ('center') {
-            <lucide-icon [img]="icons.alignCenter" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.alignCenter" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
           }
           @case ('right') {
-            <lucide-icon [img]="icons.alignRight" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.alignRight" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
           }
           @default {
-            <lucide-icon [img]="icons.alignJustify" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.alignJustify" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
           }
         }
       </button>
@@ -260,7 +260,7 @@
       [attr.aria-pressed]="active('bulletList')"
       (click)="toggleBulletList()"
     >
-      <lucide-icon [img]="icons.bulletList" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.bulletList" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -272,7 +272,7 @@
       [attr.aria-pressed]="active('orderedList')"
       (click)="toggleOrderedList()"
     >
-      <lucide-icon [img]="icons.orderedList" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.orderedList" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -284,7 +284,7 @@
       [attr.aria-pressed]="active('taskList')"
       (click)="toggleTaskList()"
     >
-      <lucide-icon [img]="icons.taskList" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.taskList" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -296,7 +296,7 @@
       [attr.aria-pressed]="active('blockquote')"
       (click)="toggleBlockquote()"
     >
-      <lucide-icon [img]="icons.blockquote" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.blockquote" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -308,7 +308,7 @@
       [attr.aria-pressed]="active('codeBlock')"
       (click)="toggleCodeBlock()"
     >
-      <lucide-icon [img]="icons.codeBlock" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.codeBlock" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -318,7 +318,7 @@
       title="Horizontal rule"
       (click)="insertHorizontalRule()"
     >
-      <lucide-icon [img]="icons.horizontalRule" [size]="15" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.horizontalRule" [size]="15" [strokeWidth]="2" aria-hidden="true"></svg>
     </button>
   </div>
 
@@ -337,7 +337,7 @@
         [class.is-active]="active('link')"
         (click)="openLinkDialog()"
       >
-        <lucide-icon [img]="icons.link" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="icons.link" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
       </button>
     </div>
     <button
@@ -351,7 +351,7 @@
       [class.is-active]="footnoteActive()"
       (click)="openFootnoteDialog()"
     >
-      <lucide-icon [img]="icons.footnote" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.footnote" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
     <button
       type="button"
@@ -361,7 +361,7 @@
       title="Insert image"
       (click)="requestImage()"
     >
-      <lucide-icon [img]="icons.image" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.image" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
     <div class="tb-menu-wrap">
       <button
@@ -375,7 +375,7 @@
         [class.is-active]="active('table')"
         (click)="toggleMenu('table')"
       >
-        <lucide-icon [img]="icons.table" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="icons.table" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
       </button>
       @if (tableMenuOpen()) {
         <div class="tb-popover tb-table-menu" data-testid="table-menu" role="menu">
@@ -414,7 +414,7 @@
       title="Page break (Ctrl+Enter)"
       (click)="insertPageBreak()"
     >
-      <lucide-icon [img]="icons.pageBreak" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.pageBreak" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
   </div>
 
@@ -429,13 +429,13 @@
       title="Clear formatting"
       (click)="clearFormatting()"
     >
-      <lucide-icon [img]="icons.clearFormatting" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.clearFormatting" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
     </button>
   </div>
 
   @if (linkOpen()) {
     <div class="tb-linkbar" role="dialog" aria-label="Insert link" data-testid="link-dialog">
-      <lucide-icon [img]="icons.link" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.link" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
       <input
         class="input tb-link-input"
         data-testid="link-input"
@@ -455,7 +455,7 @@
         Remove
       </button>
       <button type="button" class="tb-btn" data-action="close-link" aria-label="Close link dialog" (click)="closeLinkDialog()">
-        <lucide-icon [img]="icons.close" [size]="14" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="icons.close" [size]="14" [strokeWidth]="2" aria-hidden="true"></svg>
       </button>
       @if (linkError()) {
         <p class="tb-link-error" role="alert">{{ linkError() }}</p>
@@ -470,7 +470,7 @@
       [attr.aria-label]="i18n.t('documentEditor.footnote.button')"
       data-testid="footnote-dialog"
     >
-      <lucide-icon [img]="icons.footnote" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.footnote" [size]="15" [strokeWidth]="1.9" aria-hidden="true"></svg>
       <input
         #footnoteInput
         class="input tb-link-input"
@@ -500,7 +500,7 @@
         [attr.aria-label]="i18n.t('documentEditor.footnote.close')"
         (click)="closeFootnoteDialog()"
       >
-        <lucide-icon [img]="icons.close" [size]="14" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="icons.close" [size]="14" [strokeWidth]="2" aria-hidden="true"></svg>
       </button>
       @if (footnoteError()) {
         <p class="tb-link-error" role="alert">{{ footnoteError() }}</p>

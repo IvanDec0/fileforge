@@ -20,11 +20,11 @@
   <section class="panel home-weekly" aria-labelledby="home-weekly-title">
     <div class="home-weekly-head">
       <span class="tool-icon" data-tone="system" aria-hidden="true">
-        <lucide-icon
-          [img]="weeklyIcon"
+        <svg
+          [lucideIcon]="weeklyIcon"
           [size]="16"
           [strokeWidth]="1.75"
-        ></lucide-icon>
+        ></svg>
       </span>
       <div class="home-weekly-heading">
         <p class="home-weekly-eyebrow">{{ i18n.t('home.weekly.eyebrow') }}</p>
@@ -34,12 +34,12 @@
       </div>
       <a class="home-weekly-link" routerLink="/insights">
         {{ i18n.t('home.weekly.view') }}
-        <lucide-icon
-          [img]="arrowIcon"
+        <svg
+          [lucideIcon]="arrowIcon"
           [size]="13"
           [strokeWidth]="2"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
       </a>
     </div>
 

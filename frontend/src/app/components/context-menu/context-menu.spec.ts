@@ -1,16 +1,20 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   Component,
   ElementRef,
   ViewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ContextMenu } from './context-menu';
 import { ContextMenuItem } from './context-menu.types';
+import { detectChanges } from '../../../testing/fixture';
 
 @Component({
   standalone: true,
   imports: [ContextMenu],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <button #opener type="button" class="opener">Opener</button>
     <app-context-menu
@@ -81,10 +85,13 @@ describe('ContextMenu', () => {
     host.x = x;
     host.y = y;
     host.open = true;
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
-  function press(key: string, target: EventTarget | null = menu()): KeyboardEvent {
+  function press(
+    key: string,
+    target: EventTarget | null = menu(),
+  ): KeyboardEvent {
     const event = new KeyboardEvent('keydown', {
       key,
       bubbles: true,
@@ -95,7 +102,7 @@ describe('ContextMenu', () => {
   }
 
   it('renders nothing while closed', () => {
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(menu()).toBeNull();
   });
@@ -129,8 +136,8 @@ describe('ContextMenu', () => {
 
     const items = buttons();
     expect(items.length).toBe(2);
-    expect(items[0].disabled).toBeTrue();
-    expect(items[1].disabled).toBeTrue();
+    expect(items[0].disabled).toBe(true);
+    expect(items[1].disabled).toBe(true);
     expect(items[0].getAttribute('aria-disabled')).toBe('true');
   });
 
@@ -190,10 +197,10 @@ describe('ContextMenu', () => {
     openMenu();
 
     const enter = press('Enter', document.activeElement);
-    expect(enter.defaultPrevented).toBeTrue();
+    expect(enter.defaultPrevented).toBe(true);
     expect(host.selected).toEqual(['open']);
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     openMenu();
     press('ArrowDown');
     press(' ', document.activeElement);
@@ -246,7 +253,7 @@ describe('ContextMenu', () => {
 
     const event = press('Tab');
 
-    expect(event.defaultPrevented).toBeFalse();
+    expect(event.defaultPrevented).toBe(false);
     expect(host.closedCount).toBe(0);
   });
 

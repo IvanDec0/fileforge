@@ -13,12 +13,12 @@
       </div>
 
       <span class="badge badge-neutral page-readonly">
-        <lucide-icon
-          [img]="shieldIcon"
+        <svg
+          [lucideIcon]="shieldIcon"
           [size]="12"
           [strokeWidth]="2"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         {{ i18n.t('duplicates.page.readOnlyBadge') }}
       </span>
     </div>
@@ -27,12 +27,12 @@
   <div class="page-stack">
     @if (formError(); as message) {
       <div class="banner banner-danger" role="alert">
-        <lucide-icon
-          [img]="alertIcon"
+        <svg
+          [lucideIcon]="alertIcon"
           [size]="16"
           [strokeWidth]="1.75"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <span>{{ message }}</span>
       </div>
     }
@@ -49,12 +49,12 @@
 
     @if (historyError(); as message) {
       <div class="banner banner-danger" role="alert">
-        <lucide-icon
-          [img]="alertIcon"
+        <svg
+          [lucideIcon]="alertIcon"
           [size]="16"
           [strokeWidth]="1.75"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <span>{{ message }}</span>
       </div>
     }
@@ -116,12 +116,12 @@
               class="btn btn-secondary btn-sm duplicates-add-folder"
               (click)="addFolder()"
             >
-              <lucide-icon
-                [img]="plusIcon"
+              <svg
+                [lucideIcon]="plusIcon"
                 [size]="14"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               {{ i18n.t('duplicates.form.addFolder') }}
             </button>
           </div>
@@ -150,12 +150,12 @@
                     [title]="i18n.t('duplicates.form.remove')"
                     (click)="removeFolder(folder)"
                   >
-                    <lucide-icon
-                      [img]="removeIcon"
+                    <svg
+                      [lucideIcon]="removeIcon"
                       [size]="15"
                       [strokeWidth]="1.75"
                       aria-hidden="true"
-                    ></lucide-icon>
+                    ></svg>
                   </button>
                 </li>
               }
@@ -575,12 +575,12 @@
           @if (resultMode() === 'exact') {
             @if (groups().length === 0) {
               <div class="empty-state duplicates-empty">
-                <lucide-icon
-                  [img]="scanIcon"
+                <svg
+                  [lucideIcon]="scanIcon"
                   [size]="22"
                   [strokeWidth]="1.5"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 <strong>{{ i18n.t('duplicates.empty.title') }}</strong>
                 <p>{{ i18n.t('duplicates.empty.body') }}</p>
               </div>
@@ -627,12 +627,12 @@
                               [title]="i18n.t('duplicates.group.revealLabel')"
                               (click)="revealPath(path)"
                             >
-                              <lucide-icon
-                                [img]="revealIcon"
+                              <svg
+                                [lucideIcon]="revealIcon"
                                 [size]="15"
                                 [strokeWidth]="1.75"
                                 aria-hidden="true"
-                              ></lucide-icon>
+                              ></svg>
                             </button>
                             <button
                               type="button"
@@ -643,12 +643,12 @@
                               [title]="i18n.t('duplicates.group.copyLabel')"
                               (click)="copyPath(path)"
                             >
-                              <lucide-icon
-                                [img]="copyIcon"
+                              <svg
+                                [lucideIcon]="copyIcon"
                                 [size]="15"
                                 [strokeWidth]="1.75"
                                 aria-hidden="true"
-                              ></lucide-icon>
+                              ></svg>
                             </button>
                           </span>
                         </li>
@@ -680,12 +680,12 @@
           @if (resultMode() === 'similarImages' || resultMode() === 'similarVideos') {
             @if (similarGroups().length === 0) {
               <div class="empty-state duplicates-empty">
-                <lucide-icon
-                  [img]="scanIcon"
+                <svg
+                  [lucideIcon]="scanIcon"
                   [size]="22"
                   [strokeWidth]="1.5"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 <strong>{{ i18n.t('duplicates.empty.similarTitle') }}</strong>
                 <p>{{ i18n.t('duplicates.empty.similarBody') }}</p>
               </div>
@@ -756,12 +756,12 @@
                               [title]="i18n.t('duplicates.group.revealLabel')"
                               (click)="revealPath(member.path)"
                             >
-                              <lucide-icon
-                                [img]="revealIcon"
+                              <svg
+                                [lucideIcon]="revealIcon"
                                 [size]="15"
                                 [strokeWidth]="1.75"
                                 aria-hidden="true"
-                              ></lucide-icon>
+                              ></svg>
                             </button>
                             <button
                               type="button"
@@ -772,12 +772,12 @@
                               [title]="i18n.t('duplicates.group.copyLabel')"
                               (click)="copyPath(member.path)"
                             >
-                              <lucide-icon
-                                [img]="copyIcon"
+                              <svg
+                                [lucideIcon]="copyIcon"
                                 [size]="15"
                                 [strokeWidth]="1.75"
                                 aria-hidden="true"
-                              ></lucide-icon>
+                              ></svg>
                             </button>
                           </span>
                         </li>
@@ -796,12 +796,12 @@
               </h3>
               @if (bigFiles().length === 0) {
                 <div class="empty-state duplicates-empty">
-                  <lucide-icon
-                    [img]="scanIcon"
+                  <svg
+                    [lucideIcon]="scanIcon"
                     [size]="22"
                     [strokeWidth]="1.5"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                   <strong>{{ i18n.t('duplicates.empty.bigTitle') }}</strong>
                   <p>{{ i18n.t('duplicates.empty.bigBody') }}</p>
                 </div>
@@ -831,12 +831,12 @@
                           [title]="i18n.t('duplicates.group.revealLabel')"
                           (click)="revealPath(file.path)"
                         >
-                          <lucide-icon
-                            [img]="revealIcon"
+                          <svg
+                            [lucideIcon]="revealIcon"
                             [size]="15"
                             [strokeWidth]="1.75"
                             aria-hidden="true"
-                          ></lucide-icon>
+                          ></svg>
                         </button>
                         <button
                           type="button"
@@ -847,12 +847,12 @@
                           [title]="i18n.t('duplicates.group.copyLabel')"
                           (click)="copyPath(file.path)"
                         >
-                          <lucide-icon
-                            [img]="copyIcon"
+                          <svg
+                            [lucideIcon]="copyIcon"
                             [size]="15"
                             [strokeWidth]="1.75"
                             aria-hidden="true"
-                          ></lucide-icon>
+                          ></svg>
                         </button>
                       </span>
                     </li>
@@ -883,12 +883,12 @@
           @if (resultMode() === 'brokenFiles') {
             @if (brokenFiles().length === 0) {
               <div class="empty-state duplicates-empty">
-                <lucide-icon
-                  [img]="scanIcon"
+                <svg
+                  [lucideIcon]="scanIcon"
                   [size]="22"
                   [strokeWidth]="1.5"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 <strong>{{ i18n.t('duplicates.empty.brokenTitle') }}</strong>
                 <p>{{ i18n.t('duplicates.empty.brokenBody') }}</p>
               </div>
@@ -917,12 +917,12 @@
                         [title]="i18n.t('duplicates.group.revealLabel')"
                         (click)="revealPath(file.path)"
                       >
-                        <lucide-icon
-                          [img]="revealIcon"
+                        <svg
+                          [lucideIcon]="revealIcon"
                           [size]="15"
                           [strokeWidth]="1.75"
                           aria-hidden="true"
-                        ></lucide-icon>
+                        ></svg>
                       </button>
                       <button
                         type="button"
@@ -933,12 +933,12 @@
                         [title]="i18n.t('duplicates.group.copyLabel')"
                         (click)="copyPath(file.path)"
                       >
-                        <lucide-icon
-                          [img]="copyIcon"
+                        <svg
+                          [lucideIcon]="copyIcon"
                           [size]="15"
                           [strokeWidth]="1.75"
                           aria-hidden="true"
-                        ></lucide-icon>
+                        ></svg>
                       </button>
                     </span>
                   </li>
@@ -957,12 +957,12 @@
       >
         <div class="panel-head">
           <div class="duplicates-warnings-heading">
-            <lucide-icon
-              [img]="alertIcon"
+            <svg
+              [lucideIcon]="alertIcon"
               [size]="15"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             <div>
               <h2 id="duplicates-warnings-title" class="panel-title">
                 {{ i18n.t('duplicates.warnings.title') }}

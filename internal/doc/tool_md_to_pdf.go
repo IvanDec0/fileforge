@@ -720,17 +720,6 @@ func optionString(options map[string]any, key string) string {
 	return strings.TrimSpace(v)
 }
 
-func optionBool(options map[string]any, key string) bool {
-	if options == nil {
-		return false
-	}
-	v, ok := options[key].(bool)
-	if ok {
-		return v
-	}
-	return false
-}
-
 func mustFloat(options map[string]any, key string) float64 {
 	v := options[key]
 	switch casted := v.(type) {
@@ -755,40 +744,15 @@ func mustFloat(options map[string]any, key string) float64 {
 }
 
 func isNumeric(v any) bool {
-	switch v.(type) {
+	switch casted := v.(type) {
 	case float64, float32, int, int32, int64:
 		return true
 	case string:
-		_, err := strconv.ParseFloat(strings.TrimSpace(v.(string)), 64)
+		_, err := strconv.ParseFloat(strings.TrimSpace(casted), 64)
 		return err == nil
 	default:
 		return false
 	}
-}
-
-func optionFloat(options map[string]any, key string) float64 {
-	if options == nil {
-		return 0
-	}
-
-	v := options[key]
-	switch casted := v.(type) {
-	case float64:
-		return casted
-	case float32:
-		return float64(casted)
-	case int:
-		return float64(casted)
-	case int64:
-		return float64(casted)
-	case string:
-		n, err := strconv.ParseFloat(strings.TrimSpace(casted), 64)
-		if err == nil {
-			return n
-		}
-	}
-
-	return 0
 }
 
 func isHexColor(value string) bool {

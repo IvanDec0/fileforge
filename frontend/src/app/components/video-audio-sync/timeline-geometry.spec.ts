@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   MIN_VIEW_SPAN_SECONDS,
   TICK_STEPS,
@@ -63,7 +64,11 @@ describe('timeline-geometry', () => {
   });
 
   it('snaps drags to frames, 10 ms or 1 ms depending on the modifiers', () => {
-    const wide: TimelineView = { startSeconds: 0, spanSeconds: 10, widthPx: 100 };
+    const wide: TimelineView = {
+      startSeconds: 0,
+      spanSeconds: 10,
+      widthPx: 100,
+    };
     // 3.7 px at 10 s / 100 px = 0.37 s.
     expect(dragDeltaSeconds(3.7, wide, { shift: false, alt: false }, 25)).toBe(
       0.36,
@@ -89,10 +94,17 @@ describe('timeline-geometry', () => {
       -0.37,
     );
     expect(dragDeltaSeconds(0, wide, { shift: false, alt: false }, 25)).toBe(0);
-    expect(dragDeltaSeconds(10, { startSeconds: 0, spanSeconds: 0, widthPx: 0 }, {
-      shift: false,
-      alt: false,
-    }, 25)).toBe(0);
+    expect(
+      dragDeltaSeconds(
+        10,
+        { startSeconds: 0, spanSeconds: 0, widthPx: 0 },
+        {
+          shift: false,
+          alt: false,
+        },
+        25,
+      ),
+    ).toBe(0);
   });
 
   it('rounds frame durations and snap targets', () => {
@@ -117,14 +129,18 @@ describe('timeline-geometry', () => {
   });
 
   it('keeps the visible window inside the media without changing the span', () => {
-    expect(visibleWindow(100, { startSeconds: 50, spanSeconds: 60, widthPx: 900 }))
-      .toEqual({ startSeconds: 40, spanSeconds: 60 });
-    expect(visibleWindow(100, { startSeconds: -5, spanSeconds: 10, widthPx: 900 }))
-      .toEqual({ startSeconds: 0, spanSeconds: 10 });
-    expect(visibleWindow(4, { startSeconds: 0, spanSeconds: 30, widthPx: 900 }))
-      .toEqual({ startSeconds: 0, spanSeconds: 4 });
-    expect(visibleWindow(0, { startSeconds: 7, spanSeconds: 30, widthPx: 900 }))
-      .toEqual({ startSeconds: 7, spanSeconds: 30 });
+    expect(
+      visibleWindow(100, { startSeconds: 50, spanSeconds: 60, widthPx: 900 }),
+    ).toEqual({ startSeconds: 40, spanSeconds: 60 });
+    expect(
+      visibleWindow(100, { startSeconds: -5, spanSeconds: 10, widthPx: 900 }),
+    ).toEqual({ startSeconds: 0, spanSeconds: 10 });
+    expect(
+      visibleWindow(4, { startSeconds: 0, spanSeconds: 30, widthPx: 900 }),
+    ).toEqual({ startSeconds: 0, spanSeconds: 4 });
+    expect(
+      visibleWindow(0, { startSeconds: 7, spanSeconds: 30, widthPx: 900 }),
+    ).toEqual({ startSeconds: 7, spanSeconds: 30 });
   });
 
   it('zooms around the pointer and respects the minimum span', () => {

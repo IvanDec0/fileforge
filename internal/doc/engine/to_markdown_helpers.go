@@ -340,15 +340,3 @@ func splitLayoutCells(line string) []string {
 
 	return cells
 }
-
-// layoutColumnLines counts lines that look like they hold more than one column.
-func layoutColumnLines(lines []string) int {
-	count := 0
-	for _, line := range lines {
-		if len(splitLayoutCells(line)) >= 2 {
-			count++
-		}
-	}
-
-	return count
-}

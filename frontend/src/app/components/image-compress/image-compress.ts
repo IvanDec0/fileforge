@@ -5,15 +5,16 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  RotateCcw,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideRotateCcw as RotateCcw,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import {
   BYTES_PER_MB,
@@ -184,7 +185,7 @@ function normalizeOptions(
   selector: 'app-image-compress',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -194,6 +195,7 @@ function normalizeOptions(
     PresetBarComponent,
   ],
   templateUrl: './image-compress.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-compress.css',
 })
 export class ImageCompress implements OnDestroy, OnInit {

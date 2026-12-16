@@ -370,7 +370,7 @@ func validateMergePageRange(inputPath, rangeExpr string, pageCount int) *MergeEr
 		}
 	}
 
-	selected, err := api.PagesForPageSelection(pageCount, tokens, false, false)
+	selected, err := api.PagesForSelection(pageCount, tokens, false)
 	if err != nil {
 		return &MergeError{
 			Code:    ErrorCodeMergePageRangeInvalid,

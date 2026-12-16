@@ -28,7 +28,3 @@ func (m *MockProcessor) Process(ctx context.Context, req PreviewRequest) ([]byte
 	}
 	return m.Data, m.ContentType, m.Err
 }
-
-func NewMockProcessor(data []byte, contentType string) JobProcessor {
-	return &MockProcessor{Data: data, ContentType: contentType}
-}

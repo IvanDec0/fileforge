@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Checksum } from './checksum';
 import { ClipboardService } from '../../services/clipboard.service';
@@ -20,6 +23,7 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 const SHA256_HELLO =
   'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
@@ -29,10 +33,16 @@ const SHA256_EXPECTED =
   '0000000000000000000000000000000000000000000000000000000000000000';
 
 describe('Checksum', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<Checksum>;
   let component: Checksum;
-  let wailsSpy: jasmine.SpyObj<Wails>;
-  let clipboardSpy: jasmine.SpyObj<ClipboardService>;
+  let wailsSpy: MockedObject<Wails>;
+  let clipboardSpy: MockedObject<ClipboardService>;
 
   function sidecarPathFor(inputPath: string, algorithm = 'sha256'): string {
     return inputPath.replace(/\.[^./\\]+$/, `.${algorithm}`);
@@ -78,7 +88,12 @@ describe('Checksum', () => {
       message: 'done',
       toolId: 'tool.files.checksum',
       status,
-      progress: { current: 100, total: 100, stage: 'checksum', message: 'Done' },
+      progress: {
+        current: 100,
+        total: 100,
+        stage: 'checksum',
+        message: 'Done',
+      },
       items,
       startedAt: 1,
       endedAt: 2,
@@ -99,82 +114,88 @@ describe('Checksum', () => {
   }
 
   function latestPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'verifyJob',
-      'openPath',
-      'revealInFolder',
-      'openFileDialog',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-    ]);
-    clipboardSpy = jasmine.createSpyObj<ClipboardService>('ClipboardService', [
-      'writeText',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      verifyJob: vi.fn().mockName('Wails.verifyJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openFileDialog: vi.fn().mockName('Wails.openFileDialog'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
+    clipboardSpy = {
+      writeText: vi.fn().mockName('ClipboardService.writeText'),
+    } as unknown as MockedObject<ClipboardService>;
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-checksum',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo({
+    wailsSpy.getJobStatus.mockResolvedValue({
       success: true,
       message: 'running',
       found: false,
     });
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-checksum',
     });
-    wailsSpy.verifyJob.and.resolveTo({
+    wailsSpy.verifyJob.mockResolvedValue({
       success: true,
       message: 'ok',
       outputs: [],
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({ success: true, message: 'ok', tools: [] });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      tools: [],
+    });
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
     });
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    clipboardSpy.writeText.and.resolveTo(true);
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    clipboardSpy.writeText.mockResolvedValue(true);
 
     await TestBed.configureTestingModule({
       imports: [Checksum],
@@ -187,7 +208,7 @@ describe('Checksum', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(Checksum);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -205,14 +226,14 @@ describe('Checksum', () => {
     expect(algorithmButton('sha256').getAttribute('aria-pressed')).toBe('true');
     expect(algorithmButton('sha1').getAttribute('aria-pressed')).toBe('false');
     expect(element.querySelector('#checksum-write-sidecar')).not.toBeNull();
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.primaryLabel()).toBe('Generate checksums');
     expect(component.outputBadge()).toBe('SHA-256 · Sidecars to write');
   });
 
-  it('sends exactly the manifest option keys', fakeAsync(() => {
+  it('sends exactly the manifest option keys', async () => {
     component.onPathsSelected(['/tmp/in/hello.txt']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     let request = latestPlanRequest();
     expect(request.toolId).toBe('tool.files.checksum');
@@ -225,14 +246,14 @@ describe('Checksum', () => {
     });
 
     component.selectAlgorithm('md5');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     request = latestPlanRequest();
     expect(request.options['algorithms']).toEqual(['md5']);
-    expect(component.canRun()).toBeTrue();
+    expect(component.canRun()).toBe(true);
 
     component.selectMode('verify');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     request = latestPlanRequest();
     expect(request.options).toEqual({
@@ -240,12 +261,12 @@ describe('Checksum', () => {
       algorithms: ['md5'],
       writeSidecar: false,
     });
-  }));
+  });
 
-  it('hides the sidecar toggle in verify mode and shows the checksum file field', fakeAsync(() => {
+  it('hides the sidecar toggle in verify mode and shows the checksum file field', async () => {
     component.onPathsSelected(['/tmp/in/hello.txt']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(
       (fixture.nativeElement as HTMLElement).querySelector(
@@ -254,8 +275,8 @@ describe('Checksum', () => {
     ).not.toBeNull();
 
     component.selectMode('verify');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('#checksum-write-sidecar')).toBeNull();
@@ -263,12 +284,12 @@ describe('Checksum', () => {
     expect(element.textContent).toContain('Checksums to read');
     expect(component.outputBadge()).toBe('SHA-256 · Verify');
     expect(component.primaryLabel()).toBe('Verify checksum');
-  }));
+  });
 
-  it('switches the plan to digest-only when sidecar writing is off', fakeAsync(() => {
+  it('switches the plan to digest-only when sidecar writing is off', async () => {
     component.onPathsSelected(['/tmp/in/hello.txt']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Sidecars to write');
@@ -278,46 +299,46 @@ describe('Checksum', () => {
     ) as HTMLInputElement;
     toggle.checked = false;
     toggle.dispatchEvent(new Event('change'));
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(element.textContent).toContain('Files to hash');
     expect(element.textContent).toContain('Nothing is written');
     expect(latestPlanRequest().options['writeSidecar']).toBe(false);
     expect(component.outputBadge()).toBe('SHA-256 · Digest only');
-  }));
+  });
 
-  it('includes an explicit checksum file only in verify mode', fakeAsync(() => {
+  it('includes an explicit checksum file only in verify mode', async () => {
     component.onPathsSelected(['/tmp/in/hello.txt']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectMode('verify');
     component.sidecarPath.set('/tmp/in/SHA256SUMS');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(latestPlanRequest().options['sidecarPath']).toBe(
       '/tmp/in/SHA256SUMS',
     );
     expect(component.destinationLabel()).toBe('/tmp/in/SHA256SUMS');
-  }));
+  });
 
-  it('renders the planned sidecars before running', fakeAsync(() => {
+  it('renders the planned sidecars before running', async () => {
     component.onPathsSelected(['/tmp/in/alpha.txt', '/tmp/in/beta.txt']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Sidecars to write');
     expect(text).toContain('alpha.sha256');
     expect(text).toContain('beta.sha256');
     expect(latestPlanRequest().mode).toBe('batch');
-  }));
+  });
 
-  it('renders a verified digest with a copy action', fakeAsync(() => {
-    wailsSpy.getJobStatus.and.resolveTo(
+  it('renders a verified digest with a copy action', async () => {
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus('success', [
         {
           inputPath: '/tmp/in/hello.txt',
@@ -335,12 +356,12 @@ describe('Checksum', () => {
     );
 
     component.onPathsSelected(['/tmp/in/hello.txt']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.selectMode('verify');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(component.terminalJob()?.status).toBe('success');
@@ -354,15 +375,15 @@ describe('Checksum', () => {
       'button.digest-copy',
     ) as HTMLButtonElement;
     copy.click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(clipboardSpy.writeText).toHaveBeenCalledWith(SHA256_HELLO);
     expect(element.textContent).toContain('Digest copied.');
-  }));
+  });
 
-  it('renders a mismatch state with both digests', fakeAsync(() => {
-    wailsSpy.getJobStatus.and.resolveTo(
+  it('renders a mismatch state with both digests', async () => {
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus('partial_success', [
         {
           inputPath: '/tmp/in/hello.txt',
@@ -402,12 +423,12 @@ describe('Checksum', () => {
     );
 
     component.onPathsSelected(['/tmp/in/hello.txt', '/tmp/in/other.txt']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.selectMode('verify');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const mismatch = element.querySelector(
@@ -422,36 +443,38 @@ describe('Checksum', () => {
     );
     expect(element.querySelector('.badge-success')).not.toBeNull();
     expect(element.querySelector('.badge-danger')).not.toBeNull();
-  }));
+  });
 
-  it('blocks the run above the 100-file cap', fakeAsync(() => {
+  it('blocks the run above the 100-file cap', async () => {
     const paths = Array.from(
       { length: 101 },
       (_, index) => `/tmp/in/file-${index}.txt`,
     );
 
     component.onPathsSelected(paths);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(component.overLimit()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
-    expect(element.textContent).toContain('Remove 1 to stay within the 100-file limit.');
+    expect(component.overLimit()).toBe(true);
+    expect(component.canRun()).toBe(false);
+    expect(element.textContent).toContain(
+      'Remove 1 to stay within the 100-file limit.',
+    );
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('remembers the accepted options and restores them on init', fakeAsync(() => {
+  it('remembers the accepted options and restores them on init', async () => {
     component.onPathsSelected(['/tmp/in/hello.txt']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectAlgorithm('sha1');
     component.selectMode('verify');
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const stored = TestBed.inject(PreferencesService).readToolOptions(
       'tool.files.checksum',
@@ -465,17 +488,17 @@ describe('Checksum', () => {
     });
 
     const restoredFixture = TestBed.createComponent(Checksum);
-    restoredFixture.detectChanges();
+    detectChanges(restoredFixture);
     const restored = restoredFixture.componentInstance;
 
     expect(restored.mode()).toBe('verify');
     expect(restored.algorithm()).toBe('sha1');
     restoredFixture.destroy();
-  }));
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.page-title')?.textContent).toContain(

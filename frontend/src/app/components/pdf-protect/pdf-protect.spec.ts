@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { PdfProtect } from './pdf-protect';
 import { I18nService } from '../../services/i18n.service';
@@ -16,13 +19,20 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('PdfProtect', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<PdfProtect>;
   let component: PdfProtect;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
-  const sentinel = 'karma-sentinel-password';
+  const sentinel = 'sentinel-password';
 
   function planResponse(request: JobRequest): PlanJobResponse {
     return {
@@ -74,63 +84,76 @@ describe('PdfProtect', () => {
   function typeInto(input: HTMLInputElement, value: string): void {
     input.value = value;
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-protect',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo({
+    wailsSpy.getJobStatus.mockResolvedValue({
       success: true,
       message: 'ok',
       found: true,
       result: terminalResult(),
     });
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-protect',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: 'revealed' });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({ success: true, message: 'ok', tools: [] });
-    wailsSpy.validateJob.and.resolveTo({ success: true, message: 'ok', valid: true });
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
+      success: true,
+      message: 'revealed',
+    });
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      tools: [],
+    });
+    wailsSpy.validateJob.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      valid: true,
+    });
 
     await TestBed.configureTestingModule({
       imports: [PdfProtect],
@@ -140,7 +163,7 @@ describe('PdfProtect', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(PdfProtect);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -170,7 +193,12 @@ describe('PdfProtect', () => {
             pageCount: 1,
             passwordRequired: true,
             encryption: 'aes-256',
-            permissions: { print: true, copy: false, modify: false, annotate: false },
+            permissions: {
+              print: true,
+              copy: false,
+              modify: false,
+              annotate: false,
+            },
           },
         },
       ],
@@ -189,31 +217,31 @@ describe('PdfProtect', () => {
 
   it('blocks encrypt when the confirmation does not match', () => {
     component.onPathsSelected(['/tmp/in/doc.pdf']);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     typeInto(userPasswordInput(), sentinel);
     typeInto(confirmPasswordInput(), `${sentinel}-different`);
 
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('do not match');
   });
 
-  it('clears the passwords and persists nothing after a successful run', fakeAsync(() => {
+  it('clears the passwords and persists nothing after a successful run', async () => {
     component.onPathsSelected(['/tmp/in/doc.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     typeInto(userPasswordInput(), sentinel);
     typeInto(confirmPasswordInput(), sentinel);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(component.canRun()).toBeTrue();
+    expect(component.canRun()).toBe(true);
 
     void component.run();
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.userPassword()).toBe('');
     expect(component.confirmPassword()).toBe('');
@@ -221,18 +249,18 @@ describe('PdfProtect', () => {
     expect(localStorage.getItem('ff-tool-options:tool.pdf.protect')).toBeNull();
     expect(localStorage.getItem('ff-last-request:tool.pdf.protect')).toBeNull();
     expect(JSON.stringify(localStorage)).not.toContain(sentinel);
-  }));
+  });
 
-  it('sends the permissions and encryption the form shows', fakeAsync(() => {
+  it('sends the permissions and encryption the form shows', async () => {
     component.onPathsSelected(['/tmp/in/doc.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     typeInto(userPasswordInput(), sentinel);
     typeInto(confirmPasswordInput(), sentinel);
     component.selectEncryption('aes-128');
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options?.['encryption']).toBe('aes-128');
     expect(request.options?.['permissions']).toEqual({
       print: true,
@@ -240,13 +268,15 @@ describe('PdfProtect', () => {
       modify: false,
       annotate: false,
     });
-  }));
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain('Cifrar, desbloquear');
-    expect(fixture.nativeElement.textContent).toContain('Contraseña de usuario');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Contraseña de usuario',
+    );
   });
 });

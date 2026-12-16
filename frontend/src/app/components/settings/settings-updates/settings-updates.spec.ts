@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 
@@ -11,6 +12,7 @@ import type {
   UpdateRelease,
   UpdateStatus,
 } from '../../../services/wails';
+import { detectChanges, whenStable } from '../../../../testing/fixture';
 
 const APP_INFO: AppInfoResponse = {
   success: true,
@@ -64,13 +66,11 @@ class UpdateStateStub {
   readonly progress = signal<UpdateProgressEvent | null>(null);
   readonly busy = signal(false);
 
-  refresh = jasmine.createSpy('refresh').and.resolveTo(null);
-  checkForUpdates = jasmine
-    .createSpy('checkForUpdates')
-    .and.resolveTo(null);
-  download = jasmine.createSpy('download').and.resolveTo(null);
-  grantConsent = jasmine.createSpy('grantConsent').and.resolveTo(null);
-  install = jasmine.createSpy('install').and.resolveTo(null);
+  refresh = vi.fn().mockName('refresh').mockResolvedValue(null);
+  checkForUpdates = vi.fn().mockName('checkForUpdates').mockResolvedValue(null);
+  download = vi.fn().mockName('download').mockResolvedValue(null);
+  grantConsent = vi.fn().mockName('grantConsent').mockResolvedValue(null);
+  install = vi.fn().mockName('install').mockResolvedValue(null);
 }
 
 describe('SettingsUpdates', () => {
@@ -99,7 +99,7 @@ describe('SettingsUpdates', () => {
     try {
       localStorage.clear();
     } catch {
-      // Storage is available in Karma; keep the spec resilient.
+      // Storage is available in the browser; keep the spec resilient.
     }
 
     updates = new UpdateStateStub();
@@ -113,7 +113,7 @@ describe('SettingsUpdates', () => {
     fixture = TestBed.createComponent(SettingsUpdates);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('appInfo', APP_INFO);
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -149,7 +149,7 @@ describe('SettingsUpdates', () => {
       updates.status.set(
         updateStatus({ state: 'unavailable', updatesEnabled: false, reason }),
       );
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(text()).toContain(expected);
       expect(element().querySelector('.settings-updates-download')).toBeNull();
@@ -160,7 +160,7 @@ describe('SettingsUpdates', () => {
 
   it('renders the available version, release notes and asset size', () => {
     updates.status.set(availableStatus());
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(text()).toContain('Version 1.3.0 is available');
     expect(text()).toContain('Faster PDF merge.');
@@ -176,14 +176,14 @@ describe('SettingsUpdates', () => {
         release: { ...RELEASE, notes },
       }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const notesElement = element().querySelector('.settings-updates-notes');
-    expect(notesElement?.textContent?.trim().endsWith('…')).toBeTrue();
+    expect(notesElement?.textContent?.trim().endsWith('…')).toBe(true);
     expect(notesElement?.textContent?.length).toBeLessThan(600);
 
     button('.settings-updates-notes-toggle').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(notesElement?.textContent?.trim()).toBe(notes);
     expect(button('.settings-updates-notes-toggle').textContent).toContain(
@@ -193,7 +193,7 @@ describe('SettingsUpdates', () => {
 
   it('starts the download only from the button', () => {
     updates.status.set(availableStatus());
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(updates.download).not.toHaveBeenCalled();
 
@@ -212,7 +212,7 @@ describe('SettingsUpdates', () => {
       total: 24 * 1024 * 1024,
       percent: 50,
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const bar = element().querySelector('.settings-updates-progress');
     expect(bar).not.toBeNull();
@@ -222,25 +222,29 @@ describe('SettingsUpdates', () => {
     ).toContain('50%');
     expect(text()).toContain('50%');
     expect(text()).toContain('12 MB of 24 MB');
-    expect(
-      element().querySelector('.settings-cancel-update'),
-    ).toBeNull();
+    expect(element().querySelector('.settings-cancel-update')).toBeNull();
     expect(text()).toContain('cannot be cancelled from FileForge');
   });
 
   it('requires the consent step before granting or installing', () => {
-    updates.status.set(updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }));
-    updates.grantConsent.and.resolveTo(
+    updates.status.set(
       updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }),
     );
-    updates.install.and.resolveTo(
-      updateStatus({ state: 'installed', method: 'appimage', release: RELEASE }),
+    updates.grantConsent.mockResolvedValue(
+      updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }),
     );
-    fixture.detectChanges();
+    updates.install.mockResolvedValue(
+      updateStatus({
+        state: 'installed',
+        method: 'appimage',
+        release: RELEASE,
+      }),
+    );
+    detectChanges(fixture);
 
     // Opening the confirmation alone calls nothing.
     button('.settings-updates-install').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(text()).toContain('Install FileForge 1.3.0?');
     expect(text()).toContain('replace its AppImage file');
@@ -250,9 +254,9 @@ describe('SettingsUpdates', () => {
 
     // The confirm button stays disabled until the consequence is accepted.
     const confirm = button('.settings-updates-consent-confirm');
-    expect(confirm.disabled).toBeTrue();
+    expect(confirm.disabled).toBe(true);
     confirm.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(updates.grantConsent).not.toHaveBeenCalled();
 
     const ack = element().querySelector<HTMLInputElement>(
@@ -260,21 +264,23 @@ describe('SettingsUpdates', () => {
     );
     ack!.checked = true;
     ack!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(button('.settings-updates-consent-confirm').disabled).toBeFalse();
+    expect(button('.settings-updates-consent-confirm').disabled).toBe(false);
   });
 
   it('grants consent only from the accepted confirmation, then installs', async () => {
     const order: string[] = [];
-    updates.status.set(updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }));
-    updates.grantConsent.and.callFake(() => {
+    updates.status.set(
+      updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }),
+    );
+    updates.grantConsent.mockImplementation(() => {
       order.push('consent');
       return Promise.resolve(
         updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }),
       );
     });
-    updates.install.and.callFake(() => {
+    updates.install.mockImplementation(() => {
       order.push('install');
       return Promise.resolve(
         updateStatus({
@@ -284,21 +290,21 @@ describe('SettingsUpdates', () => {
         }),
       );
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     button('.settings-updates-install').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const ack = element().querySelector<HTMLInputElement>(
       '.settings-updates-ack-input',
     );
     ack!.checked = true;
     ack!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     button('.settings-updates-consent-confirm').click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(updates.grantConsent).toHaveBeenCalledTimes(1);
     expect(updates.install).toHaveBeenCalledTimes(1);
@@ -306,25 +312,31 @@ describe('SettingsUpdates', () => {
   });
 
   it('does not install when the backend refuses consent', async () => {
-    updates.status.set(updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }));
-    updates.grantConsent.and.resolveTo(
-      updateStatus({ success: false, state: 'error', error: 'no verified update' }),
+    updates.status.set(
+      updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }),
     );
-    fixture.detectChanges();
+    updates.grantConsent.mockResolvedValue(
+      updateStatus({
+        success: false,
+        state: 'error',
+        error: 'no verified update',
+      }),
+    );
+    detectChanges(fixture);
 
     button('.settings-updates-install').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const ack = element().querySelector<HTMLInputElement>(
       '.settings-updates-ack-input',
     );
     ack!.checked = true;
     ack!.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     button('.settings-updates-consent-confirm').click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(updates.grantConsent).toHaveBeenCalledTimes(1);
     expect(updates.install).not.toHaveBeenCalled();
@@ -338,10 +350,10 @@ describe('SettingsUpdates', () => {
         release: RELEASE,
       }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     button('.settings-updates-install').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(text()).toContain('open the update installer');
     expect(text()).toContain('FileForge will close');
@@ -351,13 +363,15 @@ describe('SettingsUpdates', () => {
   });
 
   it('cancelling the confirmation calls nothing', () => {
-    updates.status.set(updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }));
-    fixture.detectChanges();
+    updates.status.set(
+      updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }),
+    );
+    detectChanges(fixture);
 
     button('.settings-updates-install').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     button('.settings-updates-consent-cancel').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(updates.grantConsent).not.toHaveBeenCalled();
     expect(updates.install).not.toHaveBeenCalled();
@@ -367,7 +381,7 @@ describe('SettingsUpdates', () => {
 
   it('renders the up-to-date state and checks again from the button', () => {
     updates.status.set(updateStatus({ state: 'up-to-date' }));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(text()).toContain('FileForge 1.2.0 is up to date.');
 
@@ -386,7 +400,7 @@ describe('SettingsUpdates', () => {
         stage: Stage.StageVerify,
       }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(text()).toContain('The artifact signature is invalid.');
     expect(element().querySelector('.settings-updates-error')).not.toBeNull();
@@ -399,7 +413,7 @@ describe('SettingsUpdates', () => {
 
   it('falls back to the translated error when the backend sends none', () => {
     updates.status.set(updateStatus({ success: false, state: 'error' }));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(text()).toContain('The update operation failed.');
     expect(element().querySelector('.settings-updates-retry')).not.toBeNull();
@@ -414,7 +428,7 @@ describe('SettingsUpdates', () => {
         stage: Stage.StageCheck,
       }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     button('.settings-updates-retry').click();
 
@@ -433,24 +447,26 @@ describe('SettingsUpdates', () => {
           'This is a development build. Updates are only available in release builds.',
       }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(text()).toContain('compilación de desarrollo');
     expect(text()).toContain('Actualizaciones');
 
     updates.status.set(availableStatus());
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(text()).toContain('La versión 1.3.0 está disponible');
     expect(text()).toContain('Tamaño de la descarga: 24 MB');
 
     updates.status.set(updateStatus({ state: 'up-to-date' }));
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(text()).toContain('FileForge 1.2.0 está actualizado.');
 
-    updates.status.set(updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }));
-    fixture.detectChanges();
+    updates.status.set(
+      updateStatus({ state: 'ready', method: 'appimage', release: RELEASE }),
+    );
+    detectChanges(fixture);
     button('.settings-updates-install').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(text()).toContain('¿Instalar FileForge 1.3.0?');
     expect(text()).toContain('se reiniciará');
   });

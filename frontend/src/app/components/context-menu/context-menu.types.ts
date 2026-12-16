@@ -1,4 +1,4 @@
-import type { LucideIconData } from 'lucide-angular';
+import type { LucideIconInput } from '@lucide/angular';
 
 /**
  * One row of a context menu, already translated by the caller.
@@ -13,7 +13,7 @@ export interface ContextMenuItem {
   id: string;
   /** Visible label and accessible name. */
   label: string;
-  icon?: LucideIconData;
+  icon?: LucideIconInput;
   disabled?: boolean;
   /** Destructive styling only; the component never decides semantics. */
   danger?: boolean;

@@ -1,14 +1,14 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -193,7 +193,7 @@ function normalizeOptions(
   standalone: true,
   imports: [
     ReactiveFormsModule,
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -202,6 +202,7 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './doc-md-to-pdf.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './doc-md-to-pdf.css',
 })
 export class DocMdToPdf implements OnDestroy, OnInit {

@@ -1,11 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -27,7 +27,7 @@ const AUDIO_EXTRACT_TOOL_ID = 'tool.audio.extract';
   selector: 'app-audio-extract',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -36,6 +36,7 @@ const AUDIO_EXTRACT_TOOL_ID = 'tool.audio.extract';
     JobCard,
   ],
   templateUrl: './audio-conversion.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './audio-tools.css',
 })
 export class AudioExtract extends AudioConversionPage {

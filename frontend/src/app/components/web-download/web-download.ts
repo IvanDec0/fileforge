@@ -5,14 +5,15 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
-  LucideAngularModule,
-  Plus,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideDynamicIcon,
+  LucidePlus as Plus,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { JobCard } from '../job-card/job-card';
 import { OpenWindowAction } from '../open-window-action/open-window-action';
@@ -150,13 +151,14 @@ function newPendingRow(
   selector: 'app-web-download',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     OutputPlanCard,
     ResultCard,
     JobCard,
   ],
   templateUrl: './web-download.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './web-download.css',
 })
 export class WebDownload implements OnInit, OnDestroy {

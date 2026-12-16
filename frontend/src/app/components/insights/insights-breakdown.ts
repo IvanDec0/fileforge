@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';
@@ -30,6 +30,7 @@ const FAMILY_KEYS: Record<string, string> = {
   selector: 'app-insights-breakdown',
   standalone: true,
   templateUrl: './insights-breakdown.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './insights-breakdown.css',
 })
 export class InsightsBreakdown {

@@ -22,12 +22,12 @@
 
     @if (errorMessage(); as message) {
       <div class="banner banner-warning settings-mcp-banner" role="alert">
-        <lucide-icon
-          [img]="alertIcon"
+        <svg
+          [lucideIcon]="alertIcon"
           [size]="16"
           [strokeWidth]="1.75"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <span class="settings-mcp-error">
           <strong>{{ message }}</strong>
           @if (errorDetail(); as detail) {
@@ -64,12 +64,12 @@
             [disabled]="busy()"
             (click)="addRoot()"
           >
-            <lucide-icon
-              [img]="folderIcon"
+            <svg
+              [lucideIcon]="folderIcon"
               [size]="14"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             {{ i18n.t('settings.mcp.roots.add') }}
           </button>
         </div>
@@ -266,12 +266,12 @@
           [disabled]="busy()"
           (click)="openResetConfirm()"
         >
-          <lucide-icon
-            [img]="resetIcon"
+          <svg
+            [lucideIcon]="resetIcon"
             [size]="14"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           {{ i18n.t('settings.mcp.reset') }}
         </button>
       </div>

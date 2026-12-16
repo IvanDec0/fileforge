@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { PdfCrop } from './pdf-crop';
@@ -20,14 +23,27 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('PdfCrop', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<PdfCrop>;
   let component: PdfCrop;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
-  function fileInfo(path: string, pageSize?: { width: number; height: number }): FileInfo {
+  function fileInfo(
+    path: string,
+    pageSize?: {
+      width: number;
+      height: number;
+    },
+  ): FileInfo {
     const name = path.split(/[\\/]/).pop() ?? path;
     const info: FileInfo = {
       path,
@@ -112,7 +128,7 @@ describe('PdfCrop', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function primaryButton(): HTMLButtonElement {
@@ -124,59 +140,64 @@ describe('PdfCrop', () => {
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'getThumbnail',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(status(jobId, 'running', [])),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
@@ -190,7 +211,7 @@ describe('PdfCrop', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(PdfCrop);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -200,10 +221,10 @@ describe('PdfCrop', () => {
     clearToolStorage();
   });
 
-  it('plans one PDF as single with the default Small preset', fakeAsync(() => {
+  it('plans one PDF as single with the default Small preset', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
     const request = lastPlanRequest();
@@ -216,63 +237,63 @@ describe('PdfCrop', () => {
     expect(request.options['margins']).toBeUndefined();
 
     expect(component.plan()?.outputs[0]).toEqual(
-      jasmine.objectContaining({
+      expect.objectContaining({
         outputPath: '/tmp/a_cropped.pdf',
         outputKind: 'file',
         outputCount: 1,
       }),
     );
     expect(component.primaryLabel()).toBe('Crop 1 PDF');
-    expect(component.canRun()).toBeTrue();
-    expect(primaryButton().disabled).toBeFalse();
-  }));
+    expect(component.canRun()).toBe(true);
+    expect(primaryButton().disabled).toBe(false);
+  });
 
-  it('switches to batch automatically for two PDFs', fakeAsync(() => {
+  it('switches to batch automatically for two PDFs', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.onPathsSelected(['/tmp/b.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const request = lastPlanRequest();
     expect(request.mode).toBe('batch');
     expect(request.inputPaths).toEqual(['/tmp/a.pdf', '/tmp/b.pdf']);
-    expect(component.plan()?.outputs.map((output) => output.outputPath)).toEqual(
-      ['/tmp/a_cropped.pdf', '/tmp/b_cropped.pdf'],
-    );
+    expect(
+      component.plan()?.outputs.map((output) => output.outputPath),
+    ).toEqual(['/tmp/a_cropped.pdf', '/tmp/b_cropped.pdf']);
     expect(component.primaryLabel()).toBe('Crop 2 PDFs');
-    expect(primaryButton().disabled).toBeFalse();
-  }));
+    expect(primaryButton().disabled).toBe(false);
+  });
 
-  it('refreshes the plan when the preset changes', fakeAsync(() => {
+  it('refreshes the plan when the preset changes', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
 
     component.selectPreset('medium');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(2);
     expect(lastPlanRequest().options['cropPreset']).toBe('medium');
 
     component.selectPreset('none');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(lastPlanRequest().options['cropPreset']).toBe('none');
     expect(component.activePresetLabel()).toBe('None');
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('blocks Custom without margins and sends valid margins', fakeAsync(() => {
+  it('blocks Custom without margins and sends valid margins', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectPreset('custom');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.isCustom()).toBeTrue();
-    expect(component.marginsValid()).toBeFalse();
-    expect(component.canRun()).toBeFalse();
-    expect(primaryButton().disabled).toBeTrue();
+    expect(component.isCustom()).toBe(true);
+    expect(component.marginsValid()).toBe(false);
+    expect(component.canRun()).toBe(false);
+    expect(primaryButton().disabled).toBe(true);
     expect(component.actionHelper()).toContain('Enter all four margins');
     expect(
       fixture.nativeElement.querySelectorAll('.advanced-grid input').length,
@@ -282,13 +303,13 @@ describe('PdfCrop', () => {
     component.onMarginInput('right', inputEvent('8'));
     component.onMarginInput('bottom', inputEvent('6'));
     component.onMarginInput('left', inputEvent('4'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.marginsValid()).toBeTrue();
-    expect(component.canRun()).toBeTrue();
-    expect(primaryButton().disabled).toBeFalse();
+    expect(component.marginsValid()).toBe(true);
+    expect(component.canRun()).toBe(true);
+    expect(primaryButton().disabled).toBe(false);
     expect(lastPlanRequest().options['cropPreset']).toBe('custom');
     expect(lastPlanRequest().options['margins']).toEqual({
       top: 12,
@@ -296,59 +317,62 @@ describe('PdfCrop', () => {
       bottom: 6,
       left: 4,
     });
-  }));
+  });
 
-  it('sends all pages as an empty selection and custom ranges otherwise', fakeAsync(() => {
+  it('sends all pages as an empty selection and custom ranges otherwise', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().options['pageSelection']).toBe('');
 
     component.selectPageMode('ranges');
-    flushMicrotasks();
-    expect(component.rangesRequired()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(component.rangesRequired()).toBe(true);
+    expect(component.canRun()).toBe(false);
     expect(component.plan()).toBeNull();
 
     component.onRangesInput(inputEvent('1-3,5'));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().options['pageSelection']).toBe('1-3,5');
-    expect(component.rangesRequired()).toBeFalse();
-    expect(component.canRun()).toBeTrue();
+    expect(component.rangesRequired()).toBe(false);
+    expect(component.canRun()).toBe(true);
 
     component.onRangesInput(inputEvent(''));
-    flushMicrotasks();
-    expect(component.rangesRequired()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(component.rangesRequired()).toBe(true);
+    expect(component.canRun()).toBe(false);
     expect(component.plan()).toBeNull();
-  }));
+  });
 
-  it('plans and runs without a validation step, then observes', fakeAsync(() => {
+  it('plans and runs without a validation step, then observes', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(2);
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.pdf.crop');
     expect(request.mode).toBe('batch');
     expect(request.inputPaths).toEqual(['/tmp/a.pdf', '/tmp/b.pdf']);
     expect(request.options['cropPreset']).toBe('small');
     expect(
-      (wailsSpy as unknown as { validateJob?: unknown }).validateJob,
+      (
+        wailsSpy as unknown as {
+          validateJob?: unknown;
+        }
+      ).validateJob,
     ).toBeUndefined();
     expect(wailsSpy.getJobStatus).toHaveBeenCalled();
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
     expect(component.activeJobId()).toBe('job-1');
-  }));
+  });
 
-  it('inspects terminal results and opens the cropped file', fakeAsync(() => {
+  it('inspects terminal results and opens the cropped file', async () => {
     const completed = status('job-2', 'success', [
       {
         inputPath: '/tmp/a.pdf',
@@ -360,72 +384,68 @@ describe('PdfCrop', () => {
       },
     ]);
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-2',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(completed);
+    wailsSpy.getJobStatus.mockResolvedValue(completed);
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.terminalJob()?.status).toBe('success');
     expect(fixture.nativeElement.textContent).toContain('1 PDF cropped');
 
-    const inspectedPaths = wailsSpy.inspectFiles.calls
-      .allArgs()
-      .map((args) => args[0] as string[]);
+    const inspectedPaths = vi
+      .mocked(wailsSpy.inspectFiles)
+      .mock.calls.map((args) => args[0] as string[]);
     expect(
       inspectedPaths.some((paths) => paths.includes('/tmp/a_cropped.pdf')),
-    ).toBeTrue();
+    ).toBe(true);
 
     const openButton = fixture.nativeElement.querySelector(
       '.result-open',
     ) as HTMLButtonElement;
     openButton.click();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.openPath).toHaveBeenCalledWith('/tmp/a_cropped.pdf');
-  }));
+  });
 
-  it('uses the chosen destination folder in the plan', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+  it('uses the chosen destination folder in the plan', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('/tmp/out');
     expect(component.destinationLabel()).toBe('/tmp/out');
-    expect(component.isDefaultDestination()).toBeFalse();
+    expect(component.isDefaultDestination()).toBe(false);
     expect(lastPlanRequest().outputDir).toBe('/tmp/out');
     expect(component.plan()?.outputs[0].outputPath).toBe(
       '/tmp/out/a_cropped.pdf',
     );
 
     component.useOriginalFolders();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('');
     expect(component.destinationLabel()).toBe('Next to each PDF');
     expect(lastPlanRequest().outputDir).toBe('');
-  }));
+  });
 
-  it('rejects non-PDFs and duplicates with a notice', fakeAsync(() => {
-    component.onPathsSelected([
-      '/tmp/notes.txt',
-      '/tmp/a.pdf',
-      '/tmp/a.pdf',
-    ]);
-    flushMicrotasks();
+  it('rejects non-PDFs and duplicates with a notice', async () => {
+    component.onPathsSelected(['/tmp/notes.txt', '/tmp/a.pdf', '/tmp/a.pdf']);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/a.pdf']);
     expect(component.notice()?.text).toContain('notes.txt');
@@ -433,18 +453,16 @@ describe('PdfCrop', () => {
     expect(component.notice()?.text).toContain(
       'a.pdf is already in the queue.',
     );
-  }));
+  });
 
-  it('shows PDF metadata in the queue and an optional first-page preview', fakeAsync(() => {
-    wailsSpy.getThumbnail.and.callFake((_path: string, size?: number) =>
-      Promise.resolve(
-        size === 220 ? 'data:image/webp;base64,preview' : null,
-      ),
+  it('shows PDF metadata in the queue and an optional first-page preview', async () => {
+    wailsSpy.getThumbnail.mockImplementation((_path: string, size?: number) =>
+      Promise.resolve(size === 220 ? 'data:image/webp;base64,preview' : null),
     );
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.fileItems()[0].meta).toContain('2 MB');
     expect(component.fileItems()[0].meta).toContain('4 pages');
@@ -452,25 +470,23 @@ describe('PdfCrop', () => {
       fixture.nativeElement.querySelector('.preview-image'),
     ).not.toBeNull();
     expect(component.previewNote()).toContain('First page of a.pdf');
-  }));
+  });
 
-  it('shows a crop overlay with preset margins scaled to the page size', fakeAsync(() => {
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+  it('shows a crop overlay with preset margins scaled to the page size', async () => {
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
-        files: paths.map((path) =>
-          fileInfo(path, { width: 300, height: 400 }),
-        ),
+        files: paths.map((path) => fileInfo(path, { width: 300, height: 400 })),
       }),
     );
-    wailsSpy.getThumbnail.and.callFake((_path: string, size?: number) =>
+    wailsSpy.getThumbnail.mockImplementation((_path: string, size?: number) =>
       Promise.resolve(size === 220 ? 'data:image/webp;base64,preview' : null),
     );
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.previewPageSize()).toEqual({ width: 300, height: 400 });
     expect(component.previewAspectRatio()).toBe('300 / 400');
@@ -479,8 +495,8 @@ describe('PdfCrop', () => {
     expect(component.previewInsets().right).toBeCloseTo((10 / 300) * 100, 5);
     expect(component.previewInsets().top).toBeCloseTo((10 / 400) * 100, 5);
     expect(component.previewInsets().bottom).toBeCloseTo((10 / 400) * 100, 5);
-    expect(component.previewInsets().dimmed).toBeTrue();
-    expect(component.previewInsets().fullPage).toBeFalse();
+    expect(component.previewInsets().dimmed).toBe(true);
+    expect(component.previewInsets().fullPage).toBe(false);
 
     const frame = fixture.nativeElement.querySelector(
       '.preview-frame',
@@ -497,28 +513,28 @@ describe('PdfCrop', () => {
     );
 
     component.selectPreset('none');
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(component.previewMarginsLabel()).toBe('0 pt');
-    expect(component.previewInsets().dimmed).toBeFalse();
-    expect(component.previewInsets().fullPage).toBeTrue();
+    expect(component.previewInsets().dimmed).toBe(false);
+    expect(component.previewInsets().fullPage).toBe(true);
 
     component.selectPreset('large');
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(component.previewInsets().left).toBeCloseTo((40 / 300) * 100, 5);
     expect(component.previewInsets().top).toBeCloseTo((40 / 400) * 100, 5);
-  }));
+  });
 
-  it('updates the overlay live for custom margins', fakeAsync(() => {
+  it('updates the overlay live for custom margins', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectPreset('custom');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.onMarginInput('top', inputEvent('20'));
     component.onMarginInput('right', inputEvent('10'));
     component.onMarginInput('bottom', inputEvent('5'));
     component.onMarginInput('left', inputEvent('10'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.previewMarginsLabel()).toBe('T 20 · R 10 · B 5 · L 10');
     expect(component.previewInsets().top).toBeCloseTo((20 / 842) * 100, 5);
@@ -527,28 +543,28 @@ describe('PdfCrop', () => {
     expect(component.previewInsets().left).toBeCloseTo((10 / 595) * 100, 5);
 
     component.onMarginInput('top', inputEvent('100'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.previewInsets().top).toBeCloseTo((100 / 842) * 100, 5);
     expect(component.previewMarginsLabel()).toContain('T 100');
 
     component.onMarginInput('top', inputEvent(''));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(component.previewInsets().fullPage).toBeTrue();
-    expect(component.previewInsets().dimmed).toBeFalse();
-  }));
+    expect(component.previewInsets().fullPage).toBe(true);
+    expect(component.previewInsets().dimmed).toBe(false);
+  });
 
-  it('falls back to A4 when the page size is unknown', fakeAsync(() => {
+  it('falls back to A4 when the page size is unknown', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.previewPageSize()).toEqual({ width: 595, height: 842 });
     expect(component.previewAspectRatio()).toBe('595 / 842');
     expect(component.previewInsets().left).toBeCloseTo((10 / 595) * 100, 5);
     expect(component.previewInsets().top).toBeCloseTo((10 / 842) * 100, 5);
-  }));
+  });
 
   it('renders the workbench header and no legacy confirmation flow', () => {
     const element = fixture.nativeElement as HTMLElement;
@@ -575,7 +591,7 @@ describe('PdfCrop', () => {
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';

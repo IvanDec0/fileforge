@@ -1,11 +1,11 @@
-import { Component, effect, signal } from '@angular/core';
+import { Component, effect, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -65,7 +65,7 @@ type PdfcpuFormDocument = {
   selector: 'app-pdf-forms',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -74,6 +74,7 @@ type PdfcpuFormDocument = {
     JobCard,
   ],
   templateUrl: './pdf-forms.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-forms.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfForms extends PdfPageOpsToolPage {

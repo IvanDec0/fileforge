@@ -63,13 +63,13 @@
             [attr.aria-busy]="toolchainLoading()"
             (click)="refreshToolchain()"
           >
-            <lucide-icon
-              [img]="refreshIcon"
+            <svg
+              [lucideIcon]="refreshIcon"
               [size]="15"
               [strokeWidth]="1.75"
               [class.is-spinning]="toolchainLoading()"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
           </button>
         </div>
       </div>
@@ -104,12 +104,12 @@
               class="banner banner-danger settings-capability-error settings-toolchain-error"
               role="alert"
             >
-              <lucide-icon
-                [img]="alertIcon"
+              <svg
+                [lucideIcon]="alertIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <span class="settings-capability-error-text">{{ error }}</span>
               <button
                 type="button"
@@ -127,12 +127,12 @@
               class="banner banner-warning settings-toolchain-unsupported"
               role="status"
             >
-              <lucide-icon
-                [img]="alertIcon"
+              <svg
+                [lucideIcon]="alertIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <span class="settings-capability-error-text">{{
                 toolchainStatus()?.message
               }}</span>
@@ -433,12 +433,12 @@
               [attr.aria-pressed]="hasDefaultDestination()"
               (click)="chooseFolder()"
             >
-              <lucide-icon
-                [img]="folderIcon"
+              <svg
+                [lucideIcon]="folderIcon"
                 [size]="14"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               {{ i18n.t('settings.output.chooseFolder') }}
             </button>
           </div>
@@ -493,12 +493,12 @@
               [attr.aria-pressed]="isLight()"
               (click)="setTheme('light')"
             >
-              <lucide-icon
-                [img]="sunIcon"
+              <svg
+                [lucideIcon]="sunIcon"
                 [size]="14"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               {{ i18n.t('settings.appearance.light') }}
             </button>
             <button
@@ -507,12 +507,12 @@
               [attr.aria-pressed]="isDark()"
               (click)="setTheme('dark')"
             >
-              <lucide-icon
-                [img]="moonIcon"
+              <svg
+                [lucideIcon]="moonIcon"
                 [size]="14"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               {{ i18n.t('settings.appearance.dark') }}
             </button>
           </div>
@@ -539,13 +539,13 @@
           [attr.aria-busy]="transcriptionLoading()"
           (click)="refreshTranscription()"
         >
-          <lucide-icon
-            [img]="refreshIcon"
+          <svg
+            [lucideIcon]="refreshIcon"
             [size]="15"
             [strokeWidth]="1.75"
             [class.is-spinning]="transcriptionLoading()"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
         </button>
       </div>
 
@@ -563,12 +563,12 @@
             class="banner banner-warning settings-capability-error"
             role="alert"
           >
-            <lucide-icon
-              [img]="alertIcon"
+            <svg
+              [lucideIcon]="alertIcon"
               [size]="16"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             <span class="settings-capability-error-text">{{ message }}</span>
             <button
               type="button"
@@ -675,13 +675,13 @@
           [attr.aria-busy]="capabilitiesLoading()"
           (click)="refreshCapabilities()"
         >
-          <lucide-icon
-            [img]="refreshIcon"
+          <svg
+            [lucideIcon]="refreshIcon"
             [size]="15"
             [strokeWidth]="1.75"
             [class.is-spinning]="capabilitiesLoading()"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
         </button>
       </div>
 
@@ -699,12 +699,12 @@
             class="banner banner-warning settings-capability-error"
             role="alert"
           >
-            <lucide-icon
-              [img]="alertIcon"
+            <svg
+              [lucideIcon]="alertIcon"
               [size]="16"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             <span class="settings-capability-error-text">{{ message }}</span>
             <button
               type="button"
@@ -789,12 +789,12 @@
           {{ i18n.t('settings.history.title') }}
         </h2>
         <span class="settings-history-meta">
-          <lucide-icon
-            [img]="historyIcon"
+          <svg
+            [lucideIcon]="historyIcon"
             [size]="13"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           {{ recentCount() }}
         </span>
       </div>
@@ -876,12 +876,12 @@
             class="banner banner-warning settings-capability-error settings-insights-error"
             role="alert"
           >
-            <lucide-icon
-              [img]="alertIcon"
+            <svg
+              [lucideIcon]="alertIcon"
               [size]="16"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             <span class="settings-capability-error-text">{{ error }}</span>
             <button
               type="button"
@@ -1069,12 +1069,12 @@
 
         @if (appInfoError(); as error) {
           <div class="banner banner-warning settings-about-error" role="alert">
-            <lucide-icon
-              [img]="alertIcon"
+            <svg
+              [lucideIcon]="alertIcon"
               [size]="16"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             <span class="settings-capability-error-text">{{ error }}</span>
           </div>
         }

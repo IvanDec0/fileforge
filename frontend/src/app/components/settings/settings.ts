@@ -9,17 +9,18 @@ import {
   effect,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  FolderOpen,
-  History,
-  LucideAngularModule,
-  Moon,
-  RefreshCw,
-  Sun,
-  TriangleAlert,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideHistory as History,
+  LucideDynamicIcon,
+  LucideMoon as Moon,
+  LucideRefreshCw as RefreshCw,
+  LucideSun as Sun,
+  LucideTriangleAlert as TriangleAlert,
+} from '@lucide/angular';
 
 import { PreferencesService } from '../../services/preferences.service';
 import { RecentConversionsService } from '../../services/recent-conversions.service';
@@ -72,13 +73,14 @@ const INSIGHTS_RANGES: ReadonlyArray<{
   standalone: true,
   imports: [
     RouterLink,
-    LucideAngularModule,
+    LucideDynamicIcon,
     TrashHistory,
     SettingsUpdates,
     SettingsPrivacy,
     SettingsMCP,
   ],
   templateUrl: './settings.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './settings.css',
 })
 export class Settings implements OnInit {

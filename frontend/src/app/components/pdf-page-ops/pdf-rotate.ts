@@ -1,12 +1,12 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  RotateCw,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideRotateCw as RotateCw,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -37,7 +37,7 @@ const PDF_ROTATE_TOOL_ID = 'tool.pdf.rotate';
   selector: 'app-pdf-rotate',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -46,6 +46,7 @@ const PDF_ROTATE_TOOL_ID = 'tool.pdf.rotate';
     JobCard,
   ],
   templateUrl: './pdf-rotate.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-page-ops.css',
 })
 export class PdfRotate extends PdfPageOpsToolPage {

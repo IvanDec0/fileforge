@@ -1,7 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { AppWindow, LucideAngularModule } from 'lucide-angular';
+import { LucideAppWindow as AppWindow, LucideDynamicIcon } from '@lucide/angular';
 import { filter, map } from 'rxjs';
 
 import { I18nService } from '../../services/i18n.service';
@@ -20,8 +20,9 @@ import { WindowLauncher } from '../../services/window-launcher.service';
 @Component({
   selector: 'app-open-window-action',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './open-window-action.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './open-window-action.css',
 })
 export class OpenWindowAction {

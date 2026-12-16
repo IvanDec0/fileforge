@@ -1,7 +1,5 @@
-import type {
-  RecipeOptionField,
-  RecipeOptionKind,
-} from '../../services/wails';
+import { describe, expect, it } from 'vitest';
+import type { RecipeOptionField, RecipeOptionKind } from '../../services/wails';
 import {
   optionCanonicalValue,
   optionDisplayBound,
@@ -65,12 +63,14 @@ describe('recipe option values', () => {
 
   it('omits a default-off boolean until it is ticked', () => {
     expect(optionRequestValues([sidecarField], {})).toEqual({});
-    expect(optionRequestValues([sidecarField], { writeSidecar: false })).toEqual(
-      {},
+    expect(
+      optionRequestValues([sidecarField], { writeSidecar: false }),
+    ).toEqual({});
+    expect(optionRequestValues([sidecarField], { writeSidecar: true })).toEqual(
+      {
+        writeSidecar: true,
+      },
     );
-    expect(optionRequestValues([sidecarField], { writeSidecar: true })).toEqual({
-      writeSidecar: true,
-    });
   });
 
   it('sends false for a default-on boolean that the user turned off', () => {
@@ -81,14 +81,11 @@ describe('recipe option values', () => {
 
   it('sends enum and text values and never an undeclared key', () => {
     expect(
-      optionRequestValues(
-        [presetField, noteField],
-        {
-          variantPreset: 'compact',
-          note: 'keep',
-          undeclared: 'nope',
-        } as Record<string, string>,
-      ),
+      optionRequestValues([presetField, noteField], {
+        variantPreset: 'compact',
+        note: 'keep',
+        undeclared: 'nope',
+      } as Record<string, string>),
     ).toEqual({ variantPreset: 'compact', note: 'keep' });
   });
 
@@ -96,12 +93,12 @@ describe('recipe option values', () => {
     expect(optionValidationError(targetField, '0', 'Target size')?.key).toBe(
       'recipeRun.option.error.range',
     );
-    expect(
-      optionValidationError(targetField, '2.5', 'Target size')?.key,
-    ).toBe('recipeRun.option.error.integer');
-    expect(
-      optionValidationError(targetField, '', 'Target size')?.key,
-    ).toBe('recipeRun.option.error.required');
+    expect(optionValidationError(targetField, '2.5', 'Target size')?.key).toBe(
+      'recipeRun.option.error.integer',
+    );
+    expect(optionValidationError(targetField, '', 'Target size')?.key).toBe(
+      'recipeRun.option.error.required',
+    );
     expect(
       optionValidationError(presetField, 'huge', 'Variant preset')?.key,
     ).toBe('recipeRun.option.error.enum');

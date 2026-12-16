@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { ImageAnnotate } from './image-annotate';
@@ -19,11 +22,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('ImageAnnotate', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<ImageAnnotate>;
   let component: ImageAnnotate;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
   function firstDir(path: string): string {
@@ -52,10 +62,7 @@ describe('ImageAnnotate', () => {
   function planResponse(request: JobRequest): PlanJobResponse {
     const outputs = request.inputPaths.map((inputPath) => {
       const directory = request.outputDir || firstDir(inputPath);
-      const name = `${fileStem(inputPath)}_annotated.${outputExtension(
-        inputPath,
-        request,
-      )}`;
+      const name = `${fileStem(inputPath)}_annotated.${outputExtension(inputPath, request)}`;
       return {
         inputPath,
         outputPath: directory ? `${directory}/${name}` : name,
@@ -138,7 +145,7 @@ describe('ImageAnnotate', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function primaryButton(): HTMLButtonElement {
@@ -158,40 +165,47 @@ describe('ImageAnnotate', () => {
 
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'getThumbnail',
-      'getImagePreviewSource',
-      'getImageAnnotatePreview',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      getImagePreviewSource: vi.fn().mockName('Wails.getImagePreviewSource'),
+      getImageAnnotatePreview: vi
+        .fn()
+        .mockName('Wails.getImageAnnotatePreview'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.getImagePreviewSource.and.resolveTo({
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.getImagePreviewSource.mockResolvedValue({
       success: true,
       message: 'ok',
       dataBase64: 'AA==',
@@ -199,7 +213,7 @@ describe('ImageAnnotate', () => {
       width: 100,
       height: 80,
     });
-    wailsSpy.getImageAnnotatePreview.and.resolveTo({
+    wailsSpy.getImageAnnotatePreview.mockResolvedValue({
       success: true,
       message: 'ok',
       dataBase64: 'AA==',
@@ -207,34 +221,34 @@ describe('ImageAnnotate', () => {
       width: 100,
       height: 80,
     });
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'annot-job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(status(jobId, 'running', [])),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'annot-job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -248,7 +262,7 @@ describe('ImageAnnotate', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(ImageAnnotate);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -257,10 +271,10 @@ describe('ImageAnnotate', () => {
     localStorage.removeItem('ff-preferences');
   });
 
-  it('plans one image as single with a default operation', fakeAsync(() => {
+  it('plans one image as single with a default operation', async () => {
     addDefaultOperation();
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
     const request = lastPlanRequest();
@@ -279,43 +293,43 @@ describe('ImageAnnotate', () => {
     expect(component.imageWidth()).toBe(100);
     expect(component.imageHeight()).toBe(80);
     expect(component.primaryLabel()).toBe('Annotate image');
-    expect(component.canRun()).toBeTrue();
+    expect(component.canRun()).toBe(true);
 
-    fixture.detectChanges();
-    expect(primaryButton().disabled).toBeFalse();
-  }));
+    detectChanges(fixture);
+    expect(primaryButton().disabled).toBe(false);
+  });
 
-  it('plans a batch automatically for two images', fakeAsync(() => {
+  it('plans a batch automatically for two images', async () => {
     addDefaultOperation();
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.onPathsSelected(['/tmp/b.jpg']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const request = lastPlanRequest();
     expect(request.mode).toBe('batch');
     expect(request.inputPaths).toEqual(['/tmp/a.png', '/tmp/b.jpg']);
     expect(component.plan()?.outputs.length).toBe(2);
-    expect(component.isBatch()).toBeTrue();
+    expect(component.isBatch()).toBe(true);
     expect(component.primaryLabel()).toBe('Annotate 2 images');
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain(
       'The same annotations apply to every image.',
     );
-  }));
+  });
 
-  it('refreshes the plan payload when an operation is added or changed', fakeAsync(() => {
+  it('refreshes the plan payload when an operation is added or changed', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
     addDefaultOperation();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
     const added = lastPlanRequest().options['operations'] as Array<
       Record<string, unknown>
@@ -326,38 +340,38 @@ describe('ImageAnnotate', () => {
 
     component.onOperationField('width', inputEvent('55'));
     component.applyOperationEdit();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
 
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(2);
     const changed = lastPlanRequest().options['operations'] as Array<
       Record<string, unknown>
     >;
     expect(changed[0]['width']).toBe(55);
     expect(component.operations()[0].width).toBe(55);
-  }));
+  });
 
-  it('blocks the action when there are no operations', fakeAsync(() => {
+  it('blocks the action when there are no operations', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.hasOperations()).toBeFalse();
-    expect(component.canRun()).toBeFalse();
+    expect(component.hasOperations()).toBe(false);
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toContain('annotation');
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
-    fixture.detectChanges();
-    expect(primaryButton().disabled).toBeTrue();
-  }));
+    detectChanges(fixture);
+    expect(primaryButton().disabled).toBe(true);
+  });
 
-  it('shows a failed plan inline and blocks the action', fakeAsync(() => {
+  it('shows a failed plan inline and blocks the action', async () => {
     addDefaultOperation();
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.planJob.and.resolveTo({
+    wailsSpy.planJob.mockResolvedValue({
       success: false,
       message: 'The folder is not available.',
       outputs: [],
@@ -370,57 +384,54 @@ describe('ImageAnnotate', () => {
 
     component.onOperationField('width', inputEvent('50'));
     component.applyOperationEdit();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.planBlocked()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
-    expect(primaryButton().disabled).toBeTrue();
+    expect(component.planBlocked()).toBe(true);
+    expect(component.canRun()).toBe(false);
+    expect(primaryButton().disabled).toBe(true);
     expect(
       fixture.nativeElement.querySelector('.output-plan-error'),
     ).not.toBeNull();
-  }));
+  });
 
-  it('runs from the fresh plan without a validation step', fakeAsync(() => {
+  it('runs from the fresh plan without a validation step', async () => {
     addDefaultOperation();
     component.onPathsSelected(['/tmp/a.png', '/tmp/b.jpg']);
-    flushMicrotasks();
-    const planCalls = wailsSpy.planJob.calls.count();
+    await vi.advanceTimersByTimeAsync(0);
+    const planCalls = vi.mocked(wailsSpy.planJob).mock.calls.length;
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls + 1);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls + 1);
     expect(wailsSpy.validateJob).not.toHaveBeenCalled();
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
 
-    const request = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.image.annotate');
     expect(request.mode).toBe('batch');
     expect(request.inputPaths).toEqual(['/tmp/a.png', '/tmp/b.jpg']);
     expect(request.outputDir).toBe('');
-    expect(
-      (request.options['operations'] as unknown[]).length,
-    ).toBe(1);
-    expect(component.isPolling()).toBeTrue();
+    expect((request.options['operations'] as unknown[]).length).toBe(1);
+    expect(component.isPolling()).toBe(true);
     expect(component.activeJobId()).toBe('annot-job-1');
 
     component.reset();
-  }));
+  });
 
-  it('inspects terminal results and opens the annotated file', fakeAsync(() => {
+  it('inspects terminal results and opens the annotated file', async () => {
     const inputPath = '/tmp/in/photo.png';
     const outputPath = '/tmp/in/photo_annotated.png';
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'annot-job-2',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('annot-job-2', 'success', [
         {
           inputPath,
@@ -435,39 +446,37 @@ describe('ImageAnnotate', () => {
 
     addDefaultOperation();
     component.onPathsSelected([inputPath]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.jobResult()?.status).toBe('success');
     expect(component.terminalJob()).not.toBeNull();
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
     expect(component.activeJobId()).toBe('');
-    expect(fixture.nativeElement.textContent).toContain(
-      '1 image annotated',
-    );
+    expect(fixture.nativeElement.textContent).toContain('1 image annotated');
 
-    const inspectedPaths = wailsSpy.inspectFiles.calls
-      .allArgs()
-      .map((args) => args[0] as string[]);
-    expect(
-      inspectedPaths.some((paths) => paths.includes(outputPath)),
-    ).toBeTrue();
+    const inspectedPaths = vi
+      .mocked(wailsSpy.inspectFiles)
+      .mock.calls.map((args) => args[0] as string[]);
+    expect(inspectedPaths.some((paths) => paths.includes(outputPath))).toBe(
+      true,
+    );
 
     const openButton = fixture.nativeElement.querySelector(
       '.result-open',
     ) as HTMLButtonElement;
     openButton.click();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.openPath).toHaveBeenCalledWith(outputPath);
-  }));
+  });
 
-  it('rejects non-images and duplicates with a notice', fakeAsync(() => {
+  it('rejects non-images and duplicates with a notice', async () => {
     component.onPathsSelected(['/tmp/notes.txt']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.notice()?.text).toContain('notes.txt');
@@ -475,50 +484,50 @@ describe('ImageAnnotate', () => {
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
     component.onPathsSelected(['/tmp/a.png', '/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/a.png']);
     expect(component.notice()?.text).toContain(
       'a.png is already in the queue.',
     );
     expect(component.fileItems().length).toBe(1);
-  }));
+  });
 
-  it('uses the chosen destination folder in the plan', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+  it('uses the chosen destination folder in the plan', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     addDefaultOperation();
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    const planCalls = wailsSpy.planJob.calls.count();
+    await vi.advanceTimersByTimeAsync(0);
+    const planCalls = vi.mocked(wailsSpy.planJob).mock.calls.length;
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('/tmp/out');
     expect(component.destinationLabel()).toBe('/tmp/out');
-    expect(component.isDefaultDestination()).toBeFalse();
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls + 1);
+    expect(component.isDefaultDestination()).toBe(false);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls + 1);
     expect(lastPlanRequest().outputDir).toBe('/tmp/out');
     expect(component.plan()?.outputs[0].outputPath).toBe(
       '/tmp/out/photo_annotated.png',
     );
 
     component.useOriginalFolders();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('');
     expect(component.destinationLabel()).toBe('Next to each image');
     expect(lastPlanRequest().outputDir).toBe('');
-  }));
+  });
 
-  it('adds the chosen output format and omits it for preserve original', fakeAsync(() => {
+  it('adds the chosen output format and omits it for preserve original', async () => {
     addDefaultOperation();
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onFormatChange(inputEvent('webp'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.outputFormat()).toBe('webp');
     expect(lastPlanRequest().options['format']).toBe('webp');
     expect(component.plan()?.outputs[0].outputPath).toBe(
@@ -526,10 +535,10 @@ describe('ImageAnnotate', () => {
     );
 
     component.onFormatChange(inputEvent(''));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.outputFormat()).toBe('');
     expect(lastPlanRequest().options['format']).toBeUndefined();
-  }));
+  });
 
   it('creates a rect operation using direct overlay drag coordinates', () => {
     component.previewUrl.set('data:image/png;base64,AA==');
@@ -549,7 +558,11 @@ describe('ImageAnnotate', () => {
       toJSON: () => ({}),
     } as DOMRect;
 
-    (component as unknown as { previewImage: unknown }).previewImage = {
+    (
+      component as unknown as {
+        previewImage: unknown;
+      }
+    ).previewImage = {
       nativeElement: {
         getBoundingClientRect: () => rect,
       },
@@ -587,36 +600,36 @@ describe('ImageAnnotate', () => {
     component.onOperationField('color', inputEvent('#00ff00'));
 
     expect(component.operations()[0].width).toBe(40);
-    expect(component.formDirty()).toBeTrue();
+    expect(component.formDirty()).toBe(true);
 
     component.applyOperationEdit();
 
     expect(component.operations()[0].width).toBe(22);
     expect(component.operations()[0].height).toBe(11);
     expect(component.operations()[0].color).toBe('#00ff00');
-    expect(component.formDirty()).toBeFalse();
+    expect(component.formDirty()).toBe(false);
   });
 
   it('undoes and redoes an added operation', () => {
     addDefaultOperation();
     expect(component.operations().length).toBe(1);
-    expect(component.canUndo()).toBeTrue();
-    expect(component.canRedo()).toBeFalse();
+    expect(component.canUndo()).toBe(true);
+    expect(component.canRedo()).toBe(false);
 
     component.undo();
 
     expect(component.operations().length).toBe(0);
     expect(component.selectedOperationIndex()).toBe(-1);
-    expect(component.canUndo()).toBeFalse();
-    expect(component.canRedo()).toBeTrue();
+    expect(component.canUndo()).toBe(false);
+    expect(component.canRedo()).toBe(true);
 
     component.redo();
 
     expect(component.operations().length).toBe(1);
     expect(component.operations()[0].type).toBe('rect');
     expect(component.selectedOperationIndex()).toBe(0);
-    expect(component.canUndo()).toBeTrue();
-    expect(component.canRedo()).toBeFalse();
+    expect(component.canUndo()).toBe(true);
+    expect(component.canRedo()).toBe(false);
   });
 
   it('caps the undo history at 50 snapshots', () => {
@@ -629,8 +642,8 @@ describe('ImageAnnotate', () => {
     }
 
     expect(component.operations().length).toBe(5);
-    expect(component.canUndo()).toBeFalse();
-    expect(component.canRedo()).toBeTrue();
+    expect(component.canUndo()).toBe(false);
+    expect(component.canRedo()).toBe(true);
   });
 
   it('undoes removals, reorders and clear all', () => {
@@ -676,12 +689,12 @@ describe('ImageAnnotate', () => {
     component.onOperationField('x', inputEvent('10'));
     component.addOperation();
     component.undo();
-    expect(component.canRedo()).toBeTrue();
+    expect(component.canRedo()).toBe(true);
 
     component.onOperationField('x', inputEvent('20'));
     component.addOperation();
 
-    expect(component.canRedo()).toBeFalse();
+    expect(component.canRedo()).toBe(false);
     expect(component.operations().length).toBe(1);
     expect(component.operations()[0].x).toBe(20);
 
@@ -715,9 +728,9 @@ describe('ImageAnnotate', () => {
     addDefaultOperation();
 
     const undo = pressKey('z', { ctrlKey: true });
-    expect(undo.defaultPrevented).toBeTrue();
+    expect(undo.defaultPrevented).toBe(true);
     expect(component.operations().length).toBe(0);
-    expect(component.canRedo()).toBeTrue();
+    expect(component.canRedo()).toBe(true);
 
     pressKey('z', { metaKey: true, shiftKey: true });
     expect(component.operations().length).toBe(1);
@@ -727,7 +740,7 @@ describe('ImageAnnotate', () => {
     expect(component.operations().length).toBe(1);
 
     const duplicate = pressKey('d', { ctrlKey: true });
-    expect(duplicate.defaultPrevented).toBeTrue();
+    expect(duplicate.defaultPrevented).toBe(true);
     expect(component.operations().length).toBe(2);
     expect(component.selectedOperationIndex()).toBe(1);
 
@@ -744,19 +757,19 @@ describe('ImageAnnotate', () => {
     document.body.appendChild(input);
     input.focus();
     const ignoredUndo = pressKey('z', { ctrlKey: true }, input);
-    expect(ignoredUndo.defaultPrevented).toBeFalse();
+    expect(ignoredUndo.defaultPrevented).toBe(false);
     expect(component.operations().length).toBe(1);
 
     const textarea = document.createElement('textarea');
     document.body.appendChild(textarea);
     const ignoredDelete = pressKey('Delete', {}, textarea);
-    expect(ignoredDelete.defaultPrevented).toBeFalse();
+    expect(ignoredDelete.defaultPrevented).toBe(false);
 
     const editable = document.createElement('div');
     editable.contentEditable = 'true';
     document.body.appendChild(editable);
     const ignoredDuplicate = pressKey('d', { ctrlKey: true }, editable);
-    expect(ignoredDuplicate.defaultPrevented).toBeFalse();
+    expect(ignoredDuplicate.defaultPrevented).toBe(false);
     expect(component.operations().length).toBe(1);
 
     input.remove();
@@ -764,8 +777,8 @@ describe('ImageAnnotate', () => {
     editable.remove();
   });
 
-  it('opens an accessible text dialog and adds the annotation on Enter', fakeAsync(() => {
-    fixture.detectChanges();
+  it('opens an accessible text dialog and adds the annotation on Enter', async () => {
+    detectChanges(fixture);
 
     const trigger = fixture.nativeElement.querySelector(
       '[data-tool="text"]',
@@ -773,8 +786,8 @@ describe('ImageAnnotate', () => {
     trigger.focus();
 
     component.openTextDialog(12, 34);
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     const element = fixture.nativeElement as HTMLElement;
     const dialog = element.querySelector(
@@ -791,13 +804,13 @@ describe('ImageAnnotate', () => {
 
     input.value = 'Ship it';
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     pressKey('Enter', {}, input);
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.textDialogOpen()).toBeFalse();
+    expect(component.textDialogOpen()).toBe(false);
     expect(element.querySelector('[role="dialog"]')).toBeNull();
     expect(component.operations().length).toBe(1);
     expect(component.operations()[0].type).toBe('text');
@@ -806,12 +819,12 @@ describe('ImageAnnotate', () => {
     expect(component.operations()[0].y).toBe(34);
     expect(document.activeElement).toBe(trigger);
 
-    tick(250);
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('cancels the text dialog without adding an annotation', fakeAsync(() => {
-    fixture.detectChanges();
+  it('cancels the text dialog without adding an annotation', async () => {
+    detectChanges(fixture);
 
     const trigger = fixture.nativeElement.querySelector(
       '[data-tool="text"]',
@@ -819,8 +832,8 @@ describe('ImageAnnotate', () => {
     trigger.focus();
 
     component.openTextDialog(5, 6);
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     const element = fixture.nativeElement as HTMLElement;
     const input = element.querySelector(
@@ -828,23 +841,23 @@ describe('ImageAnnotate', () => {
     ) as HTMLInputElement;
     input.value = 'Discard me';
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const cancel = element.querySelector(
       '[role="dialog"] .btn-secondary',
     ) as HTMLButtonElement;
     cancel.click();
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.textDialogOpen()).toBeFalse();
+    expect(component.textDialogOpen()).toBe(false);
     expect(component.operations().length).toBe(0);
     expect(element.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
-  }));
+  });
 
-  it('closes the text dialog on Escape and restores focus', fakeAsync(() => {
-    fixture.detectChanges();
+  it('closes the text dialog on Escape and restores focus', async () => {
+    detectChanges(fixture);
 
     const trigger = fixture.nativeElement.querySelector(
       '[data-tool="rect"]',
@@ -852,8 +865,8 @@ describe('ImageAnnotate', () => {
     trigger.focus();
 
     component.openTextDialog(7, 8);
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     const element = fixture.nativeElement as HTMLElement;
     const input = element.querySelector(
@@ -861,23 +874,23 @@ describe('ImageAnnotate', () => {
     ) as HTMLInputElement;
 
     const escape = pressKey('Escape', {}, input);
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(escape.defaultPrevented).toBeTrue();
-    expect(component.textDialogOpen()).toBeFalse();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(component.textDialogOpen()).toBe(false);
     expect(component.operations().length).toBe(0);
     expect(element.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
-  }));
+  });
 
-  it('suppresses page shortcuts while the text dialog is open', fakeAsync(() => {
+  it('suppresses page shortcuts while the text dialog is open', async () => {
     addDefaultOperation();
     expect(component.operations().length).toBe(1);
 
     component.openTextDialog(1, 2);
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     const element = fixture.nativeElement as HTMLElement;
     const cancel = element.querySelector(
@@ -886,29 +899,29 @@ describe('ImageAnnotate', () => {
     cancel.focus();
 
     pressKey('Delete', {}, cancel);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.operations().length).toBe(1);
 
     component.cancelTextDialog();
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
-    tick(250);
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('asks for confirmation before running a redaction and cancels safely', fakeAsync(() => {
+  it('asks for confirmation before running a redaction and cancels safely', async () => {
     addRedactOperation();
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const trigger = primaryButton();
     trigger.focus();
     trigger.click();
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     const element = fixture.nativeElement as HTMLElement;
     const dialog = element.querySelector('[role="dialog"]') as HTMLElement;
@@ -916,38 +929,36 @@ describe('ImageAnnotate', () => {
     expect(dialog.getAttribute('aria-modal')).toBe('true');
     expect(dialog.textContent).toContain('Redaction is permanent');
     expect(dialog.textContent).toContain('cannot be undone');
-    expect(component.redactConfirmOpen()).toBeTrue();
+    expect(component.redactConfirmOpen()).toBe(true);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
 
-    const cancel = dialog.querySelector(
-      '.btn-secondary',
-    ) as HTMLButtonElement;
+    const cancel = dialog.querySelector('.btn-secondary') as HTMLButtonElement;
     expect(document.activeElement).toBe(cancel);
 
     const operationsBefore = JSON.stringify(component.operations());
     cancel.click();
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-    expect(component.redactConfirmOpen()).toBeFalse();
+    expect(component.redactConfirmOpen()).toBe(false);
     expect(element.querySelector('[role="dialog"]')).toBeNull();
     expect(JSON.stringify(component.operations())).toBe(operationsBefore);
     expect(document.activeElement).toBe(trigger);
 
-    tick(250);
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('runs once after the redaction is confirmed', fakeAsync(() => {
+  it('runs once after the redaction is confirmed', async () => {
     addRedactOperation();
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     primaryButton().click();
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     const element = fixture.nativeElement as HTMLElement;
     const confirm = element.querySelector(
@@ -956,26 +967,26 @@ describe('ImageAnnotate', () => {
     expect(confirm).not.toBeNull();
 
     confirm.click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    expect(component.redactConfirmOpen()).toBeFalse();
+    expect(component.redactConfirmOpen()).toBe(false);
     expect(element.querySelector('[role="dialog"]')).toBeNull();
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
 
     component.reset();
-  }));
+  });
 
-  it('cancels the redaction confirmation on Escape', fakeAsync(() => {
+  it('cancels the redaction confirmation on Escape', async () => {
     addRedactOperation();
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     primaryButton().click();
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     const element = fixture.nativeElement as HTMLElement;
     const cancel = element.querySelector(
@@ -983,104 +994,104 @@ describe('ImageAnnotate', () => {
     ) as HTMLButtonElement;
 
     const escape = pressKey('Escape', {}, cancel);
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(escape.defaultPrevented).toBeTrue();
-    expect(component.redactConfirmOpen()).toBeFalse();
+    expect(escape.defaultPrevented).toBe(true);
+    expect(component.redactConfirmOpen()).toBe(false);
     expect(element.querySelector('[role="dialog"]')).toBeNull();
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
 
-    tick(250);
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('suspends page shortcuts while the redaction confirmation is open', fakeAsync(() => {
+  it('suspends page shortcuts while the redaction confirmation is open', async () => {
     addRedactOperation();
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
     const operationsBefore = JSON.stringify(component.operations());
 
     primaryButton().click();
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     pressKey('z', { ctrlKey: true }, document.body);
     pressKey('Delete', {}, document.body);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(component.redactConfirmOpen()).toBeTrue();
+    expect(component.redactConfirmOpen()).toBe(true);
     expect(JSON.stringify(component.operations())).toBe(operationsBefore);
 
     component.cancelRedactConfirm();
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
-    tick(250);
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('runs a request without redaction without asking for confirmation', fakeAsync(() => {
+  it('runs a request without redaction without asking for confirmation', async () => {
     addDefaultOperation();
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     primaryButton().click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(element.querySelector('[role="dialog"]')).toBeNull();
-    expect(component.redactConfirmOpen()).toBeFalse();
+    expect(component.redactConfirmOpen()).toBe(false);
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
 
     component.reset();
-  }));
+  });
 
-  it('refreshes the plan after undo and redo', fakeAsync(() => {
+  it('refreshes the plan after undo and redo', async () => {
     component.onPathsSelected(['/tmp/photo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     addDefaultOperation();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
 
     addDefaultOperation();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(2);
 
     component.undo();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(3);
-    expect(
-      (lastPlanRequest().options['operations'] as unknown[]).length,
-    ).toBe(1);
+    expect((lastPlanRequest().options['operations'] as unknown[]).length).toBe(
+      1,
+    );
 
     component.redo();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(4);
-    expect(
-      (lastPlanRequest().options['operations'] as unknown[]).length,
-    ).toBe(2);
+    expect((lastPlanRequest().options['operations'] as unknown[]).length).toBe(
+      2,
+    );
 
     component.reset();
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('retries only failed inputs with the same annotations and folder', fakeAsync(() => {
-    wailsSpy.runJob.and.resolveTo({
+  it('retries only failed inputs with the same annotations and folder', async () => {
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'annot-retry-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('annot-retry-1', 'partial_success', [
         {
           inputPath: '/tmp/a.png',
@@ -1105,50 +1116,48 @@ describe('ImageAnnotate', () => {
 
     addDefaultOperation();
     component.onPathsSelected(['/tmp/a.png', '/tmp/b.jpg']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.jobResult()?.status).toBe('partial_success');
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'annot-retry-2',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('annot-retry-2', 'running', []),
     );
 
     void component.retryFailed();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/b.jpg']);
 
-    const runCalls = wailsSpy.runJob.calls.allArgs();
+    const runCalls = vi.mocked(wailsSpy.runJob).mock.calls;
     const retryRequest = runCalls[runCalls.length - 1][0] as JobRequest;
     expect(retryRequest.mode).toBe('single');
     expect(retryRequest.inputPaths).toEqual(['/tmp/b.jpg']);
     expect(retryRequest.outputDir).toBe('/tmp/out');
-    expect(
-      (retryRequest.options['operations'] as unknown[]).length,
-    ).toBe(1);
+    expect((retryRequest.options['operations'] as unknown[]).length).toBe(1);
 
     component.reset();
-  }));
+  });
 
-  it('asks for confirmation before retrying a redaction', fakeAsync(() => {
+  it('asks for confirmation before retrying a redaction', async () => {
     addRedactOperation();
     component.onPathsSelected(['/tmp/a.png', '/tmp/b.jpg']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.jobResult.set(
       status('annot-retry-3', 'partial_success', [
@@ -1172,29 +1181,29 @@ describe('ImageAnnotate', () => {
         },
       ]).result!,
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     void component.retryFailed();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('[role="dialog"]')).not.toBeNull();
-    expect(component.redactConfirmOpen()).toBeTrue();
+    expect(component.redactConfirmOpen()).toBe(true);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
     // The queue is untouched until the user consents.
     expect(component.selectedPaths()).toEqual(['/tmp/a.png', '/tmp/b.jpg']);
 
     component.cancelRedactConfirm();
-    fixture.detectChanges();
-    flushMicrotasks();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
     expect(component.selectedPaths()).toEqual(['/tmp/a.png', '/tmp/b.jpg']);
 
-    tick(250);
-    flushMicrotasks();
-  }));
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
   it('renders the file-first page without the legacy mode and path controls', () => {
     const element = fixture.nativeElement as HTMLElement;
@@ -1220,15 +1229,15 @@ describe('ImageAnnotate', () => {
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
     expect(title).toContain('Anotar');
     expect(title).toContain('imágenes');
-    expect(
-      element.querySelector('[data-tool="text"]')?.textContent,
-    ).toContain('Texto');
+    expect(element.querySelector('[data-tool="text"]')?.textContent).toContain(
+      'Texto',
+    );
     expect(
       element.querySelector('.operation-form-actions .btn-primary')
         ?.textContent,

@@ -5,16 +5,17 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
-  Archive,
-  FolderOpen,
-  FolderPlus,
-  LockKeyhole,
-  LucideAngularModule,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideArchive as Archive,
+  LucideFolderOpen as FolderOpen,
+  LucideFolderPlus as FolderPlus,
+  LucideLockKeyhole as LockKeyhole,
+  LucideDynamicIcon,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';
@@ -122,7 +123,7 @@ function numberOption(
   selector: 'app-archive-create',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -131,6 +132,7 @@ function numberOption(
     JobCard,
   ],
   templateUrl: './archive-create.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './archive-create.css',
 })
 export class ArchiveCreate implements OnDestroy, OnInit {

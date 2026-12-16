@@ -1,4 +1,4 @@
-import { Injectable, NgZone, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Events } from '@wailsio/runtime';
 import { Subject, Subscription, ReplaySubject, Observable } from 'rxjs';
 
@@ -626,10 +626,6 @@ export class Wails {
   private static readonly THUMBNAIL_CACHE_LIMIT = 128;
   private static readonly THUMBNAIL_POLL_ATTEMPTS = 20;
   private static readonly THUMBNAIL_POLL_DELAY_MS = 120;
-
-  // Native Wails events can arrive outside the Angular zone; new state streams
-  // run their emissions inside it so signal consumers re-render reliably.
-  private readonly zone = inject(NgZone);
 
   // Every RPC goes through the generated bindings; no numeric method IDs.
   private readonly ipc = inject(WailsIpc);
@@ -3301,11 +3297,11 @@ export class Wails {
     };
   }
 
-  // Native events may be delivered outside the Angular zone. Running the
-  // emission inside it lets signal consumers schedule change detection.
+  // Native events may be delivered outside Angular event handling; signal
+  // consumers schedule change detection from these emissions.
   private emitJobState(snapshot: JobResult): void {
     try {
-      this.zone.run(() => this.jobStateSubject?.next(snapshot));
+      this.jobStateSubject?.next(snapshot);
     } catch {
       // ignore
     }
@@ -3313,7 +3309,7 @@ export class Wails {
 
   private emitRecipeState(snapshot: RecipeResult): void {
     try {
-      this.zone.run(() => this.recipeStateSubject?.next(snapshot));
+      this.recipeStateSubject?.next(snapshot);
     } catch {
       // ignore
     }
@@ -3501,11 +3497,11 @@ export class Wails {
     };
   }
 
-  // Native events may arrive outside the Angular zone; the snapshot is emitted
-  // inside it so signal consumers re-render.
+  // Native events may arrive outside Angular event handling; signal consumers
+  // schedule change detection from these emissions.
   private emitDuplicateState(snapshot: DuplicateScanState): void {
     try {
-      this.zone.run(() => this.duplicateStateSubject?.next(snapshot));
+      this.duplicateStateSubject?.next(snapshot);
     } catch {
       // ignore
     }
@@ -3683,7 +3679,7 @@ export class Wails {
 
   private emitUpdateProgress(progress: UpdateProgressEvent): void {
     try {
-      this.zone.run(() => this.updateProgressSubject?.next(progress));
+      this.updateProgressSubject?.next(progress);
     } catch {
       // ignore
     }
@@ -3691,7 +3687,7 @@ export class Wails {
 
   private emitUpdateState(status: UpdateStatus): void {
     try {
-      this.zone.run(() => this.updateStateSubject?.next(status));
+      this.updateStateSubject?.next(status);
     } catch {
       // ignore
     }

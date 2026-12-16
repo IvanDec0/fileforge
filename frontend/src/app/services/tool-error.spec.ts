@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   describeToolError,
   localizeToolError,
@@ -149,8 +150,7 @@ describe('localizeToolError', () => {
     'toolError.generic.title': 'Algo salió mal.',
   };
 
-  const translate = (key: TranslationKey): string =>
-    translations[key] ?? key;
+  const translate = (key: TranslationKey): string => translations[key] ?? key;
 
   it('adds a kind to every seeded error', () => {
     const cases: [string, ToolErrorKind][] = [
@@ -170,8 +170,11 @@ describe('localizeToolError', () => {
 
     for (const [detailCode, kind] of cases) {
       expect(
-        describeToolError({ code: 'EXEC_IO_TRANSIENT', detail_code: detailCode, message: '' })
-          .kind,
+        describeToolError({
+          code: 'EXEC_IO_TRANSIENT',
+          detail_code: detailCode,
+          message: '',
+        }).kind,
       ).toBe(kind);
     }
 
@@ -208,12 +211,14 @@ describe('localizeToolError', () => {
 
 describe('looksTechnicalMessage', () => {
   it('detects paths and process output', () => {
-    expect(looksTechnicalMessage('/home/ivan/photo.png is locked')).toBeTrue();
-    expect(looksTechnicalMessage('ffmpeg exited')).toBeTrue();
-    expect(looksTechnicalMessage('C:\\Users\\ivan\\out.pdf is locked')).toBeTrue();
+    expect(looksTechnicalMessage('/home/ivan/photo.png is locked')).toBe(true);
+    expect(looksTechnicalMessage('ffmpeg exited')).toBe(true);
+    expect(looksTechnicalMessage('C:\\Users\\ivan\\out.pdf is locked')).toBe(
+      true,
+    );
   });
 
   it('keeps short human copy non-technical', () => {
-    expect(looksTechnicalMessage('That file is not a PDF.')).toBeFalse();
+    expect(looksTechnicalMessage('That file is not a PDF.')).toBe(false);
   });
 });

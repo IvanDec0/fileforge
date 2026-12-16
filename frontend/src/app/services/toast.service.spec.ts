@@ -1,8 +1,15 @@
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 
 import { ToastService } from './toast.service';
 
 describe('ToastService', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let service: ToastService;
 
   beforeEach(() => {
@@ -50,17 +57,17 @@ describe('ToastService', () => {
     expect(service.toasts().map((toast) => toast.id)).toEqual([keep]);
   });
 
-  it('auto-dismisses after the ttl', fakeAsync(() => {
+  it('auto-dismisses after the ttl', async () => {
     service.push({ tone: 'success', title: 'Done', body: 'ok' }, 5000);
 
     expect(service.toasts().length).toBe(1);
 
-    tick(4999);
+    await vi.advanceTimersByTimeAsync(4999);
     expect(service.toasts().length).toBe(1);
 
-    tick(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(service.toasts().length).toBe(0);
-  }));
+  });
 
   it('clears every toast', () => {
     service.push({ tone: 'info', title: 'A', body: '' }, 0);

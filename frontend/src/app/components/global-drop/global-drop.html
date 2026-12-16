@@ -13,7 +13,7 @@
       <header class="drop-head">
         <div class="drop-heading">
           <span class="drop-badge" aria-hidden="true">
-            <lucide-icon [img]="dropIcon" [size]="19" [strokeWidth]="1.75"></lucide-icon>
+            <svg [lucideIcon]="dropIcon" [size]="19" [strokeWidth]="1.75"></svg>
           </span>
           <div class="drop-heading-text">
             <p class="eyebrow">{{ i18n.t('globalDrop.eyebrow') }}</p>
@@ -27,7 +27,7 @@
           [attr.aria-label]="i18n.t('globalDrop.closeAria')"
           (click)="close()"
         >
-          <lucide-icon [img]="closeIcon" [size]="17" [strokeWidth]="1.75"></lucide-icon>
+          <svg [lucideIcon]="closeIcon" [size]="17" [strokeWidth]="1.75"></svg>
         </button>
       </header>
 
@@ -61,19 +61,19 @@
           @for (tool of recommendations(); track tool.id) {
             <button class="drop-card" type="button" (click)="choose(tool)">
               <span class="tool-icon" [attr.data-tone]="tool.category" aria-hidden="true">
-                <lucide-icon [img]="tool.icon" [size]="18" [strokeWidth]="1.75"></lucide-icon>
+                <svg [lucideIcon]="tool.icon" [size]="18" [strokeWidth]="1.75"></svg>
               </span>
               <span class="drop-card-body">
                 <span class="drop-card-name">{{ toolName(tool) }}</span>
                 <span class="drop-card-desc">{{ toolDescription(tool) }}</span>
               </span>
-              <lucide-icon
+              <svg
                 class="drop-card-arrow"
-                [img]="arrowIcon"
+                [lucideIcon]="arrowIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
             </button>
           }
         </div>
@@ -81,7 +81,7 @@
         <p class="drop-foot">{{ i18n.t('globalDrop.foot') }}</p>
       } @else {
         <div class="drop-empty">
-          <lucide-icon [img]="emptyIcon" [size]="28" [strokeWidth]="1.5"></lucide-icon>
+          <svg [lucideIcon]="emptyIcon" [size]="28" [strokeWidth]="1.5"></svg>
           <p class="drop-empty-title">{{ i18n.t('globalDrop.emptyTitle') }}</p>
           <p class="drop-empty-hint">{{ i18n.t('globalDrop.emptyHint') }}</p>
           <button class="btn btn-sm" type="button" (click)="close()">

@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { PdfStamp } from './pdf-stamp';
 import { I18nService } from '../../services/i18n.service';
@@ -15,11 +18,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('PdfStamp', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<PdfStamp>;
   let component: PdfStamp;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
     return {
@@ -71,61 +81,67 @@ describe('PdfStamp', () => {
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openFileDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openFileDialog: vi.fn().mockName('Wails.openFileDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-stamp',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo({
+    wailsSpy.getJobStatus.mockResolvedValue({
       success: true,
       message: 'running',
       found: false,
     });
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-stamp',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({ success: true, message: 'ok', tools: [] });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      tools: [],
+    });
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -139,7 +155,7 @@ describe('PdfStamp', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(PdfStamp);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -150,27 +166,32 @@ describe('PdfStamp', () => {
   });
 
   it('renders the page-number defaults and the live example', () => {
-    expect(modeButton('pageNumbers').getAttribute('aria-selected')).toBe('true');
+    expect(modeButton('pageNumbers').getAttribute('aria-selected')).toBe(
+      'true',
+    );
     expect(component.primaryLabel()).toBe('Add PDFs to stamp');
     expect(component.liveExample()).toBe('1');
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(
-      (fixture.nativeElement.querySelector('#pdf-stamp-pages') as HTMLInputElement)
-        .value,
+      (
+        fixture.nativeElement.querySelector(
+          '#pdf-stamp-pages',
+        ) as HTMLInputElement
+      ).value,
     ).toBe('');
   });
 
-  it('sends exactly the Bates option keys', fakeAsync(() => {
+  it('sends exactly the Bates option keys', async () => {
     component.onPathsSelected(['/tmp/in/case.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectMode('bates');
     component.onPrefixInput(changeEvent('ABC'));
     component.onPaddingInput(changeEvent('4'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.pdf.stamp');
     expect(request.mode).toBe('single');
     expect(request.options).toEqual({
@@ -188,11 +209,11 @@ describe('PdfStamp', () => {
       startNumber: 1,
     });
     expect(component.liveExample()).toBe('ABC-0001');
-  }));
+  });
 
-  it('moves the anchor with the 3x3 picker', fakeAsync(() => {
+  it('moves the anchor with the 3x3 picker', async () => {
     component.onPathsSelected(['/tmp/in/case.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(
       (fixture.nativeElement as HTMLElement).querySelectorAll('[data-anchor]')
@@ -201,42 +222,42 @@ describe('PdfStamp', () => {
     expect(anchorButton('bc').getAttribute('aria-pressed')).toBe('true');
 
     anchorButton('tl').click();
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(anchorButton('tl').getAttribute('aria-pressed')).toBe('true');
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['anchor']).toBe('tl');
-  }));
+  });
 
-  it('validates the page range against the inspected page count', fakeAsync(() => {
+  it('validates the page range against the inspected page count', async () => {
     component.onPathsSelected(['/tmp/in/case.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.onPagesInput(changeEvent('5'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.pageError()).toContain('3');
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
 
     component.onPagesInput(changeEvent('1-2'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.pageError()).toBe('');
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('requires an image for the image stamp and rejects other formats', fakeAsync(() => {
+  it('requires an image for the image stamp and rejects other formats', async () => {
     component.onPathsSelected(['/tmp/in/case.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectMode('imageStamp');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.imageError()).toBe('Choose a PNG or JPEG image.');
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
 
     component.setImage('/tmp/signature.gif');
     expect(component.imageError()).toBe(
@@ -244,39 +265,39 @@ describe('PdfStamp', () => {
     );
 
     component.setImage('/tmp/signature.png');
-    tick(200);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.imageError()).toBe('');
-    expect(component.canRun()).toBeTrue();
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    expect(component.canRun()).toBe(true);
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['imagePath']).toBe('/tmp/signature.png');
     expect(request.options['scale']).toBe(0.25);
-  }));
+  });
 
-  it('switches the watermark placement and explains repeated text', fakeAsync(() => {
+  it('switches the watermark placement and explains repeated text', async () => {
     component.onPathsSelected(['/tmp/in/case.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectMode('watermark');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.placement()).toBe('watermark');
     expect(component.liveExample()).toBe('CONFIDENTIAL');
 
     component.selectPlacement('stamp');
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['placement']).toBe('stamp');
-    expect(request.options['repeat']).toBeFalse();
-  }));
+    expect(request.options['repeat']).toBe(false);
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain('Bates y sellos');
     expect(fixture.nativeElement.textContent).toContain('Números de página');

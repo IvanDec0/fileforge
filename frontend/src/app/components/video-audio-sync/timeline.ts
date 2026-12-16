@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  NgZone,
   OnDestroy,
   AfterViewInit,
   computed,
@@ -119,7 +118,6 @@ export function formatTickLabel(seconds: number, step: number): string {
 })
 export class SyncTimeline implements AfterViewInit, OnDestroy {
   private readonly i18n = inject(I18nService);
-  private readonly zone = inject(NgZone);
   private readonly host = inject(ElementRef<HTMLElement>);
 
   readonly durationSeconds = input(0);
@@ -165,7 +163,7 @@ export class SyncTimeline implements AfterViewInit, OnDestroy {
     }
 
     this.resizeObserver = new ResizeObserver(() => {
-      this.zone.run(() => this.measure());
+      this.measure();
     });
     const canvas = this.canvasRef()?.nativeElement;
     if (canvas) {

@@ -1,17 +1,17 @@
-import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
-  ArrowDown,
-  ArrowUp,
-  Copy,
-  ExternalLink,
-  File,
-  FolderOpen,
-  GripVertical,
-  Image,
-  LucideAngularModule,
-  Video,
-  X,
-} from 'lucide-angular';
+  LucideArrowDown as ArrowDown,
+  LucideArrowUp as ArrowUp,
+  LucideCopy as Copy,
+  LucideExternalLink as ExternalLink,
+  LucideFile as File,
+  LucideFolderOpen as FolderOpen,
+  LucideGripVertical as GripVertical,
+  LucideImage as Image,
+  LucideDynamicIcon,
+  LucideVideo as Video,
+  LucideX as X,
+} from '@lucide/angular';
 import { I18nService } from '../../services/i18n.service';
 import { ClipboardService } from '../../services/clipboard.service';
 import { Wails } from '../../services/wails';
@@ -69,8 +69,9 @@ interface ActionMessage {
 @Component({
   selector: 'app-file-queue',
   standalone: true,
-  imports: [LucideAngularModule, ContextMenu],
+  imports: [LucideDynamicIcon, ContextMenu],
   templateUrl: './file-queue.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './file-queue.css',
 })
 export class FileQueue {

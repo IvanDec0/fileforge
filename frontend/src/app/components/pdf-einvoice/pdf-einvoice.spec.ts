@@ -1,20 +1,35 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { PdfEinvoice, type EinvoiceResult } from './pdf-einvoice';
 import { I18nService } from '../../services/i18n.service';
 import { clearToolStorage } from '../../../testing/tool-storage';
-import { FileInfo, JobRequest, PlanJobResponse, Wails } from '../../services/wails';
+import {
+  FileInfo,
+  JobRequest,
+  PlanJobResponse,
+  Wails,
+} from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('PdfEinvoice', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<PdfEinvoice>;
   let component: PdfEinvoice;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
     return {
@@ -73,7 +88,14 @@ describe('PdfEinvoice', () => {
             lineTotal: '100.00',
           },
         ],
-        taxes: [{ category: 'S', rate: '10.00', basis: '100.00', calculated: '10.00' }],
+        taxes: [
+          {
+            category: 'S',
+            rate: '10.00',
+            basis: '100.00',
+            calculated: '10.00',
+          },
+        ],
         totals: {
           lineTotal: '100.00',
           taxBasis: '100.00',
@@ -106,58 +128,71 @@ describe('PdfEinvoice', () => {
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-      'getLocalCapabilities',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      getLocalCapabilities: vi.fn().mockName('Wails.getLocalCapabilities'),
+    } as unknown as MockedObject<Wails>;
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-einvoice',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo({
+    wailsSpy.getJobStatus.mockResolvedValue({
       success: true,
       message: 'running',
       found: false,
     });
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-einvoice',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: 'revealed' });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({ success: true, message: 'ok', tools: [] });
-    wailsSpy.validateJob.and.resolveTo({ success: true, message: 'ok', valid: true });
-    wailsSpy.getLocalCapabilities.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
+      success: true,
+      message: 'revealed',
+    });
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      tools: [],
+    });
+    wailsSpy.validateJob.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      valid: true,
+    });
+    wailsSpy.getLocalCapabilities.mockResolvedValue({
       success: true,
       message: 'ok',
       checks: [],
@@ -172,7 +207,7 @@ describe('PdfEinvoice', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(PdfEinvoice);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -184,24 +219,26 @@ describe('PdfEinvoice', () => {
 
   it('starts with no results and the structural note', () => {
     expect(component.results().length).toBe(0);
-    expect(fixture.nativeElement.querySelector('[data-einvoice-results]')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('[data-einvoice-results]'),
+    ).toBeNull();
     expect(fixture.nativeElement.textContent).toContain('not an EN 16931');
   });
 
-  it('sends no option keys beyond the output directory to the planner', fakeAsync(() => {
+  it('sends no option keys beyond the output directory to the planner', async () => {
     component.onPathsSelected(['/tmp/in/invoice.pdf']);
-    flushMicrotasks();
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.pdf.einvoice');
     expect(request.options).toEqual({});
-  }));
+  });
 
   it('renders the invoice header, totals, tax, lines and checks', () => {
     component.results.set([result()]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('INV-42');
@@ -210,29 +247,37 @@ describe('PdfEinvoice', () => {
     expect(text).toContain('Globex');
     expect(text).toContain('EN 16931');
 
-    const totals = fixture.nativeElement.querySelector('[data-einvoice-totals]');
+    const totals = fixture.nativeElement.querySelector(
+      '[data-einvoice-totals]',
+    );
     expect(totals.textContent).toContain('110.00');
 
     const taxes = fixture.nativeElement.querySelectorAll('[data-einvoice-tax]');
     expect(taxes.length).toBe(1);
     expect(taxes[0].textContent).toContain('10.00');
 
-    const lines = fixture.nativeElement.querySelectorAll('[data-einvoice-line]');
+    const lines = fixture.nativeElement.querySelectorAll(
+      '[data-einvoice-line]',
+    );
     expect(lines.length).toBe(1);
     expect(lines[0].textContent).toContain('Widget');
 
     const checks = fixture.nativeElement.querySelectorAll('[data-check]');
     expect(checks.length).toBe(2);
     expect(
-      fixture.nativeElement.querySelector('[data-check="pdfa3-wrapper"]').getAttribute('data-status'),
+      fixture.nativeElement
+        .querySelector('[data-check="pdfa3-wrapper"]')
+        .getAttribute('data-status'),
     ).toBe('warn');
     expect(
-      fixture.nativeElement.querySelector('[data-check="line-total-sum"] [data-check-numbers]')
-        .textContent,
+      fixture.nativeElement.querySelector(
+        '[data-check="line-total-sum"] [data-check-numbers]',
+      ).textContent,
     ).toContain('Expected 100.00');
 
     expect(
-      fixture.nativeElement.querySelector('[data-einvoice-verdict]').textContent,
+      fixture.nativeElement.querySelector('[data-einvoice-verdict]')
+        .textContent,
     ).toContain('Arithmetic consistent');
     expect(
       fixture.nativeElement.querySelector('[data-pdfa3]').textContent,
@@ -246,16 +291,23 @@ describe('PdfEinvoice', () => {
         summary: { pass: 6, fail: 1, warn: 1 },
         invoice: {
           ...result().invoice,
-          totals: { ...result().invoice.totals, prepaid: '10.00', duePayable: '100.00' },
+          totals: {
+            ...result().invoice.totals,
+            prepaid: '10.00',
+            duePayable: '100.00',
+          },
         },
       }),
     ]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(
-      fixture.nativeElement.querySelector('[data-einvoice-verdict]').textContent,
+      fixture.nativeElement.querySelector('[data-einvoice-verdict]')
+        .textContent,
     ).toContain('Checks failed');
-    const totals = fixture.nativeElement.querySelector('[data-einvoice-totals]');
+    const totals = fixture.nativeElement.querySelector(
+      '[data-einvoice-totals]',
+    );
     expect(totals.textContent).toContain('10.00');
     expect(totals.textContent).toContain('100.00');
   });
@@ -263,7 +315,7 @@ describe('PdfEinvoice', () => {
   it('renders the page copy and note in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
     component.results.set([result()]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Factur-X y ZUGFeRD');

@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { PdfOptimize } from './pdf-optimize';
@@ -25,11 +28,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('PdfOptimize', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<PdfOptimize>;
   let component: PdfOptimize;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
   function fileInfo(path: string): FileInfo {
@@ -123,14 +133,11 @@ describe('PdfOptimize', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function clearToolStorage(): void {
-    const prefixes = [
-      TOOL_OPTIONS_STORAGE_PREFIX,
-      LAST_REQUEST_STORAGE_PREFIX,
-    ];
+    const prefixes = [TOOL_OPTIONS_STORAGE_PREFIX, LAST_REQUEST_STORAGE_PREFIX];
     const keys: string[] = [];
     for (let index = 0; index < localStorage.length; index += 1) {
       const key = localStorage.key(index);
@@ -160,65 +167,70 @@ describe('PdfOptimize', () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'getThumbnail',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'listPresets',
-    ]);
-    wailsSpy.listPresets.and.resolveTo({
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      listPresets: vi.fn().mockName('Wails.listPresets'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.listPresets.mockResolvedValue({
       success: true,
       message: 'ok',
       presets: [],
     });
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(status(jobId, 'running', [])),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
@@ -232,7 +244,7 @@ describe('PdfOptimize', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(PdfOptimize);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -242,10 +254,10 @@ describe('PdfOptimize', () => {
     clearToolStorage();
   });
 
-  it('plans one PDF with default compression and no metadata', fakeAsync(() => {
+  it('plans one PDF with default compression and no metadata', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
     const request = lastPlanRequest();
@@ -258,30 +270,31 @@ describe('PdfOptimize', () => {
       '/tmp/a_optimized.pdf',
     );
     expect(component.primaryLabel()).toBe('Optimize 1 PDF');
-    expect(component.canRun()).toBeTrue();
+    expect(component.canRun()).toBe(true);
     expect(
-      (fixture.nativeElement.querySelector('.action-primary') as HTMLButtonElement)
-        .disabled,
-    ).toBeFalse();
-  }));
+      (
+        fixture.nativeElement.querySelector(
+          '.action-primary',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
 
-  it('rejects non-PDFs and duplicates with a notice', fakeAsync(() => {
-    component.onPathsSelected([
-      '/tmp/notes.txt',
-      '/tmp/a.pdf',
-      '/tmp/a.pdf',
-    ]);
-    flushMicrotasks();
+  it('rejects non-PDFs and duplicates with a notice', async () => {
+    component.onPathsSelected(['/tmp/notes.txt', '/tmp/a.pdf', '/tmp/a.pdf']);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/a.pdf']);
     expect(component.notice()?.text).toContain('notes.txt');
     expect(component.notice()?.text).toContain("isn't a PDF");
-    expect(component.notice()?.text).toContain('a.pdf is already in the queue.');
-  }));
+    expect(component.notice()?.text).toContain(
+      'a.pdf is already in the queue.',
+    );
+  });
 
-  it('adds and removes PDFs, switching between single and batch mode', fakeAsync(() => {
+  it('adds and removes PDFs, switching between single and batch mode', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/a.pdf', '/tmp/b.pdf']);
     expect(lastPlanRequest().mode).toBe('batch');
@@ -292,114 +305,117 @@ describe('PdfOptimize', () => {
     );
 
     component.removeFile('/tmp/a.pdf');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/b.pdf']);
     expect(lastPlanRequest().mode).toBe('single');
     expect(component.primaryLabel()).toBe('Optimize 1 PDF');
-  }));
+  });
 
-  it('sends trimmed metadata and the compression opt-out', fakeAsync(() => {
+  it('sends trimmed metadata and the compression opt-out', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onCompressToggle({
       target: { checked: false },
     } as unknown as Event);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onMetadataInput('title', inputEvent('  Annual report  '));
     component.onMetadataInput('keywords', inputEvent('pdf, report'));
     component.onMetadataInput('author', inputEvent('   '));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     const request = lastPlanRequest();
-    expect(request.options['compress']).toBeFalse();
+    expect(request.options['compress']).toBe(false);
     expect(request.options['metadata']).toEqual({
       title: 'Annual report',
       keywords: 'pdf, report',
     });
     expect(request.mode).toBe('single');
-  }));
+  });
 
-  it('turns compression on and plans a preset target', fakeAsync(() => {
+  it('turns compression on and plans a preset target', async () => {
     component.onCompressToggle(checkedEvent(false));
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
-    expect(component.compress()).toBeFalse();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(component.compress()).toBe(false);
 
     component.selectTargetPreset(preset('discord'));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.compress()).toBeTrue();
+    expect(component.compress()).toBe(true);
     expect(component.targetMb()).toBe(9.5);
     expect(component.activeTargetPresetId()).toBe('discord');
-    expect(component.targetValid()).toBeTrue();
-    expect(component.targetSizeBytes()).toBe(9_961_472);
+    expect(component.targetValid()).toBe(true);
+    expect(component.targetSizeBytes()).toBe(9961472);
 
     const request = lastPlanRequest();
-    expect(request.options['targetSizeBytes']).toBe(9_961_472);
+    expect(request.options['targetSizeBytes']).toBe(9961472);
     expect(request.options['compress']).toBeUndefined();
-  }));
+  });
 
-  it('turns compression on when a custom target is typed', fakeAsync(() => {
+  it('turns compression on when a custom target is typed', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onCompressToggle(checkedEvent(false));
-    flushMicrotasks();
-    expect(component.compress()).toBeFalse();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(component.compress()).toBe(false);
 
     component.onTargetInput(inputEvent('5'));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.compress()).toBeTrue();
+    expect(component.compress()).toBe(true);
     expect(component.activeTargetPresetId()).toBeNull();
-    expect(lastPlanRequest().options['targetSizeBytes']).toBe(5_242_880);
-  }));
+    expect(lastPlanRequest().options['targetSizeBytes']).toBe(5242880);
+  });
 
-  it('blocks a target without compression', fakeAsync(() => {
+  it('blocks a target without compression', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectTargetPreset(preset('discord'));
-    tick(250);
-    flushMicrotasks();
-    const planCalls = wailsSpy.planJob.calls.count();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    const planCalls = vi.mocked(wailsSpy.planJob).mock.calls.length;
 
     component.onCompressToggle(checkedEvent(false));
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.targetValid()).toBeTrue();
-    expect(component.targetRequiresCompression()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
+    expect(component.targetValid()).toBe(true);
+    expect(component.targetRequiresCompression()).toBe(true);
+    expect(component.canRun()).toBe(false);
     expect(component.plan()).toBeNull();
     expect(component.actionHelper()).toBe(
       'Enable compression to use a target size.',
     );
-    expect(wailsSpy.planJob.calls.count()).toBe(planCalls);
+    expect(vi.mocked(wailsSpy.planJob).mock.calls.length).toBe(planCalls);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
     expect(
-      (fixture.nativeElement.querySelector('.action-primary') as HTMLButtonElement)
-        .disabled,
-    ).toBeTrue();
-  }));
+      (
+        fixture.nativeElement.querySelector(
+          '.action-primary',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
 
-  it('shows the target preset on the plan card', fakeAsync(() => {
+  it('shows the target preset on the plan card', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectTargetPreset(preset('discord'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const targetRow = fixture.nativeElement.querySelector(
       '.output-plan-target',
@@ -407,102 +423,107 @@ describe('PdfOptimize', () => {
     expect(targetRow.textContent).toContain('Target');
     expect(targetRow.textContent).toContain('9.5 MB');
     expect(targetRow.textContent).toContain('Discord');
-  }));
+  });
 
-  it('omits compression and metadata when nothing changes them', fakeAsync(() => {
+  it('omits compression and metadata when nothing changes them', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onMetadataInput('title', inputEvent('  '));
     component.onMetadataInput('creator', inputEvent(''));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     const request = lastPlanRequest();
     expect(request.options['compress']).toBeUndefined();
     expect(request.options['metadata']).toBeUndefined();
-  }));
+  });
 
-  it('resets compression and metadata to the defaults', fakeAsync(() => {
+  it('resets compression and metadata to the defaults', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onCompressToggle({
       target: { checked: false },
     } as unknown as Event);
     component.onMetadataInput('title', inputEvent('Draft'));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.resetAdvanced();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.compress()).toBeTrue();
+    expect(component.compress()).toBe(true);
     expect(component.metadata()['title']).toBe('');
     expect(lastPlanRequest().options).toEqual({});
     expect(
-      (fixture.nativeElement.querySelector('#pdf-optimize-compress') as HTMLInputElement)
-        .checked,
-    ).toBeTrue();
-  }));
+      (
+        fixture.nativeElement.querySelector(
+          '#pdf-optimize-compress',
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+  });
 
-  it('blocks the action and clears the plan for oversized metadata', fakeAsync(() => {
+  it('blocks the action and clears the plan for oversized metadata', async () => {
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onMetadataInput('subject', inputEvent('a'.repeat(513)));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.metadataInvalid()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
+    expect(component.metadataInvalid()).toBe(true);
+    expect(component.canRun()).toBe(false);
     expect(component.plan()).toBeNull();
     expect(component.actionHelper()).toBe(
       'Shorten each metadata value to 512 characters or fewer.',
     );
     expect(
-      (fixture.nativeElement.querySelector('.action-primary') as HTMLButtonElement)
-        .disabled,
-    ).toBeTrue();
+      (
+        fixture.nativeElement.querySelector(
+          '.action-primary',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('uses the chosen destination folder in the plan', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+  it('uses the chosen destination folder in the plan', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('/tmp/out');
     expect(component.destinationLabel()).toBe('/tmp/out');
-    expect(component.isDefaultDestination()).toBeFalse();
+    expect(component.isDefaultDestination()).toBe(false);
 
     let request = lastPlanRequest();
     expect(request.outputDir).toBe('/tmp/out');
-    expect(component.plan()?.outputs.map((output) => output.outputPath)).toEqual([
-      '/tmp/out/a_optimized.pdf',
-      '/tmp/out/b_optimized.pdf',
-    ]);
+    expect(
+      component.plan()?.outputs.map((output) => output.outputPath),
+    ).toEqual(['/tmp/out/a_optimized.pdf', '/tmp/out/b_optimized.pdf']);
 
     component.useOriginalFolders();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('');
     expect(component.destinationLabel()).toBe('Next to each PDF');
     request = lastPlanRequest();
     expect(request.outputDir).toBe('');
-  }));
+  });
 
-  it('keeps a failed plan as the source of truth and blocks the run', fakeAsync(() => {
-    wailsSpy.planJob.and.resolveTo({
+  it('keeps a failed plan as the source of truth and blocks the run', async () => {
+    wailsSpy.planJob.mockResolvedValue({
       success: false,
       message: 'options.metadata.title must be at most 512 characters',
       outputs: [],
@@ -514,51 +535,57 @@ describe('PdfOptimize', () => {
     });
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.plan()?.success).toBeFalse();
-    expect(component.planBlocked()).toBeTrue();
+    expect(component.plan()?.success).toBe(false);
+    expect(component.planBlocked()).toBe(true);
     expect(
-      (fixture.nativeElement.querySelector('.action-primary') as HTMLButtonElement)
-        .disabled,
-    ).toBeTrue();
+      (
+        fixture.nativeElement.querySelector(
+          '.action-primary',
+        ) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('plans and runs without a validation step, then observes', fakeAsync(() => {
+  it('plans and runs without a validation step, then observes', async () => {
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.pdf.optimize');
     expect(request.mode).toBe('batch');
     expect(request.inputPaths).toEqual(['/tmp/a.pdf', '/tmp/b.pdf']);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(2);
     expect(
-      (wailsSpy as unknown as { validateJob?: unknown }).validateJob,
+      (
+        wailsSpy as unknown as {
+          validateJob?: unknown;
+        }
+      ).validateJob,
     ).toBeUndefined();
     expect(wailsSpy.getJobStatus).toHaveBeenCalled();
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
     expect(component.activeJobId()).toBe('job-1');
-  }));
+  });
 
-  it('renders the optimized result and opens the output', fakeAsync(() => {
-    wailsSpy.runJob.and.resolveTo({
+  it('renders the optimized result and opens the output', async () => {
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-2',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('job-2', 'success', [
         {
           inputPath: '/tmp/a.pdf',
@@ -572,29 +599,29 @@ describe('PdfOptimize', () => {
     );
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.terminalJob()?.status).toBe('success');
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('1 PDF optimized');
     expect(text).toContain('a_optimized.pdf');
 
-    const inspectedPaths = wailsSpy.inspectFiles.calls
-      .allArgs()
-      .map((args) => args[0] as string[]);
+    const inspectedPaths = vi
+      .mocked(wailsSpy.inspectFiles)
+      .mock.calls.map((args) => args[0] as string[]);
     expect(
-      inspectedPaths.some((paths) =>
-        paths.includes('/tmp/a_optimized.pdf'),
-      ),
-    ).toBeTrue();
+      inspectedPaths.some((paths) => paths.includes('/tmp/a_optimized.pdf')),
+    ).toBe(true);
 
-    (fixture.nativeElement.querySelector('.result-open') as HTMLButtonElement).click();
+    (
+      fixture.nativeElement.querySelector('.result-open') as HTMLButtonElement
+    ).click();
     expect(wailsSpy.openPath).toHaveBeenCalledWith('/tmp/a_optimized.pdf');
-  }));
+  });
 
   it('renders the workbench header and no legacy validate step', () => {
     const element = fixture.nativeElement as HTMLElement;
@@ -618,7 +645,7 @@ describe('PdfOptimize', () => {
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
@@ -630,33 +657,35 @@ describe('PdfOptimize', () => {
     ).toContain('Elegir PDF');
   });
 
-  it('restores the remembered options on init', fakeAsync(() => {
+  it('restores the remembered options on init', async () => {
     seedOptions({
       compress: false,
       metadata: { title: 'Kept title' },
     });
 
     const recreated = TestBed.createComponent(PdfOptimize);
-    recreated.detectChanges();
-    flushMicrotasks();
+    detectChanges(recreated);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(recreated.componentInstance.compress()).toBeFalse();
+    expect(recreated.componentInstance.compress()).toBe(false);
     expect(recreated.componentInstance.metadata()['title']).toBe('Kept title');
 
     recreated.destroy();
-  }));
+  });
 
-  it('saves the options and the submitted request after a successful run', fakeAsync(() => {
-    component.onCompressToggle({ target: { checked: false } } as unknown as Event);
+  it('saves the options and the submitted request after a successful run', async () => {
+    component.onCompressToggle({
+      target: { checked: false },
+    } as unknown as Event);
     component.onMetadataInput('title', inputEvent('Draft'));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(storedOptions()).toEqual({
       schemaVersion: 1,
@@ -674,36 +703,35 @@ describe('PdfOptimize', () => {
     });
 
     const request = JSON.parse(
-      localStorage.getItem(
-        `${LAST_REQUEST_STORAGE_PREFIX}tool.pdf.optimize`,
-      ) ?? '{}',
+      localStorage.getItem(`${LAST_REQUEST_STORAGE_PREFIX}tool.pdf.optimize`) ??
+        '{}',
     );
     expect(request.request.inputPaths).toEqual(['/tmp/a.pdf']);
     expect(request.request.options).toEqual({
       compress: false,
       metadata: { title: 'Draft' },
     });
-  }));
+  });
 
-  it('keeps the remembered options when reset clears the form', fakeAsync(() => {
+  it('keeps the remembered options when reset clears the form', async () => {
     seedOptions({ compress: false, metadata: { title: 'Kept title' } });
 
     const recreated = TestBed.createComponent(PdfOptimize);
-    recreated.detectChanges();
-    flushMicrotasks();
+    detectChanges(recreated);
+    await vi.advanceTimersByTimeAsync(0);
     const page = recreated.componentInstance;
 
     page.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     void page.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     page.reset();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(page.selectedPaths()).toEqual([]);
     expect(page.jobResult()).toBeNull();
-    expect(page.compress()).toBeFalse();
+    expect(page.compress()).toBe(false);
     expect(page.metadata()['title']).toBe('Kept title');
     expect(storedOptions()).toEqual({
       schemaVersion: 1,
@@ -721,9 +749,9 @@ describe('PdfOptimize', () => {
     });
 
     recreated.destroy();
-  }));
+  });
 
-  it('adopts and observes a job started from run again', fakeAsync(() => {
+  it('adopts and observes a job started from run again', async () => {
     const request: JobRequest = {
       toolId: 'tool.pdf.optimize',
       mode: 'single',
@@ -737,13 +765,13 @@ describe('PdfOptimize', () => {
       request,
       plan: planResponse(request),
     });
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.activeJobId()).toBe('job-again-1');
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
     expect(component.outputDir()).toBe('/tmp/out');
     expect(component.selectedPaths()).toEqual(['/tmp/a.pdf']);
     expect(component.jobResult()?.status).toBe('running');
     expect(wailsSpy.getJobStatus).toHaveBeenCalledWith('job-again-1');
-  }));
+  });
 });

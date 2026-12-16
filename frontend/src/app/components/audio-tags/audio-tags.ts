@@ -1,11 +1,11 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -179,7 +179,7 @@ export function parseTagImport(
   selector: 'app-audio-tags',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -187,6 +187,7 @@ export function parseTagImport(
     JobCard,
   ],
   templateUrl: './audio-tags.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['../audio/audio-tools.css', './audio-tags.css'],
 })
 export class AudioTags extends AudioToolPage {

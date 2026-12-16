@@ -1,13 +1,13 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Info,
-  type LucideIconData,
-  LucideAngularModule,
-  X,
-  XCircle,
-} from 'lucide-angular';
+  LucideAlertTriangle as AlertTriangle,
+  LucideCheckCircle2 as CheckCircle2,
+  LucideInfo as Info,
+  type LucideIconInput,
+  LucideDynamicIcon,
+  LucideX as X,
+  LucideXCircle as XCircle,
+} from '@lucide/angular';
 
 import { I18nService } from '../../services/i18n.service';
 import { ToastService, type ToastItem } from '../../services/toast.service';
@@ -21,8 +21,9 @@ import { ToastService, type ToastItem } from '../../services/toast.service';
 @Component({
   selector: 'app-toast-host',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './toast-host.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './toast-host.css',
 })
 export class ToastHost {
@@ -31,14 +32,14 @@ export class ToastHost {
 
   readonly closeIcon = X;
 
-  readonly toneIcons: Record<ToastItem['tone'], LucideIconData> = {
+  readonly toneIcons: Record<ToastItem['tone'], LucideIconInput> = {
     success: CheckCircle2,
     warning: AlertTriangle,
     danger: XCircle,
     info: Info,
   };
 
-  iconFor(tone: ToastItem['tone']): LucideIconData {
+  iconFor(tone: ToastItem['tone']): LucideIconInput {
     return this.toneIcons[tone] ?? Info;
   }
 

@@ -3,7 +3,7 @@
     <div class="page-head-row">
       <div class="page-head-copy">
         <p class="eyebrow">
-          <lucide-icon [img]="icons.page" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+          <svg [lucideIcon]="icons.page" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
           Document studio
         </p>
         <h1 class="page-title">
@@ -28,7 +28,7 @@
 
       <div class="doc-head-actions">
         <span class="badge badge-neutral doc-local" title="Everything stays on this device">
-          <lucide-icon [img]="icons.shield" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+          <svg [lucideIcon]="icons.shield" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
           Local only
         </span>
         <button
@@ -38,7 +38,7 @@
           [disabled]="busy()"
           (click)="requestNew()"
         >
-          <lucide-icon [img]="icons.newDocument" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+          <svg [lucideIcon]="icons.newDocument" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></svg>
           {{ i18n.t('documentEditor.actions.new') }}
         </button>
         <button
@@ -48,7 +48,7 @@
           [disabled]="busy()"
           (click)="requestOpen()"
         >
-          <lucide-icon [img]="icons.open" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+          <svg [lucideIcon]="icons.open" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></svg>
           {{ i18n.t('documentEditor.actions.open') }}
         </button>
         <button
@@ -58,7 +58,7 @@
           [disabled]="busy()"
           (click)="requestSaveAs()"
         >
-          <lucide-icon [img]="icons.saveAs" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+          <svg [lucideIcon]="icons.saveAs" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></svg>
           {{ i18n.t('documentEditor.actions.saveAs') }}
         </button>
         <button
@@ -68,7 +68,7 @@
           [disabled]="busy()"
           (click)="requestSave()"
         >
-          <lucide-icon [img]="icons.save" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+          <svg [lucideIcon]="icons.save" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></svg>
           {{ i18n.t('documentEditor.actions.save') }}
           <kbd class="save-kbd">Ctrl S</kbd>
         </button>
@@ -84,9 +84,9 @@
             [disabled]="busy()"
             (click)="toggleImportMenu()"
           >
-            <lucide-icon [img]="icons.import" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.import" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></svg>
             {{ i18n.t('documentEditor.import.menuLabel') }}
-            <lucide-icon [img]="icons.chevron" [size]="13" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.chevron" [size]="13" [strokeWidth]="2" aria-hidden="true"></svg>
           </button>
 
           @if (importMenuOpen()) {
@@ -102,7 +102,7 @@
                 data-action="import-markdown"
                 (click)="importMarkdown()"
               >
-                <lucide-icon [img]="icons.markdown" [size]="14" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="icons.markdown" [size]="14" [strokeWidth]="1.8" aria-hidden="true"></svg>
                 {{ i18n.t('documentEditor.import.markdown') }}
               </button>
               <button
@@ -112,7 +112,7 @@
                 data-action="import-docx"
                 (click)="importDocx()"
               >
-                <lucide-icon [img]="icons.docx" [size]="14" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="icons.docx" [size]="14" [strokeWidth]="1.8" aria-hidden="true"></svg>
                 {{ i18n.t('documentEditor.import.docx') }}
               </button>
             </div>
@@ -129,9 +129,9 @@
             [disabled]="busy()"
             (click)="toggleExportMenu()"
           >
-            <lucide-icon [img]="icons.export" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.export" [size]="15" [strokeWidth]="1.8" aria-hidden="true"></svg>
             {{ i18n.t('documentEditor.actions.export') }}
-            <lucide-icon [img]="icons.chevron" [size]="13" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.chevron" [size]="13" [strokeWidth]="2" aria-hidden="true"></svg>
           </button>
 
           @if (exportMenuOpen()) {
@@ -147,7 +147,7 @@
                 data-action="export-md"
                 (click)="exportAs('md')"
               >
-                <lucide-icon [img]="icons.markdown" [size]="14" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="icons.markdown" [size]="14" [strokeWidth]="1.8" aria-hidden="true"></svg>
                 {{ i18n.t('documentEditor.export.markdown') }}
               </button>
               <button
@@ -157,7 +157,7 @@
                 data-action="export-docx"
                 (click)="exportAs('docx')"
               >
-                <lucide-icon [img]="icons.docx" [size]="14" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="icons.docx" [size]="14" [strokeWidth]="1.8" aria-hidden="true"></svg>
                 {{ i18n.t('documentEditor.export.docx') }}
               </button>
               <button
@@ -167,7 +167,7 @@
                 data-action="export-pdf"
                 (click)="exportAs('pdf')"
               >
-                <lucide-icon [img]="icons.pdf" [size]="14" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="icons.pdf" [size]="14" [strokeWidth]="1.8" aria-hidden="true"></svg>
                 {{ i18n.t('documentEditor.export.pdf') }}
               </button>
             </div>
@@ -186,12 +186,12 @@
       [class.is-error]="notice()?.tone === 'error'"
       [class.is-success]="notice()?.tone === 'success'"
     >
-      <lucide-icon
-        [img]="notice()?.tone === 'error' ? icons.alert : icons.notice"
+      <svg
+        [lucideIcon]="notice()?.tone === 'error' ? icons.alert : icons.notice"
         [size]="16"
         [strokeWidth]="1.8"
         aria-hidden="true"
-      ></lucide-icon>
+      ></svg>
       <div class="doc-notice-copy">
         @if (notice(); as message) {
           <span class="doc-notice-text" data-testid="notice-text">{{ message.text }}</span>
@@ -213,7 +213,7 @@
             data-action="reveal-export"
             (click)="revealExport(exported.path)"
           >
-            <lucide-icon [img]="icons.reveal" [size]="13" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="icons.reveal" [size]="13" [strokeWidth]="1.9" aria-hidden="true"></svg>
             {{ i18n.t('documentEditor.export.reveal') }}
           </button>
         }
@@ -224,7 +224,7 @@
           [attr.aria-label]="i18n.t('documentEditor.notice.dismiss')"
           (click)="dismissNotice()"
         >
-          <lucide-icon [img]="icons.close" [size]="14" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+          <svg [lucideIcon]="icons.close" [size]="14" [strokeWidth]="1.9" aria-hidden="true"></svg>
         </button>
       </div>
     </div>
@@ -232,7 +232,7 @@
 
   @if (draftRestored()) {
     <div class="banner banner-info draft-banner" role="status" data-testid="draft-banner">
-      <lucide-icon [img]="icons.alert" [size]="16" [strokeWidth]="1.8" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="icons.alert" [size]="16" [strokeWidth]="1.8" aria-hidden="true"></svg>
       <div class="banner-copy">
         <strong>Draft restored</strong>
         <span>We recovered the last autosave from this device. Save it to a file when you are ready.</span>
@@ -345,7 +345,7 @@
               [disabled]="zoom() <= 50"
               (click)="zoomOut()"
             >
-              <lucide-icon [img]="icons.zoomOut" [size]="14" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="icons.zoomOut" [size]="14" [strokeWidth]="1.9" aria-hidden="true"></svg>
             </button>
             <span class="zoom-label" data-testid="zoom-label">{{ zoomLabel() }}</span>
             <button
@@ -356,7 +356,7 @@
               [disabled]="zoom() >= 150"
               (click)="zoomIn()"
             >
-              <lucide-icon [img]="icons.zoomIn" [size]="14" [strokeWidth]="1.9" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="icons.zoomIn" [size]="14" [strokeWidth]="1.9" aria-hidden="true"></svg>
             </button>
           </div>
         </div>

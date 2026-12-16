@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { EMPTY, Subject } from 'rxjs';
 
@@ -19,11 +22,18 @@ import {
   ToolchainStatus,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('VideoAnonymize', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<VideoAnonymize>;
   let component: VideoAnonymize;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobStateSubject: Subject<JobResult>;
 
   function query<T extends Element>(selector: string): T | null {
@@ -99,62 +109,76 @@ describe('VideoAnonymize', () => {
   }
 
   function create(status: ToolchainStatus = toolchain(true)): void {
-    wailsSpy.getToolchainStatus.and.resolveTo(status);
+    wailsSpy.getToolchainStatus.mockResolvedValue(status);
     fixture = TestBed.createComponent(VideoAnonymize);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'getToolchainStatus',
-      'getToolchainInstallState',
-      'startToolchainInstall',
-      'cancelToolchainInstall',
-      'inspectFiles',
-      'getThumbnail',
-      'planJob',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openDirectoryDialog',
-      'openMultipleFilesDialog',
-      'openPath',
-      'revealInFolder',
-      'verifyJob',
-    ]);
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ = EMPTY;
-    (wailsSpy as unknown as { toolchainInstall$: unknown }).toolchainInstall$ =
-      EMPTY;
+    wailsSpy = {
+      getToolchainStatus: vi.fn().mockName('Wails.getToolchainStatus'),
+      getToolchainInstallState: vi
+        .fn()
+        .mockName('Wails.getToolchainInstallState'),
+      startToolchainInstall: vi.fn().mockName('Wails.startToolchainInstall'),
+      cancelToolchainInstall: vi.fn().mockName('Wails.cancelToolchainInstall'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      planJob: vi.fn().mockName('Wails.planJob'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      verifyJob: vi.fn().mockName('Wails.verifyJob'),
+    } as unknown as MockedObject<Wails>;
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = EMPTY;
+    (
+      wailsSpy as unknown as {
+        toolchainInstall$: unknown;
+      }
+    ).toolchainInstall$ = EMPTY;
     jobStateSubject = new Subject<JobResult>();
-    (wailsSpy as unknown as { jobState$: unknown }).jobState$ =
-      jobStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobState$: unknown;
+      }
+    ).jobState$ = jobStateSubject.asObservable();
 
-    wailsSpy.getToolchainStatus.and.resolveTo(toolchain(true));
-    wailsSpy.getToolchainInstallState.and.resolveTo(toolchain(true));
-    wailsSpy.startToolchainInstall.and.resolveTo(toolchain(false));
-    wailsSpy.cancelToolchainInstall.and.resolveTo(toolchain(false));
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.getToolchainStatus.mockResolvedValue(toolchain(true));
+    wailsSpy.getToolchainInstallState.mockResolvedValue(toolchain(true));
+    wailsSpy.startToolchainInstall.mockResolvedValue(toolchain(false));
+    wailsSpy.cancelToolchainInstall.mockResolvedValue(toolchain(false));
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'video-anon-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo({
+    wailsSpy.getJobStatus.mockResolvedValue({
       success: true,
       message: 'running',
       found: true,
@@ -164,21 +188,26 @@ describe('VideoAnonymize', () => {
         message: 'running',
         toolId: 'tool.video.anonymize',
         status: 'running',
-        progress: { current: 0, total: 1, stage: 'running', message: 'running' },
+        progress: {
+          current: 0,
+          total: 1,
+          stage: 'running',
+          message: 'running',
+        },
         items: [],
         startedAt: 1,
       },
     });
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancel requested',
       jobId: 'video-anon-1',
     });
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
-    wailsSpy.verifyJob.and.resolveTo({
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.verifyJob.mockResolvedValue({
       success: false,
       message: 'unavailable',
       outputs: [],
@@ -199,17 +228,16 @@ describe('VideoAnonymize', () => {
     clearToolStorage();
   });
 
-  it('plans with the default frame step and blur options', fakeAsync(() => {
+  it('plans with the default frame step and blur options', async () => {
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.onPathsSelected(['/tmp/in/clip.mp4']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.video.anonymize');
     expect(request.mode).toBe('single');
     expect(request.options).toEqual({
@@ -219,37 +247,37 @@ describe('VideoAnonymize', () => {
       scoreThreshold: 0.6,
       expand: 0.15,
     });
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('states that detection runs every N frames', fakeAsync(() => {
+  it('states that detection runs every N frames', async () => {
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain(
       'Detection runs every 3 frames',
     );
 
     component.onFrameStepChange({ target: { value: '5' } } as unknown as Event);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain(
       'Detection runs every 5 frames',
     );
-  }));
+  });
 
-  it('keeps the threat sentence visible next to the verdict', fakeAsync(() => {
+  it('keeps the threat sentence visible next to the verdict', async () => {
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.onPathsSelected(['/tmp/in/clip.mp4']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     jobStateSubject.next({
       jobId: 'video-anon-1',
@@ -277,8 +305,8 @@ describe('VideoAnonymize', () => {
       startedAt: 1,
       endedAt: 2,
     });
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(query<HTMLElement>('.verdict-panel')?.textContent).toContain(
       'Detection runs every 3 frames',
@@ -286,32 +314,32 @@ describe('VideoAnonymize', () => {
     expect(query<HTMLElement>('.verdict-panel')?.textContent).toContain(
       'reduces the chance of recognition',
     );
-  }));
+  });
 
-  it('blocks plan and run when the pack is missing', fakeAsync(() => {
+  it('blocks plan and run when the pack is missing', async () => {
     create(toolchain(false));
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.packReady()).toBeFalse();
+    expect(component.packReady()).toBe(false);
     component.onPathsSelected(['/tmp/in/clip.mp4']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-    expect(component.canRun()).toBeFalse();
-  }));
+    expect(component.canRun()).toBe(false);
+  });
 
-  it('localizes the sampling sentence into Spanish', fakeAsync(() => {
+  it('localizes the sampling sentence into Spanish', async () => {
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain(
       'La detección se ejecuta cada 3 fotogramas',
     );
-  }));
+  });
 });

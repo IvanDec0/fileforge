@@ -1,22 +1,29 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { PdfSplitPreview } from './pdf-split-preview';
 import { I18nService } from '../../services/i18n.service';
 import { PdfRendererService } from '../../services/pdf-renderer.service';
 import { PDFPreviewSourceResponse, Wails } from '../../services/wails';
+import { flushMicrotasks } from '../../../testing/flush';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
 type PreviewStrategy =
-  | 'every_page'
-  | 'ranges'
-  | 'selected'
-  | 'pages_per_file'
-  | 'bookmarks';
+  'every_page' | 'ranges' | 'selected' | 'pages_per_file' | 'bookmarks';
 
 describe('PdfSplitPreview', () => {
   let fixture: ComponentFixture<PdfSplitPreview>;
   let component: PdfSplitPreview;
-  let wailsSpy: jasmine.SpyObj<Wails>;
-  let rendererSpy: jasmine.SpyObj<PdfRendererService>;
+  let wailsSpy: MockedObject<Wails>;
+  let rendererSpy: MockedObject<PdfRendererService>;
 
   function fakePdf(numPages: number): unknown {
     return {
@@ -46,7 +53,7 @@ describe('PdfSplitPreview', () => {
     selectable = false,
     pagesPerFile = 5,
   ): Promise<void> {
-    rendererSpy.loadFromBytes.and.resolveTo(fakePdf(numPages));
+    rendererSpy.loadFromBytes.mockResolvedValue(fakePdf(numPages));
 
     fixture = TestBed.createComponent(PdfSplitPreview);
     component = fixture.componentInstance;
@@ -56,37 +63,38 @@ describe('PdfSplitPreview', () => {
     fixture.componentRef.setInput('selectedPages', selectedPages);
     fixture.componentRef.setInput('selectable', selectable);
     fixture.componentRef.setInput('pagesPerFile', pagesPerFile);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await flushMicrotasks();
+    // Each thumbnail yield is a setTimeout(0); wait for the progressive queue to drain.
+    while (component.rendering()) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+    detectChanges(fixture);
   }
 
   beforeEach(() => {
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', ['getPdfPreviewSource']);
-    wailsSpy.getPdfPreviewSource.and.resolveTo(previewSource());
+    wailsSpy = {
+      getPdfPreviewSource: vi.fn().mockName('Wails.getPdfPreviewSource'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.getPdfPreviewSource.mockResolvedValue(previewSource());
 
-    rendererSpy = jasmine.createSpyObj<PdfRendererService>(
-      'PdfRendererService',
-      [
-        'loadFromBytes',
-        'renderPageToCanvasWithFallback',
-        'destroy',
-      ],
-    );
-    rendererSpy.loadFromBytes.and.resolveTo(fakePdf(3));
-    rendererSpy.renderPageToCanvasWithFallback.and.callFake(
-      async (
-        _pdf: unknown,
-        _pageNumber: number,
-        canvas: HTMLCanvasElement,
-      ) => {
+    rendererSpy = {
+      loadFromBytes: vi.fn().mockName('PdfRendererService.loadFromBytes'),
+      renderPageToCanvasWithFallback: vi
+        .fn()
+        .mockName('PdfRendererService.renderPageToCanvasWithFallback'),
+      destroy: vi.fn().mockName('PdfRendererService.destroy'),
+    } as unknown as MockedObject<PdfRendererService>;
+    rendererSpy.loadFromBytes.mockResolvedValue(fakePdf(3));
+    rendererSpy.renderPageToCanvasWithFallback.mockImplementation(
+      async (_pdf: unknown, _pageNumber: number, canvas: HTMLCanvasElement) => {
         canvas.width = 140;
         canvas.height = 181;
         canvas.getContext('2d')?.fillRect(0, 0, 140, 181);
         return canvas;
       },
     );
-    rendererSpy.destroy.and.resolveTo();
+    rendererSpy.destroy.mockResolvedValue(undefined);
 
     TestBed.configureTestingModule({
       imports: [PdfSplitPreview],
@@ -158,16 +166,16 @@ describe('PdfSplitPreview', () => {
   });
 
   it('shows the fallback when the preview source fails', async () => {
-    wailsSpy.getPdfPreviewSource.and.resolveTo({
+    wailsSpy.getPdfPreviewSource.mockResolvedValue({
       success: false,
       message: 'PDF is too large to preview.',
     });
 
-    await expectAsync(
+    await expect(
       (async () => {
         await render(['/tmp/a.pdf']);
       })(),
-    ).toBeResolved();
+    ).resolves.not.toThrow();
 
     const element = fixture.nativeElement as HTMLElement;
 
@@ -194,9 +202,9 @@ describe('PdfSplitPreview', () => {
 
     select.value = '/tmp/b.pdf';
     select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.getPdfPreviewSource).toHaveBeenCalledWith('/tmp/b.pdf');
     expect(rendererSpy.loadFromBytes).toHaveBeenCalledTimes(2);
@@ -211,12 +219,14 @@ describe('PdfSplitPreview', () => {
 
     fixture.componentRef.setInput('strategy', 'ranges');
     fixture.componentRef.setInput('ranges', '1-2,3');
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(rendererSpy.loadFromBytes).toHaveBeenCalledTimes(1);
-    expect(fixture.nativeElement.querySelectorAll('.range-card').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('.range-card').length).toBe(
+      2,
+    );
   });
 
   it('renders selectable page buttons and emits toggled pages in selected mode', async () => {
@@ -236,17 +246,14 @@ describe('PdfSplitPreview', () => {
     expect(cards[0].getAttribute('aria-label')).toBe('Select page 1');
 
     cards[2].click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(emissions).toEqual([[2, 3]]);
     expect(cards[2].getAttribute('aria-pressed')).toBe('true');
     expect(cards[2].getAttribute('aria-label')).toBe('Deselect page 3');
 
     cards[1].click();
-    fixture.detectChanges();
-    expect(emissions).toEqual([
-      [2, 3],
-      [3],
-    ]);
+    detectChanges(fixture);
+    expect(emissions).toEqual([[2, 3], [3]]);
   });
 
   it('selects all pages or clears the selection', async () => {
@@ -266,12 +273,12 @@ describe('PdfSplitPreview', () => {
     expect(element.textContent).toContain('1 page selected');
 
     buttons[0].click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(emissions[0]).toEqual([1, 2, 3, 4]);
     expect(element.textContent).toContain('4 pages selected');
 
     buttons[1].click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(emissions[1]).toEqual([]);
     expect(element.textContent).toContain('0 pages selected');
   });
@@ -365,7 +372,7 @@ describe('PdfSplitPreview', () => {
       '.preview-limit button',
     ) as HTMLButtonElement;
     showAll.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(cards[6].querySelectorAll('.range-page').length).toBe(10);
     expect(element.querySelector('.preview-limit')).toBeNull();

@@ -429,6 +429,7 @@ func TestRunAcceptsNilContext(t *testing.T) {
 	skipIfShort(t)
 
 	// Run treats a nil context as context.Background.
+	//lint:ignore SA1012 this test intentionally exercises the nil-context fallback.
 	result, err := Run(nil, helperCommand("stdout-lines", helperLinesEnv+"=1"))
 	if err != nil {
 		t.Fatalf("Run with a nil context: %v", err)

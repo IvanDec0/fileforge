@@ -79,11 +79,11 @@ Closing the window while a job or recipe is running keeps the process alive in t
 
 - **Backend:** Go 1.26 + Wails v3.1 (stable), typed Wails services and generated TypeScript bindings
 - **Job engine:** one queue with per-class concurrency, cancellation, retries, persistence and typed events
-- **Frontend:** Angular 21, standalone components, TypeScript strict
+- **Frontend:** Angular 22, standalone components, TypeScript 6 strict
 - **Styling:** Tailwind CSS v4 + a token-based design system (`frontend/src/styles.css`)
-- **Icons:** `lucide-angular`
+- **Icons:** `@lucide/angular`
 - **Fonts:** Archivo Variable, Instrument Serif, IBM Plex Mono (bundled via `@fontsource`, no CDN)
-- **Tests:** 2,359 Go test functions in the repository; Karma + Jasmine (1,485 specs)
+- **Tests:** 2,470 Go test functions in the repository; Vitest browser mode (1,534 specs)
 
 ## Quick start
 
@@ -243,13 +243,13 @@ The Angular dev server is useful for UI work, but Wails IPC is unavailable there
 
 ```bash
 task verify           # go build ./..., go vet ./..., go test ./...
-task verify:frontend  # npm run build + Karma (1,284 specs)
+task verify:frontend  # npm run build + Vitest browser suite (1,534 specs)
 task verify:all       # both gates
 ```
 
-The suite currently holds 1,806 `Test*` functions.
+The suite currently holds 2,470 `Test*` functions.
 
-`task verify:frontend` runs `scripts/verify-frontend.sh`, which resolves a Chromium-based browser automatically: it honors `CHROME_BIN` when set and otherwise looks for `brave`, `brave-browser`, `chromium`, `chromium-browser`, `google-chrome`, or `google-chrome-stable` on `PATH`. Karma falls back to the Chromium bundled by Puppeteer when one is installed.
+`task verify:frontend` runs `scripts/verify-frontend.sh`, which resolves a Chromium-based browser automatically: it honors `CHROME_BIN` when set and otherwise looks for `brave`, `brave-browser`, `chromium`, `chromium-browser`, `google-chrome`, or `google-chrome-stable` on `PATH`. Vitest browser mode runs on that executable through the Playwright provider.
 
 Override the browser explicitly when needed:
 

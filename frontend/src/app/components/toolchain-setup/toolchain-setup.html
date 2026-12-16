@@ -8,11 +8,11 @@
     >
       <header class="toolchain-head">
         <span class="toolchain-badge" aria-hidden="true">
-          <lucide-icon
-            [img]="toolIcon"
+          <svg
+            [lucideIcon]="toolIcon"
             [size]="20"
             [strokeWidth]="1.75"
-          ></lucide-icon>
+          ></svg>
         </span>
         <div class="toolchain-heading-text">
           <p class="eyebrow">{{ i18n.t('toolchain.eyebrow') }}</p>
@@ -26,12 +26,12 @@
 
       @if (unsupported()) {
         <div class="banner banner-warning toolchain-unsupported" role="alert">
-          <lucide-icon
-            [img]="alertIcon"
+          <svg
+            [lucideIcon]="alertIcon"
             [size]="16"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           <span class="toolchain-error-text">{{ status()?.message }}</span>
         </div>
 
@@ -82,12 +82,12 @@
 
         @if (errorMessage(); as error) {
           <div class="banner banner-danger toolchain-error" role="alert">
-            <lucide-icon
-              [img]="alertIcon"
+            <svg
+              [lucideIcon]="alertIcon"
               [size]="16"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             <span class="toolchain-error-text">{{ error }}</span>
           </div>
         }

@@ -5,15 +5,16 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 import { Subscription } from 'rxjs';
 
 import { FileDrop } from '../file-drop/file-drop';
@@ -121,7 +122,7 @@ function splitTitle(name: string): TitleParts {
   selector: 'app-recipe-run',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     FileDrop,
     FileQueue,
     OutputPlanCard,
@@ -129,6 +130,7 @@ function splitTitle(name: string): TitleParts {
     ResultCard,
   ],
   templateUrl: './recipe-run.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './recipe-run.css',
 })
 export class RecipeRun implements OnDestroy, OnInit {

@@ -1,12 +1,12 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
-  ArrowUpDown,
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideArrowUpDown as ArrowUpDown,
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -40,7 +40,7 @@ const PDF_REORDER_TOOL_ID = 'tool.pdf.reorder';
   selector: 'app-pdf-reorder',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -49,6 +49,7 @@ const PDF_REORDER_TOOL_ID = 'tool.pdf.reorder';
     JobCard,
   ],
   templateUrl: './pdf-reorder.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-page-ops.css',
 })
 export class PdfReorder extends PdfPageOpsToolPage {

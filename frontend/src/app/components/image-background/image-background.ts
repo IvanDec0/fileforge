@@ -5,16 +5,17 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  RefreshCw,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideRefreshCw as RefreshCw,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -110,7 +111,7 @@ function normalizeOptions(
   standalone: true,
   imports: [
     RouterLink,
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,
@@ -119,6 +120,7 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-background.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-background.css',
 })
 export class ImageBackground implements OnDestroy, OnInit {

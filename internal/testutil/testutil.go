@@ -3,7 +3,6 @@
 package testutil
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,19 +47,6 @@ func Eventually(t *testing.T, timeout, interval time.Duration, fn func() bool) {
 			t.Fatalf("testutil: condition not met within %s", timeout)
 		}
 		time.Sleep(interval)
-	}
-}
-
-// ReadJSON reads path and decodes it into target.
-func ReadJSON(t *testing.T, path string, target any) {
-	t.Helper()
-
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("testutil: read %s: %v", path, err)
-	}
-	if err := json.Unmarshal(data, target); err != nil {
-		t.Fatalf("testutil: decode %s: %v", path, err)
 	}
 }
 

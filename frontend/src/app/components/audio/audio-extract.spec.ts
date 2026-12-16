@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { AudioExtract } from './audio-extract';
@@ -20,11 +23,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('AudioExtract', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<AudioExtract>;
   let component: AudioExtract;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
@@ -116,65 +126,70 @@ describe('AudioExtract', () => {
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-default',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(runningStatus(jobId)),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -188,7 +203,7 @@ describe('AudioExtract', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(AudioExtract);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -213,131 +228,129 @@ describe('AudioExtract', () => {
     ).toBe('');
   });
 
-  it('plans with the manifest defaults', fakeAsync(() => {
+  it('plans with the manifest defaults', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.audio.extract');
     expect(request.mode).toBe('single');
     expect(request.inputPaths).toEqual(['/tmp/clip.mp4']);
     expect(request.options['format']).toBe('mp3');
-    expect('bitrateKbps' in request.options).toBeFalse();
-    expect('startTime' in request.options).toBeFalse();
-    expect('endTime' in request.options).toBeFalse();
-    expect(component.plan()?.outputs[0].outputPath).toBe(
-      '/tmp/clip_audio.mp3',
-    );
+    expect('bitrateKbps' in request.options).toBe(false);
+    expect('startTime' in request.options).toBe(false);
+    expect('endTime' in request.options).toBe(false);
+    expect(component.plan()?.outputs[0].outputPath).toBe('/tmp/clip_audio.mp3');
     expect(component.primaryLabel()).toBe('Extract audio from 1 file');
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('sends the range only when the fields are filled', fakeAsync(() => {
+  it('sends the range only when the fields are filled', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onRangeStartInput(changeEvent('0:30'));
     component.onRangeEndInput(changeEvent('1:00'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['startTime']).toBe(30);
     expect(request.options['endTime']).toBe(60);
     expect(component.rangeError()).toBe('');
-    expect(component.canRun()).toBeTrue();
+    expect(component.canRun()).toBe(true);
 
     component.onRangeStartInput(changeEvent(''));
     component.onRangeEndInput(changeEvent(''));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const cleared = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
-    expect('startTime' in cleared.options).toBeFalse();
-    expect('endTime' in cleared.options).toBeFalse();
-  }));
+    const cleared = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
+    expect('startTime' in cleared.options).toBe(false);
+    expect('endTime' in cleared.options).toBe(false);
+  });
 
-  it('blocks the run when the end is not after the start', fakeAsync(() => {
+  it('blocks the run when the end is not after the start', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.plan()).not.toBeNull();
 
     component.onRangeStartInput(changeEvent('10'));
     component.onRangeEndInput(changeEvent('5'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.rangeError()).toContain('after the start');
-    expect(component.rangeValid()).toBeFalse();
-    expect(component.canRun()).toBeFalse();
+    expect(component.rangeValid()).toBe(false);
+    expect(component.canRun()).toBe(false);
     expect(component.plan()).toBeNull();
-  }));
+  });
 
-  it('sends a chosen lossy format and bitrate', fakeAsync(() => {
+  it('sends a chosen lossy format and bitrate', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onFormatChange(changeEvent('m4a'));
     component.onBitrateChange(changeEvent('320'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['format']).toBe('m4a');
     expect(request.options['bitrateKbps']).toBe(320);
     expect(component.outputBadge()).toBe('M4A · 320 kbps');
-  }));
+  });
 
-  it('disables bitrate for a lossless format and states the warning', fakeAsync(() => {
+  it('disables bitrate for a lossless format and states the warning', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onBitrateChange(changeEvent('192'));
     component.onFormatChange(changeEvent('wav'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['format']).toBe('wav');
-    expect('bitrateKbps' in request.options).toBeFalse();
+    expect('bitrateKbps' in request.options).toBe(false);
     expect(component.bitrateKbps()).toBeNull();
     expect(component.outputBadge()).toBe('WAV · Lossless');
     expect(component.losslessWarning()).toContain('WAV');
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     const element = fixture.nativeElement as HTMLElement;
     expect(
       (element.querySelector('#audio-tool-bitrate') as HTMLSelectElement)
         .disabled,
-    ).toBeTrue();
+    ).toBe(true);
     expect(element.querySelector('.lossless-warning')?.textContent).toContain(
       'because the format is lossless',
     );
-  }));
+  });
 
-  it('stores the accepted options and renders the terminal job', fakeAsync(() => {
+  it('stores the accepted options and renders the terminal job', async () => {
     const inputPath = '/tmp/in/clip.mp4';
     const outputPath = '/tmp/in/clip_audio.mp3';
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-2',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus('job-2', inputPath, outputPath),
     );
 
     component.onPathsSelected([inputPath]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onFormatChange(changeEvent('flac'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const stored = TestBed.inject(PreferencesService).readToolOptions(
       'tool.audio.extract',
@@ -347,30 +360,30 @@ describe('AudioExtract', () => {
     expect(stored).toEqual({ format: 'flac', bitrateKbps: null });
 
     expect(component.terminalJob()?.status).toBe('success');
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain('1 file extracted');
-  }));
+  });
 
-  it('rejects unsupported files with the shared notice', fakeAsync(() => {
+  it('rejects unsupported files with the shared notice', async () => {
     component.onPathsSelected(['/tmp/notes.txt']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.notice()?.text).toBe(
       "1 file wasn't added. TXT isn't supported.",
     );
-  }));
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.page-title')?.textContent).toContain(
       'Extraer',
     );
-    expect(element.querySelector('.toolbar .btn-secondary')?.textContent).toContain(
-      'Elegir archivos',
-    );
+    expect(
+      element.querySelector('.toolbar .btn-secondary')?.textContent,
+    ).toContain('Elegir archivos');
   });
 });

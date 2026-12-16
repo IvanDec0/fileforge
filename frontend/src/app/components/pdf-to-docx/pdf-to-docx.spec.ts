@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { EMPTY, Subject } from 'rxjs';
 
@@ -21,11 +24,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('PdfToDocx', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<PdfToDocx>;
   let component: PdfToDocx;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobStateSubject: Subject<JobResult>;
 
   function query<T extends Element>(selector: string): T | null {
@@ -33,7 +43,9 @@ describe('PdfToDocx', () => {
   }
 
   function queryAll(selector: string): NodeListOf<HTMLElement> {
-    return fixture.nativeElement.querySelectorAll(selector) as NodeListOf<HTMLElement>;
+    return fixture.nativeElement.querySelectorAll(
+      selector,
+    ) as NodeListOf<HTMLElement>;
   }
 
   function fileInfo(path: string): FileInfo {
@@ -115,74 +127,81 @@ describe('PdfToDocx', () => {
   function create(): void {
     fixture = TestBed.createComponent(PdfToDocx);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
-  function selectPdf(path = '/tmp/in/report.pdf'): void {
+  async function selectPdf(path = '/tmp/in/report.pdf'): Promise<void> {
     component.onPathsSelected([path]);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
   }
 
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'inspectFiles',
-      'openFileDialog',
-      'openDirectoryDialog',
-      'openPath',
-      'revealInFolder',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-    ]);
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ = EMPTY;
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      openFileDialog: vi.fn().mockName('Wails.openFileDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+    } as unknown as MockedObject<Wails>;
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = EMPTY;
     jobStateSubject = new Subject<JobResult>();
-    (wailsSpy as unknown as { jobState$: unknown }).jobState$ =
-      jobStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobState$: unknown;
+      }
+    ).jobState$ = jobStateSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'docx-job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(status(jobId, 'running', [])),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancel requested',
       jobId: 'docx-job-1',
     });
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
-    wailsSpy.isRuntimeAvailable.and.returnValue(false);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.isRuntimeAvailable.mockReturnValue(false);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -203,10 +222,10 @@ describe('PdfToDocx', () => {
     clearToolStorage();
   });
 
-  it('renders the fidelity contract and plans one PDF as DOCX', fakeAsync(() => {
+  it('renders the fidelity contract and plans one PDF as DOCX', async () => {
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const pageText = fixture.nativeElement.textContent as string;
     expect(pageText).toContain('PDF to DOCX');
@@ -214,7 +233,9 @@ describe('PdfToDocx', () => {
       'Turn a PDF into an editable Word document while keeping fonts, weight, colors, images, tables and page layout as close as possible.',
     );
     expect(pageText).toContain('What it preserves');
-    expect(pageText).toContain('A real editable Word document, not a screenshot.');
+    expect(pageText).toContain(
+      'A real editable Word document, not a screenshot.',
+    );
     expect(pageText).toContain(
       'Best for text-based PDFs. Complex multi-column layouts and equations may need touch-ups. Scanned PDFs need OCR first.',
     );
@@ -240,50 +261,50 @@ describe('PdfToDocx', () => {
     expect(pageText).toContain('PDF only · conversion runs locally');
     expect(component.actionHelper()).toBe('Add one PDF to convert.');
 
-    selectPdf('/tmp/in/report.pdf');
+    await selectPdf('/tmp/in/report.pdf');
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.pdf.to_docx');
     expect(request.mode).toBe('single');
     expect(request.inputPaths).toEqual(['/tmp/in/report.pdf']);
     expect(request.outputDir).toBe('');
     expect(request.options).toEqual({});
 
-    expect(component.plan()?.outputs.map((output) => output.outputPath)).toEqual([
-      '/tmp/in/report.docx',
-    ]);
-    expect(component.canRun()).toBeTrue();
+    expect(
+      component.plan()?.outputs.map((output) => output.outputPath),
+    ).toEqual(['/tmp/in/report.docx']);
+    expect(component.canRun()).toBe(true);
     expect(component.actionHelper()).toBe('');
     expect(component.pdfCountLabel()).toBe('1 PDF');
-    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBeFalse();
+    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('report.pdf');
     expect(fixture.nativeElement.textContent).toContain('4 pages');
-  }));
+  });
 
-  it('opens the native picker for a single PDF', fakeAsync(() => {
-    wailsSpy.openFileDialog.and.resolveTo('/tmp/in/picked.pdf');
+  it('opens the native picker for a single PDF', async () => {
+    wailsSpy.openFileDialog.mockResolvedValue('/tmp/in/picked.pdf');
 
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.chooseFile();
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.openFileDialog).toHaveBeenCalled();
     expect(component.selectedPaths()).toEqual(['/tmp/in/picked.pdf']);
     expect(component.plan()?.outputs[0].outputPath).toBe('/tmp/in/picked.docx');
-  }));
+  });
 
-  it('rejects non-PDFs and keeps only the first of several dropped PDFs', fakeAsync(() => {
+  it('rejects non-PDFs and keeps only the first of several dropped PDFs', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/notes.txt']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.notice()?.text).toBe(
@@ -296,27 +317,27 @@ describe('PdfToDocx', () => {
       '/tmp/in/second.pdf',
       '/tmp/in/notes.txt',
     ]);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.selectedPaths()).toEqual(['/tmp/in/first.pdf']);
     expect(component.notice()?.text).toBe(
-      'PDF to DOCX converts one PDF at a time. Only first.pdf was added. notes.txt wasn\'t added because it isn\'t a PDF.',
+      "PDF to DOCX converts one PDF at a time. Only first.pdf was added. notes.txt wasn't added because it isn't a PDF.",
     );
-    expect(wailsSpy.planJob.calls.mostRecent().args[0].inputPaths).toEqual([
+    expect(vi.mocked(wailsSpy.planJob).mock.lastCall![0].inputPaths).toEqual([
       '/tmp/in/first.pdf',
     ]);
     expect(component.plan()?.outputs[0].outputPath).toBe('/tmp/in/first.docx');
-  }));
+  });
 
-  it('shows the engine banner and disables the run when the runtime is missing', fakeAsync(() => {
+  it('shows the engine banner and disables the run when the runtime is missing', async () => {
     const planError = {
       code: 'RUNTIME_DEP_MISSING',
       detail_code: 'PDF_DOCX_RUNTIME_UNAVAILABLE',
       message: 'The PDF to DOCX engine is not installed. Run Install / repair.',
     };
-    wailsSpy.planJob.and.resolveTo({
+    wailsSpy.planJob.mockResolvedValue({
       success: false,
       message: planError.message,
       outputs: [],
@@ -324,36 +345,40 @@ describe('PdfToDocx', () => {
     });
 
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    selectPdf('/tmp/in/scan.pdf');
+    await selectPdf('/tmp/in/scan.pdf');
 
     expect(component.planError()?.detail_code).toBe(
       'PDF_DOCX_RUNTIME_UNAVAILABLE',
     );
-    expect(component.planBanner()?.showSettings).toBeTrue();
+    expect(component.planBanner()?.showSettings).toBe(true);
 
     const pageText = fixture.nativeElement.textContent as string;
     expect(pageText).toContain('The PDF to DOCX engine is not installed.');
-    expect(pageText).toContain('Run Install / repair in Settings, then try again.');
+    expect(pageText).toContain(
+      'Run Install / repair in Settings, then try again.',
+    );
 
     const settingsLink = query<HTMLAnchorElement>('.plan-banner-action');
     expect(settingsLink?.getAttribute('href')).toBe('/settings');
     expect(settingsLink?.textContent).toContain('Open Settings');
 
-    expect(component.canRun()).toBeFalse();
-    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBeTrue();
-    expect(component.actionHelper()).toBe('The DOCX output cannot be planned yet.');
+    expect(component.canRun()).toBe(false);
+    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBe(true);
+    expect(component.actionHelper()).toBe(
+      'The DOCX output cannot be planned yet.',
+    );
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('runs, observes to terminal and shows the DOCX output with the backend message', fakeAsync(() => {
+  it('runs, observes to terminal and shows the DOCX output with the backend message', async () => {
     const backendMessage =
       'DOCX created: 12 paragraphs, 4 bold runs, 2 images, 1 table.';
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('docx-job-1', 'running', [], {
         stage: 'processing',
         current: 40,
@@ -373,32 +398,34 @@ describe('PdfToDocx', () => {
     ]);
 
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    selectPdf('/tmp/in/report.pdf');
+    await selectPdf('/tmp/in/report.pdf');
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    const runRequest = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const runRequest = vi.mocked(wailsSpy.runJob).mock
+      .lastCall![0] as JobRequest;
     expect(runRequest.toolId).toBe('tool.pdf.to_docx');
     expect(runRequest.mode).toBe('single');
     expect(runRequest.options).toEqual({});
     expect(component.activeJobId()).toBe('docx-job-1');
-    expect(component.showProgress()).toBeTrue();
-    expect(fixture.nativeElement.textContent).toContain('Converting page 2 of 5');
+    expect(component.showProgress()).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain(
+      'Converting page 2 of 5',
+    );
 
     jobStateSubject.next(completed.result!);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.terminalJob()?.status).toBe('success');
     expect(component.resultSummary()?.tone).toBe('success');
     expect(component.resultSummary()?.text).toBe(backendMessage);
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
 
     const pageText = fixture.nativeElement.textContent as string;
     expect(pageText).toContain(backendMessage);
@@ -406,92 +433,90 @@ describe('PdfToDocx', () => {
     expect(pageText).toContain('report.docx');
     expect(query('app-result-card')).not.toBeNull();
 
-    const inspectedPaths = wailsSpy.inspectFiles.calls
-      .allArgs()
-      .map((args) => args[0] as string[]);
+    const inspectedPaths = vi
+      .mocked(wailsSpy.inspectFiles)
+      .mock.calls.map((args) => args[0] as string[]);
     expect(
       inspectedPaths.some((paths) => paths.includes('/tmp/in/report.docx')),
-    ).toBeTrue();
+    ).toBe(true);
 
     (query<HTMLButtonElement>('.result-open') as HTMLButtonElement).click();
     expect(wailsSpy.openPath).toHaveBeenCalledWith('/tmp/in/report.docx');
-  }));
+  });
 
-  it('uses the chosen output folder in the plan and can go back to the PDF folder', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+  it('uses the chosen output folder in the plan and can go back to the PDF folder', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    selectPdf('/tmp/in/report.pdf');
+    await selectPdf('/tmp/in/report.pdf');
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    let request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    let request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(component.outputDir()).toBe('/tmp/out');
     expect(component.destinationLabel()).toBe('/tmp/out');
-    expect(component.isDefaultDestination()).toBeFalse();
+    expect(component.isDefaultDestination()).toBe(false);
     expect(request.outputDir).toBe('/tmp/out');
     expect(component.plan()?.outputs[0].outputPath).toBe(
       '/tmp/out/report.docx',
     );
 
     component.usePdfFolder();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(component.outputDir()).toBe('');
     expect(request.outputDir).toBe('');
-    expect(component.plan()?.outputs[0].outputPath).toBe(
-      '/tmp/in/report.docx',
-    );
-  }));
+    expect(component.plan()?.outputs[0].outputPath).toBe('/tmp/in/report.docx');
+  });
 
-  it('cancels a running job and resets the page', fakeAsync(() => {
+  it('cancels a running job and resets the page', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    selectPdf('/tmp/in/report.pdf');
+    await selectPdf('/tmp/in/report.pdf');
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
 
     void component.cancel();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.cancelJob).toHaveBeenCalledWith('docx-job-1');
 
     component.reset();
-    flushMicrotasks();
-    expect(component.isPolling()).toBeFalse();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(component.isPolling()).toBe(false);
     expect(component.selectedPaths()).toEqual([]);
     expect(component.plan()).toBeNull();
-  }));
+  });
 
-  it('renders the page copy in Spanish', fakeAsync(() => {
+  it('renders the page copy in Spanish', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
     expect(title).toContain('PDF');
     expect(title).toContain('DOCX');
 
-    expect(
-      element.querySelector('.fidelity-title')?.textContent,
-    ).toContain('Fuentes y tamaños');
-    expect(
-      element.querySelector('.action-primary')?.textContent,
-    ).toContain('Convertir a DOCX');
-  }));
+    expect(element.querySelector('.fidelity-title')?.textContent).toContain(
+      'Fuentes y tamaños',
+    );
+    expect(element.querySelector('.action-primary')?.textContent).toContain(
+      'Convertir a DOCX',
+    );
+  });
 });

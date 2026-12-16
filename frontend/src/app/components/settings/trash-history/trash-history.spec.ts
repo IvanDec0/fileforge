@@ -1,9 +1,13 @@
 import {
-  ComponentFixture,
-  TestBed,
-  fakeAsync,
-  flushMicrotasks,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { I18nService } from '../../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../../services/preferences.service';
@@ -15,6 +19,7 @@ import {
   Wails,
 } from '../../../services/wails';
 import { TrashHistory } from './trash-history';
+import { detectChanges } from '../../../../testing/fixture';
 
 function output(overrides: Partial<JobOutputRecord> = {}): JobOutputRecord {
   return {
@@ -46,9 +51,15 @@ function trashResponse(files = 0, bytes = 0): TrashInfoResponse {
 }
 
 describe('TrashHistory', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<TrashHistory>;
   let component: TrashHistory;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let i18n: I18nService;
 
   function element(): HTMLElement {
@@ -68,13 +79,13 @@ describe('TrashHistory', () => {
     trashFiles = 0,
     trashBytes = 0,
   ): Promise<void> {
-    wailsSpy.listJobHistory.and.resolveTo(historyResponse(entries));
-    wailsSpy.trashInfo.and.resolveTo(trashResponse(trashFiles, trashBytes));
+    wailsSpy.listJobHistory.mockResolvedValue(historyResponse(entries));
+    wailsSpy.trashInfo.mockResolvedValue(trashResponse(trashFiles, trashBytes));
     fixture = TestBed.createComponent(TrashHistory);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
   }
 
   beforeEach(async () => {
@@ -83,33 +94,36 @@ describe('TrashHistory', () => {
       JSON.stringify({ language: 'en' }),
     );
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'listJobHistory',
-      'trashInfo',
-      'undoJob',
-      'restoreJob',
-      'emptyTrash',
-      'revealInFolder',
-    ]);
-    wailsSpy.listJobHistory.and.resolveTo(historyResponse([]));
-    wailsSpy.trashInfo.and.resolveTo(trashResponse());
-    wailsSpy.undoJob.and.resolveTo({
+    wailsSpy = {
+      listJobHistory: vi.fn().mockName('Wails.listJobHistory'),
+      trashInfo: vi.fn().mockName('Wails.trashInfo'),
+      undoJob: vi.fn().mockName('Wails.undoJob'),
+      restoreJob: vi.fn().mockName('Wails.restoreJob'),
+      emptyTrash: vi.fn().mockName('Wails.emptyTrash'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.listJobHistory.mockResolvedValue(historyResponse([]));
+    wailsSpy.trashInfo.mockResolvedValue(trashResponse());
+    wailsSpy.undoJob.mockResolvedValue({
       success: true,
       message: 'moved',
       moved: ['/tmp/out/a.webp'],
       skipped: [],
     });
-    wailsSpy.restoreJob.and.resolveTo({
+    wailsSpy.restoreJob.mockResolvedValue({
       success: true,
       message: 'restored',
       moved: ['/tmp/out/a.webp'],
       skipped: [],
     });
-    wailsSpy.emptyTrash.and.resolveTo({
+    wailsSpy.emptyTrash.mockResolvedValue({
       success: true,
       message: 'trash emptied',
     });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
+      success: true,
+      message: 'opened',
+    });
 
     await TestBed.configureTestingModule({
       imports: [TrashHistory],
@@ -125,23 +139,23 @@ describe('TrashHistory', () => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
   });
 
-  it('shows empty states for an empty history and an empty trash', fakeAsync(() => {
-    void render([]);
+  it('shows empty states for an empty history and an empty trash', async () => {
+    await render([]);
 
-    expect(element().querySelector('.job-history-empty')?.textContent).toContain(
-      'No finished jobs yet.',
-    );
+    expect(
+      element().querySelector('.job-history-empty')?.textContent,
+    ).toContain('No finished jobs yet.');
     expect(element().querySelector('.trash-empty')?.textContent).toContain(
       'The trash is empty.',
     );
     expect(element().querySelector('.trash-empty-action')).toBeNull();
-  }));
+  });
 
-  it('lists jobs newest first with a resolved tool name, date, count, size and state', fakeAsync(() => {
+  it('lists jobs newest first with a resolved tool name, date, count, size and state', async () => {
     const older = historyEntry({
       jobId: 'job-older',
       toolId: 'tool.pdf.merge',
-      createdAt: Date.now() - 3_600_000,
+      createdAt: Date.now() - 3600000,
       outputs: [
         output({
           path: '/tmp/out/merged.pdf',
@@ -161,7 +175,7 @@ describe('TrashHistory', () => {
         output({ path: '/tmp/out/b.webp', sizeBytes: 2048 }),
       ],
     });
-    void render([newer, older], 1, 2048);
+    await render([newer, older], 1, 2048);
 
     const rows = element().querySelectorAll('.job-history-row');
     expect(rows.length).toBe(2);
@@ -181,10 +195,10 @@ describe('TrashHistory', () => {
     expect(element().querySelector('.trash-summary')?.textContent).toContain(
       '1 file · 2 KB',
     );
-  }));
+  });
 
-  it('labels an organize automation move instead of calling it unknown', fakeAsync(() => {
-    void render([
+  it('labels an organize automation move instead of calling it unknown', async () => {
+    await render([
       historyEntry({
         jobId: 'auto-1',
         toolId: 'automation.organize',
@@ -196,9 +210,9 @@ describe('TrashHistory', () => {
     expect(row?.textContent).toContain('Organize files');
     expect(row?.textContent).not.toContain('Unknown tool');
     expect(row?.textContent).not.toContain('automation.organize');
-  }));
+  });
 
-  it('restores an undone job and refreshes the list', fakeAsync(() => {
+  it('restores an undone job and refreshes the list', async () => {
     const undone = historyEntry({
       jobId: 'job-restore',
       undone: true,
@@ -209,36 +223,38 @@ describe('TrashHistory', () => {
         }),
       ],
     });
-    void render([undone], 1, 1024);
+    await render([undone], 1, 1024);
 
-    wailsSpy.listJobHistory.and.resolveTo(
+    wailsSpy.listJobHistory.mockResolvedValue(
       historyResponse([historyEntry({ jobId: 'job-restore' })]),
     );
-    wailsSpy.trashInfo.and.resolveTo(trashResponse());
+    wailsSpy.trashInfo.mockResolvedValue(trashResponse());
 
     button('.job-history-restore').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(wailsSpy.restoreJob).toHaveBeenCalledOnceWith('job-restore');
+    expect(wailsSpy.restoreJob).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.restoreJob).toHaveBeenCalledWith('job-restore');
     expect(wailsSpy.listJobHistory).toHaveBeenCalledTimes(2);
     expect(wailsSpy.trashInfo).toHaveBeenCalledTimes(2);
-    expect(element().querySelector('.trash-history-message')?.textContent).toContain(
-      'Outputs restored.',
-    );
+    expect(
+      element().querySelector('.trash-history-message')?.textContent,
+    ).toContain('Outputs restored.');
     expect(element().querySelector('.job-history-restore')).toBeNull();
     expect(element().querySelector('.trash-empty')).not.toBeNull();
-  }));
+  });
 
-  it('surfaces a failed action in the aria-live region', fakeAsync(() => {
-    void render([
+  it('surfaces a failed action in the aria-live region', async () => {
+    await render([
       historyEntry({
         jobId: 'job-undo',
         outputs: [output()],
       }),
     ]);
 
-    wailsSpy.undoJob.and.resolveTo({
+    wailsSpy.undoJob.mockResolvedValue({
       success: false,
       message: 'job is not in history',
       moved: [],
@@ -246,18 +262,18 @@ describe('TrashHistory', () => {
     });
 
     button('.job-history-undo').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(element().querySelector('.trash-history-message')?.textContent).toContain(
-      'The undo could not be completed.',
-    );
-  }));
+    expect(
+      element().querySelector('.trash-history-message')?.textContent,
+    ).toContain('The undo could not be completed.');
+  });
 
-  it('states the backend trash count and size before emptying and supports cancelling', fakeAsync(() => {
+  it('states the backend trash count and size before emptying and supports cancelling', async () => {
     // History reports one 1 KB output, but the trash folder really holds five
     // files: the confirmation must show the backend numbers, not the history.
-    void render(
+    await render(
       [
         historyEntry({
           jobId: 'job-trash',
@@ -275,7 +291,7 @@ describe('TrashHistory', () => {
     );
 
     button('.trash-empty-action').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const dialog = element().querySelector('.trash-confirm-dialog');
     expect(dialog).not.toBeNull();
@@ -284,14 +300,14 @@ describe('TrashHistory', () => {
     expect(dialog?.textContent).toContain('5 KB');
 
     button('.trash-confirm-cancel').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(wailsSpy.emptyTrash).not.toHaveBeenCalled();
     expect(element().querySelector('.trash-confirm-dialog')).toBeNull();
-  }));
+  });
 
-  it('closes the confirmation with Escape without emptying', fakeAsync(() => {
-    void render(
+  it('closes the confirmation with Escape without emptying', async () => {
+    await render(
       [
         historyEntry({
           jobId: 'job-escape',
@@ -309,7 +325,7 @@ describe('TrashHistory', () => {
     );
 
     button('.trash-empty-action').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     document.dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -318,14 +334,14 @@ describe('TrashHistory', () => {
         cancelable: true,
       }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(element().querySelector('.trash-confirm-dialog')).toBeNull();
     expect(wailsSpy.emptyTrash).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('empties the trash from the confirmation and refreshes', fakeAsync(() => {
-    void render(
+  it('empties the trash from the confirmation and refreshes', async () => {
+    await render(
       [
         historyEntry({
           jobId: 'job-empty',
@@ -342,7 +358,7 @@ describe('TrashHistory', () => {
       1024,
     );
 
-    wailsSpy.listJobHistory.and.resolveTo(
+    wailsSpy.listJobHistory.mockResolvedValue(
       historyResponse([
         historyEntry({
           jobId: 'job-empty',
@@ -352,66 +368,68 @@ describe('TrashHistory', () => {
         }),
       ]),
     );
-    wailsSpy.trashInfo.and.resolveTo(trashResponse());
+    wailsSpy.trashInfo.mockResolvedValue(trashResponse());
 
     button('.trash-empty-action').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     button('.trash-confirm-submit').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.emptyTrash).toHaveBeenCalledTimes(1);
     expect(wailsSpy.listJobHistory).toHaveBeenCalledTimes(2);
-    expect(element().querySelector('.trash-history-message')?.textContent).toContain(
-      'Trash emptied.',
-    );
+    expect(
+      element().querySelector('.trash-history-message')?.textContent,
+    ).toContain('Trash emptied.');
     expect(element().querySelector('.job-history-row')?.textContent).toContain(
       'Trash emptied',
     );
-  }));
+  });
 
-  it('renders a distinct error state for a rejected history load and retries', fakeAsync(() => {
-    wailsSpy.listJobHistory.and.rejectWith(new Error('ipc down'));
-    wailsSpy.trashInfo.and.resolveTo(trashResponse());
+  it('renders a distinct error state for a rejected history load and retries', async () => {
+    wailsSpy.listJobHistory.mockRejectedValue(new Error('ipc down'));
+    wailsSpy.trashInfo.mockResolvedValue(trashResponse());
 
     fixture = TestBed.createComponent(TrashHistory);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(element().querySelector('.job-history-error')?.textContent).toContain(
-      'Job history could not be loaded.',
-    );
+    expect(
+      element().querySelector('.job-history-error')?.textContent,
+    ).toContain('Job history could not be loaded.');
     expect(element().querySelector('.job-history-empty')).toBeNull();
     expect(element().querySelector('.job-history-loading')).toBeNull();
 
-    const calls = wailsSpy.listJobHistory.calls.count();
-    wailsSpy.listJobHistory.and.resolveTo(historyResponse([]));
+    const calls = vi.mocked(wailsSpy.listJobHistory).mock.calls.length;
+    wailsSpy.listJobHistory.mockResolvedValue(historyResponse([]));
 
     button('.job-history-retry').click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(wailsSpy.listJobHistory.calls.count()).toBe(calls + 1);
+    expect(vi.mocked(wailsSpy.listJobHistory).mock.calls.length).toBe(
+      calls + 1,
+    );
     expect(element().querySelector('.job-history-error')).toBeNull();
     expect(element().querySelector('.job-history-empty')).not.toBeNull();
-  }));
+  });
 
-  it('shows a trash read error instead of a false empty trash', fakeAsync(() => {
-    wailsSpy.listJobHistory.and.resolveTo(historyResponse([]));
-    wailsSpy.trashInfo.and.rejectWith(new Error('ipc down'));
+  it('shows a trash read error instead of a false empty trash', async () => {
+    wailsSpy.listJobHistory.mockResolvedValue(historyResponse([]));
+    wailsSpy.trashInfo.mockRejectedValue(new Error('ipc down'));
 
     fixture = TestBed.createComponent(TrashHistory);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(element().querySelector('.trash-error')?.textContent).toContain(
       'Trash contents could not be read.',
     );
     expect(element().querySelector('.trash-empty')).toBeNull();
     expect(element().querySelector('.trash-empty-action')).toBeNull();
-  }));
+  });
 });

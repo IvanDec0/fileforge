@@ -1,26 +1,26 @@
 import {
   Component,
-  NgZone,
   OnDestroy,
   OnInit,
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
-  ArrowRight,
-  FolderOpen,
-  ListChecks,
-  LucideAngularModule,
-  Pencil,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  TriangleAlert,
-  Workflow,
-  X,
-} from 'lucide-angular';
+  LucideArrowRight as ArrowRight,
+  LucideFolderOpen as FolderOpen,
+  LucideListChecks as ListChecks,
+  LucideDynamicIcon,
+  LucidePencil as Pencil,
+  LucidePlus as Plus,
+  LucideShieldCheck as ShieldCheck,
+  LucideSparkles as Sparkles,
+  LucideTrash2 as Trash2,
+  LucideTriangleAlert as TriangleAlert,
+  LucideWorkflow as Workflow,
+  LucideX as X,
+} from '@lucide/angular';
 import { Subject, takeUntil } from 'rxjs';
 
 import type { TranslationKey, TranslationParams } from '../../i18n';
@@ -140,13 +140,13 @@ const TERMINAL_RUN_STATUSES = new Set([
 @Component({
   selector: 'app-automations',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './automations.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './automations.css',
 })
 export class Automations implements OnInit, OnDestroy {
   private readonly wailsService = inject(Wails);
-  private readonly zone = inject(NgZone);
   private readonly registry = inject(ToolRegistryService);
 
   readonly i18n = inject(I18nService);
@@ -545,7 +545,7 @@ export class Automations implements OnInit, OnDestroy {
     this.wailsService.automationRun$
       ?.pipe(takeUntil(this.destroy$))
       .subscribe((event) => {
-        this.zone.run(() => this.applyRunEvent(event));
+        this.applyRunEvent(event);
       });
   }
 

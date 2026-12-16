@@ -633,13 +633,6 @@ func dictBoolEntry(dict types.Dict, key string) bool {
 	}
 }
 
-type conformanceNode struct {
-	dict     types.Dict
-	objNr    int
-	genNr    int
-	isFigure bool
-}
-
 func figureAltTextCheck(pdfCtx *model.Context, catalog types.Dict, profile ConformanceProfile) ConformanceCheck {
 	check := ConformanceCheck{ID: "figure-alt-text", Label: "Tagged figures with /Alt"}
 

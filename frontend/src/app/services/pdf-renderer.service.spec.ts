@@ -1,3 +1,11 @@
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import { PdfRendererService } from './pdf-renderer.service';
@@ -5,14 +13,14 @@ import { Wails } from './wails';
 
 describe('PdfRendererService', () => {
   let service: PdfRendererService;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   beforeEach(() => {
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'StartPreview',
-      'GetPreviewStatus',
-      'GetPreview',
-    ]);
+    wailsSpy = {
+      StartPreview: vi.fn().mockName('Wails.StartPreview'),
+      GetPreviewStatus: vi.fn().mockName('Wails.GetPreviewStatus'),
+      GetPreview: vi.fn().mockName('Wails.GetPreview'),
+    } as unknown as MockedObject<Wails>;
 
     TestBed.configureTestingModule({
       providers: [{ provide: Wails, useValue: wailsSpy }],
@@ -25,9 +33,12 @@ describe('PdfRendererService', () => {
   });
 
   it('configures PDF.js with local font, cmap, and image-decoder settings', async () => {
-    const getDocument = jasmine.createSpy('getDocument').and.returnValue({
-      promise: Promise.resolve({ numPages: 1 }),
-    });
+    const getDocument = vi
+      .fn()
+      .mockName('getDocument')
+      .mockReturnValue({
+        promise: Promise.resolve({ numPages: 1 }),
+      });
     (service as any).pdfjs = {
       GlobalWorkerOptions: {},
       getDocument,
@@ -36,10 +47,12 @@ describe('PdfRendererService', () => {
     await service.loadFromBytes(new Uint8Array([37, 80, 68, 70]));
 
     expect(getDocument).toHaveBeenCalledWith(
-      jasmine.objectContaining({
+      expect.objectContaining({
         cMapUrl: 'assets/pdfjs/cmaps/',
         cMapPacked: true,
         standardFontDataUrl: 'assets/pdfjs/standard_fonts/',
+        wasmUrl: 'assets/pdfjs/wasm/',
+        iccUrl: 'assets/pdfjs/iccs/',
         useWorkerFetch: true,
         isImageDecoderSupported: false,
         isOffscreenCanvasSupported: false,
@@ -55,17 +68,17 @@ describe('PdfRendererService', () => {
     const canvas = document.createElement('canvas');
     await service.renderPageToCanvas(pdf, 1, canvas, 1);
 
-    expect(canvasHasVisibleContent(canvas)).toBeTrue();
+    expect(canvasHasVisibleContent(canvas)).toBe(true);
   });
 
   it('renders the image-only PDF fixture to a visible canvas', async () => {
     const previewBase64 = createSolidPreviewBase64();
-    wailsSpy.StartPreview.and.resolveTo({
+    wailsSpy.StartPreview.mockResolvedValue({
       success: true,
       jobID: 'preview-job-1',
     });
-    wailsSpy.GetPreviewStatus.and.resolveTo({ status: 'succeeded' });
-    wailsSpy.GetPreview.and.resolveTo({
+    wailsSpy.GetPreviewStatus.mockResolvedValue({ status: 'succeeded' });
+    wailsSpy.GetPreview.mockResolvedValue({
       success: true,
       data: previewBase64,
       contentType: 'image/png',
@@ -84,7 +97,7 @@ describe('PdfRendererService', () => {
       'test-fixtures/factura_auriculares.pdf',
     );
 
-    expect(canvasHasVisibleContent(canvas)).toBeTrue();
+    expect(canvasHasVisibleContent(canvas)).toBe(true);
   });
 });
 

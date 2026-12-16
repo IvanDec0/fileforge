@@ -1,17 +1,26 @@
-import { Component } from '@angular/core';
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { ToolWindowResponse } from '../../services/wails';
 import { WindowLauncher } from '../../services/window-launcher.service';
 import { OpenWindowAction } from './open-window-action';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
-@Component({ template: '' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager, template: '' })
 class BlankPage {}
 
 describe('OpenWindowAction', () => {
   let fixture: ComponentFixture<OpenWindowAction>;
-  let launcher: jasmine.SpyObj<WindowLauncher>;
+  let launcher: MockedObject<WindowLauncher>;
   let router: Router;
 
   function stubResponse(route: string): ToolWindowResponse {
@@ -25,8 +34,12 @@ describe('OpenWindowAction', () => {
   }
 
   beforeEach(async () => {
-    launcher = jasmine.createSpyObj<WindowLauncher>('WindowLauncher', ['open']);
-    launcher.open.and.callFake((route: string) => Promise.resolve(stubResponse(route)));
+    launcher = {
+      open: vi.fn().mockName('WindowLauncher.open'),
+    } as unknown as MockedObject<WindowLauncher>;
+    launcher.open.mockImplementation((route: string) =>
+      Promise.resolve(stubResponse(route)),
+    );
 
     await TestBed.configureTestingModule({
       imports: [OpenWindowAction],
@@ -45,7 +58,7 @@ describe('OpenWindowAction', () => {
   async function renderAt(url: string): Promise<void> {
     await router.navigateByUrl(url);
     fixture = TestBed.createComponent(OpenWindowAction);
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function button(): HTMLButtonElement | null {
@@ -56,9 +69,11 @@ describe('OpenWindowAction', () => {
     await renderAt('/image-crop');
 
     button()?.click();
-    await fixture.whenStable();
+    await whenStable(fixture);
 
-    expect(launcher.open).toHaveBeenCalledOnceWith('/image-crop');
+    expect(launcher.open).toHaveBeenCalledTimes(1);
+
+    expect(launcher.open).toHaveBeenCalledWith('/image-crop');
   });
 
   it('renders the action on a tool page', async () => {
@@ -79,21 +94,22 @@ describe('OpenWindowAction', () => {
     await renderAt('/image-crop');
 
     let release: (response: ToolWindowResponse) => void = () => undefined;
-    launcher.open.and.returnValue(
+    launcher.open.mockReturnValue(
       new Promise<ToolWindowResponse>((resolve) => {
         release = resolve;
       }),
     );
 
     button()?.click();
-    fixture.detectChanges();
-    expect(button()?.disabled).toBeTrue();
+    detectChanges(fixture);
+    expect(button()?.disabled).toBe(true);
 
     release(stubResponse('/image-crop'));
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    expect(button()?.disabled).toBeFalse();
-    expect(launcher.open).toHaveBeenCalledOnceWith('/image-crop');
+    expect(button()?.disabled).toBe(false);
+    expect(launcher.open).toHaveBeenCalledTimes(1);
+    expect(launcher.open).toHaveBeenCalledWith('/image-crop');
   });
 });

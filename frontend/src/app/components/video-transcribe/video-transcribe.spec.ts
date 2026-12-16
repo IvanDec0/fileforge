@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { EMPTY, Subject } from 'rxjs';
 
@@ -27,11 +30,18 @@ import {
   TranscriptionCapabilitiesResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('VideoTranscribe', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<VideoTranscribe>;
   let component: VideoTranscribe;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobStateSubject: Subject<JobResult>;
 
   function query<T extends Element>(selector: string): T | null {
@@ -140,18 +150,15 @@ describe('VideoTranscribe', () => {
   function create(
     caps: TranscriptionCapabilitiesResponse = capabilities(),
   ): void {
-    wailsSpy.getTranscriptionCapabilities.and.resolveTo(caps);
+    wailsSpy.getTranscriptionCapabilities.mockResolvedValue(caps);
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(VideoTranscribe);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function clearToolStorage(): void {
-    const prefixes = [
-      TOOL_OPTIONS_STORAGE_PREFIX,
-      LAST_REQUEST_STORAGE_PREFIX,
-    ];
+    const prefixes = [TOOL_OPTIONS_STORAGE_PREFIX, LAST_REQUEST_STORAGE_PREFIX];
     const keys: string[] = [];
     for (let index = 0; index < localStorage.length; index += 1) {
       const key = localStorage.key(index);
@@ -173,61 +180,71 @@ describe('VideoTranscribe', () => {
 
   function storedOptions(): Record<string, unknown> {
     return JSON.parse(
-      localStorage.getItem(
-        toolOptionsStorageKey('tool.video.transcribe'),
-      ) ?? '{}',
+      localStorage.getItem(toolOptionsStorageKey('tool.video.transcribe')) ??
+        '{}',
     );
   }
 
   beforeEach(async () => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'getTranscriptionCapabilities',
-      'inspectFiles',
-      'planJob',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openDirectoryDialog',
-      'openMultipleFilesDialog',
-      'openPath',
-      'revealInFolder',
-    ]);
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ = EMPTY;
+    wailsSpy = {
+      getTranscriptionCapabilities: vi
+        .fn()
+        .mockName('Wails.getTranscriptionCapabilities'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      planJob: vi.fn().mockName('Wails.planJob'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+    } as unknown as MockedObject<Wails>;
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = EMPTY;
     jobStateSubject = new Subject<JobResult>();
-    (wailsSpy as unknown as { jobState$: unknown }).jobState$ =
-      jobStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobState$: unknown;
+      }
+    ).jobState$ = jobStateSubject.asObservable();
 
-    wailsSpy.getTranscriptionCapabilities.and.resolveTo(capabilities());
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.getTranscriptionCapabilities.mockResolvedValue(capabilities());
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'transcribe-job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(status(jobId, 'running', [])),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancel requested',
       jobId: 'transcribe-job-1',
     });
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [VideoTranscribe],
@@ -242,14 +259,14 @@ describe('VideoTranscribe', () => {
     clearToolStorage();
   });
 
-  it('loads capabilities, applies the default language and renders the page', fakeAsync(() => {
+  it('loads capabilities, applies the default language and renders the page', async () => {
     create(capabilities({ defaultLanguage: 'en' }));
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.getTranscriptionCapabilities).toHaveBeenCalledWith('', '');
-    expect(component.transcribeAvailable()).toBeTrue();
-    expect(component.transcriptionBlocked()).toBeFalse();
+    expect(component.transcribeAvailable()).toBe(true);
+    expect(component.transcriptionBlocked()).toBe(false);
     expect(component.language()).toBe('en');
     expect(component.formats()).toEqual(['srt', 'vtt', 'txt']);
     expect(component.modelSummary()).toBe(
@@ -262,17 +279,26 @@ describe('VideoTranscribe', () => {
     expect(select?.options.length).toBe(3);
 
     expect(
-      (query<HTMLInputElement>('#video-transcribe-format-srt') as HTMLInputElement)
-        .checked,
-    ).toBeTrue();
+      (
+        query<HTMLInputElement>(
+          '#video-transcribe-format-srt',
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
     expect(
-      (query<HTMLInputElement>('#video-transcribe-format-vtt') as HTMLInputElement)
-        .checked,
-    ).toBeTrue();
+      (
+        query<HTMLInputElement>(
+          '#video-transcribe-format-vtt',
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
     expect(
-      (query<HTMLInputElement>('#video-transcribe-format-txt') as HTMLInputElement)
-        .checked,
-    ).toBeTrue();
+      (
+        query<HTMLInputElement>(
+          '#video-transcribe-format-txt',
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Video Transcribe');
@@ -285,12 +311,13 @@ describe('VideoTranscribe', () => {
     expect(component.actionHelper()).toBe(
       'Add at least one video or audio file.',
     );
-  }));
+  });
 
-  it('shows install guidance, a Settings link and blocks the run when Whisper is unavailable', fakeAsync(() => {
+  it('shows install guidance, a Settings link and blocks the run when Whisper is unavailable', async () => {
     create(
       capabilities({
-        message: 'Local transcription is unavailable: whisper-cli was not found.',
+        message:
+          'Local transcription is unavailable: whisper-cli was not found.',
         available: false,
         whisperPresent: false,
         modelPresent: false,
@@ -299,11 +326,11 @@ describe('VideoTranscribe', () => {
         defaultLanguage: '',
       }),
     );
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.transcribeAvailable()).toBeFalse();
-    expect(component.transcriptionBlocked()).toBeTrue();
+    expect(component.transcribeAvailable()).toBe(false);
+    expect(component.transcriptionBlocked()).toBe(true);
     expect(component.modelSummary()).toBe('');
 
     const text = fixture.nativeElement.textContent as string;
@@ -323,23 +350,23 @@ describe('VideoTranscribe', () => {
     expect(link?.getAttribute('href')).toBe('/settings');
 
     component.onPathsSelected(['/tmp/in/talk.mp4']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe(
       'Local transcription is unavailable on this machine.',
     );
-    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBeTrue();
+    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBe(true);
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('plans with the chosen language, formats and saved whisper paths', fakeAsync(() => {
+  it('plans with the chosen language, formats and saved whisper paths', async () => {
     localStorage.setItem(
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({
@@ -350,14 +377,14 @@ describe('VideoTranscribe', () => {
     );
 
     create(capabilities({ defaultLanguage: 'auto' }));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/talk.mp4']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    let request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    let request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.video.transcribe');
     expect(request.mode).toBe('single');
     expect(request.inputPaths).toEqual(['/tmp/in/talk.mp4']);
@@ -368,7 +395,9 @@ describe('VideoTranscribe', () => {
       whisperPath: '/opt/whisper-cli',
       modelPath: '/models/ggml-base.bin',
     });
-    expect(component.plan()?.outputs.map((output) => output.outputPath)).toEqual([
+    expect(
+      component.plan()?.outputs.map((output) => output.outputPath),
+    ).toEqual([
       '/tmp/default/talk.srt',
       '/tmp/default/talk.vtt',
       '/tmp/default/talk.txt',
@@ -379,81 +408,78 @@ describe('VideoTranscribe', () => {
     component.onFormatToggle('txt', {
       target: { checked: false },
     } as unknown as Event);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options).toEqual({
       language: 'es',
       formats: ['srt', 'vtt'],
       whisperPath: '/opt/whisper-cli',
       modelPath: '/models/ggml-base.bin',
     });
-    expect(component.plan()?.outputs.map((output) => output.outputPath)).toEqual([
-      '/tmp/default/talk.srt',
-      '/tmp/default/talk.vtt',
-    ]);
-  }));
+    expect(
+      component.plan()?.outputs.map((output) => output.outputPath),
+    ).toEqual(['/tmp/default/talk.srt', '/tmp/default/talk.vtt']);
+  });
 
-  it('uses batch mode for several files and rejects non-media drops', fakeAsync(() => {
+  it('uses batch mode for several files and rejects non-media drops', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected([
       '/tmp/in/a.mp4',
       '/tmp/in/b.mp3',
       '/tmp/in/notes.txt',
     ]);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.mode).toBe('batch');
     expect(request.inputPaths).toEqual(['/tmp/in/a.mp4', '/tmp/in/b.mp3']);
-    expect(component.notice()?.text).toContain(
-      "isn't a video or audio file",
-    );
+    expect(component.notice()?.text).toContain("isn't a video or audio file");
     expect(component.primaryLabel()).toBe('Transcribe 2 files');
     expect(component.plan()?.outputs.length).toBe(6);
-  }));
+  });
 
-  it('blocks the run when no output format is selected', fakeAsync(() => {
+  it('blocks the run when no output format is selected', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/talk.mp4']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     for (const id of ['srt', 'vtt', 'txt']) {
       component.onFormatToggle(id, {
         target: { checked: false },
       } as unknown as Event);
     }
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.formats()).toEqual([]);
-    expect(component.formatsMissing()).toBeTrue();
-    expect(component.canRun()).toBeFalse();
+    expect(component.formatsMissing()).toBe(true);
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe('Choose at least one output format.');
     expect(fixture.nativeElement.textContent).toContain(
       'Choose at least one output format.',
     );
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('runs, observes to terminal and shows the transcript summary and result', fakeAsync(() => {
+  it('runs, observes to terminal and shows the transcript summary and result', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('transcribe-job-1', 'running', [], {
         stage: 'transcribe',
         current: 40,
@@ -473,25 +499,25 @@ describe('VideoTranscribe', () => {
     ]);
 
     component.onPathsSelected(['/tmp/in/talk.mp4']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
     expect(component.activeJobId()).toBe('transcribe-job-1');
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
     expect(component.primaryLabel()).toBe('Transcribing…');
     expect(fixture.nativeElement.textContent).toContain(
       'Transcribing audio with Whisper…',
     );
 
     jobStateSubject.next(completed.result!);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.terminalJob()?.status).toBe('success');
     expect(component.transcriptSummary()?.tone).toBe('success');
@@ -507,9 +533,9 @@ describe('VideoTranscribe', () => {
     expect(text).toContain('talk.vtt');
     expect(text).toContain('talk.txt');
 
-    const inspectedPaths = wailsSpy.inspectFiles.calls
-      .allArgs()
-      .map((args) => args[0] as string[]);
+    const inspectedPaths = vi
+      .mocked(wailsSpy.inspectFiles)
+      .mock.calls.map((args) => args[0] as string[]);
     expect(
       inspectedPaths.some(
         (paths) =>
@@ -517,22 +543,26 @@ describe('VideoTranscribe', () => {
           paths.includes('/tmp/in/talk.vtt') &&
           paths.includes('/tmp/in/talk.txt'),
       ),
-    ).toBeTrue();
+    ).toBe(true);
 
     (query<HTMLButtonElement>('.result-open') as HTMLButtonElement).click();
     expect(wailsSpy.openPath).toHaveBeenCalledWith('/tmp/in/talk.srt');
-  }));
+  });
 
-  it('uses the warning tone when no speech was recognized', fakeAsync(() => {
+  it('uses the warning tone when no speech was recognized', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('transcribe-job-1', 'success', [
         {
           inputPath: '/tmp/in/silent.mp4',
           outputPath: '/tmp/in/silent.srt',
-          outputs: ['/tmp/in/silent.srt', '/tmp/in/silent.vtt', '/tmp/in/silent.txt'],
+          outputs: [
+            '/tmp/in/silent.srt',
+            '/tmp/in/silent.vtt',
+            '/tmp/in/silent.txt',
+          ],
           outputCount: 3,
           success: true,
           message:
@@ -542,75 +572,75 @@ describe('VideoTranscribe', () => {
     );
 
     component.onPathsSelected(['/tmp/in/silent.mp4']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.transcriptSummary()?.tone).toBe('warning');
     const summary = query<HTMLElement>('.transcript-summary');
-    expect(summary?.classList.contains('banner-warning')).toBeTrue();
-    expect(summary?.classList.contains('banner-success')).toBeFalse();
-  }));
+    expect(summary?.classList.contains('banner-warning')).toBe(true);
+    expect(summary?.classList.contains('banner-success')).toBe(false);
+  });
 
-  it('cancels the running job', fakeAsync(() => {
+  it('cancels the running job', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/talk.mp4']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
 
     void component.cancel();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.cancelJob).toHaveBeenCalledWith('transcribe-job-1');
 
     component.reset();
-    flushMicrotasks();
-    expect(component.isPolling()).toBeFalse();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(component.isPolling()).toBe(false);
+  });
 
-  it('uses the chosen output folder in the plan', fakeAsync(() => {
+  it('uses the chosen output folder in the plan', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     component.onPathsSelected(['/tmp/in/talk.mp4']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('/tmp/out');
     expect(component.destinationLabel()).toBe('/tmp/out');
-    expect(component.isDefaultDestination()).toBeFalse();
-    expect(wailsSpy.planJob.calls.mostRecent().args[0].outputDir).toBe(
+    expect(component.isDefaultDestination()).toBe(false);
+    expect(vi.mocked(wailsSpy.planJob).mock.lastCall![0].outputDir).toBe(
       '/tmp/out',
     );
     expect(component.plan()?.outputs[0].outputPath).toBe('/tmp/out/talk.srt');
 
     component.useDefaultOutputFolder();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('');
-    expect(wailsSpy.planJob.calls.mostRecent().args[0].outputDir).toBe('');
-  }));
+    expect(vi.mocked(wailsSpy.planJob).mock.lastCall![0].outputDir).toBe('');
+  });
 
-  it('seeds the destination from the saved preferences', fakeAsync(() => {
+  it('seeds the destination from the saved preferences', async () => {
     localStorage.setItem(
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({
@@ -621,19 +651,19 @@ describe('VideoTranscribe', () => {
     );
 
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.outputDir()).toBe('/tmp/default');
     expect(component.destinationLabel()).toBe('/tmp/default');
-  }));
+  });
 
-  it('renders the page copy in Spanish', fakeAsync(() => {
+  it('renders the page copy in Spanish', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
@@ -647,21 +677,21 @@ describe('VideoTranscribe', () => {
     expect(
       element.querySelector('.toolbar .btn-secondary')?.textContent,
     ).toContain('Elegir archivos');
-  }));
+  });
 
-  it('restores the remembered options on init', fakeAsync(() => {
+  it('restores the remembered options on init', async () => {
     seedOptions({ language: 'es', formats: ['txt'] });
 
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.language()).toBe('es');
     expect(component.formats()).toEqual(['txt']);
-  }));
+  });
 
-  it('saves the options and the submitted request after a successful run', fakeAsync(() => {
+  it('saves the options and the submitted request after a successful run', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onLanguageChange({ target: { value: 'es' } } as unknown as Event);
     component.onFormatToggle('vtt', {
@@ -671,11 +701,11 @@ describe('VideoTranscribe', () => {
       target: { checked: false },
     } as unknown as Event);
     component.onPathsSelected(['/tmp/in/talk.mp4']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(storedOptions()).toEqual({
       schemaVersion: 1,
@@ -690,27 +720,27 @@ describe('VideoTranscribe', () => {
     expect(request.request.inputPaths).toEqual(['/tmp/in/talk.mp4']);
     expect(request.request.options['language']).toBe('es');
     expect(request.request.options['formats']).toEqual(['srt']);
-  }));
+  });
 
-  it('keeps the remembered options when reset clears the form', fakeAsync(() => {
+  it('keeps the remembered options when reset clears the form', async () => {
     seedOptions({ language: 'es', formats: ['txt'] });
 
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/talk.mp4']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.reset();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.jobResult()).toBeNull();
     expect(component.language()).toBe('es');
     expect(component.formats()).toEqual(['txt']);
     expect(storedOptions()['schemaVersion']).toBe(1);
-  }));
+  });
 });

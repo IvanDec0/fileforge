@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -94,7 +95,11 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
   },
   { path: '/duplicates', tag: 'app-duplicates', selector: '.page-readonly' },
   { path: '/insights', tag: 'app-insights', selector: 'h1.page-title' },
-  { path: '/settings', tag: 'app-settings', selector: '#settings-output-title' },
+  {
+    path: '/settings',
+    tag: 'app-settings',
+    selector: '#settings-output-title',
+  },
   {
     path: '/automations',
     tag: 'app-automations',
@@ -118,7 +123,8 @@ function createWailsStub(): Wails {
     isRuntimeAvailable: () => false,
     listDuplicateScans: () =>
       Promise.resolve({ success: true, message: 'ok', scans: [] }),
-    listTools: () => Promise.resolve({ success: true, message: 'ok', tools: [] }),
+    listTools: () =>
+      Promise.resolve({ success: true, message: 'ok', tools: [] }),
     listRecipes: () =>
       Promise.resolve({ success: true, message: 'ok', recipes: [] }),
     listAutomationRules: () =>
@@ -163,7 +169,10 @@ describe('lazy workbench routes', () => {
 
   it('renders each lazily loaded page on navigation', async () => {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), { provide: Wails, useValue: createWailsStub() }],
+      providers: [
+        provideRouter(routes),
+        { provide: Wails, useValue: createWailsStub() },
+      ],
     });
 
     const harness = await RouterTestingHarness.create(LAZY_ROUTES[0].path);
@@ -174,22 +183,23 @@ describe('lazy workbench routes', () => {
       }
 
       const element = harness.routeNativeElement;
-      expect(element)
-        .withContext(`${route.path} activates its routed component`)
-        .not.toBeNull();
-      expect(element?.tagName.toLowerCase())
-        .withContext(`${route.path} lazy chunk mounted ${route.tag}`)
-        .toBe(route.tag);
+      expect(
+        element,
+        `${route.path} activates its routed component`,
+      ).not.toBeNull();
+      expect(
+        element?.tagName.toLowerCase(),
+        `${route.path} lazy chunk mounted ${route.tag}`,
+      ).toBe(route.tag);
 
       const anchor = element?.querySelector(route.selector);
-      expect(anchor)
-        .withContext(`${route.path} renders ${route.selector}`)
-        .not.toBeNull();
+      expect(anchor, `${route.path} renders ${route.selector}`).not.toBeNull();
 
       if (route.expectText !== false) {
-        expect((anchor?.textContent ?? '').trim().length)
-          .withContext(`${route.path} renders page content`)
-          .toBeGreaterThan(0);
+        expect(
+          (anchor?.textContent ?? '').trim().length,
+          `${route.path} renders page content`,
+        ).toBeGreaterThan(0);
       }
     }
   });

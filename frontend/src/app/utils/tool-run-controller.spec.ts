@@ -1,5 +1,14 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { Subject } from 'rxjs';
-import { fakeAsync, flushMicrotasks } from '@angular/core/testing';
 
 import { ActivityService, ActivityTask } from '../services/activity.service';
 import { DropIntakeService } from '../services/drop-intake.service';
@@ -82,10 +91,7 @@ function runResponse(jobId = 'job-1'): RunJobResponse {
   };
 }
 
-function jobResult(
-  status: JobResult['status'],
-  jobId = 'job-1',
-): JobResult {
+function jobResult(status: JobResult['status'], jobId = 'job-1'): JobResult {
   return {
     jobId,
     success: status === 'success' || status === 'partial_success',
@@ -151,20 +157,26 @@ function fileInfo(path: string): FileInfo {
 }
 
 describe('ToolRunController', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let wailsSpy: Wails;
   let jobProgress: Subject<JobProgressEvent>;
   let jobState: Subject<JobResult>;
   let activity: ActivityService;
   let dropIntake: DropIntakeService;
-  let lastRequests: jasmine.SpyObj<LastRequestService>;
-  let planJob: jasmine.Spy;
-  let runJob: jasmine.Spy;
-  let getJobStatus: jasmine.Spy;
-  let cancelJob: jasmine.Spy;
-  let inspectFiles: jasmine.Spy;
-  let verifyJob: jasmine.Spy;
-  let undoJob: jasmine.Spy;
-  let restoreJob: jasmine.Spy;
+  let lastRequests: MockedObject<LastRequestService>;
+  let planJob: Mock;
+  let runJob: Mock;
+  let getJobStatus: Mock;
+  let cancelJob: Mock;
+  let inspectFiles: Mock;
+  let verifyJob: Mock;
+  let undoJob: Mock;
+  let restoreJob: Mock;
   let controller: ToolRunController;
 
   function create(
@@ -190,34 +202,44 @@ describe('ToolRunController', () => {
   }
 
   beforeEach(() => {
-    planJob = jasmine.createSpy('planJob').and.resolveTo(planResponse());
-    runJob = jasmine.createSpy('runJob').and.resolveTo(runResponse());
-    getJobStatus = jasmine
-      .createSpy('getJobStatus')
-      .and.callFake((jobId: string) =>
+    planJob = vi.fn().mockName('planJob').mockResolvedValue(planResponse());
+    runJob = vi.fn().mockName('runJob').mockResolvedValue(runResponse());
+    getJobStatus = vi
+      .fn()
+      .mockName('getJobStatus')
+      .mockImplementation((jobId: string) =>
         Promise.resolve(statusResponse(jobResult('running', jobId))),
       );
-    cancelJob = jasmine
-      .createSpy('cancelJob')
-      .and.resolveTo({ success: true, message: 'cancelled', jobId: 'job-1' });
-    inspectFiles = jasmine
-      .createSpy('inspectFiles')
-      .and.callFake((paths: string[]) =>
+    cancelJob = vi
+      .fn()
+      .mockName('cancelJob')
+      .mockResolvedValue({
+        success: true,
+        message: 'cancelled',
+        jobId: 'job-1',
+      });
+    inspectFiles = vi
+      .fn()
+      .mockName('inspectFiles')
+      .mockImplementation((paths: string[]) =>
         Promise.resolve({
           success: true,
           message: 'ok',
           files: paths.map(fileInfo),
         }),
       );
-    verifyJob = jasmine
-      .createSpy('verifyJob')
-      .and.resolveTo(verificationReport());
-    undoJob = jasmine
-      .createSpy('undoJob')
-      .and.resolveTo(undoResult('Moved to trash.'));
-    restoreJob = jasmine
-      .createSpy('restoreJob')
-      .and.resolveTo(undoResult('Restored.'));
+    verifyJob = vi
+      .fn()
+      .mockName('verifyJob')
+      .mockResolvedValue(verificationReport());
+    undoJob = vi
+      .fn()
+      .mockName('undoJob')
+      .mockResolvedValue(undoResult('Moved to trash.'));
+    restoreJob = vi
+      .fn()
+      .mockName('restoreJob')
+      .mockResolvedValue(undoResult('Restored.'));
 
     jobProgress = new Subject<JobProgressEvent>();
     jobState = new Subject<JobResult>();
@@ -233,42 +255,44 @@ describe('ToolRunController', () => {
       verifyJob,
       undoJob,
       restoreJob,
-      getThumbnail: jasmine
-        .createSpy('getThumbnail')
-        .and.resolveTo(null),
-      openPath: jasmine
-        .createSpy('openPath')
-        .and.resolveTo({ success: true, message: 'opened' }),
-      revealInFolder: jasmine
-        .createSpy('revealInFolder')
-        .and.resolveTo({ success: true, message: 'revealed' }),
-      openFileDialog: jasmine.createSpy('openFileDialog').and.resolveTo(''),
-      openMultipleFilesDialog: jasmine
-        .createSpy('openMultipleFilesDialog')
-        .and.resolveTo([]),
+      getThumbnail: vi.fn().mockName('getThumbnail').mockResolvedValue(null),
+      openPath: vi
+        .fn()
+        .mockName('openPath')
+        .mockResolvedValue({ success: true, message: 'opened' }),
+      revealInFolder: vi
+        .fn()
+        .mockName('revealInFolder')
+        .mockResolvedValue({ success: true, message: 'revealed' }),
+      openFileDialog: vi.fn().mockName('openFileDialog').mockResolvedValue(''),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('openMultipleFilesDialog')
+        .mockResolvedValue([]),
     } as unknown as Wails;
 
     activity = {
-      activeJobForTool: jasmine
-        .createSpy('activeJobForTool')
-        .and.returnValue(null),
+      activeJobForTool: vi
+        .fn()
+        .mockName('activeJobForTool')
+        .mockReturnValue(null),
     } as unknown as ActivityService;
 
     dropIntake = {
-      take: jasmine.createSpy('take').and.returnValue([]),
+      take: vi.fn().mockName('take').mockReturnValue([]),
     } as unknown as DropIntakeService;
 
-    lastRequests = jasmine.createSpyObj<LastRequestService>('LastRequestService', [
-      'save',
-      'get',
-      'clear',
-    ]);
+    lastRequests = {
+      save: vi.fn().mockName('LastRequestService.save'),
+      get: vi.fn().mockName('LastRequestService.get'),
+      clear: vi.fn().mockName('LastRequestService.clear'),
+    } as unknown as MockedObject<LastRequestService>;
 
     controller = create();
   });
 
-  it('keeps a failed plan as the source of truth and never runs', fakeAsync(() => {
-    planJob.and.resolveTo({
+  it('keeps a failed plan as the source of truth and never runs', async () => {
+    planJob.mockResolvedValue({
       success: false,
       message: 'invalid page range',
       outputs: [],
@@ -280,47 +304,43 @@ describe('ToolRunController', () => {
     });
 
     controller.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(controller.plan()?.success).toBeFalse();
+    expect(controller.plan()?.success).toBe(false);
     expect(controller.planError()?.detail_code).toBe(
       'PDF_MERGE_PAGE_RANGE_INVALID',
     );
 
     void controller.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('enriches the queue and reports rejected and duplicate intakes', fakeAsync(() => {
-    controller.onPathsSelected([
-      '/tmp/notes.txt',
-      '/tmp/a.pdf',
-      '/tmp/a.pdf',
-    ]);
-    flushMicrotasks();
+  it('enriches the queue and reports rejected and duplicate intakes', async () => {
+    controller.onPathsSelected(['/tmp/notes.txt', '/tmp/a.pdf', '/tmp/a.pdf']);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(controller.selectedPaths()).toEqual(['/tmp/a.pdf']);
     expect(controller.fileItems().length).toBe(1);
     expect(controller.fileItems()[0].meta).toBe('42 B');
     expect(controller.notice()?.text).toContain('pdfMerge.notice.rejectedOne');
-    expect(controller.notice()?.text).toContain(
-      'pdfMerge.notice.duplicateOne',
-    );
+    expect(controller.notice()?.text).toContain('pdfMerge.notice.duplicateOne');
     expect(planJob).toHaveBeenCalledTimes(1);
-  }));
+  });
 
-  it('runs, observes progress and settles the terminal result', fakeAsync(() => {
+  it('runs, observes progress and settles the terminal result', async () => {
     controller.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void controller.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(runJob).toHaveBeenCalledOnceWith(REQUEST);
+    expect(runJob).toHaveBeenCalledTimes(1);
+
+    expect(runJob).toHaveBeenCalledWith(REQUEST);
     expect(controller.activeJobId()).toBe('job-1');
-    expect(controller.isPolling()).toBeTrue();
+    expect(controller.isPolling()).toBe(true);
 
     jobProgress.next({
       jobId: 'job-1',
@@ -337,26 +357,28 @@ describe('ToolRunController', () => {
     expect(controller.jobResult()?.progress.stage).toBe('merge');
 
     jobState.next(jobResult('success'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(controller.terminalJob()?.status).toBe('success');
-    expect(controller.isPolling()).toBeFalse();
+    expect(controller.isPolling()).toBe(false);
     expect(controller.activeJobId()).toBe('');
     expect(controller.outputInfos()['/tmp/a_merged.pdf'].sizeBytes).toBe(42);
-  }));
+  });
 
-  it('stores the accepted request so the result card can repeat it', fakeAsync(() => {
+  it('stores the accepted request so the result card can repeat it', async () => {
     controller.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void controller.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(lastRequests.save).toHaveBeenCalledOnceWith(REQUEST);
-  }));
+    expect(lastRequests.save).toHaveBeenCalledTimes(1);
 
-  it('does not store a request when the submission is rejected', fakeAsync(() => {
-    runJob.and.resolveTo({
+    expect(lastRequests.save).toHaveBeenCalledWith(REQUEST);
+  });
+
+  it('does not store a request when the submission is rejected', async () => {
+    runJob.mockResolvedValue({
       success: false,
       message: 'Could not start.',
       jobId: '',
@@ -364,16 +386,16 @@ describe('ToolRunController', () => {
     });
 
     controller.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void controller.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(controller.jobError()?.message).toBe('Could not start.');
     expect(lastRequests.save).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('adopts a job started from run again and reattaches observation', fakeAsync(() => {
+  it('adopts a job started from run again and reattaches observation', async () => {
     const adopted: JobRequest[] = [];
     const adopting = create({
       onRunAgainAdopted: (request) => adopted.push(request),
@@ -391,33 +413,35 @@ describe('ToolRunController', () => {
       request,
       plan: planResponse(),
     });
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(adopted).toEqual([request]);
     expect(adopting.selectedPaths()).toEqual(['/tmp/a.pdf', '/tmp/b.pdf']);
     expect(adopting.outputDir()).toBe('/tmp/out');
     expect(adopting.activeJobId()).toBe('job-again');
-    expect(adopting.isPolling()).toBeTrue();
+    expect(adopting.isPolling()).toBe(true);
     expect(adopting.jobResult()?.status).toBe('running');
     expect(getJobStatus).toHaveBeenCalledWith('job-again');
-  }));
+  });
 
-  it('cancels the active job and surfaces a failed cancel', fakeAsync(() => {
+  it('cancels the active job and surfaces a failed cancel', async () => {
     controller.activeJobId.set('job-1');
-    cancelJob.and.resolveTo({
+    cancelJob.mockResolvedValue({
       success: false,
       message: 'Could not cancel.',
       jobId: 'job-1',
     });
 
     void controller.cancel();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(cancelJob).toHaveBeenCalledOnceWith('job-1');
+    expect(cancelJob).toHaveBeenCalledTimes(1);
+
+    expect(cancelJob).toHaveBeenCalledWith('job-1');
     expect(controller.actionMessage()).toBe('Could not cancel.');
-  }));
+  });
 
-  it('resumes an active background job after navigation', fakeAsync(() => {
+  it('resumes an active background job after navigation', async () => {
     const task: ActivityTask = {
       id: 'job-resumed',
       kind: 'tool',
@@ -437,26 +461,27 @@ describe('ToolRunController', () => {
       outputCount: 0,
       errorMessage: '',
     };
-    (activity.activeJobForTool as jasmine.Spy).and.returnValue(task);
+    (activity.activeJobForTool as Mock).mockReturnValue(task);
 
-    expect(controller.resume()).toBeTrue();
-    flushMicrotasks();
+    expect(controller.resume()).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(controller.activeJobId()).toBe('job-resumed');
     expect(controller.jobResult()?.status).toBe('running');
-    expect(controller.isPolling()).toBeTrue();
-  }));
+    expect(controller.isPolling()).toBe(true);
+  });
 
   it('verifies a terminal job and marks verification unavailable without outputs', async () => {
     controller.jobResult.set(jobResult('success'));
 
     const report = await controller.verifyOutputs();
-    expect(verifyJob).toHaveBeenCalledOnceWith('job-1');
+    expect(verifyJob).toHaveBeenCalledTimes(1);
+    expect(verifyJob).toHaveBeenCalledWith('job-1');
     expect(report?.outputs.length).toBe(1);
     expect(controller.verification()?.outputs.length).toBe(1);
-    expect(controller.verificationUnavailable()).toBeFalse();
+    expect(controller.verificationUnavailable()).toBe(false);
 
-    verifyJob.and.resolveTo({
+    verifyJob.mockResolvedValue({
       success: false,
       message: 'no outputs',
       outputs: [],
@@ -465,25 +490,27 @@ describe('ToolRunController', () => {
     const missing = await controller.verifyOutputs();
     expect(missing).toBeNull();
     expect(controller.verification()).toBeNull();
-    expect(controller.verificationUnavailable()).toBeTrue();
+    expect(controller.verificationUnavailable()).toBe(true);
   });
 
-  it('verifies a settled job so the result card can render the report', fakeAsync(() => {
+  it('verifies a settled job so the result card can render the report', async () => {
     controller.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void controller.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     jobState.next(jobResult('success'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(verifyJob).toHaveBeenCalledOnceWith('job-1');
+    expect(verifyJob).toHaveBeenCalledTimes(1);
+
+    expect(verifyJob).toHaveBeenCalledWith('job-1');
     expect(controller.verification()?.outputs.length).toBe(1);
-    expect(controller.verificationLoading()).toBeFalse();
-  }));
+    expect(controller.verificationLoading()).toBe(false);
+  });
 
-  it('lets a page override the intake copy and read inspected files', fakeAsync(() => {
+  it('lets a page override the intake copy and read inspected files', async () => {
     const inspected: FileInfo[][] = [];
     const custom = create({
       noticeText: (rejected) =>
@@ -494,94 +521,95 @@ describe('ToolRunController', () => {
     });
 
     custom.onPathsSelected(['/tmp/notes.txt', '/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(custom.notice()?.text).toBe('custom:1');
     expect(inspected.length).toBe(1);
     expect(inspected[0][0].path).toBe('/tmp/a.pdf');
-  }));
+  });
 
-  it('lets a page skip output paths it renders as a folder summary', fakeAsync(() => {
+  it('lets a page skip output paths it renders as a folder summary', async () => {
     const grouped = create({
       collectOutputPaths: () => [],
     });
 
     grouped.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    inspectFiles.calls.reset();
+    inspectFiles.mockClear();
     void grouped.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     jobState.next(jobResult('success'));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(inspectFiles).not.toHaveBeenCalled();
     expect(grouped.outputInfos()).toEqual({});
-  }));
+  });
 
   it('undoes a job and swaps the action to restore', async () => {
     controller.jobResult.set(jobResult('success'));
 
     const result = await controller.undo();
-    expect(undoJob).toHaveBeenCalledOnceWith('job-1');
+    expect(undoJob).toHaveBeenCalledTimes(1);
+    expect(undoJob).toHaveBeenCalledWith('job-1');
     expect(result?.message).toBe('Moved to trash.');
     expect(controller.undoMode()).toBe('restore');
     expect(controller.undoMessage()).toBe('Moved to trash.');
 
     await controller.restore();
-    expect(restoreJob).toHaveBeenCalledOnceWith('job-1');
+    expect(restoreJob).toHaveBeenCalledTimes(1);
+    expect(restoreJob).toHaveBeenCalledWith('job-1');
     expect(controller.undoMode()).toBe('undo');
     expect(controller.undoMessage()).toBe('Restored.');
   });
 
-  it('opens the picker and feeds the selection through intake', fakeAsync(() => {
-    (wailsSpy.openMultipleFilesDialog as jasmine.Spy).and.resolveTo([
+  it('opens the picker and feeds the selection through intake', async () => {
+    (wailsSpy.openMultipleFilesDialog as Mock).mockResolvedValue([
       '/tmp/a.pdf',
       '/tmp/b.pdf',
       '/tmp/notes.txt',
     ]);
 
-    expect(controller.requestOpenFiles()).toBeTrue();
-    flushMicrotasks();
+    expect(controller.requestOpenFiles()).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.openMultipleFilesDialog).toHaveBeenCalledTimes(1);
     expect(controller.selectedPaths()).toEqual(['/tmp/a.pdf', '/tmp/b.pdf']);
-    expect(controller.notice()?.text).toContain(
-      'pdfMerge.notice.rejectedOne',
-    );
+    expect(controller.notice()?.text).toContain('pdfMerge.notice.rejectedOne');
     expect(planJob).toHaveBeenCalledTimes(1);
-  }));
+  });
 
-  it('uses the one-file picker when the page accepts a single input', fakeAsync(() => {
+  it('uses the one-file picker when the page accepts a single input', async () => {
     const single = create({ fileDialog: 'single' });
-    (wailsSpy.openFileDialog as jasmine.Spy).and.resolveTo('/tmp/picked.pdf');
+    (wailsSpy.openFileDialog as Mock).mockResolvedValue('/tmp/picked.pdf');
 
-    expect(single.requestOpenFiles()).toBeTrue();
-    flushMicrotasks();
+    expect(single.requestOpenFiles()).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.openFileDialog).toHaveBeenCalledTimes(1);
     expect(wailsSpy.openMultipleFilesDialog).not.toHaveBeenCalled();
     expect(single.selectedPaths()).toEqual(['/tmp/picked.pdf']);
-  }));
+  });
 
-  it('does not run from the shortcut when the primary action is disabled', fakeAsync(() => {
+  it('does not run from the shortcut when the primary action is disabled', async () => {
     const blocked = create({ canRun: () => false });
 
-    expect(blocked.requestRun()).toBeFalse();
-    flushMicrotasks();
+    expect(blocked.requestRun()).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
     expect(runJob).not.toHaveBeenCalled();
 
-    expect(controller.requestRun()).toBeTrue();
-    flushMicrotasks();
-    expect(runJob).toHaveBeenCalledOnceWith(REQUEST);
-  }));
+    expect(controller.requestRun()).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(runJob).toHaveBeenCalledTimes(1);
+    expect(runJob).toHaveBeenCalledWith(REQUEST);
+  });
 
-  it('routes Ctrl+Enter through the same run path as the button', fakeAsync(() => {
+  it('routes Ctrl+Enter through the same run path as the button', async () => {
     const shortcuts = new ShortcutService();
     const page = create({ shortcuts });
     page.onPathsSelected(['/tmp/a.pdf']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const event = new KeyboardEvent('keydown', {
       key: 'Enter',
@@ -589,12 +617,14 @@ describe('ToolRunController', () => {
       cancelable: true,
     });
 
-    expect(shortcuts.handlePageShortcut(event, document)).toBeTrue();
-    flushMicrotasks();
+    expect(shortcuts.handlePageShortcut(event, document)).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(runJob).toHaveBeenCalledOnceWith(REQUEST);
-    expect(event.defaultPrevented).toBeTrue();
-  }));
+    expect(runJob).toHaveBeenCalledTimes(1);
+
+    expect(runJob).toHaveBeenCalledWith(REQUEST);
+    expect(event.defaultPrevented).toBe(true);
+  });
 
   it('registers as the active page and releases the slot on dispose', () => {
     const shortcuts = new ShortcutService();

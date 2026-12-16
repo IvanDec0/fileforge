@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -5,6 +6,7 @@ import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
 import { RecentToolsService } from '../../services/recent-tools.service';
 import { CommandPalette } from './command-palette';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('CommandPalette', () => {
   let fixture: ComponentFixture<CommandPalette>;
@@ -30,30 +32,42 @@ describe('CommandPalette', () => {
 
   function openPalette(): void {
     fixture.componentRef.setInput('open', true);
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function optionNames(): string[] {
-    const options = fixture.nativeElement.querySelectorAll('.palette-option-name') as NodeListOf<HTMLElement>;
-    return Array.from(options).map((option) => option.textContent?.trim() ?? '');
+    const options = fixture.nativeElement.querySelectorAll(
+      '.palette-option-name',
+    ) as NodeListOf<HTMLElement>;
+    return Array.from(options).map(
+      (option) => option.textContent?.trim() ?? '',
+    );
   }
 
   function groupLabels(): string[] {
-    const labels = fixture.nativeElement.querySelectorAll('.palette-group-label') as NodeListOf<HTMLElement>;
+    const labels = fixture.nativeElement.querySelectorAll(
+      '.palette-group-label',
+    ) as NodeListOf<HTMLElement>;
     return Array.from(labels).map((label) => label.textContent?.trim() ?? '');
   }
 
   function typeQuery(value: string): void {
-    const input = fixture.nativeElement.querySelector('#palette-search') as HTMLInputElement;
+    const input = fixture.nativeElement.querySelector(
+      '#palette-search',
+    ) as HTMLInputElement;
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function pressKey(key: string): void {
-    const input = fixture.nativeElement.querySelector('#palette-search') as HTMLInputElement;
-    input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
-    fixture.detectChanges();
+    const input = fixture.nativeElement.querySelector(
+      '#palette-search',
+    ) as HTMLInputElement;
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
+    detectChanges(fixture);
   }
 
   it('filters by tool name', () => {
@@ -90,12 +104,16 @@ describe('CommandPalette', () => {
   });
 
   it('emits closed on Escape', () => {
-    const closed = jasmine.createSpy('closed');
+    const closed = vi.fn().mockName('closed');
     component.closed.subscribe(closed);
     openPalette();
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
 
     expect(closed).toHaveBeenCalled();
@@ -107,7 +125,9 @@ describe('CommandPalette', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(optionNames().length).toBe(0);
-    expect(compiled.querySelector('.palette-empty')?.textContent).toContain('zzzz');
+    expect(compiled.querySelector('.palette-empty')?.textContent).toContain(
+      'zzzz',
+    );
   });
 
   it('shows recent tools before the category groups', () => {
@@ -131,7 +151,12 @@ describe('CommandPalette', () => {
     });
 
     it('is absent on Home, Settings and recipe routes', () => {
-      for (const route of ['/', '/settings', '/tool-catalog', '/recipe/email-pdf']) {
+      for (const route of [
+        '/',
+        '/settings',
+        '/tool-catalog',
+        '/recipe/email-pdf',
+      ]) {
         fixture.componentRef.setInput('currentRoute', route);
         openPalette();
 
@@ -144,13 +169,15 @@ describe('CommandPalette', () => {
       fixture.componentRef.setInput('currentRoute', '/image-crop');
       const routes: string[] = [];
       component.openWindow.subscribe((route) => routes.push(route));
-      const closed = jasmine.createSpy('closed');
+      const closed = vi.fn().mockName('closed');
       component.closed.subscribe(closed);
 
       openPalette();
-      const first = fixture.nativeElement.querySelector('.palette-option') as HTMLElement;
+      const first = fixture.nativeElement.querySelector(
+        '.palette-option',
+      ) as HTMLElement;
       first.click();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(routes).toEqual(['/image-crop']);
       expect(closed).toHaveBeenCalled();

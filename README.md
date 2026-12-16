@@ -83,7 +83,7 @@ Closing the window while a job or recipe is running keeps the process alive in t
 - **Styling:** Tailwind CSS v4 + a token-based design system (`frontend/src/styles.css`)
 - **Icons:** `@lucide/angular`
 - **Fonts:** Archivo Variable, Instrument Serif, IBM Plex Mono (bundled via `@fontsource`, no CDN)
-- **Tests:** 2,416 Go test functions in the repository; Karma + Jasmine (1,533 specs)
+- **Tests:** 2,416 Go test functions in the repository; Vitest browser mode (1,534 specs)
 
 ## Quick start
 
@@ -243,13 +243,13 @@ The Angular dev server is useful for UI work, but Wails IPC is unavailable there
 
 ```bash
 task verify           # go build ./..., go vet ./..., go test ./...
-task verify:frontend  # npm run build + Karma (1,533 specs)
+task verify:frontend  # npm run build + Vitest browser suite (1,534 specs)
 task verify:all       # both gates
 ```
 
 The suite currently holds 2,416 `Test*` functions.
 
-`task verify:frontend` runs `scripts/verify-frontend.sh`, which resolves a Chromium-based browser automatically: it honors `CHROME_BIN` when set and otherwise looks for `brave`, `brave-browser`, `chromium`, `chromium-browser`, `google-chrome`, or `google-chrome-stable` on `PATH`. Karma falls back to the Chromium bundled by Puppeteer when one is installed.
+`task verify:frontend` runs `scripts/verify-frontend.sh`, which resolves a Chromium-based browser automatically: it honors `CHROME_BIN` when set and otherwise looks for `brave`, `brave-browser`, `chromium`, `chromium-browser`, `google-chrome`, or `google-chrome-stable` on `PATH`. Vitest browser mode runs on that executable through the Playwright provider.
 
 Override the browser explicitly when needed:
 

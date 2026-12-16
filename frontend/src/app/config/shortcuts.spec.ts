@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import { en, es } from '../i18n';
 import {
   ResolvedShortcutBinding,
@@ -42,20 +43,18 @@ function eventFor(
 describe('shortcut registry', () => {
   it('gives every entry an id, a binding and translated copy', () => {
     for (const definition of SHORTCUTS) {
-      expect(definition.id).withContext('id').toBeTruthy();
-      expect(definition.binding.key).withContext(definition.id).toBeTruthy();
-      expect(en[definition.labelKey])
-        .withContext(`${definition.id} label`)
-        .toBeTruthy();
-      expect(es[definition.labelKey])
-        .withContext(`${definition.id} label es`)
-        .toBeTruthy();
-      expect(en[definition.descriptionKey])
-        .withContext(`${definition.id} description`)
-        .toBeTruthy();
-      expect(es[definition.descriptionKey])
-        .withContext(`${definition.id} description es`)
-        .toBeTruthy();
+      expect(definition.id, 'id').toBeTruthy();
+      expect(definition.binding.key, definition.id).toBeTruthy();
+      expect(en[definition.labelKey], `${definition.id} label`).toBeTruthy();
+      expect(es[definition.labelKey], `${definition.id} label es`).toBeTruthy();
+      expect(
+        en[definition.descriptionKey],
+        `${definition.id} description`,
+      ).toBeTruthy();
+      expect(
+        es[definition.descriptionKey],
+        `${definition.id} description es`,
+      ).toBeTruthy();
     }
   });
 
@@ -69,9 +68,10 @@ describe('shortcut registry', () => {
     for (const definition of SHORTCUTS) {
       const binding = resolveShortcutBinding(definition, 'windows');
       const signature = `${definition.scope}:${binding.key}:${binding.primary}:${binding.shift}:${binding.alt}`;
-      expect(seen.has(signature))
-        .withContext(`duplicate binding for ${definition.id}`)
-        .toBeFalse();
+      expect(
+        seen.has(signature),
+        `duplicate binding for ${definition.id}`,
+      ).toBe(false);
       seen.add(signature);
     }
   });
@@ -79,7 +79,7 @@ describe('shortcut registry', () => {
   it('resolves every registry entry through the dispatcher', () => {
     for (const definition of SHORTCUTS) {
       const match = findShortcut(eventFor(definition), 'windows');
-      expect(match?.id).withContext(definition.id).toBe(definition.id);
+      expect(match?.id, definition.id).toBe(definition.id);
     }
   });
 
@@ -132,7 +132,9 @@ describe('shortcut registry', () => {
       'page.openFiles',
       'page.run',
     ]);
-    expect(groups[2].entries.map((entry) => entry.id)).toEqual(['dialog.close']);
+    expect(groups[2].entries.map((entry) => entry.id)).toEqual([
+      'dialog.close',
+    ]);
   });
 
   it('detects macOS from the navigator', () => {
@@ -149,18 +151,24 @@ describe('shortcut registry', () => {
   });
 
   it('treats form controls and contenteditable as editable', () => {
-    expect(isEditableShortcutTarget(document.createElement('input'))).toBeTrue();
-    expect(
-      isEditableShortcutTarget(document.createElement('textarea')),
-    ).toBeTrue();
-    expect(isEditableShortcutTarget(document.createElement('select'))).toBeTrue();
-    expect(isEditableShortcutTarget(document.createElement('button'))).toBeFalse();
+    expect(isEditableShortcutTarget(document.createElement('input'))).toBe(
+      true,
+    );
+    expect(isEditableShortcutTarget(document.createElement('textarea'))).toBe(
+      true,
+    );
+    expect(isEditableShortcutTarget(document.createElement('select'))).toBe(
+      true,
+    );
+    expect(isEditableShortcutTarget(document.createElement('button'))).toBe(
+      false,
+    );
 
     const editable = document.createElement('div');
     editable.setAttribute('contenteditable', 'true');
     const child = document.createElement('span');
     editable.appendChild(child);
-    expect(isEditableShortcutTarget(child)).toBeTrue();
+    expect(isEditableShortcutTarget(child)).toBe(true);
   });
 
   it('sees an open role=dialog', () => {
@@ -168,8 +176,8 @@ describe('shortcut registry', () => {
     dialog.setAttribute('role', 'dialog');
     document.body.appendChild(dialog);
 
-    expect(isDialogOpen(document)).toBeTrue();
+    expect(isDialogOpen(document)).toBe(true);
     dialog.remove();
-    expect(isDialogOpen(document)).toBeFalse();
+    expect(isDialogOpen(document)).toBe(false);
   });
 });

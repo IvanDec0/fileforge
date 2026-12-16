@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   formatInterval,
   formatPageList,
@@ -62,7 +63,7 @@ describe('pdf page operation validation', () => {
       for (const spec of ['reverse', 'REVERSE', ' Reverse ']) {
         const result = validateReorderOrder(spec, [6]);
         expect(result.issue).toBeNull();
-        expect(result.reverse).toBeTrue();
+        expect(result.reverse).toBe(true);
       }
     });
 

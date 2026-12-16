@@ -51,7 +51,9 @@ export class OpenFilesService {
     }
 
     try {
-      void events.Emit(OPEN_FILES_READY_EVENT);
+      void Promise.resolve(events.Emit(OPEN_FILES_READY_EVENT)).catch(() => {
+        // Headless runs have no backend; the pending files stay in Go.
+      });
     } catch {
       // Headless runs have no backend; the pending files stay in Go.
     }

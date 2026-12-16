@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
@@ -5,28 +14,29 @@ import { ClipboardService } from '../../services/clipboard.service';
 import { Wails } from '../../services/wails';
 import { FileQueue } from './file-queue';
 import { FileQueueItem } from './tool-flow.types';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
 describe('FileQueue', () => {
   let fixture: ComponentFixture<FileQueue>;
   let component: FileQueue;
-  let clipboardSpy: jasmine.SpyObj<ClipboardService>;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let clipboardSpy: MockedObject<ClipboardService>;
+  let wailsSpy: MockedObject<Wails>;
 
   beforeEach(async () => {
     localStorage.setItem(
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({ language: 'en' }),
     );
-    clipboardSpy = jasmine.createSpyObj<ClipboardService>('ClipboardService', [
-      'writeText',
-    ]);
-    clipboardSpy.writeText.and.resolveTo(true);
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'openPath',
-      'revealInFolder',
-    ]);
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    clipboardSpy = {
+      writeText: vi.fn().mockName('ClipboardService.writeText'),
+    } as unknown as MockedObject<ClipboardService>;
+    clipboardSpy.writeText.mockResolvedValue(true);
+    wailsSpy = {
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [FileQueue],
@@ -45,9 +55,11 @@ describe('FileQueue', () => {
   });
 
   it('renders the empty state copy', () => {
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    const empty = fixture.nativeElement.querySelector('.file-queue-empty') as HTMLElement;
+    const empty = fixture.nativeElement.querySelector(
+      '.file-queue-empty',
+    ) as HTMLElement;
     expect(empty.textContent).toContain('No files yet');
     expect(empty.textContent).toContain('Drop files above to get started.');
   });
@@ -56,36 +68,46 @@ describe('FileQueue', () => {
     const i18n = TestBed.inject(I18nService);
     i18n.setLocale('es');
     component.reorderable = true;
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    const list = fixture.nativeElement.querySelector('.file-queue') as HTMLElement;
+    const list = fixture.nativeElement.querySelector(
+      '.file-queue',
+    ) as HTMLElement;
     expect(list.getAttribute('aria-label')).toBe('Archivos seleccionados');
 
-    const empty = fixture.nativeElement.querySelector('.file-queue-empty') as HTMLElement;
+    const empty = fixture.nativeElement.querySelector(
+      '.file-queue-empty',
+    ) as HTMLElement;
     expect(empty.textContent).toContain('Aún no hay archivos');
     expect(empty.textContent).toContain('Suelta archivos arriba para empezar.');
 
     component.items = [{ path: '/tmp/a.pdf', name: 'a.pdf' }];
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    const row = fixture.nativeElement.querySelector('.file-queue-row') as HTMLElement;
+    const row = fixture.nativeElement.querySelector(
+      '.file-queue-row',
+    ) as HTMLElement;
     const actions = row.querySelectorAll('.file-queue-action');
-    expect(actions[0].getAttribute('aria-label')).toBe('Mover a.pdf hacia arriba');
-    expect(actions[1].getAttribute('aria-label')).toBe('Mover a.pdf hacia abajo');
+    expect(actions[0].getAttribute('aria-label')).toBe(
+      'Mover a.pdf hacia arriba',
+    );
+    expect(actions[1].getAttribute('aria-label')).toBe(
+      'Mover a.pdf hacia abajo',
+    );
     expect(
       row.querySelector('.file-queue-remove')?.getAttribute('aria-label'),
     ).toBe('Quitar a.pdf');
   });
 
   it('renders rows and emits the path on remove', () => {
-    const removeSpy = jasmine.createSpy('remove');
+    const removeSpy = vi.fn().mockName('remove');
     component.remove.subscribe(removeSpy);
     const items: FileQueueItem[] = [
       { path: '/tmp/a.png', name: 'a.png', meta: '1.5 KB · 800 × 600' },
       { path: '/tmp/b.pdf', name: 'b.pdf', error: 'This file is damaged.' },
     ];
     component.items = items;
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const rows = fixture.nativeElement.querySelectorAll('.file-queue-row');
     expect(rows.length).toBe(2);
@@ -93,27 +115,37 @@ describe('FileQueue', () => {
     expect(rows[0].textContent).toContain('800 × 600');
     expect(rows[1].textContent).toContain('This file is damaged.');
 
-    const remove = rows[1].querySelector('.file-queue-remove') as HTMLButtonElement;
+    const remove = rows[1].querySelector(
+      '.file-queue-remove',
+    ) as HTMLButtonElement;
     expect(remove.getAttribute('aria-label')).toBe('Remove b.pdf');
     remove.click();
 
-    expect(removeSpy).toHaveBeenCalledOnceWith('/tmp/b.pdf');
+    expect(removeSpy).toHaveBeenCalledTimes(1);
+
+    expect(removeSpy).toHaveBeenCalledWith('/tmp/b.pdf');
   });
 
   it('prefers a thumbnail image when provided', () => {
     component.items = [
-      { path: '/tmp/a.png', name: 'a.png', thumbnailUrl: 'data:image/webp;base64,abc' },
+      {
+        path: '/tmp/a.png',
+        name: 'a.png',
+        thumbnailUrl: 'data:image/webp;base64,abc',
+      },
     ];
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    const image = fixture.nativeElement.querySelector('.file-queue-image') as HTMLImageElement;
+    const image = fixture.nativeElement.querySelector(
+      '.file-queue-image',
+    ) as HTMLImageElement;
     expect(image.src).toContain('data:image/webp;base64,abc');
     expect(image.getAttribute('alt')).toBe('');
   });
 
   it('emits move up/down for a reorderable queue and disables the edges', () => {
-    const up = jasmine.createSpy('moveUp');
-    const down = jasmine.createSpy('moveDown');
+    const up = vi.fn().mockName('moveUp');
+    const down = vi.fn().mockName('moveDown');
     component.moveUp.subscribe(up);
     component.moveDown.subscribe(down);
     component.reorderable = true;
@@ -121,16 +153,21 @@ describe('FileQueue', () => {
       { path: '/tmp/a.pdf', name: 'a.pdf' },
       { path: '/tmp/b.pdf', name: 'b.pdf' },
     ];
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const rows = fixture.nativeElement.querySelectorAll('.file-queue-row');
-    const firstUp = rows[0].querySelectorAll('.file-queue-action')[0] as HTMLButtonElement;
-    const firstDown = rows[0].querySelectorAll('.file-queue-action')[1] as HTMLButtonElement;
-    expect(firstUp.disabled).toBeTrue();
-    expect(firstDown.disabled).toBeFalse();
+    const firstUp = rows[0].querySelectorAll(
+      '.file-queue-action',
+    )[0] as HTMLButtonElement;
+    const firstDown = rows[0].querySelectorAll(
+      '.file-queue-action',
+    )[1] as HTMLButtonElement;
+    expect(firstUp.disabled).toBe(true);
+    expect(firstDown.disabled).toBe(false);
 
     firstDown.click();
-    expect(down).toHaveBeenCalledOnceWith('/tmp/a.pdf');
+    expect(down).toHaveBeenCalledTimes(1);
+    expect(down).toHaveBeenCalledWith('/tmp/a.pdf');
     expect(up).not.toHaveBeenCalled();
   });
 
@@ -148,7 +185,9 @@ describe('FileQueue', () => {
     }
 
     function menu(): HTMLElement | null {
-      return fixture.nativeElement.querySelector('.context-menu') as HTMLElement | null;
+      return fixture.nativeElement.querySelector(
+        '.context-menu',
+      ) as HTMLElement | null;
     }
 
     function labels(): string[] {
@@ -165,7 +204,7 @@ describe('FileQueue', () => {
         clientY: y,
       });
       target.dispatchEvent(event);
-      fixture.detectChanges();
+      detectChanges(fixture);
       return event;
     }
 
@@ -188,19 +227,19 @@ describe('FileQueue', () => {
         { path: '/tmp/a.pdf', name: 'a.pdf', meta: '1 page' },
         { path: '/tmp/b.pdf', name: 'b.pdf', meta: '2 pages' },
       ];
-      fixture.detectChanges();
+      detectChanges(fixture);
     });
 
     it('opens at the pointer with Open, Reveal, Copy path and Remove', () => {
-      const removeSpy = jasmine.createSpy('remove');
+      const removeSpy = vi.fn().mockName('remove');
       component.remove.subscribe(removeSpy);
-      const clickSpy = jasmine.createSpy('click');
+      const clickSpy = vi.fn().mockName('click');
       const row = rowAt();
       row.addEventListener('click', clickSpy);
 
       const event = rightClick(row);
 
-      expect(event.defaultPrevented).toBeTrue();
+      expect(event.defaultPrevented).toBe(true);
       expect(clickSpy).not.toHaveBeenCalled();
       expect(removeSpy).not.toHaveBeenCalled();
 
@@ -218,7 +257,7 @@ describe('FileQueue', () => {
     });
 
     it('does not select or remove when the row is right-clicked', () => {
-      const removeSpy = jasmine.createSpy('remove');
+      const removeSpy = vi.fn().mockName('remove');
       component.remove.subscribe(removeSpy);
 
       rightClick(rowAt(1));
@@ -230,7 +269,7 @@ describe('FileQueue', () => {
     it('opens from Shift+F10 on the focused row at the row position', () => {
       const row = rowAt();
       row.focus();
-      spyOn(row, 'getBoundingClientRect').and.returnValue(rect(24, 96));
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(rect(24, 96));
 
       row.dispatchEvent(
         new KeyboardEvent('keydown', {
@@ -240,7 +279,7 @@ describe('FileQueue', () => {
           cancelable: true,
         }),
       );
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       const element = menu();
       expect(element?.style.left).toBe('24px');
@@ -259,19 +298,19 @@ describe('FileQueue', () => {
           cancelable: true,
         }),
       );
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(menu()).not.toBeNull();
       expect(component.menuPath()).toBe('/tmp/b.pdf');
     });
 
     it('calls the clipboard service and reports a failed copy in a danger banner', async () => {
-      clipboardSpy.writeText.and.resolveTo(false);
+      clipboardSpy.writeText.mockResolvedValue(false);
       rightClick(rowAt());
 
       item('copyPath').click();
-      await fixture.whenStable();
-      fixture.detectChanges();
+      await whenStable(fixture);
+      detectChanges(fixture);
 
       expect(clipboardSpy.writeText).toHaveBeenCalledWith('/tmp/a.pdf');
       const banner = fixture.nativeElement.querySelector(
@@ -285,8 +324,8 @@ describe('FileQueue', () => {
       rightClick(rowAt());
 
       item('copyPath').click();
-      await fixture.whenStable();
-      fixture.detectChanges();
+      await whenStable(fixture);
+      detectChanges(fixture);
 
       const banner = fixture.nativeElement.querySelector(
         '.file-queue-banner',
@@ -298,26 +337,29 @@ describe('FileQueue', () => {
     it('opens and reveals through the shared path actions', async () => {
       rightClick(rowAt());
       item('open').click();
-      await fixture.whenStable();
+      await whenStable(fixture);
 
       rightClick(rowAt());
       item('reveal').click();
-      await fixture.whenStable();
+      await whenStable(fixture);
 
-      expect(wailsSpy.openPath).toHaveBeenCalledOnceWith('/tmp/a.pdf');
-      expect(wailsSpy.revealInFolder).toHaveBeenCalledOnceWith('/tmp/a.pdf');
+      expect(wailsSpy.openPath).toHaveBeenCalledTimes(1);
+
+      expect(wailsSpy.openPath).toHaveBeenCalledWith('/tmp/a.pdf');
+      expect(wailsSpy.revealInFolder).toHaveBeenCalledTimes(1);
+      expect(wailsSpy.revealInFolder).toHaveBeenCalledWith('/tmp/a.pdf');
     });
 
     it('reports a failed open through the inline banner', async () => {
-      wailsSpy.openPath.and.resolveTo({
+      wailsSpy.openPath.mockResolvedValue({
         success: false,
         message: 'Permission denied',
       });
       rightClick(rowAt());
 
       item('open').click();
-      await fixture.whenStable();
-      fixture.detectChanges();
+      await whenStable(fixture);
+      detectChanges(fixture);
 
       const banner = fixture.nativeElement.querySelector(
         '.file-queue-banner',
@@ -327,25 +369,27 @@ describe('FileQueue', () => {
     });
 
     it('removes through the existing removal path', () => {
-      const removeSpy = jasmine.createSpy('remove');
+      const removeSpy = vi.fn().mockName('remove');
       component.remove.subscribe(removeSpy);
       rightClick(rowAt());
 
       item('remove').click();
 
-      expect(removeSpy).toHaveBeenCalledOnceWith('/tmp/a.pdf');
+      expect(removeSpy).toHaveBeenCalledTimes(1);
+
+      expect(removeSpy).toHaveBeenCalledWith('/tmp/a.pdf');
     });
 
     it('disables every action for a row removed while the menu is open', () => {
-      const removeSpy = jasmine.createSpy('remove');
+      const removeSpy = vi.fn().mockName('remove');
       component.remove.subscribe(removeSpy);
       rightClick(rowAt());
 
       component.items = [];
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       for (const id of ['open', 'reveal', 'copyPath', 'remove']) {
-        expect(item(id).disabled).toBeTrue();
+        expect(item(id).disabled).toBe(true);
       }
 
       item('remove').click();
@@ -366,7 +410,7 @@ describe('FileQueue', () => {
           cancelable: true,
         }),
       );
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(menu()).toBeNull();
       expect(document.activeElement).toBe(row);
@@ -374,7 +418,7 @@ describe('FileQueue', () => {
 
     it('renders the Spanish menu copy', () => {
       TestBed.inject(I18nService).setLocale('es');
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       rightClick(rowAt());
 
@@ -433,20 +477,20 @@ describe('FileQueue', () => {
         { path: '/tmp/b.pdf', name: 'b.pdf', meta: '2 pages' },
         { path: '/tmp/c.pdf', name: 'c.pdf', meta: '3 pages' },
       ];
-      fixture.detectChanges();
+      detectChanges(fixture);
     });
 
     it('emits the dragged path with its final index and shows an insertion line', () => {
-      const reorder = jasmine.createSpy('reorder');
+      const reorder = vi.fn().mockName('reorder');
       component.reorder.subscribe(reorder);
       const transfer = new DataTransfer();
       const items = rows();
 
       startDrag(items[0], transfer);
-      spyOn(items[2], 'getBoundingClientRect').and.returnValue(rect(60));
+      vi.spyOn(items[2], 'getBoundingClientRect').mockReturnValue(rect(60));
 
       items[2].dispatchEvent(dragEvent('dragover', transfer, 55));
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(items[0].classList).toContain('is-dragging');
       expect(items[2].classList).toContain('is-drop-after');
@@ -454,17 +498,19 @@ describe('FileQueue', () => {
 
       items[2].dispatchEvent(dragEvent('drop', transfer, 55));
 
-      expect(reorder).toHaveBeenCalledOnceWith({ path: '/tmp/a.pdf', to: 2 });
+      expect(reorder).toHaveBeenCalledTimes(1);
+
+      expect(reorder).toHaveBeenCalledWith({ path: '/tmp/a.pdf', to: 2 });
     });
 
     it('is a no-op when dropped on itself', () => {
-      const reorder = jasmine.createSpy('reorder');
+      const reorder = vi.fn().mockName('reorder');
       component.reorder.subscribe(reorder);
       const transfer = new DataTransfer();
       const items = rows();
 
       startDrag(items[1], transfer);
-      spyOn(items[1], 'getBoundingClientRect').and.returnValue(rect(60));
+      vi.spyOn(items[1], 'getBoundingClientRect').mockReturnValue(rect(60));
 
       items[1].dispatchEvent(dragEvent('dragover', transfer, 10));
       items[1].dispatchEvent(dragEvent('drop', transfer, 10));
@@ -473,25 +519,25 @@ describe('FileQueue', () => {
     });
 
     it('changes nothing when the drag ends outside the list', () => {
-      const reorder = jasmine.createSpy('reorder');
+      const reorder = vi.fn().mockName('reorder');
       component.reorder.subscribe(reorder);
       const transfer = new DataTransfer();
       const items = rows();
 
       startDrag(items[0], transfer);
-      spyOn(items[1], 'getBoundingClientRect').and.returnValue(rect(60));
+      vi.spyOn(items[1], 'getBoundingClientRect').mockReturnValue(rect(60));
       items[1].dispatchEvent(dragEvent('dragover', transfer, 55));
 
       const handle = items[0].querySelector('.file-queue-drag') as HTMLElement;
       handle.dispatchEvent(dragEvent('dragend', transfer));
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(reorder).not.toHaveBeenCalled();
       expect(items[1].classList).not.toContain('is-drop-after');
     });
 
     it('ignores a drop when the dragged row was removed mid-drag', () => {
-      const reorder = jasmine.createSpy('reorder');
+      const reorder = vi.fn().mockName('reorder');
       component.reorder.subscribe(reorder);
       const transfer = new DataTransfer();
 
@@ -500,10 +546,10 @@ describe('FileQueue', () => {
         { path: '/tmp/b.pdf', name: 'b.pdf', meta: '2 pages' },
         { path: '/tmp/c.pdf', name: 'c.pdf', meta: '3 pages' },
       ];
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       const items = rows();
-      spyOn(items[1], 'getBoundingClientRect').and.returnValue(rect(60));
+      vi.spyOn(items[1], 'getBoundingClientRect').mockReturnValue(rect(60));
       items[1].dispatchEvent(dragEvent('dragover', transfer, 55));
       items[1].dispatchEvent(dragEvent('drop', transfer, 55));
 
@@ -511,12 +557,12 @@ describe('FileQueue', () => {
     });
 
     it('ignores drags that did not start in the queue', () => {
-      const reorder = jasmine.createSpy('reorder');
+      const reorder = vi.fn().mockName('reorder');
       component.reorder.subscribe(reorder);
       const transfer = new DataTransfer();
       const items = rows();
 
-      spyOn(items[1], 'getBoundingClientRect').and.returnValue(rect(60));
+      vi.spyOn(items[1], 'getBoundingClientRect').mockReturnValue(rect(60));
       items[1].dispatchEvent(dragEvent('dragover', transfer, 55));
       items[1].dispatchEvent(dragEvent('drop', transfer, 55));
 

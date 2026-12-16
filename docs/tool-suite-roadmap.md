@@ -763,8 +763,8 @@ Checklist mínimo transversal:
 - [ ] Smoke de reinicio con jobs `interrupted`.
 
 El repositorio no incorpora un framework E2E. La verificación automática actual es
-`task verify` (Go: 1.184 funciones de test) y `task verify:frontend` (Karma: 746
-specs); los escenarios de batch, retry y reinicio están cubiertos por tests de Go,
+`task verify` (Go: 1.184 funciones de test) y `task verify:frontend` (Vitest en modo
+browser: 1.534 specs); los escenarios de batch, retry y reinicio están cubiertos por tests de Go,
 no por smoke de navegador.
 
 ---

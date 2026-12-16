@@ -1,9 +1,11 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
 import { ShortcutService } from '../../services/shortcut.service';
 import { ShortcutSheet } from './shortcut-sheet';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('ShortcutSheet', () => {
   let fixture: ComponentFixture<ShortcutSheet>;
@@ -35,7 +37,7 @@ describe('ShortcutSheet', () => {
 
   function openSheet(): void {
     fixture.componentRef.setInput('open', true);
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function groupLabels(): string[] {
@@ -55,7 +57,7 @@ describe('ShortcutSheet', () => {
   }
 
   it('stays closed until it is opened', () => {
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
   });
 
@@ -83,7 +85,11 @@ describe('ShortcutSheet', () => {
     expect(document.activeElement).toBe(close);
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'Tab',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
 
     expect(document.activeElement).toBe(close);
@@ -91,7 +97,7 @@ describe('ShortcutSheet', () => {
   });
 
   it('closes on Escape from the registry binding', () => {
-    const closed = jasmine.createSpy('closed');
+    const closed = vi.fn().mockName('closed');
     component.closed.subscribe(closed);
     openSheet();
 
@@ -103,7 +109,7 @@ describe('ShortcutSheet', () => {
     document.dispatchEvent(event);
 
     expect(closed).toHaveBeenCalledTimes(1);
-    expect(event.defaultPrevented).toBeTrue();
+    expect(event.defaultPrevented).toBe(true);
   });
 
   it('restores focus to the element that opened it', () => {
@@ -119,9 +125,13 @@ describe('ShortcutSheet', () => {
     expect(document.activeElement).toBe(close);
 
     document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(document.activeElement).toBe(opener);
     opener.remove();
@@ -144,7 +154,7 @@ describe('ShortcutSheet', () => {
 
   it('renders Spanish copy', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
     openSheet();
 
     expect(groupLabels()).toEqual([

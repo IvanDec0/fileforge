@@ -1,9 +1,9 @@
 #!/bin/sh
-# Verify the Angular frontend: production build plus the Karma suite.
+# Verify the Angular frontend: production build plus the Vitest browser suite.
 #
-# Karma needs a Chromium-based browser. The caller may set CHROME_BIN; when it
-# is missing this script resolves a known browser from PATH so the verification
-# works without per-machine environment setup.
+# The Vitest browser provider (Playwright) needs a Chromium-based browser. The
+# caller may set CHROME_BIN; when it is missing this script resolves a known
+# browser from PATH so the verification works without per-machine setup.
 set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

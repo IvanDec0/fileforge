@@ -4,7 +4,7 @@ import { TOOL_OPTIONS_STORAGE_PREFIX } from '../app/services/preferences.service
 /**
  * Removes the per-tool option and last-request documents from localStorage.
  *
- * Jasmine randomizes spec order, so a spec that runs a job can leave a tool's
+ * Specs share one browser origin, so a spec that runs a job can leave a tool's
  * remembered options behind for the next spec. Clearing them in `beforeEach`
  * keeps every spec independent without touching its assertions.
  */

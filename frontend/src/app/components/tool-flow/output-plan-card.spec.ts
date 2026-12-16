@@ -1,8 +1,10 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
 import { PlanJobResponse } from '../../services/wails';
 import { OutputPlanCard } from './output-plan-card';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('OutputPlanCard', () => {
   let fixture: ComponentFixture<OutputPlanCard>;
@@ -13,7 +15,9 @@ describe('OutputPlanCard', () => {
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({ language: 'en' }),
     );
-    await TestBed.configureTestingModule({ imports: [OutputPlanCard] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [OutputPlanCard],
+    }).compileComponents();
     fixture = TestBed.createComponent(OutputPlanCard);
     component = fixture.componentInstance;
   });
@@ -49,17 +53,19 @@ describe('OutputPlanCard', () => {
         adjusted: false,
       },
     ]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Save to');
     expect(text).toContain('photo.webp');
     expect(text).toContain('scan.webp');
     expect(text).toContain('/tmp/in');
-    expect(text).toContain('Existing names will be adjusted to avoid overwriting.');
-    expect(fixture.nativeElement.querySelector('.badge-warning')?.textContent).toContain(
-      'Adjusted',
+    expect(text).toContain(
+      'Existing names will be adjusted to avoid overwriting.',
     );
+    expect(
+      fixture.nativeElement.querySelector('.badge-warning')?.textContent,
+    ).toContain('Adjusted');
   });
 
   it('renders a placeholder row from the input name and marks it as having no output', () => {
@@ -76,7 +82,7 @@ describe('OutputPlanCard', () => {
         ],
       },
     ]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('broken.pdf');
@@ -106,12 +112,14 @@ describe('OutputPlanCard', () => {
         adjusted: false,
       },
     ]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('a_pages');
     expect(text).toContain('b_pages');
-    expect(fixture.nativeElement.querySelectorAll('.output-plan-item').length).toBe(2);
+    expect(
+      fixture.nativeElement.querySelectorAll('.output-plan-item').length,
+    ).toBe(2);
     expect(
       fixture.nativeElement.querySelectorAll('.output-plan-item .badge-neutral')
         .length,
@@ -134,7 +142,7 @@ describe('OutputPlanCard', () => {
         adjusted: index === 0,
       })),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Guardar en');
@@ -160,7 +168,7 @@ describe('OutputPlanCard', () => {
 
   it('renders the empty state copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain(
       'Los detalles de salida aparecerán cuando elijas archivos.',
@@ -178,9 +186,11 @@ describe('OutputPlanCard', () => {
         adjusted: false,
       },
     ]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    const primary = fixture.nativeElement.querySelector('.output-plan-primary') as HTMLElement;
+    const primary = fixture.nativeElement.querySelector(
+      '.output-plan-primary',
+    ) as HTMLElement;
     expect(primary).not.toBeNull();
     expect(primary.textContent).toContain('a_pages');
     expect(primary.textContent).toContain('/tmp/in');
@@ -198,7 +208,7 @@ describe('OutputPlanCard', () => {
         adjusted: false,
       })),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const names = fixture.nativeElement.querySelectorAll('.output-plan-name');
     expect(names.length).toBe(4);
@@ -216,7 +226,7 @@ describe('OutputPlanCard', () => {
         adjusted: false,
       })),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const names = fixture.nativeElement.querySelectorAll('.output-plan-name');
     expect(names.length).toBe(6);
@@ -226,9 +236,11 @@ describe('OutputPlanCard', () => {
 
   it('shows the working state while loading', () => {
     component.loading = true;
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(fixture.nativeElement.textContent).toContain('Working out the output…');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Working out the output…',
+    );
   });
 
   it('renders a plain-language banner for plan errors', () => {
@@ -242,10 +254,14 @@ describe('OutputPlanCard', () => {
         message: 'output exists',
       },
     };
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    const banner = fixture.nativeElement.querySelector('.banner-danger') as HTMLElement;
-    expect(banner.textContent).toContain('A file with that name already exists.');
+    const banner = fixture.nativeElement.querySelector(
+      '.banner-danger',
+    ) as HTMLElement;
+    expect(banner.textContent).toContain(
+      'A file with that name already exists.',
+    );
     expect(banner.textContent).toContain("FileForge won't overwrite it.");
   });
 
@@ -261,10 +277,14 @@ describe('OutputPlanCard', () => {
         message: 'output exists',
       },
     };
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    const banner = fixture.nativeElement.querySelector('.banner-danger') as HTMLElement;
-    expect(banner.textContent).toContain('Ya existe un archivo con ese nombre.');
+    const banner = fixture.nativeElement.querySelector(
+      '.banner-danger',
+    ) as HTMLElement;
+    expect(banner.textContent).toContain(
+      'Ya existe un archivo con ese nombre.',
+    );
     expect(banner.textContent).toContain(
       'FileForge no lo sobrescribirá. Elige otro nombre o carpeta.',
     );
@@ -275,7 +295,7 @@ describe('OutputPlanCard', () => {
     component.isDefaultDestination = false;
     component.targetLabel = 'Discord';
     component.targetValue = '10 MB';
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const targetRow = fixture.nativeElement.querySelector(
       '.output-plan-target',
@@ -287,7 +307,7 @@ describe('OutputPlanCard', () => {
   });
 
   it('hides the target row when no target is set', () => {
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(
       fixture.nativeElement.querySelector('.output-plan-target'),
@@ -298,7 +318,7 @@ describe('OutputPlanCard', () => {
     TestBed.inject(I18nService).setLocale('es');
     component.targetLabel = 'Correo';
     component.targetValue = '25 MB';
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const targetRow = fixture.nativeElement.querySelector(
       '.output-plan-target',
@@ -308,20 +328,24 @@ describe('OutputPlanCard', () => {
   });
 
   it('emits changeDestination from the Change button', () => {
-    const spy = jasmine.createSpy('changeDestination');
+    const spy = vi.fn().mockName('changeDestination');
     component.changeDestination.subscribe(spy);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    (fixture.nativeElement.querySelector('.output-plan-change') as HTMLButtonElement).click();
+    (
+      fixture.nativeElement.querySelector(
+        '.output-plan-change',
+      ) as HTMLButtonElement
+    ).click();
 
     expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('shows a metadata suggestion and emits it when used', () => {
-    const spy = jasmine.createSpy('applySuggestedName');
+    const spy = vi.fn().mockName('applySuggestedName');
     component.applySuggestedName.subscribe(spy);
     component.suggestedName = 'Quarterly Report';
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Suggested name');
@@ -333,11 +357,13 @@ describe('OutputPlanCard', () => {
     ) as HTMLButtonElement;
     button.click();
 
-    expect(spy).toHaveBeenCalledOnceWith('Quarterly Report');
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    expect(spy).toHaveBeenCalledWith('Quarterly Report');
   });
 
   it('hides the suggestion row without a suggested name', () => {
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(
       fixture.nativeElement.querySelector('.output-plan-suggestion'),
@@ -347,7 +373,7 @@ describe('OutputPlanCard', () => {
   it('renders the suggestion copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
     component.suggestedName = 'Informe trimestral';
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Nombre sugerido');

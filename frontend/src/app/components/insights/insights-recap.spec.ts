@@ -1,9 +1,19 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { InsightsRecap } from './insights-recap';
 import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
 import { InsightsRecapResponse, Wails } from '../../services/wails';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
 const FROM = new Date(2026, 10, 1).getTime();
 
@@ -18,9 +28,9 @@ function recapResponse(
     to: new Date(2026, 10, 30).getTime(),
     files: 12,
     jobs: 4,
-    inputBytes: 2_000,
-    outputBytes: 4_000,
-    netBytes: 2_000,
+    inputBytes: 2000,
+    outputBytes: 4000,
+    netBytes: 2000,
     savedBytes: 0,
     topTool: 'Merge PDFs',
     topToolItems: 6,
@@ -32,7 +42,7 @@ function recapResponse(
     timeSavedMinutes: 90,
     successRate: 1,
     previousFiles: 6,
-    previousBytes: 2_000,
+    previousBytes: 2000,
     ...overrides,
   };
 }
@@ -40,7 +50,7 @@ function recapResponse(
 describe('InsightsRecap', () => {
   let fixture: ComponentFixture<InsightsRecap>;
   let component: InsightsRecap;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let loader: (period: string) => InsightsRecapResponse;
 
   beforeEach(async () => {
@@ -52,14 +62,14 @@ describe('InsightsRecap', () => {
     loader = (period) =>
       recapResponse({ period, from: period === 'year' ? FROM : FROM });
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'getInsightsRecap',
-      'saveRecapImage',
-    ]);
-    wailsSpy.getInsightsRecap.and.callFake((period: string) =>
+    wailsSpy = {
+      getInsightsRecap: vi.fn().mockName('Wails.getInsightsRecap'),
+      saveRecapImage: vi.fn().mockName('Wails.saveRecapImage'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.getInsightsRecap.mockImplementation((period: string) =>
       Promise.resolve(loader(period)),
     );
-    wailsSpy.saveRecapImage.and.resolveTo({
+    wailsSpy.saveRecapImage.mockResolvedValue({
       success: true,
       message: 'Recap image saved to /tmp/recap.png.',
     });
@@ -78,9 +88,9 @@ describe('InsightsRecap', () => {
   });
 
   async function render(): Promise<void> {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
   }
 
   function dialog(): HTMLElement | null {
@@ -123,10 +133,10 @@ describe('InsightsRecap', () => {
       '[data-period="year"]',
     ) as HTMLButtonElement;
     year.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    expect(wailsSpy.getInsightsRecap.calls.mostRecent().args[0]).toBe('year');
+    expect(vi.mocked(wailsSpy.getInsightsRecap).mock.lastCall![0]).toBe('year');
     expect(year.getAttribute('aria-pressed')).toBe('true');
     expect(component.period()).toBe('year');
   });
@@ -142,13 +152,17 @@ describe('InsightsRecap', () => {
     ) as HTMLElement;
     expect(empty).not.toBeNull();
     expect(empty.textContent).toContain('Nothing to recap yet');
-    expect(fixture.nativeElement.querySelector('.insights-recap-card')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.insights-recap-save')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.insights-recap-card'),
+    ).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.insights-recap-save'),
+    ).toBeNull();
   });
 
   it('closes the empty recap from its own action', async () => {
     loader = (period) => recapResponse({ period, files: 0, jobs: 0 });
-    const closed = jasmine.createSpy('closed');
+    const closed = vi.fn().mockName('closed');
     component.closed.subscribe(closed);
 
     await render();
@@ -161,10 +175,9 @@ describe('InsightsRecap', () => {
   });
 
   it('renders the recap to a PNG and saves the base64 without the prefix', async () => {
-    const toDataURL = spyOn(
-      HTMLCanvasElement.prototype,
-      'toDataURL',
-    ).and.returnValue('data:image/png;base64,QUJD');
+    const toDataURL = vi
+      .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+      .mockReturnValue('data:image/png;base64,QUJD');
 
     await render();
 
@@ -172,8 +185,8 @@ describe('InsightsRecap', () => {
       '.insights-recap-save',
     ) as HTMLButtonElement;
     save.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(toDataURL).toHaveBeenCalledWith('image/png');
     expect(wailsSpy.saveRecapImage).toHaveBeenCalledWith(
@@ -190,10 +203,10 @@ describe('InsightsRecap', () => {
   });
 
   it('keeps the dialog open and shows the message when the save fails', async () => {
-    spyOn(HTMLCanvasElement.prototype, 'toDataURL').and.returnValue(
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
       'data:image/png;base64,QUJD',
     );
-    wailsSpy.saveRecapImage.and.resolveTo({
+    wailsSpy.saveRecapImage.mockResolvedValue({
       success: false,
       message: 'The recap image could not be written.',
     });
@@ -204,8 +217,8 @@ describe('InsightsRecap', () => {
         '.insights-recap-save',
       ) as HTMLButtonElement
     ).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const message = fixture.nativeElement.querySelector(
       '.insights-recap-message',
@@ -218,10 +231,10 @@ describe('InsightsRecap', () => {
   });
 
   it('reports a cancelled save as neutral, not as an error', async () => {
-    spyOn(HTMLCanvasElement.prototype, 'toDataURL').and.returnValue(
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
       'data:image/png;base64,QUJD',
     );
-    wailsSpy.saveRecapImage.and.resolveTo({
+    wailsSpy.saveRecapImage.mockResolvedValue({
       success: false,
       message: 'Export cancelled.',
     });
@@ -232,8 +245,8 @@ describe('InsightsRecap', () => {
         '.insights-recap-save',
       ) as HTMLButtonElement
     ).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const message = fixture.nativeElement.querySelector(
       '.insights-recap-message',
@@ -243,7 +256,7 @@ describe('InsightsRecap', () => {
   });
 
   it('closes on Escape', async () => {
-    const closed = jasmine.createSpy('closed');
+    const closed = vi.fn().mockName('closed');
     component.closed.subscribe(closed);
     await render();
 
@@ -295,10 +308,12 @@ describe('InsightsRecap', () => {
 
     loader = (period) => recapResponse({ period });
     (error.querySelector('.btn-secondary') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    expect(fixture.nativeElement.querySelector('.insights-recap-card')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.insights-recap-card'),
+    ).not.toBeNull();
   });
 
   it('resolves the Spanish copy', async () => {

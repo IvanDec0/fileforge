@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { VideoGif } from './video-gif';
 import { I18nService } from '../../services/i18n.service';
@@ -15,18 +18,25 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('VideoGif', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<VideoGif>;
   let component: VideoGif;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
     const options = request.options ?? {};
     const duration = Number(options['duration'] ?? 0);
     const fps = Number(options['fps'] ?? 12);
     const width = Number(options['width'] ?? 480);
-    const height = Math.round(width * (1080 / 1920) / 2) * 2;
+    const height = Math.round((width * (1080 / 1920)) / 2) * 2;
     const estimatedBytes = Math.round(width * height * fps * duration * 0.12);
     const warnings = [
       'GIF always re-encodes: the clip is rebuilt from decoded frames, so a stream copy is impossible and quality is lossy.',
@@ -85,7 +95,7 @@ describe('VideoGif', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function runButton(): HTMLButtonElement {
@@ -98,77 +108,79 @@ describe('VideoGif', () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'verifyJob',
-      'openPath',
-      'revealInFolder',
-      'openFileDialog',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'registerMediaPath',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      verifyJob: vi.fn().mockName('Wails.verifyJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openFileDialog: vi.fn().mockName('Wails.openFileDialog'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      registerMediaPath: vi.fn().mockName('Wails.registerMediaPath'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-gif',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo({
+    wailsSpy.getJobStatus.mockResolvedValue({
       success: true,
       message: 'running',
       found: false,
     });
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-gif',
     });
-    wailsSpy.verifyJob.and.resolveTo({
+    wailsSpy.verifyJob.mockResolvedValue({
       success: true,
       message: 'ok',
       outputs: [],
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.registerMediaPath.and.resolveTo({
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.registerMediaPath.mockResolvedValue({
       success: true,
       message: 'ok',
       url: '/media/token',
     });
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -182,7 +194,7 @@ describe('VideoGif', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(VideoGif);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -197,16 +209,16 @@ describe('VideoGif', () => {
     expect(component.width()).toBe(480);
     expect(component.dither()).toBe('sierra2_4a');
     expect(component.loop()).toBe(0);
-    expect(component.canRun()).toBeFalse();
-    expect(runButton().disabled).toBeTrue();
+    expect(component.canRun()).toBe(false);
+    expect(runButton().disabled).toBe(true);
   });
 
-  it('plans the default 5 s clip and renders the estimated size', fakeAsync(() => {
+  it('plans the default 5 s clip and renders the estimated size', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.selectedPaths()).toEqual(['/tmp/clip.mp4']);
     expect(component.durationSeconds()).toBe(5);
@@ -226,64 +238,64 @@ describe('VideoGif', () => {
     const element = fixture.nativeElement as HTMLElement;
     const estimate = element.querySelector('.video-gif-estimate');
     expect(estimate?.textContent?.trim()).not.toBe('Waiting for the plan');
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('warns when the clip is longer than 30 seconds', fakeAsync(() => {
+  it('warns when the clip is longer than 30 seconds', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const input = (fixture.nativeElement as HTMLElement).querySelector(
       '#video-gif-duration',
     ) as HTMLInputElement;
     input.value = '45';
     input.dispatchEvent(new Event('input'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.longClip()).toBeTrue();
+    expect(component.longClip()).toBe(true);
     expect(component.estimatedSizeLabel()).not.toBe('');
-    expect(component.canRun()).toBeTrue();
+    expect(component.canRun()).toBe(true);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('Over 30 s');
     expect(element.textContent).toContain('estimated around');
-  }));
+  });
 
-  it('blocks a duration over the 120 second cap', fakeAsync(() => {
+  it('blocks a duration over the 120 second cap', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const input = (fixture.nativeElement as HTMLElement).querySelector(
       '#video-gif-duration',
     ) as HTMLInputElement;
     input.value = '121';
     input.dispatchEvent(new Event('input'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.durationError()).toContain('120');
-    expect(component.canRun()).toBeFalse();
-    expect(runButton().disabled).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(false);
+    expect(runButton().disabled).toBe(true);
+  });
 
-  it('sends the selected dither and counter values', fakeAsync(() => {
+  it('sends the selected dither and counter values', async () => {
     component.onPathsSelected(['/tmp/clip.mp4']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.selectDither('bayer');
     component.onFPSInput(inputEvent('15'));
     component.onWidthInput(inputEvent('640'));
     component.onLoopInput(inputEvent('3'));
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     const request = lastPlanRequest();
     expect(request.options?.['dither']).toBe('bayer');
     expect(request.options?.['fps']).toBe(15);
     expect(request.options?.['width']).toBe(640);
     expect(request.options?.['loop']).toBe(3);
-  }));
+  });
 });

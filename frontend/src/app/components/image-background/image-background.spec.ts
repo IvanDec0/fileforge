@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { EMPTY, Subject } from 'rxjs';
 
@@ -22,11 +25,18 @@ import {
   ToolchainStatus,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('ImageBackground', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<ImageBackground>;
   let component: ImageBackground;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobStateSubject: Subject<JobResult>;
 
   function query<T extends Element>(selector: string): T | null {
@@ -110,7 +120,7 @@ describe('ImageBackground', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function planResponse(request: JobRequest): PlanJobResponse {
@@ -160,66 +170,75 @@ describe('ImageBackground', () => {
 
   /** Creates the page with the given toolchain and renders the first frame. */
   function create(status: ToolchainStatus = readyToolchain()): void {
-    wailsSpy.getToolchainStatus.and.resolveTo(status);
+    wailsSpy.getToolchainStatus.mockResolvedValue(status);
     fixture = TestBed.createComponent(ImageBackground);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'getToolchainStatus',
-      'inspectFiles',
-      'getThumbnail',
-      'planJob',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openDirectoryDialog',
-      'openMultipleFilesDialog',
-      'openPath',
-      'revealInFolder',
-      'verifyJob',
-    ]);
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ = EMPTY;
+    wailsSpy = {
+      getToolchainStatus: vi.fn().mockName('Wails.getToolchainStatus'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      planJob: vi.fn().mockName('Wails.planJob'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      verifyJob: vi.fn().mockName('Wails.verifyJob'),
+    } as unknown as MockedObject<Wails>;
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = EMPTY;
     jobStateSubject = new Subject<JobResult>();
-    (wailsSpy as unknown as { jobState$: unknown }).jobState$ =
-      jobStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobState$: unknown;
+      }
+    ).jobState$ = jobStateSubject.asObservable();
 
-    wailsSpy.getToolchainStatus.and.resolveTo(readyToolchain());
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.getToolchainStatus.mockResolvedValue(readyToolchain());
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'background-job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(status(jobId, 'running', [])),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancel requested',
       jobId: 'background-job-1',
     });
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
-    wailsSpy.verifyJob.and.resolveTo({
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.verifyJob.mockResolvedValue({
       success: false,
       message: 'unavailable',
       outputs: [],
@@ -240,13 +259,13 @@ describe('ImageBackground', () => {
     clearToolStorage();
   });
 
-  it('enables the page when the engine and the model are ready', fakeAsync(() => {
+  it('enables the page when the engine and the model are ready', async () => {
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.getToolchainStatus).toHaveBeenCalled();
-    expect(component.packReady()).toBeTrue();
+    expect(component.packReady()).toBe(true);
     expect(component.packBanner()).toBeNull();
     expect(component.packBadge()).toBe('Pack ready');
 
@@ -256,23 +275,23 @@ describe('ImageBackground', () => {
     expect(text).not.toContain('The background removal pack is not installed.');
 
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const request = lastPlanRequest();
     expect(request.toolId).toBe('tool.image.background');
     expect(request.mode).toBe('single');
     expect(request.options).toEqual({});
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('blocks plan and run when the pack is missing and links to Settings', fakeAsync(() => {
+  it('blocks plan and run when the pack is missing and links to Settings', async () => {
     create(missingToolchain());
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.packReady()).toBeFalse();
+    expect(component.packReady()).toBe(false);
     expect(component.packBadge()).toBe('Pack missing');
     expect(component.packBanner()?.title).toBe(
       'The background removal pack is not installed.',
@@ -289,28 +308,28 @@ describe('ImageBackground', () => {
     expect(text).toContain('Not installed. Run Install / repair in Settings.');
     expect(text).toContain('The model file is missing.');
 
-    expect(query<HTMLButtonElement>('.pack-actions button')?.textContent).toContain(
-      'Recheck',
-    );
+    expect(
+      query<HTMLButtonElement>('.pack-actions button')?.textContent,
+    ).toContain('Recheck');
 
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe(
       'The background removal pack is not ready. Install it in Settings first.',
     );
-    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBeTrue();
+    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBe(true);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('asks for repair when only one pack component is ready', fakeAsync(() => {
+  it('asks for repair when only one pack component is ready', async () => {
     create(
       readyToolchain({
         components: [
@@ -331,10 +350,10 @@ describe('ImageBackground', () => {
         ],
       }),
     );
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.packReady()).toBeFalse();
+    expect(component.packReady()).toBe(false);
     expect(component.missingPackComponents().map((item) => item.id)).toEqual([
       'rembg-model',
     ]);
@@ -344,15 +363,15 @@ describe('ImageBackground', () => {
     expect(fixture.nativeElement.textContent).toContain(
       'The model file is missing.',
     );
-  }));
+  });
 
-  it('sends no backgroundColor for transparent output', fakeAsync(() => {
+  it('sends no backgroundColor for transparent output', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     const request = lastPlanRequest();
     expect(request.inputPaths).toEqual(['/tmp/in/photo.png']);
@@ -362,66 +381,66 @@ describe('ImageBackground', () => {
     expect(query<HTMLSelectElement>('#background-mode')?.value).toBe(
       'transparent',
     );
-  }));
+  });
 
-  it('sends a normalized #rrggbb color when a color is chosen', fakeAsync(() => {
+  it('sends a normalized #rrggbb color when a color is chosen', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.onModeChange(inputEvent('color'));
     component.onColorInput(inputEvent('#A1B2C3'));
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const request = lastPlanRequest();
     expect(request.options).toEqual({ backgroundColor: '#a1b2c3' });
     expect(component.normalizedColor()).toBe('#a1b2c3');
     expect(component.backgroundLabel()).toBe('#a1b2c3');
-    expect(query<HTMLInputElement>('#background-color')?.value).toBe(
-      '#a1b2c3',
-    );
-  }));
+    expect(query<HTMLInputElement>('#background-color')?.value).toBe('#a1b2c3');
+  });
 
-  it('recheck reloads the status and unblocks the plan', fakeAsync(() => {
+  it('recheck reloads the status and unblocks the plan', async () => {
     create(missingToolchain());
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
-    wailsSpy.getToolchainStatus.and.resolveTo(readyToolchain());
-    (query<HTMLButtonElement>('.pack-actions button') as HTMLButtonElement).click();
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    wailsSpy.getToolchainStatus.mockResolvedValue(readyToolchain());
+    (
+      query<HTMLButtonElement>('.pack-actions button') as HTMLButtonElement
+    ).click();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.getToolchainStatus).toHaveBeenCalledTimes(2);
-    expect(component.packReady()).toBeTrue();
+    expect(component.packReady()).toBe(true);
     expect(component.packBanner()).toBeNull();
     expect(wailsSpy.planJob).toHaveBeenCalled();
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('runs, observes and reports the processed summary', fakeAsync(() => {
+  it('runs, observes and reports the processed summary', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('background-job-1', 'running', []),
     );
     const completed = status('background-job-1', 'success', [
@@ -435,42 +454,42 @@ describe('ImageBackground', () => {
     ]);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.image.background');
     expect(request.options).toEqual({});
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
 
     jobStateSubject.next(completed.result!);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.jobResult()?.status).toBe('success');
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('1 image processed');
     expect(text).toContain('transparent PNG 640×480');
 
     component.onOpen('/tmp/in/photo_nobg.png');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.openPath).toHaveBeenCalledWith('/tmp/in/photo_nobg.png');
-  }));
+  });
 
-  it('uses batch mode and rejects unsupported files', fakeAsync(() => {
+  it('uses batch mode and rejects unsupported files', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected([
       '/tmp/in/a.png',
       '/tmp/in/b.jpg',
       '/tmp/in/c.heic',
     ]);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const request = lastPlanRequest();
     expect(request.mode).toBe('batch');
@@ -478,35 +497,33 @@ describe('ImageBackground', () => {
     expect(component.notice()?.text).toBe(
       "1 file wasn't added. HEIC isn't supported.",
     );
-    expect(component.primaryLabel()).toBe(
-      'Remove background from 2 images',
-    );
-  }));
+    expect(component.primaryLabel()).toBe('Remove background from 2 images');
+  });
 
-  it('consumes queued drop intake paths on init', fakeAsync(() => {
+  it('consumes queued drop intake paths on init', async () => {
     TestBed.inject(DropIntakeService).queue('/image-background', [
       '/tmp/queued-one.png',
       '/tmp/queued-two.jpg',
     ]);
 
     create();
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.selectedPaths()).toEqual([
       '/tmp/queued-one.png',
       '/tmp/queued-two.jpg',
     ]);
     expect(wailsSpy.planJob).toHaveBeenCalled();
-  }));
+  });
 
-  it('renders the page copy in Spanish', fakeAsync(() => {
+  it('renders the page copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
@@ -516,8 +533,8 @@ describe('ImageBackground', () => {
       element.querySelector('#background-mode option[value="transparent"]')
         ?.textContent,
     ).toContain('Transparente');
-    expect(
-      element.querySelector('.action-primary')?.textContent,
-    ).toContain('Quitar fondo');
-  }));
+    expect(element.querySelector('.action-primary')?.textContent).toContain(
+      'Quitar fondo',
+    );
+  });
 });

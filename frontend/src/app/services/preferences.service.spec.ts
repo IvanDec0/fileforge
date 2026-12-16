@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import {
@@ -22,7 +23,7 @@ describe('PreferencesService', () => {
         localStorage.removeItem(key);
       }
     } catch {
-      // Storage is available in Karma; guard keeps the spec resilient.
+      // Storage is available in the browser; guard keeps the spec resilient.
     }
   }
 
@@ -54,7 +55,9 @@ describe('PreferencesService', () => {
     service.setDefaultOutputDir('  /tmp/exports  ');
 
     expect(service.defaultOutputDir()).toBe('/tmp/exports');
-    expect(JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}')).toEqual({
+    expect(
+      JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}'),
+    ).toEqual({
       defaultOutputDir: '/tmp/exports',
       whisperPath: '',
       whisperModelPath: '',
@@ -81,7 +84,9 @@ describe('PreferencesService', () => {
     service.clearDefaultOutputDir();
 
     expect(service.defaultOutputDir()).toBe('');
-    expect(JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}')).toEqual({
+    expect(
+      JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}'),
+    ).toEqual({
       defaultOutputDir: '',
       whisperPath: '',
       whisperModelPath: '',
@@ -106,7 +111,9 @@ describe('PreferencesService', () => {
 
     expect(service.whisperPath()).toBe('/opt/whisper-cli');
     expect(service.whisperModelPath()).toBe('/models/ggml-base.bin');
-    expect(JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}')).toEqual({
+    expect(
+      JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}'),
+    ).toEqual({
       defaultOutputDir: '',
       whisperPath: '/opt/whisper-cli',
       whisperModelPath: '/models/ggml-base.bin',
@@ -241,7 +248,9 @@ describe('PreferencesService', () => {
   });
 
   it('keeps working when storage reads are blocked', () => {
-    spyOn(Storage.prototype, 'getItem').and.throwError('blocked');
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
 
     const service = TestBed.inject(PreferencesService);
 
@@ -263,9 +272,10 @@ describe('PreferencesService', () => {
       schemaVersion: 1,
       values: { quality: 80, strip: false },
     });
-    expect(
-      service.readToolOptions('tool.a', 1, ['quality', 'strip']),
-    ).toEqual({ quality: 80, strip: false });
+    expect(service.readToolOptions('tool.a', 1, ['quality', 'strip'])).toEqual({
+      quality: 80,
+      strip: false,
+    });
   });
 
   it('reloads tool options in a new instance', () => {
@@ -295,9 +305,7 @@ describe('PreferencesService', () => {
     const service = TestBed.inject(PreferencesService);
     localStorage.setItem(toolOptionsStorageKey('tool.a'), '{not json');
 
-    expect(() =>
-      service.readToolOptions('tool.a', 1, ['mode']),
-    ).not.toThrow();
+    expect(() => service.readToolOptions('tool.a', 1, ['mode'])).not.toThrow();
     expect(service.readToolOptions('tool.a', 1, ['mode'])).toBeNull();
   });
 
@@ -354,7 +362,9 @@ describe('PreferencesService', () => {
 
   it('keeps tool options working when storage writes are blocked', () => {
     const service = TestBed.inject(PreferencesService);
-    spyOn(Storage.prototype, 'setItem').and.throwError('blocked');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
 
     expect(() =>
       service.saveToolOptions('tool.a', 1, { mode: 'fast' }),

@@ -1,8 +1,10 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Editor } from '@tiptap/core';
 
 import { createDocumentExtensions } from './document-editor';
 import { DocumentToolbar } from './document-toolbar';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('DocumentToolbar', () => {
   let fixture: ComponentFixture<DocumentToolbar>;
@@ -24,7 +26,7 @@ describe('DocumentToolbar', () => {
 
     fixture = TestBed.createComponent(DocumentToolbar);
     fixture.componentRef.setInput('editor', editor);
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -35,7 +37,7 @@ describe('DocumentToolbar', () => {
 
   it('reflects and toggles the bold mark', () => {
     editor.commands.selectAll();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const button = fixture.nativeElement.querySelector(
       '[data-action="bold"]',
@@ -43,14 +45,14 @@ describe('DocumentToolbar', () => {
     expect(button.getAttribute('aria-pressed')).toBe('false');
 
     button.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(editor.isActive('bold')).toBeTrue();
+    expect(editor.isActive('bold')).toBe(true);
     expect(button.getAttribute('aria-pressed')).toBe('true');
 
     button.click();
-    fixture.detectChanges();
-    expect(editor.isActive('bold')).toBeFalse();
+    detectChanges(fixture);
+    expect(editor.isActive('bold')).toBe(false);
   });
 
   it('switches the block type from the select', () => {
@@ -60,9 +62,9 @@ describe('DocumentToolbar', () => {
 
     select.value = '3';
     select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(editor.isActive('heading', { level: 3 })).toBeTrue();
+    expect(editor.isActive('heading', { level: 3 })).toBe(true);
     expect(select.value).toBe('3');
   });
 
@@ -91,7 +93,7 @@ describe('DocumentToolbar', () => {
         '[data-action="link"]',
       ) as HTMLButtonElement
     ).click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(
       fixture.nativeElement.querySelector('[data-testid="link-dialog"]'),
@@ -104,23 +106,23 @@ describe('DocumentToolbar', () => {
     const select = fixture.nativeElement.querySelector(
       '[data-testid="paragraph-style"]',
     ) as HTMLSelectElement;
-    expect(select.disabled).toBeFalse();
+    expect(select.disabled).toBe(false);
 
     select.value = 'caption';
     select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(editor.isActive('paragraph', { style: 'caption' })).toBeTrue();
+    expect(editor.isActive('paragraph', { style: 'caption' })).toBe(true);
     expect(editor.getHTML()).toContain('doc-p-caption');
 
     editor.commands.setContent('<h2>A heading</h2>');
     editor.commands.setTextSelection(2);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const headingSelect = fixture.nativeElement.querySelector(
       '[data-testid="paragraph-style"]',
     ) as HTMLSelectElement;
-    expect(headingSelect.disabled).toBeTrue();
+    expect(headingSelect.disabled).toBe(true);
   });
 
   it('inserts a footnote reference from the dialog', () => {
@@ -131,25 +133,27 @@ describe('DocumentToolbar', () => {
         '[data-action="footnote"]',
       ) as HTMLButtonElement
     ).click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const input = fixture.nativeElement.querySelector(
       '[data-testid="footnote-input"]',
     ) as HTMLInputElement;
     input.value = 'From the toolbar';
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     (
       fixture.nativeElement.querySelector(
         '[data-action="apply-footnote"]',
       ) as HTMLButtonElement
     ).click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(editor.getHTML()).toContain('data-footnote="From the toolbar"');
     const nodes = editor.getJSON().content?.[0]?.content as
-      | Array<{ text?: string }>
+      | Array<{
+          text?: string;
+        }>
       | undefined;
     expect(nodes?.[1]?.text).toBe('1');
   });

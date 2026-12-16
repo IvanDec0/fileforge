@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { AudioChapters } from './audio-chapters';
@@ -20,11 +23,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('AudioChapters', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<AudioChapters>;
   let component: AudioChapters;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
@@ -112,65 +122,70 @@ describe('AudioChapters', () => {
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-chapters',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(runningStatus(jobId)),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-chapters',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -184,7 +199,7 @@ describe('AudioChapters', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(AudioChapters);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -209,11 +224,11 @@ describe('AudioChapters', () => {
     expect(element.querySelector('#audio-chapters-minutes')).toBeNull();
   });
 
-  it('switches modes and sends the documented option keys', fakeAsync(() => {
+  it('switches modes and sends the documented option keys', async () => {
     component.onPathsSelected(['/tmp/book.mp3']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    let request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    let request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.audio.chapters');
     expect(request.options['mode']).toBe('silence');
     expect(request.options['noiseDb']).toBe(-35);
@@ -222,18 +237,18 @@ describe('AudioChapters', () => {
     expect(request.options['format']).toBe('keep');
 
     component.selectMode('fixed');
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['mode']).toBe('fixed');
     expect(request.options['minutes']).toBe(10);
-  }));
+  });
 
-  it('renders the plan chapter count and cut strategy', fakeAsync(() => {
+  it('renders the plan chapter count and cut strategy', async () => {
     component.onPathsSelected(['/tmp/book.mp3']);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.planChapterCount()).toBe(3);
     expect(component.cutStrategyLabel()).toBe('Stream copy');
@@ -244,36 +259,36 @@ describe('AudioChapters', () => {
     expect(preview?.textContent).toContain('3');
     expect(preview?.textContent).toContain('Stream copy');
     expect(preview?.textContent).toContain('nearest keyframe');
-  }));
+  });
 
-  it('blocks the run and clears the plan for an invalid number', fakeAsync(() => {
+  it('blocks the run and clears the plan for an invalid number', async () => {
     component.onPathsSelected(['/tmp/book.mp3']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.plan()).not.toBeNull();
 
     component.onMinChapterInput(changeEvent('9999'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.plan()).toBeNull();
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.numericError()).not.toBe('');
-  }));
+  });
 
-  it('rejects a naming template without {index}', fakeAsync(() => {
+  it('rejects a naming template without {index}', async () => {
     component.onPathsSelected(['/tmp/book.mp3']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onNamingInput(changeEvent('{name}'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.namingError()).not.toBe('');
-    expect(component.canRun()).toBeFalse();
-  }));
+    expect(component.canRun()).toBe(false);
+  });
 
-  it('lists the written chapters from the finished job', fakeAsync(() => {
-    wailsSpy.getJobStatus.and.resolveTo(
+  it('lists the written chapters from the finished job', async () => {
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus('job-chapters', [
         {
           inputPath: '/tmp/book.mp3',
@@ -303,10 +318,10 @@ describe('AudioChapters', () => {
     );
 
     component.onPathsSelected(['/tmp/book.mp3']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.chapterRows().length).toBe(2);
     expect(component.summaryLabel()).toBe('2 chapters written');
@@ -314,11 +329,11 @@ describe('AudioChapters', () => {
     expect(rows.length).toBe(2);
     expect(rows[0].textContent).toContain('Chapter 1');
     expect(rows[0].textContent).toContain('3:05');
-  }));
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.page-title')?.textContent).toContain(

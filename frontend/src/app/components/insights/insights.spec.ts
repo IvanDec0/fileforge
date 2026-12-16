@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
@@ -11,6 +20,7 @@ import {
   InsightsToolRow,
   Wails,
 } from '../../services/wails';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
 function makeKpi(overrides: Partial<InsightsKPI> = {}): InsightsKPI {
   return {
@@ -18,18 +28,16 @@ function makeKpi(overrides: Partial<InsightsKPI> = {}): InsightsKPI {
     attempts: 45,
     jobs: 12,
     successRate: 42 / 45,
-    inputBytes: 5_000_000,
-    outputBytes: 3_000_000,
-    netBytes: -2_000_000,
+    inputBytes: 5000000,
+    outputBytes: 3000000,
+    netBytes: -2000000,
     activeDays: 8,
     streak: 3,
     ...overrides,
   };
 }
 
-function makeTool(
-  overrides: Partial<InsightsToolRow> = {},
-): InsightsToolRow {
+function makeTool(overrides: Partial<InsightsToolRow> = {}): InsightsToolRow {
   return {
     toolId: 'tool.image.convert',
     name: 'Image Convert',
@@ -41,9 +49,9 @@ function makeTool(
     p50Ms: 120,
     p95Ms: 900,
     throughputMBps: 12.5,
-    inputBytes: 2_000_000,
-    outputBytes: 1_000_000,
-    netBytes: -1_000_000,
+    inputBytes: 2000000,
+    outputBytes: 1000000,
+    netBytes: -1000000,
     timeSavedMinutes: 1.5,
     hasBaseline: true,
     ...overrides,
@@ -86,9 +94,9 @@ function makeResponse(
       attempts: 30,
       jobs: 9,
       successRate: 1,
-      inputBytes: 3_000_000,
-      outputBytes: 2_000_000,
-      netBytes: -1_000_000,
+      inputBytes: 3000000,
+      outputBytes: 2000000,
+      netBytes: -1000000,
       activeDays: 5,
       streak: 2,
     }),
@@ -98,7 +106,7 @@ function makeResponse(
     reliability: [],
     codes: [],
     formats: [],
-    space: { savedBytes: 1_000_000, addedBytes: 0 },
+    space: { savedBytes: 1000000, addedBytes: 0 },
     timeSaved: { minutes: 1.5, itemsWithoutBaseline: 0 },
     hours: Array.from({ length: 24 }, () => 0),
     streak: 3,
@@ -110,7 +118,7 @@ function makeResponse(
 describe('Insights', () => {
   let fixture: ComponentFixture<Insights>;
   let component: Insights;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let loader: (range: string) => InsightsResponse;
 
   beforeEach(async () => {
@@ -121,17 +129,17 @@ describe('Insights', () => {
 
     loader = (range) => makeResponse({ range });
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'getInsights',
-      'getInsightsMethodology',
-      'getInsightsRecap',
-      'saveRecapImage',
-      'setInsightsEnabled',
-    ]);
-    wailsSpy.getInsights.and.callFake((range: string) =>
+    wailsSpy = {
+      getInsights: vi.fn().mockName('Wails.getInsights'),
+      getInsightsMethodology: vi.fn().mockName('Wails.getInsightsMethodology'),
+      getInsightsRecap: vi.fn().mockName('Wails.getInsightsRecap'),
+      saveRecapImage: vi.fn().mockName('Wails.saveRecapImage'),
+      setInsightsEnabled: vi.fn().mockName('Wails.setInsightsEnabled'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.getInsights.mockImplementation((range: string) =>
       Promise.resolve(loader(range)),
     );
-    wailsSpy.getInsightsMethodology.and.resolveTo({
+    wailsSpy.getInsightsMethodology.mockResolvedValue({
       success: true,
       message: 'ok',
       rows: [
@@ -143,11 +151,11 @@ describe('Insights', () => {
         },
       ],
     });
-    wailsSpy.setInsightsEnabled.and.resolveTo({
+    wailsSpy.setInsightsEnabled.mockResolvedValue({
       success: true,
       message: 'Insights enabled.',
     });
-    wailsSpy.getInsightsRecap.and.resolveTo({
+    wailsSpy.getInsightsRecap.mockResolvedValue({
       success: true,
       message: 'ok',
       period: 'month',
@@ -171,7 +179,7 @@ describe('Insights', () => {
       previousFiles: 6,
       previousBytes: 2000,
     });
-    wailsSpy.saveRecapImage.and.resolveTo({
+    wailsSpy.saveRecapImage.mockResolvedValue({
       success: true,
       message: 'saved',
     });
@@ -190,9 +198,9 @@ describe('Insights', () => {
   });
 
   async function render(): Promise<void> {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
   }
 
   function text(): string {
@@ -200,20 +208,20 @@ describe('Insights', () => {
   }
 
   function kpiCards(): HTMLElement[] {
-    return Array.from(
-      fixture.nativeElement.querySelectorAll('.insights-kpi'),
-    );
+    return Array.from(fixture.nativeElement.querySelectorAll('.insights-kpi'));
   }
 
   it('loads 30 days by default and renders the KPI row', async () => {
     await render();
 
-    expect(wailsSpy.getInsights.calls.allArgs()).toContain(['30d']);
-    expect(wailsSpy.getInsights.calls.allArgs()).toContain(['12m']);
+    expect(vi.mocked(wailsSpy.getInsights).mock.calls).toContainEqual(['30d']);
+    expect(vi.mocked(wailsSpy.getInsights).mock.calls).toContainEqual(['12m']);
     expect(kpiCards().length).toBe(5);
     expect(kpiCards()[0].textContent).toContain('42');
     expect(kpiCards()[3].textContent).toContain('93.3%');
-    expect(fixture.nativeElement.querySelector('.insights-kpis')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.insights-kpis'),
+    ).not.toBeNull();
   });
 
   it('shows the delta arrow, value and an accessible sentence', async () => {
@@ -228,8 +236,7 @@ describe('Insights', () => {
   });
 
   it('says there is no previous data instead of faking a zero delta', async () => {
-    loader = (range) =>
-      makeResponse({ range, previous: null, delta: null });
+    loader = (range) => makeResponse({ range, previous: null, delta: null });
     await render();
 
     const empty = fixture.nativeElement.querySelectorAll(
@@ -262,13 +269,13 @@ describe('Insights', () => {
   it('navigates to the tool route when a row is clicked', async () => {
     await render();
     const router = TestBed.inject(Router);
-    const navigate = spyOn(router, 'navigateByUrl').and.resolveTo(true);
+    const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
 
     const row = fixture.nativeElement.querySelector(
       '.insights-tool-row',
     ) as HTMLElement;
     row.click();
-    await fixture.whenStable();
+    await whenStable(fixture);
 
     expect(navigate).toHaveBeenCalledWith('/image-converter');
   });
@@ -342,7 +349,7 @@ describe('Insights', () => {
   it('explains the disabled state and enables statistics', async () => {
     let enabled = false;
     loader = (range) => makeResponse({ range, enabled });
-    wailsSpy.setInsightsEnabled.and.callFake(async (value: boolean) => {
+    wailsSpy.setInsightsEnabled.mockImplementation(async (value: boolean) => {
       enabled = value;
       return { success: true, message: 'Insights enabled.' };
     });
@@ -356,12 +363,16 @@ describe('Insights', () => {
     expect(disabled.textContent).toContain('Statistics are turned off');
 
     (disabled.querySelector('.insights-enable') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.setInsightsEnabled).toHaveBeenCalledWith(true);
-    expect(fixture.nativeElement.querySelector('.insights-disabled')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.insights-kpis')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.insights-disabled'),
+    ).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.insights-kpis'),
+    ).not.toBeNull();
   });
 
   it('shows an error banner and retries the same range', async () => {
@@ -385,10 +396,12 @@ describe('Insights', () => {
 
     failing = false;
     (errorState.querySelector('.insights-retry') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    expect(fixture.nativeElement.querySelector('.insights-kpis')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.insights-kpis'),
+    ).not.toBeNull();
   });
 
   it('refetches with the new range and keeps the selected control', async () => {
@@ -403,10 +416,10 @@ describe('Insights', () => {
       '[data-range="7d"]',
     ) as HTMLButtonElement;
     sevenDays.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    expect(wailsSpy.getInsights.calls.mostRecent().args[0]).toBe('7d');
+    expect(vi.mocked(wailsSpy.getInsights).mock.lastCall![0]).toBe('7d');
     expect(sevenDays.getAttribute('aria-pressed')).toBe('true');
     expect(component.range()).toBe('7d');
     expect(kpiCards()[0].textContent).toContain('7');
@@ -420,9 +433,9 @@ describe('Insights', () => {
     ) as HTMLButtonElement;
     expect(trigger).not.toBeNull();
     trigger.click();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const dialog = fixture.nativeElement.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
@@ -434,6 +447,6 @@ describe('Insights', () => {
     await render();
 
     expect(text()).toContain('estadísticas');
-    expect(wailsSpy.getInsights.calls.allArgs()).toContain(['30d']);
+    expect(vi.mocked(wailsSpy.getInsights).mock.calls).toContainEqual(['30d']);
   });
 });

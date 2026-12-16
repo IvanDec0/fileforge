@@ -1,3 +1,4 @@
+import { describe, expect, it, vi } from 'vitest';
 import {
   applyBootstrapRoute,
   bootstrapRouteFromSearch,
@@ -6,12 +7,16 @@ import {
 describe('bootstrap route handoff', () => {
   describe('bootstrapRouteFromSearch', () => {
     it('reads the tool route from the window parameter', () => {
-      expect(bootstrapRouteFromSearch('?route=%2Fimage-crop')).toBe('/image-crop');
+      expect(bootstrapRouteFromSearch('?route=%2Fimage-crop')).toBe(
+        '/image-crop',
+      );
       expect(bootstrapRouteFromSearch('route=/pdf-merge')).toBe('/pdf-merge');
     });
 
     it('normalises a trailing slash', () => {
-      expect(bootstrapRouteFromSearch('?route=%2Fimage-crop%2F')).toBe('/image-crop');
+      expect(bootstrapRouteFromSearch('?route=%2Fimage-crop%2F')).toBe(
+        '/image-crop',
+      );
     });
 
     it('ignores a missing, empty or home route', () => {
@@ -22,17 +27,23 @@ describe('bootstrap route handoff', () => {
     });
 
     it('rejects absolute URLs, protocol-relative URLs and queries', () => {
-      expect(bootstrapRouteFromSearch('?route=https%3A%2F%2Fevil.test%2Fimage-crop')).toBeNull();
-      expect(bootstrapRouteFromSearch('?route=%2F%2Fevil.test%2Fimage-crop')).toBeNull();
+      expect(
+        bootstrapRouteFromSearch('?route=https%3A%2F%2Fevil.test%2Fimage-crop'),
+      ).toBeNull();
+      expect(
+        bootstrapRouteFromSearch('?route=%2F%2Fevil.test%2Fimage-crop'),
+      ).toBeNull();
       expect(bootstrapRouteFromSearch('?route=image-crop')).toBeNull();
-      expect(bootstrapRouteFromSearch('?route=%2Fimage-crop%3Fx%3D1')).toBeNull();
+      expect(
+        bootstrapRouteFromSearch('?route=%2Fimage-crop%3Fx%3D1'),
+      ).toBeNull();
       expect(bootstrapRouteFromSearch('?route=%2Fimage-crop%23top')).toBeNull();
     });
   });
 
   describe('applyBootstrapRoute', () => {
     it('rewrites the address before the router starts', () => {
-      const replaceState = jasmine.createSpy('replaceState');
+      const replaceState = vi.fn().mockName('replaceState');
 
       const applied = applyBootstrapRoute(
         { search: '?route=%2Fimage-crop' },
@@ -44,7 +55,7 @@ describe('bootstrap route handoff', () => {
     });
 
     it('leaves the address alone without a route parameter', () => {
-      const replaceState = jasmine.createSpy('replaceState');
+      const replaceState = vi.fn().mockName('replaceState');
 
       const applied = applyBootstrapRoute({ search: '' }, { replaceState });
 
@@ -53,10 +64,18 @@ describe('bootstrap route handoff', () => {
     });
 
     it('survives a refused rewrite', () => {
-      const replaceState = jasmine.createSpy('replaceState').and.throwError('SecurityError');
+      const replaceState = vi
+        .fn()
+        .mockName('replaceState')
+        .mockImplementation(() => {
+          throw new Error('SecurityError');
+        });
 
       expect(
-        applyBootstrapRoute({ search: '?route=%2Fimage-crop' }, { replaceState }),
+        applyBootstrapRoute(
+          { search: '?route=%2Fimage-crop' },
+          { replaceState },
+        ),
       ).toBeNull();
     });
   });

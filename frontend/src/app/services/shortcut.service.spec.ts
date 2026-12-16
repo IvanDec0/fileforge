@@ -1,17 +1,25 @@
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { PageShortcutTarget, ShortcutService } from './shortcut.service';
 
 function target(
-  answers: { openFiles?: boolean; run?: boolean } = {},
+  answers: {
+    openFiles?: boolean;
+    run?: boolean;
+  } = {},
 ): PageShortcutTarget & {
-  requestOpenFiles: jasmine.Spy;
-  requestRun: jasmine.Spy;
+  requestOpenFiles: Mock;
+  requestRun: Mock;
 } {
   return {
     toolId: 'tool.test',
-    requestOpenFiles: jasmine
-      .createSpy('requestOpenFiles')
-      .and.returnValue(answers.openFiles ?? true),
-    requestRun: jasmine.createSpy('requestRun').and.returnValue(answers.run ?? true),
+    requestOpenFiles: vi
+      .fn()
+      .mockName('requestOpenFiles')
+      .mockReturnValue(answers.openFiles ?? true),
+    requestRun: vi
+      .fn()
+      .mockName('requestRun')
+      .mockReturnValue(answers.run ?? true),
   };
 }
 
@@ -43,14 +51,14 @@ describe('ShortcutService', () => {
     service.registerPage(page);
 
     const run = keydown('Enter', { ctrlKey: true });
-    expect(service.handlePageShortcut(run)).toBeTrue();
+    expect(service.handlePageShortcut(run)).toBe(true);
     expect(page.requestRun).toHaveBeenCalledTimes(1);
-    expect(run.defaultPrevented).toBeTrue();
+    expect(run.defaultPrevented).toBe(true);
 
     const open = keydown('o', { metaKey: true });
-    expect(service.handlePageShortcut(open)).toBeTrue();
+    expect(service.handlePageShortcut(open)).toBe(true);
     expect(page.requestOpenFiles).toHaveBeenCalledTimes(1);
-    expect(open.defaultPrevented).toBeTrue();
+    expect(open.defaultPrevented).toBe(true);
   });
 
   it('does not consume the key when the page cannot honour it', () => {
@@ -58,16 +66,14 @@ describe('ShortcutService', () => {
     service.registerPage(page);
 
     const event = keydown('Enter', { ctrlKey: true });
-    expect(service.handlePageShortcut(event)).toBeFalse();
-    expect(event.defaultPrevented).toBeFalse();
+    expect(service.handlePageShortcut(event)).toBe(false);
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it('ignores page shortcuts when no page is active', () => {
     const event = keydown('Enter', { ctrlKey: true });
-    expect(
-      service.handlePageShortcut(event, document),
-    ).toBeFalse();
-    expect(event.defaultPrevented).toBeFalse();
+    expect(service.handlePageShortcut(event, document)).toBe(false);
+    expect(event.defaultPrevented).toBe(false);
   });
 
   it('ignores the shortcut while focus is in a form control', () => {
@@ -82,7 +88,7 @@ describe('ShortcutService', () => {
     });
     input.dispatchEvent(keydown('Enter', { ctrlKey: true }));
 
-    expect(handled).toBeFalse();
+    expect(handled).toBe(false);
     expect(page.requestRun).not.toHaveBeenCalled();
     input.remove();
   });
@@ -96,7 +102,7 @@ describe('ShortcutService', () => {
 
     expect(
       service.handlePageShortcut(keydown('Enter', { ctrlKey: true })),
-    ).toBeFalse();
+    ).toBe(false);
     expect(page.requestRun).not.toHaveBeenCalled();
     dialog.remove();
   });
@@ -107,7 +113,7 @@ describe('ShortcutService', () => {
     const event = keydown('Enter', { ctrlKey: true });
     event.preventDefault();
 
-    expect(service.handlePageShortcut(event, document)).toBeFalse();
+    expect(service.handlePageShortcut(event, document)).toBe(false);
     expect(page.requestRun).not.toHaveBeenCalled();
   });
 
@@ -122,7 +128,7 @@ describe('ShortcutService', () => {
       cancelable: true,
     });
 
-    expect(service.handlePageShortcut(event, document)).toBeFalse();
+    expect(service.handlePageShortcut(event, document)).toBe(false);
     expect(page.requestRun).not.toHaveBeenCalled();
   });
 

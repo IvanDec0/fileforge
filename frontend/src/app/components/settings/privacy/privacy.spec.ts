@@ -1,18 +1,29 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SettingsPrivacy } from './privacy';
 import { I18nService } from '../../../services/i18n.service';
 import { PrivacyState, Wails } from '../../../services/wails';
+import { detectChanges } from '../../../../testing/fixture';
 
 describe('SettingsPrivacy', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<SettingsPrivacy>;
   let component: SettingsPrivacy;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
 
   function state(overrides: Partial<PrivacyState> = {}): PrivacyState {
     return {
@@ -33,16 +44,16 @@ describe('SettingsPrivacy', () => {
   }
 
   beforeEach(async () => {
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'getPrivacyState',
-      'setOffline',
-      'clearEgressLog',
-    ]);
-    wailsSpy.getPrivacyState.and.resolveTo(state());
-    wailsSpy.setOffline.and.callFake((enabled: boolean) =>
+    wailsSpy = {
+      getPrivacyState: vi.fn().mockName('Wails.getPrivacyState'),
+      setOffline: vi.fn().mockName('Wails.setOffline'),
+      clearEgressLog: vi.fn().mockName('Wails.clearEgressLog'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.getPrivacyState.mockResolvedValue(state());
+    wailsSpy.setOffline.mockImplementation((enabled: boolean) =>
       Promise.resolve(state({ offline: enabled })),
     );
-    wailsSpy.clearEgressLog.and.resolveTo(state({ entries: [] }));
+    wailsSpy.clearEgressLog.mockResolvedValue(state({ entries: [] }));
 
     await TestBed.configureTestingModule({
       imports: [SettingsPrivacy],
@@ -52,7 +63,7 @@ describe('SettingsPrivacy', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(SettingsPrivacy);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -70,9 +81,9 @@ describe('SettingsPrivacy', () => {
     input.dispatchEvent(new Event('change'));
   }
 
-  it('renders the explanation and the log without URL leakage', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('renders the explanation and the log without URL leakage', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain(
@@ -86,31 +97,33 @@ describe('SettingsPrivacy', () => {
     expect(element.textContent).not.toContain('?');
     expect(element.textContent).not.toContain('https://');
     expect(element.textContent).not.toContain('/watch');
-  }));
+  });
 
-  it('enables Offline mode immediately when no download is queued', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('enables Offline mode immediately when no download is queued', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     setChecked(toggle(), true);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(wailsSpy.setOffline).toHaveBeenCalledOnceWith(true);
-    expect(component.confirmOpen()).toBeFalse();
-    expect(component.offline()).toBeTrue();
-  }));
+    expect(wailsSpy.setOffline).toHaveBeenCalledTimes(1);
 
-  it('asks for confirmation when a download is queued', fakeAsync(() => {
-    wailsSpy.getPrivacyState.and.resolveTo(state({ queuedDownloads: 2 }));
+    expect(wailsSpy.setOffline).toHaveBeenCalledWith(true);
+    expect(component.confirmOpen()).toBe(false);
+    expect(component.offline()).toBe(true);
+  });
+
+  it('asks for confirmation when a download is queued', async () => {
+    wailsSpy.getPrivacyState.mockResolvedValue(state({ queuedDownloads: 2 }));
     component.refresh();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     setChecked(toggle(), true);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.confirmOpen()).toBeTrue();
+    expect(component.confirmOpen()).toBe(true);
     expect(wailsSpy.setOffline).not.toHaveBeenCalled();
 
     const dialog = (fixture.nativeElement as HTMLElement).querySelector(
@@ -119,28 +132,30 @@ describe('SettingsPrivacy', () => {
     expect(dialog?.textContent).toContain('A download is queued');
 
     component.cancelConfirm();
-    fixture.detectChanges();
-    expect(component.confirmOpen()).toBeFalse();
+    detectChanges(fixture);
+    expect(component.confirmOpen()).toBe(false);
     expect(wailsSpy.setOffline).not.toHaveBeenCalled();
-    expect(toggle().checked).toBeFalse();
+    expect(toggle().checked).toBe(false);
 
     setChecked(toggle(), true);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     component.confirmOffline();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(wailsSpy.setOffline).toHaveBeenCalledOnceWith(true);
-  }));
+    expect(wailsSpy.setOffline).toHaveBeenCalledTimes(1);
 
-  it('clears the log', fakeAsync(() => {
-    flushMicrotasks();
-    fixture.detectChanges();
+    expect(wailsSpy.setOffline).toHaveBeenCalledWith(true);
+  });
+
+  it('clears the log', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.clearLog();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.clearEgressLog).toHaveBeenCalled();
     expect(component.entries()).toEqual([]);
-  }));
+  });
 });

@@ -5,12 +5,17 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const { execFileSync } = require("child_process");
 
-const puppeteerPath = path.join(__dirname, "../../frontend/node_modules/puppeteer");
-let puppeteer;
+const playwrightPath = path.join(
+  __dirname,
+  "../../frontend/node_modules/playwright",
+);
+let chromium;
 try {
-  puppeteer = require(puppeteerPath);
+  ({ chromium } = require(playwrightPath));
 } catch (error) {
-  console.error(`Missing Puppeteer at ${puppeteerPath}. Run npm install in frontend/.`);
+  console.error(
+    `Missing Playwright at ${playwrightPath}. Run npm install in frontend/.`,
+  );
   process.exit(1);
 }
 
@@ -41,13 +46,15 @@ function resolveChrome() {
 (async () => {
   const executablePath = resolveChrome();
   if (!executablePath) {
-    console.error("No Chromium-based browser found. Set CHROME_BIN or install Brave/Chromium.");
+    console.error(
+      "No Chromium-based browser found. Set CHROME_BIN or install Brave/Chromium.",
+    );
     process.exit(1);
   }
 
-  const browser = await puppeteer.launch({
+  const browser = await chromium.launch({
     executablePath,
-    headless: "new",
+    headless: true,
     args: ["--no-sandbox", "--allow-file-access-from-files", "--disable-gpu"],
   });
   const books = [
@@ -56,17 +63,21 @@ function resolveChrome() {
   ];
 
   for (const book of books) {
-    const page = await browser.newPage();
+    const context = await browser.newContext();
+    const page = await context.newPage();
     await page.goto(pathToFileURL(path.join(__dirname, book.html)).href, {
-      waitUntil: "networkidle0",
+      waitUntil: "networkidle",
     });
-    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
     const broken = await page.evaluate(() =>
       Array.from(document.images)
         .filter((image) => !image.complete || image.naturalWidth === 0)
         .map((image) => image.currentSrc),
     );
     if (broken.length > 0) {
+      await context.close();
       await browser.close();
       console.error(`Broken images in ${book.html}:\n` + broken.join("\n"));
       process.exit(1);
@@ -80,7 +91,7 @@ function resolveChrome() {
       margin: { top: 0, right: 0, bottom: 0, left: 0 },
       preferCSSPageSize: true,
     });
-    await page.close();
+    await context.close();
     console.log(`Wrote docs/brand/${book.pdf}`);
   }
   await browser.close();

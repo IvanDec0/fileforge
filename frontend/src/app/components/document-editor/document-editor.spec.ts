@@ -1,9 +1,13 @@
 import {
-  ComponentFixture,
-  TestBed,
-  fakeAsync,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { Editor, JSONContent } from '@tiptap/core';
 import { CellSelection } from '@tiptap/pm/tables';
 
@@ -24,6 +28,7 @@ import type {
   DocumentOpenResponse,
   DocumentSaveResponse,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 function paragraph(text: string): JSONContent {
   return {
@@ -88,28 +93,40 @@ function imageResponse(
 }
 
 describe('DocumentEditor', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<DocumentEditor>;
   let component: DocumentEditor;
-  let wails: jasmine.SpyObj<Wails>;
+  let wails: MockedObject<Wails>;
 
   beforeEach(async () => {
     localStorage.removeItem(DOCUMENT_DRAFT_KEY);
-    wails = jasmine.createSpyObj<Wails>('Wails', [
-      'openDocument',
-      'saveDocument',
-      'exportDocument',
-      'pickDocumentImage',
-      'revealInFolder',
-      'importMarkdownDocument',
-      'importDOCXDocument',
-    ]);
-    wails.openDocument.and.resolveTo(openResponse({ canceled: true }));
-    wails.saveDocument.and.resolveTo(saveResponse({ canceled: true }));
-    wails.exportDocument.and.resolveTo(exportResponse({ canceled: true }));
-    wails.pickDocumentImage.and.resolveTo(imageResponse({ canceled: true }));
-    wails.revealInFolder.and.resolveTo({ success: true, message: 'ok' });
-    wails.importMarkdownDocument.and.resolveTo(openResponse({ canceled: true }));
-    wails.importDOCXDocument.and.resolveTo(openResponse({ canceled: true }));
+    wails = {
+      openDocument: vi.fn().mockName('Wails.openDocument'),
+      saveDocument: vi.fn().mockName('Wails.saveDocument'),
+      exportDocument: vi.fn().mockName('Wails.exportDocument'),
+      pickDocumentImage: vi.fn().mockName('Wails.pickDocumentImage'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      importMarkdownDocument: vi.fn().mockName('Wails.importMarkdownDocument'),
+      importDOCXDocument: vi.fn().mockName('Wails.importDOCXDocument'),
+    } as unknown as MockedObject<Wails>;
+    wails.openDocument.mockResolvedValue(openResponse({ canceled: true }));
+    wails.saveDocument.mockResolvedValue(saveResponse({ canceled: true }));
+    wails.exportDocument.mockResolvedValue(exportResponse({ canceled: true }));
+    wails.pickDocumentImage.mockResolvedValue(
+      imageResponse({ canceled: true }),
+    );
+    wails.revealInFolder.mockResolvedValue({ success: true, message: 'ok' });
+    wails.importMarkdownDocument.mockResolvedValue(
+      openResponse({ canceled: true }),
+    );
+    wails.importDOCXDocument.mockResolvedValue(
+      openResponse({ canceled: true }),
+    );
 
     await TestBed.configureTestingModule({
       imports: [DocumentEditor],
@@ -117,9 +134,9 @@ describe('DocumentEditor', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(DocumentEditor);
-    fixture.detectChanges();
+    detectChanges(fixture);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -129,7 +146,7 @@ describe('DocumentEditor', () => {
 
   function editor(): Editor {
     const instance = component.editor();
-    expect(instance).withContext('editor instance').not.toBeNull();
+    expect(instance, 'editor instance').not.toBeNull();
     return instance as Editor;
   }
 
@@ -137,9 +154,9 @@ describe('DocumentEditor', () => {
     const element = fixture.nativeElement.querySelector(
       selector,
     ) as HTMLElement | null;
-    expect(element).withContext(selector).not.toBeNull();
+    expect(element, selector).not.toBeNull();
     element?.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function topNodes(): JSONContent[] {
@@ -156,7 +173,7 @@ describe('DocumentEditor', () => {
     const instance = editor();
     instance.commands.setContent(paragraph(text));
     instance.commands.selectAll();
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function selectBlockType(value: string): void {
@@ -165,24 +182,24 @@ describe('DocumentEditor', () => {
     ) as HTMLSelectElement;
     select.value = value;
     select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function typeFootnoteText(value: string): void {
     const input = fixture.nativeElement.querySelector(
       '[data-testid="footnote-input"]',
     ) as HTMLInputElement;
-    expect(input).withContext('footnote input').not.toBeNull();
+    expect(input, 'footnote input').not.toBeNull();
     input.value = value;
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function query<T extends HTMLElement>(testId: string): T {
     const element = fixture.nativeElement.querySelector(
       `[data-testid="${testId}"]`,
     ) as T | null;
-    expect(element).withContext(testId).not.toBeNull();
+    expect(element, testId).not.toBeNull();
     return element as T;
   }
 
@@ -190,28 +207,28 @@ describe('DocumentEditor', () => {
     const input = query<HTMLInputElement>(testId);
     input.value = value;
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function setSelect(testId: string, value: string): void {
     const select = query<HTMLSelectElement>(testId);
     select.value = value;
     select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function setCheckbox(testId: string, checked: boolean): void {
     const input = query<HTMLInputElement>(testId);
     input.checked = checked;
     input.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   it('mounts with an empty autofocused document', () => {
     expect(component.editor()).not.toBeNull();
     expect(topNodes()[0]?.type).toBe('paragraph');
-    expect(component.dirty()).toBeFalse();
-    expect(component.draftRestored()).toBeFalse();
+    expect(component.dirty()).toBe(false);
+    expect(component.draftRestored()).toBe(false);
     expect(component.zoom()).toBe(100);
   });
 
@@ -306,11 +323,21 @@ describe('DocumentEditor', () => {
                 content: [
                   {
                     type: 'tableCell',
-                    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'A' }] }],
+                    content: [
+                      {
+                        type: 'paragraph',
+                        content: [{ type: 'text', text: 'A' }],
+                      },
+                    ],
                   },
                   {
                     type: 'tableCell',
-                    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'B' }] }],
+                    content: [
+                      {
+                        type: 'paragraph',
+                        content: [{ type: 'text', text: 'B' }],
+                      },
+                    ],
                   },
                 ],
               },
@@ -337,7 +364,7 @@ describe('DocumentEditor', () => {
         ),
       ),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     click('[data-action="table-menu"]');
     click('[data-action="merge-cells"]');
@@ -357,7 +384,7 @@ describe('DocumentEditor', () => {
     ) as HTMLInputElement;
     input.value = 'javascript:alert(1)';
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('[data-action="apply-link"]');
 
     expect(
@@ -367,7 +394,7 @@ describe('DocumentEditor', () => {
 
     input.value = 'https://example.com/docs';
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('[data-action="apply-link"]');
 
     const marks = topNodes()[0]?.content?.[0]?.marks ?? [];
@@ -395,14 +422,14 @@ describe('DocumentEditor', () => {
         cancelable: true,
       }),
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(topNodes().map((node) => node.type)).toContain('pageBreak');
   });
 
   it('inserts an image from a data URL', () => {
     component.insertImage('data:image/png;base64,iVBORw0KGgo=');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const image = topNodes().find((node) => node.type === 'image');
     expect(image).toBeDefined();
@@ -411,9 +438,9 @@ describe('DocumentEditor', () => {
 
   it('rejects remote image sources', () => {
     component.insertImage('https://example.com/remote.png');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(topNodes().some((node) => node.type === 'image')).toBeFalse();
+    expect(topNodes().some((node) => node.type === 'image')).toBe(false);
   });
 
   it('updates the word and character counters', () => {
@@ -438,7 +465,7 @@ describe('DocumentEditor', () => {
     };
 
     component.updateSettings(next);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const paper = fixture.nativeElement.querySelector(
       '[data-testid="paper"]',
@@ -451,7 +478,7 @@ describe('DocumentEditor', () => {
     expect(paper.style.getPropertyValue('--paper-width')).toBeTruthy();
     expect(component.currentJson().settings.fontSizePT).toBe(14);
     expect(component.currentJson().settings.pageSize).toBe('letter');
-    expect(component.dirty()).toBeTrue();
+    expect(component.dirty()).toBe(true);
   });
 
   it('updates the paper when the page setup panel changes', () => {
@@ -465,18 +492,18 @@ describe('DocumentEditor', () => {
     ) as HTMLSelectElement;
     select.value = 'legal';
     select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.settings().pageSize).toBe('legal');
     expect(paper.style.getPropertyValue('--paper-width')).not.toBe(before);
     expect(component.currentJson().settings.pageSize).toBe('legal');
-    expect(component.dirty()).toBeTrue();
+    expect(component.dirty()).toBe(true);
   });
 
   it('updates numbering, table of contents and cover from the panel', () => {
     setCheckbox('setting-section-numbering', true);
-    expect(component.settings().sectionNumbering).toBeTrue();
-    expect(component.currentJson().settings.sectionNumbering).toBeTrue();
+    expect(component.settings().sectionNumbering).toBe(true);
+    expect(component.currentJson().settings.sectionNumbering).toBe(true);
 
     setCheckbox('setting-toc-enabled', true);
     setInput('setting-toc-title', 'Index');
@@ -490,12 +517,12 @@ describe('DocumentEditor', () => {
 
     // A cover cannot be enabled until it has a title to show.
     const coverToggle = query<HTMLInputElement>('setting-cover-enabled');
-    expect(coverToggle.disabled).toBeTrue();
+    expect(coverToggle.disabled).toBe(true);
 
     setInput('setting-title', 'Annual report');
-    expect(coverToggle.disabled).toBeFalse();
+    expect(coverToggle.disabled).toBe(false);
     setCheckbox('setting-cover-enabled', true);
-    expect(component.settings().cover.enabled).toBeTrue();
+    expect(component.settings().cover.enabled).toBe(true);
     expect(component.settings().cover.title).toBe('Annual report');
 
     setInput('setting-cover-title', 'Cover page');
@@ -520,14 +547,14 @@ describe('DocumentEditor', () => {
       footerText: 'Footer',
       orientation: 'landscape',
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     setSelect('setting-template', 'report');
 
     expect(component.settings().template).toBe('report');
     expect(component.settings().fontFamily).toBe('serif');
-    expect(component.settings().sectionNumbering).toBeTrue();
-    expect(component.settings().tableOfContents.enabled).toBeTrue();
+    expect(component.settings().sectionNumbering).toBe(true);
+    expect(component.settings().tableOfContents.enabled).toBe(true);
     expect(component.settings().pageSize).toBe('a4');
     // Outside the preset scope.
     expect(component.settings().title).toBe('Keep me');
@@ -537,7 +564,7 @@ describe('DocumentEditor', () => {
 
     const json = component.currentJson();
     expect(json.settings.template).toBe('report');
-    expect(json.settings.tableOfContents.enabled).toBeTrue();
+    expect(json.settings.tableOfContents.enabled).toBe(true);
     expect(json.settings.fontFamily).toBe('serif');
   });
 
@@ -548,7 +575,7 @@ describe('DocumentEditor', () => {
       headerText: '{title}',
       footerText: 'Page {page} of {pages}',
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const header = fixture.nativeElement.querySelector(
       '[data-testid="paper-header"]',
@@ -571,7 +598,7 @@ describe('DocumentEditor', () => {
         date: '2026-11-30',
       },
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const cover = fixture.nativeElement.querySelector(
       '[data-testid="cover-preview"]',
@@ -582,13 +609,13 @@ describe('DocumentEditor', () => {
     expect(cover.textContent).toContain('Ada Lovelace');
     expect(cover.textContent).toContain('2026-11-30');
     expect(cover.querySelector('[contenteditable]')).toBeNull();
-    expect(cover.isContentEditable).toBeFalse();
+    expect(cover.isContentEditable).toBe(false);
 
     component.updateSettings({
       ...component.settings(),
       cover: { ...component.settings().cover, enabled: false },
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(
       fixture.nativeElement.querySelector('[data-testid="cover-preview"]'),
     ).toBeNull();
@@ -621,7 +648,7 @@ describe('DocumentEditor', () => {
         ],
       },
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const toc = fixture.nativeElement.querySelector(
       '[data-testid="toc-preview"]',
@@ -642,7 +669,7 @@ describe('DocumentEditor', () => {
 
     // The preview is not part of the editor: nothing inside is editable.
     expect(toc.querySelectorAll('[contenteditable]').length).toBe(0);
-    expect(toc.isContentEditable).toBeFalse();
+    expect(toc.isContentEditable).toBe(false);
 
     editor().commands.setContent({
       type: 'doc',
@@ -654,7 +681,7 @@ describe('DocumentEditor', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(toc.textContent).toContain('Live heading');
   });
 
@@ -676,7 +703,7 @@ describe('DocumentEditor', () => {
   it('inserts a numbered reference when there is no selection', () => {
     setDocText('Body text');
     editor().commands.setTextSelection(editor().state.doc.content.size - 1);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     click('[data-action="footnote"]');
     typeFootnoteText('First note');
@@ -690,7 +717,7 @@ describe('DocumentEditor', () => {
     ]);
 
     editor().commands.setTextSelection(editor().state.doc.content.size - 1);
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('[data-action="footnote"]');
     typeFootnoteText('Second note');
     click('[data-action="apply-footnote"]');
@@ -719,7 +746,7 @@ describe('DocumentEditor', () => {
     click('[data-action="apply-footnote"]');
 
     editor().commands.setTextSelection(2);
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('[data-action="footnote"]');
 
     const input = fixture.nativeElement.querySelector(
@@ -729,7 +756,7 @@ describe('DocumentEditor', () => {
 
     input.value = 'Updated note';
     input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('[data-action="apply-footnote"]');
 
     const mark = topNodes()[0]?.content?.[0]?.marks?.[0];
@@ -741,7 +768,7 @@ describe('DocumentEditor', () => {
     editor().commands.setContent(
       '<p><sup class="doc-footnote" data-footnote="Parsed note">1</sup></p>',
     );
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const mark = topNodes()[0]?.content?.[0]?.marks?.[0];
     expect(mark).toEqual({ type: 'footnote', attrs: { text: 'Parsed note' } });
@@ -757,11 +784,11 @@ describe('DocumentEditor', () => {
     const select = fixture.nativeElement.querySelector(
       '[data-testid="paragraph-style"]',
     ) as HTMLSelectElement;
-    expect(select.disabled).toBeFalse();
+    expect(select.disabled).toBe(false);
 
     select.value = 'lead';
     select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(topNodes()[0]?.attrs?.['style']).toBe('lead');
     expect(component.currentJson().content.content?.[0]?.attrs?.['style']).toBe(
@@ -774,11 +801,11 @@ describe('DocumentEditor', () => {
 
     selectBlockType('2');
     editor().commands.setTextSelection(2);
-    fixture.detectChanges();
+    detectChanges(fixture);
     const headingSelect = fixture.nativeElement.querySelector(
       '[data-testid="paragraph-style"]',
     ) as HTMLSelectElement;
-    expect(headingSelect.disabled).toBeTrue();
+    expect(headingSelect.disabled).toBe(true);
   });
 
   it('clamps the zoom at 50 and 150 percent', () => {
@@ -789,7 +816,7 @@ describe('DocumentEditor', () => {
     expect(component.zoom()).toBe(150);
 
     component.setZoom(100);
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('[data-action="zoom-in"]');
     expect(component.zoom()).toBe(110);
     expect(
@@ -801,11 +828,11 @@ describe('DocumentEditor', () => {
     ).toContain('110%');
 
     component.setZoom(150);
-    fixture.detectChanges();
+    detectChanges(fixture);
     const zoomIn = fixture.nativeElement.querySelector(
       '[data-action="zoom-in"]',
     ) as HTMLButtonElement;
-    expect(zoomIn.disabled).toBeTrue();
+    expect(zoomIn.disabled).toBe(true);
   });
 
   it('marks the document dirty on edits and emits dirtyChange', () => {
@@ -813,18 +840,18 @@ describe('DocumentEditor', () => {
     component.dirtyChange.subscribe((dirty) => changes.push(dirty));
 
     editor().commands.insertContent('Typed');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(component.dirty()).toBeTrue();
+    expect(component.dirty()).toBe(true);
     expect(changes).toEqual([true]);
   });
 
-  it('autosaves after the debounce and restores on the next mount', fakeAsync(() => {
+  it('autosaves after the debounce and restores on the next mount', async () => {
     editor().commands.setContent(paragraph('Autosaved body'));
-    tick(700);
+    await vi.advanceTimersByTimeAsync(700);
     expect(localStorage.getItem(DOCUMENT_DRAFT_KEY)).toBeNull();
 
-    tick(100);
+    await vi.advanceTimersByTimeAsync(100);
     const raw = localStorage.getItem(DOCUMENT_DRAFT_KEY);
     expect(raw).toBeTruthy();
     const payload = JSON.parse(raw as string) as {
@@ -837,53 +864,53 @@ describe('DocumentEditor', () => {
 
     fixture.destroy();
     fixture = TestBed.createComponent(DocumentEditor);
-    fixture.detectChanges();
+    detectChanges(fixture);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(component.draftRestored()).toBeTrue();
-    expect(component.currentJson().content.content?.[0]?.content?.[0]?.text).toBe(
-      'Autosaved body',
-    );
+    expect(component.draftRestored()).toBe(true);
+    expect(
+      component.currentJson().content.content?.[0]?.content?.[0]?.text,
+    ).toBe('Autosaved body');
 
-    tick();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('dismisses the restored draft banner without losing content', fakeAsync(() => {
+  it('dismisses the restored draft banner without losing content', async () => {
     editor().commands.setContent(paragraph('Keep me'));
-    tick(800);
+    await vi.advanceTimersByTimeAsync(800);
 
     fixture.destroy();
     fixture = TestBed.createComponent(DocumentEditor);
-    fixture.detectChanges();
+    detectChanges(fixture);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(component.draftRestored()).toBeTrue();
+    expect(component.draftRestored()).toBe(true);
     click('[data-action="dismiss-draft"]');
-    expect(component.draftRestored()).toBeFalse();
-    expect(component.currentJson().content.content?.[0]?.content?.[0]?.text).toBe(
-      'Keep me',
-    );
+    expect(component.draftRestored()).toBe(false);
+    expect(
+      component.currentJson().content.content?.[0]?.content?.[0]?.text,
+    ).toBe('Keep me');
 
-    tick();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('starts a new document and clears the stored draft', fakeAsync(() => {
+  it('starts a new document and clears the stored draft', async () => {
     editor().commands.setContent(paragraph('Throwaway'));
-    tick(800);
+    await vi.advanceTimersByTimeAsync(800);
     expect(localStorage.getItem(DOCUMENT_DRAFT_KEY)).toBeTruthy();
 
     component.newDocument();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(localStorage.getItem(DOCUMENT_DRAFT_KEY)).toBeNull();
-    expect(component.dirty()).toBeFalse();
-    expect(component.draftRestored()).toBeFalse();
+    expect(component.dirty()).toBe(false);
+    expect(component.draftRestored()).toBe(false);
     expect(topNodes()[0]?.type).toBe('paragraph');
     expect(topNodes()[0]?.content).toBeUndefined();
     expect(component.settings().title).toBe('');
-  }));
+  });
 
   it('loads a document and reports it as saved', () => {
     component.loadDocument({
@@ -900,11 +927,11 @@ describe('DocumentEditor', () => {
         ],
       },
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.settings().title).toBe('Loaded');
     expect(topNodes()[0]?.type).toBe('heading');
-    expect(component.dirty()).toBeFalse();
+    expect(component.dirty()).toBe(false);
     expect(localStorage.getItem(DOCUMENT_DRAFT_KEY)).toBeNull();
   });
 
@@ -925,15 +952,16 @@ describe('DocumentEditor', () => {
     const walk = (node: JSONContent): void => {
       if (node.type) {
         types.push(node.type);
-        expect(DOCUMENT_NODE_TYPES.has(node.type))
-          .withContext(`node ${node.type}`)
-          .toBeTrue();
+        expect(DOCUMENT_NODE_TYPES.has(node.type), `node ${node.type}`).toBe(
+          true,
+        );
       }
       for (const mark of node.marks ?? []) {
         marks.push(mark.type ?? '');
-        expect(DOCUMENT_MARK_TYPES.has(mark.type ?? ''))
-          .withContext(`mark ${mark.type}`)
-          .toBeTrue();
+        expect(
+          DOCUMENT_MARK_TYPES.has(mark.type ?? ''),
+          `mark ${mark.type}`,
+        ).toBe(true);
       }
       for (const child of node.content ?? []) {
         walk(child);
@@ -963,17 +991,19 @@ describe('DocumentEditor', () => {
     }
 
     function docText(): string {
-      return component.currentJson().content.content?.[0]?.content?.[0]?.text ?? '';
+      return (
+        component.currentJson().content.content?.[0]?.content?.[0]?.text ?? ''
+      );
     }
 
     function makeDirty(text = 'Edited body'): void {
       editor().commands.setContent(paragraph(text));
-      fixture.detectChanges();
-      expect(component.dirty()).toBeTrue();
+      detectChanges(fixture);
+      expect(component.dirty()).toBe(true);
     }
 
     it('loads an opened document and shows its file name', async () => {
-      wails.openDocument.and.resolveTo(
+      wails.openDocument.mockResolvedValue(
         openResponse({
           path: '/home/ivan/notes.ffdoc',
           content: JSON.stringify({
@@ -985,13 +1015,13 @@ describe('DocumentEditor', () => {
       );
 
       await component.requestOpen();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(docText()).toBe('Opened body');
       expect(component.settings().title).toBe('Opened notes');
       expect(component.filePath()).toBe('/home/ivan/notes.ffdoc');
       expect(fileName()).toBe('notes.ffdoc');
-      expect(component.dirty()).toBeFalse();
+      expect(component.dirty()).toBe(false);
       expect(localStorage.getItem(DOCUMENT_DRAFT_KEY)).toBeNull();
       expect(noticeText()).toBe('Opened notes.ffdoc.');
     });
@@ -1000,7 +1030,7 @@ describe('DocumentEditor', () => {
       makeDirty('Keep this');
 
       await component.requestOpen();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(docText()).toBe('Keep this');
       expect(component.filePath()).toBe('');
@@ -1009,34 +1039,34 @@ describe('DocumentEditor', () => {
     });
 
     it('shows the error message when opening fails', async () => {
-      wails.openDocument.and.resolveTo(
+      wails.openDocument.mockResolvedValue(
         openResponse({ success: false, message: 'Not a document' }),
       );
 
       await component.requestOpen();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(component.notice()?.tone).toBe('error');
       expect(noticeText()).toBe('Not a document');
-      expect(component.dirty()).toBeFalse();
+      expect(component.dirty()).toBe(false);
     });
 
     it('saves the current JSON to the current path and clears the draft', async () => {
       component.filePath.set('/home/ivan/notes.ffdoc');
       makeDirty('Saved body');
       localStorage.setItem(DOCUMENT_DRAFT_KEY, '{"version":1}');
-      wails.saveDocument.and.resolveTo(
+      wails.saveDocument.mockResolvedValue(
         saveResponse({ path: '/home/ivan/notes.ffdoc' }),
       );
 
       const saved = await component.requestSave();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
-      expect(saved).toBeTrue();
-      const request = wails.saveDocument.calls.mostRecent().args[0];
+      expect(saved).toBe(true);
+      const request = vi.mocked(wails.saveDocument).mock.lastCall![0];
       expect(request.path).toBe('/home/ivan/notes.ffdoc');
       expect(JSON.parse(request.content)).toEqual(component.currentJson());
-      expect(component.dirty()).toBeFalse();
+      expect(component.dirty()).toBe(false);
       expect(localStorage.getItem(DOCUMENT_DRAFT_KEY)).toBeNull();
       expect(noticeText()).toBe('Saved to notes.ffdoc.');
       expect(fileName()).toBe('notes.ffdoc');
@@ -1045,34 +1075,36 @@ describe('DocumentEditor', () => {
     it('save as always sends an empty path and adopts the new file', async () => {
       component.filePath.set('/home/ivan/notes.ffdoc');
       makeDirty();
-      wails.saveDocument.and.resolveTo(
+      wails.saveDocument.mockResolvedValue(
         saveResponse({ path: '/home/ivan/copy.ffdoc' }),
       );
 
       await component.requestSaveAs();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
-      expect(wails.saveDocument.calls.mostRecent().args[0].path).toBe('');
+      expect(vi.mocked(wails.saveDocument).mock.lastCall![0].path).toBe('');
       expect(component.filePath()).toBe('/home/ivan/copy.ffdoc');
-      expect(component.dirty()).toBeFalse();
+      expect(component.dirty()).toBe(false);
     });
 
     it('keeps the document dirty when the save dialog is canceled', async () => {
       component.filePath.set('/home/ivan/notes.ffdoc');
       makeDirty();
-      wails.saveDocument.and.resolveTo(saveResponse({ canceled: true }));
+      wails.saveDocument.mockResolvedValue(saveResponse({ canceled: true }));
 
       const saved = await component.requestSave();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
-      expect(saved).toBeFalse();
-      expect(component.dirty()).toBeTrue();
+      expect(saved).toBe(false);
+      expect(component.dirty()).toBe(true);
       expect(component.notice()).toBeNull();
       expect(localStorage.getItem(DOCUMENT_DRAFT_KEY)).toBeNull();
     });
 
     it('wires each export menu item to its format', () => {
-      const exportSpy = spyOn(component, 'exportAs').and.resolveTo();
+      const exportSpy = vi
+        .spyOn(component, 'exportAs')
+        .mockResolvedValue(undefined);
       const formats: Array<[string, DocumentExportFormat]> = [
         ['export-md', 'md'],
         ['export-docx', 'docx'],
@@ -1087,7 +1119,7 @@ describe('DocumentEditor', () => {
     });
 
     it('shows the export path and reveals it in the folder', async () => {
-      wails.exportDocument.and.resolveTo(
+      wails.exportDocument.mockResolvedValue(
         exportResponse({
           path: '/home/ivan/out/notes.md',
           assetsDir: '/home/ivan/out/notes.assets',
@@ -1095,9 +1127,11 @@ describe('DocumentEditor', () => {
       );
 
       await component.exportAs('md');
-      fixture.detectChanges();
+      detectChanges(fixture);
 
-      expect(wails.exportDocument.calls.mostRecent().args[0].format).toBe('md');
+      expect(vi.mocked(wails.exportDocument).mock.lastCall![0].format).toBe(
+        'md',
+      );
       expect(
         fixture.nativeElement.querySelector('[data-testid="export-path"]')
           ?.textContent,
@@ -1108,16 +1142,18 @@ describe('DocumentEditor', () => {
       ).toContain('/home/ivan/out/notes.assets');
 
       click('[data-action="reveal-export"]');
-      expect(wails.revealInFolder).toHaveBeenCalledWith('/home/ivan/out/notes.md');
+      expect(wails.revealInFolder).toHaveBeenCalledWith(
+        '/home/ivan/out/notes.md',
+      );
     });
 
     it('shows the error message when an export fails', async () => {
-      wails.exportDocument.and.resolveTo(
+      wails.exportDocument.mockResolvedValue(
         exportResponse({ success: false, message: 'Disk full' }),
       );
 
       await component.exportAs('pdf');
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(component.notice()?.tone).toBe('error');
       expect(noticeText()).toBe('Disk full');
@@ -1125,7 +1161,7 @@ describe('DocumentEditor', () => {
     });
 
     it('inserts the picked image with its width', async () => {
-      wails.pickDocumentImage.and.resolveTo(
+      wails.pickDocumentImage.mockResolvedValue(
         imageResponse({
           dataUrl: 'data:image/png;base64,iVBORw0KGgo=',
           width: 320,
@@ -1134,7 +1170,7 @@ describe('DocumentEditor', () => {
       );
 
       await component.pickImage();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       const image = topNodes().find((node) => node.type === 'image');
       expect(image?.attrs?.['src']).toBe('data:image/png;base64,iVBORw0KGgo=');
@@ -1146,33 +1182,33 @@ describe('DocumentEditor', () => {
       const before = JSON.stringify(component.currentJson().content);
 
       await component.pickImage();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(JSON.stringify(component.currentJson().content)).toBe(before);
-      expect(topNodes().some((node) => node.type === 'image')).toBeFalse();
+      expect(topNodes().some((node) => node.type === 'image')).toBe(false);
       expect(component.notice()).toBeNull();
     });
 
     it('opens the unsaved dialog on New and saves before starting over', async () => {
       component.filePath.set('/home/ivan/notes.ffdoc');
       makeDirty('Unsaved body');
-      wails.saveDocument.and.resolveTo(
+      wails.saveDocument.mockResolvedValue(
         saveResponse({ path: '/home/ivan/notes.ffdoc' }),
       );
 
       component.requestNew();
-      fixture.detectChanges();
-      expect(component.unsavedOpen()).toBeTrue();
+      detectChanges(fixture);
+      expect(component.unsavedOpen()).toBe(true);
       expect(
         fixture.nativeElement.querySelector('[data-testid="unsaved-dialog"]'),
       ).not.toBeNull();
 
       await component.confirmSaveAndContinue();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(wails.saveDocument).toHaveBeenCalled();
-      expect(component.unsavedOpen()).toBeFalse();
-      expect(component.dirty()).toBeFalse();
+      expect(component.unsavedOpen()).toBe(false);
+      expect(component.dirty()).toBe(false);
       expect(component.filePath()).toBe('');
       expect(docText()).toBe('');
       expect(topNodes()[0]?.content).toBeUndefined();
@@ -1182,15 +1218,15 @@ describe('DocumentEditor', () => {
       makeDirty('Discard me');
 
       component.requestNew();
-      fixture.detectChanges();
-      expect(component.unsavedOpen()).toBeTrue();
+      detectChanges(fixture);
+      expect(component.unsavedOpen()).toBe(true);
 
       component.discardAndContinue();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(wails.saveDocument).not.toHaveBeenCalled();
-      expect(component.unsavedOpen()).toBeFalse();
-      expect(component.dirty()).toBeFalse();
+      expect(component.unsavedOpen()).toBe(false);
+      expect(component.dirty()).toBe(false);
       expect(docText()).toBe('');
     });
 
@@ -1198,14 +1234,14 @@ describe('DocumentEditor', () => {
       makeDirty('Stay here');
 
       await component.requestOpen();
-      fixture.detectChanges();
-      expect(component.unsavedOpen()).toBeTrue();
+      detectChanges(fixture);
+      expect(component.unsavedOpen()).toBe(true);
 
       click('[data-action="unsaved-cancel"]');
-      fixture.detectChanges();
+      detectChanges(fixture);
 
-      expect(component.unsavedOpen()).toBeFalse();
-      expect(component.dirty()).toBeTrue();
+      expect(component.unsavedOpen()).toBe(false);
+      expect(component.dirty()).toBe(true);
       expect(docText()).toBe('Stay here');
       expect(wails.openDocument).not.toHaveBeenCalled();
     });
@@ -1213,17 +1249,17 @@ describe('DocumentEditor', () => {
     it('resolves the route guard after saving from the dialog', async () => {
       component.filePath.set('/home/ivan/notes.ffdoc');
       makeDirty('Leaving');
-      wails.saveDocument.and.resolveTo(
+      wails.saveDocument.mockResolvedValue(
         saveResponse({ path: '/home/ivan/notes.ffdoc' }),
       );
 
       const leaving = component.canLeave();
-      fixture.detectChanges();
-      expect(component.unsavedOpen()).toBeTrue();
+      detectChanges(fixture);
+      expect(component.unsavedOpen()).toBe(true);
 
       await component.confirmSaveAndContinue();
 
-      expect(await leaving).toBeTrue();
+      expect(await leaving).toBe(true);
       expect(wails.saveDocument).toHaveBeenCalled();
     });
 
@@ -1231,31 +1267,35 @@ describe('DocumentEditor', () => {
       makeDirty('Not leaving');
 
       const leaving = component.canLeave();
-      fixture.detectChanges();
-      expect(component.unsavedOpen()).toBeTrue();
+      detectChanges(fixture);
+      expect(component.unsavedOpen()).toBe(true);
 
       document.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
       );
-      fixture.detectChanges();
+      detectChanges(fixture);
 
-      expect(component.unsavedOpen()).toBeFalse();
-      expect(await leaving).toBeFalse();
-      expect(component.dirty()).toBeTrue();
+      expect(component.unsavedOpen()).toBe(false);
+      expect(await leaving).toBe(false);
+      expect(component.dirty()).toBe(true);
     });
 
     it('routes Ctrl+S, Ctrl+Shift+S and Ctrl+O to their flows', async () => {
       component.filePath.set('/home/ivan/notes.ffdoc');
-      wails.saveDocument.and.resolveTo(
+      wails.saveDocument.mockResolvedValue(
         saveResponse({ path: '/home/ivan/notes.ffdoc' }),
       );
-      wails.openDocument.and.resolveTo(openResponse({ canceled: true }));
+      wails.openDocument.mockResolvedValue(openResponse({ canceled: true }));
 
       document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }),
+        new KeyboardEvent('keydown', {
+          key: 's',
+          ctrlKey: true,
+          bubbles: true,
+        }),
       );
       await Promise.resolve();
-      expect(wails.saveDocument.calls.mostRecent().args[0].path).toBe(
+      expect(vi.mocked(wails.saveDocument).mock.lastCall![0].path).toBe(
         '/home/ivan/notes.ffdoc',
       );
 
@@ -1268,18 +1308,26 @@ describe('DocumentEditor', () => {
         }),
       );
       await Promise.resolve();
-      expect(wails.saveDocument.calls.mostRecent().args[0].path).toBe('');
+      expect(vi.mocked(wails.saveDocument).mock.lastCall![0].path).toBe('');
 
       document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'o', ctrlKey: true, bubbles: true }),
+        new KeyboardEvent('keydown', {
+          key: 'o',
+          ctrlKey: true,
+          bubbles: true,
+        }),
       );
       await Promise.resolve();
       expect(wails.openDocument).toHaveBeenCalled();
 
-      wails.saveDocument.calls.reset();
-      wails.openDocument.calls.reset();
+      wails.saveDocument.mockClear();
+      wails.openDocument.mockClear();
       document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true }),
+        new KeyboardEvent('keydown', {
+          key: 'n',
+          ctrlKey: true,
+          bubbles: true,
+        }),
       );
       await Promise.resolve();
       expect(wails.saveDocument).not.toHaveBeenCalled();
@@ -1288,7 +1336,7 @@ describe('DocumentEditor', () => {
 
     it('loads a Markdown import, clears the path and keeps it dirty', async () => {
       component.filePath.set('/home/ivan/old.ffdoc');
-      wails.importMarkdownDocument.and.resolveTo(
+      wails.importMarkdownDocument.mockResolvedValue(
         openResponse({
           path: '/home/ivan/notes.md',
           content: JSON.stringify({
@@ -1300,13 +1348,13 @@ describe('DocumentEditor', () => {
       );
 
       await component.importMarkdown();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(wails.importDOCXDocument).not.toHaveBeenCalled();
       expect(docText()).toBe('Imported body');
       expect(component.settings().title).toBe('Imported title');
       expect(component.filePath()).toBe('');
-      expect(component.dirty()).toBeTrue();
+      expect(component.dirty()).toBe(true);
       expect(noticeText()).toBe('Imported notes.md.');
       expect(
         fixture.nativeElement.querySelector('[data-testid="warnings-dialog"]'),
@@ -1314,7 +1362,7 @@ describe('DocumentEditor', () => {
     });
 
     it('opens the warnings dialog with every import warning', async () => {
-      wails.importDOCXDocument.and.resolveTo(
+      wails.importDOCXDocument.mockResolvedValue(
         openResponse({
           path: '/home/ivan/report.docx',
           content: JSON.stringify({
@@ -1330,10 +1378,10 @@ describe('DocumentEditor', () => {
       );
 
       await component.importDocx();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(docText()).toBe('Word body');
-      expect(component.warningsOpen()).toBeTrue();
+      expect(component.warningsOpen()).toBe(true);
       const dialog = query<HTMLElement>('warnings-dialog');
       expect(dialog.getAttribute('role')).toBe('dialog');
       expect(dialog.getAttribute('aria-modal')).toBe('true');
@@ -1346,36 +1394,36 @@ describe('DocumentEditor', () => {
       ]);
 
       click('[data-action="close-warnings"]');
-      expect(component.warningsOpen()).toBeFalse();
+      expect(component.warningsOpen()).toBe(false);
       expect(component.importWarnings()).toEqual([]);
     });
 
     it('leaves the document alone when the import is canceled', async () => {
       makeDirty('Keep this');
-      wails.importMarkdownDocument.and.resolveTo(
+      wails.importMarkdownDocument.mockResolvedValue(
         openResponse({ canceled: true }),
       );
 
       await component.importMarkdown();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(docText()).toBe('Keep this');
       expect(component.filePath()).toBe('');
-      expect(component.dirty()).toBeTrue();
+      expect(component.dirty()).toBe(true);
       expect(component.notice()).toBeNull();
     });
 
     it('shows the import error message when the conversion fails', async () => {
-      wails.importDOCXDocument.and.resolveTo(
+      wails.importDOCXDocument.mockResolvedValue(
         openResponse({ success: false, message: 'Not a Word file' }),
       );
 
       await component.importDocx();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(component.notice()?.tone).toBe('error');
       expect(noticeText()).toBe('Not a Word file');
-      expect(component.warningsOpen()).toBeFalse();
+      expect(component.warningsOpen()).toBe(false);
     });
   });
 });

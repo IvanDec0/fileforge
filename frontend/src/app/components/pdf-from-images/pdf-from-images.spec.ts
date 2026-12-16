@@ -1,10 +1,13 @@
 import {
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-  ComponentFixture,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { PdfFromImages } from './pdf-from-images';
@@ -19,6 +22,7 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 interface SlotOption {
   page: number;
@@ -27,9 +31,15 @@ interface SlotOption {
 }
 
 describe('PdfFromImages', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<PdfFromImages>;
   let component: PdfFromImages;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
   let jobStateSubject: Subject<JobResult>;
   let inspectCalls: string[][];
@@ -78,17 +88,17 @@ describe('PdfFromImages', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function lastPlanSlots(): SlotOption[] {
     return lastPlanRequest().options['slots'] as SlotOption[];
   }
 
-  function select(paths: string[]): void {
+  async function select(paths: string[]): Promise<void> {
     component.onPathsSelected(paths);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
   }
 
   function runningStatus(jobId: string): JobStatusResponse {
@@ -144,33 +154,41 @@ describe('PdfFromImages', () => {
     clearToolStorage();
     inspectCalls = [];
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'getThumbnail',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
     jobStateSubject = new Subject<JobResult>();
-    (wailsSpy as unknown as { jobState$: unknown }).jobState$ =
-      jobStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobState$: unknown;
+      }
+    ).jobState$ = jobStateSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) => {
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) => {
       inspectCalls.push([...paths]);
       return Promise.resolve({
         success: true,
@@ -178,35 +196,35 @@ describe('PdfFromImages', () => {
         files: paths.map((path) => fileInfo(path)),
       });
     });
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-default',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(runningStatus(jobId)),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -220,7 +238,7 @@ describe('PdfFromImages', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(PdfFromImages);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -231,7 +249,7 @@ describe('PdfFromImages', () => {
     clearToolStorage();
   });
 
-  it('fills five images into two 2×2 pages and sends the slot map', fakeAsync(() => {
+  it('fills five images into two 2×2 pages and sends the slot map', async () => {
     const paths = [
       '/tmp/a.png',
       '/tmp/b.png',
@@ -239,7 +257,7 @@ describe('PdfFromImages', () => {
       '/tmp/d.png',
       '/tmp/e.png',
     ];
-    select(paths);
+    await select(paths);
 
     expect(component.grid()).toEqual({ columns: 2, rows: 2, cells: 4 });
     expect(component.pages()).toBe(2);
@@ -261,14 +279,20 @@ describe('PdfFromImages', () => {
     const slotOptions = lastPlanSlots();
     expect(slotOptions.length).toBe(5);
     expect(slotOptions[4]).toEqual({ page: 1, cell: 0, inputIndex: 4 });
-  }));
+  });
 
-  it('uses a 1×1 grid and one page per image at one image per page', fakeAsync(() => {
-    select(['/tmp/a.png', '/tmp/b.png', '/tmp/c.png', '/tmp/d.png', '/tmp/e.png']);
+  it('uses a 1×1 grid and one page per image at one image per page', async () => {
+    await select([
+      '/tmp/a.png',
+      '/tmp/b.png',
+      '/tmp/c.png',
+      '/tmp/d.png',
+      '/tmp/e.png',
+    ]);
 
     component.selectPerPage(1);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.grid()).toEqual({ columns: 1, rows: 1, cells: 1 });
     expect(component.pages()).toBe(5);
@@ -277,24 +301,24 @@ describe('PdfFromImages', () => {
     expect(component.notice()?.text).toBe(
       'The grid changed; the images were refilled.',
     );
-  }));
+  });
 
-  it('rotates the grid for landscape pages with two images per page', fakeAsync(() => {
-    select(['/tmp/a.png', '/tmp/b.png']);
+  it('rotates the grid for landscape pages with two images per page', async () => {
+    await select(['/tmp/a.png', '/tmp/b.png']);
 
     component.selectOrientation('landscape');
     component.selectPerPage(2);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.grid()).toEqual({ columns: 2, rows: 1, cells: 2 });
     expect(lastPlanRequest().options['orientation']).toBe('landscape');
     expect(lastPlanRequest().options['columns']).toBe(2);
     expect(lastPlanRequest().options['rows']).toBe(1);
-  }));
+  });
 
-  it('swaps images between slots and moves them within a page', fakeAsync(() => {
-    select([
+  it('swaps images between slots and moves them within a page', async () => {
+    await select([
       '/tmp/a.png',
       '/tmp/b.png',
       '/tmp/c.png',
@@ -303,8 +327,8 @@ describe('PdfFromImages', () => {
     ]);
 
     component.moveImageToSlot('/tmp/e.png', 0, 0);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.placements()['/tmp/e.png']).toEqual({ page: 0, cell: 0 });
     expect(component.placements()['/tmp/a.png']).toEqual({ page: 1, cell: 0 });
@@ -322,8 +346,8 @@ describe('PdfFromImages', () => {
     });
 
     component.moveSlot('/tmp/b.png', 'down');
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.placements()['/tmp/b.png']).toEqual({ page: 0, cell: 3 });
     expect(component.placements()['/tmp/d.png']).toEqual({ page: 0, cell: 1 });
@@ -334,38 +358,38 @@ describe('PdfFromImages', () => {
       cell: 3,
       inputIndex: 1,
     });
-  }));
+  });
 
-  it('disables the run action while an image is unplaced and re-places it', fakeAsync(() => {
-    select(['/tmp/a.png']);
+  it('disables the run action while an image is unplaced and re-places it', async () => {
+    await select(['/tmp/a.png']);
 
     component.unplace('/tmp/a.png');
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.unplacedPaths()).toEqual(['/tmp/a.png']);
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe('Place all images or remove them.');
 
     const button = fixture.nativeElement.querySelector(
       '.action-primary',
     ) as HTMLButtonElement;
-    expect(button.disabled).toBeTrue();
+    expect(button.disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain(
       'Place all images or remove them.',
     );
 
     component.placeFromTray('/tmp/a.png');
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.placements()['/tmp/a.png']).toEqual({ page: 0, cell: 0 });
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('removes one image and clears the whole selection', fakeAsync(() => {
-    select([
+  it('removes one image and clears the whole selection', async () => {
+    await select([
       '/tmp/a.png',
       '/tmp/b.png',
       '/tmp/c.png',
@@ -374,71 +398,71 @@ describe('PdfFromImages', () => {
     ]);
 
     component.removeImage('/tmp/e.png');
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths().length).toBe(4);
     expect(component.pages()).toBe(1);
     expect(component.placements()['/tmp/e.png']).toBeUndefined();
 
     component.clear();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.placements()).toEqual({});
     expect(component.pages()).toBe(1);
     expect(component.pageSlots()).toEqual([[null, null, null, null]]);
     expect(component.plan()).toBeNull();
-  }));
+  });
 
-  it('runs one PDF job and renders the terminal output', fakeAsync(() => {
-    wailsSpy.runJob.and.resolveTo({
+  it('runs one PDF job and renders the terminal output', async () => {
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-7',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(runningStatus('job-7'));
+    wailsSpy.getJobStatus.mockResolvedValue(runningStatus('job-7'));
     const completed = terminalStatus('job-7');
 
-    select(['/tmp/a.png', '/tmp/b.png']);
+    await select(['/tmp/a.png', '/tmp/b.png']);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.pdf.images');
     expect(request.mode).toBe('single');
     expect(request.inputPaths).toEqual(['/tmp/a.png', '/tmp/b.png']);
     expect(request.options['columns']).toBe(2);
     expect((request.options['slots'] as SlotOption[]).length).toBe(2);
     expect(wailsSpy.validateJob).not.toHaveBeenCalled();
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
     expect(component.activeJobId()).toBe('job-7');
 
     jobStateSubject.next(completed.result!);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.jobResult()?.status).toBe('success');
     expect(component.terminalJob()).not.toBeNull();
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
     expect(component.activeJobId()).toBe('');
-    expect(inspectCalls.some((paths) => paths.includes(outputPath))).toBeTrue();
+    expect(inspectCalls.some((paths) => paths.includes(outputPath))).toBe(true);
     expect(component.outputInfos()[outputPath].sizeBytes).toBe(2048);
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain('album_images.pdf');
     expect(fixture.nativeElement.textContent).toContain('1 PDF created');
     expect(fixture.nativeElement.textContent).toContain(
       'Verification unavailable for this job.',
     );
-  }));
+  });
 
-  it('renders the page copy and layout options in Spanish', fakeAsync(() => {
+  it('renders the page copy and layout options in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
@@ -450,9 +474,9 @@ describe('PdfFromImages', () => {
     ) as HTMLOptionElement[];
     expect(
       pageSizes.some((option) => option.textContent?.includes('Carta')),
-    ).toBeTrue();
-    expect(
-      element.querySelector('.action-primary')?.textContent,
-    ).toContain('Crear PDF');
-  }));
+    ).toBe(true);
+    expect(element.querySelector('.action-primary')?.textContent).toContain(
+      'Crear PDF',
+    );
+  });
 });

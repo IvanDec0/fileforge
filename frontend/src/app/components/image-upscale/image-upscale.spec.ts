@@ -1,11 +1,13 @@
 import {
-  ComponentFixture,
-  discardPeriodicTasks,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { EMPTY, Subject } from 'rxjs';
 
@@ -24,11 +26,18 @@ import {
   ToolchainStatus,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('ImageUpscale', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<ImageUpscale>;
   let component: ImageUpscale;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobStateSubject: Subject<JobResult>;
 
   function query<T extends Element>(selector: string): T | null {
@@ -95,7 +104,8 @@ describe('ImageUpscale', () => {
           ready: false,
           required: false,
           standard: true,
-          detail: 'The photo upscale model is not installed. Run Install / repair to download it.',
+          detail:
+            'The photo upscale model is not installed. Run Install / repair to download it.',
         },
         {
           id: 'upscale-anime-model',
@@ -131,7 +141,7 @@ describe('ImageUpscale', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function planResponse(request: JobRequest): PlanJobResponse {
@@ -141,10 +151,7 @@ describe('ImageUpscale', () => {
       message: 'Ready to upscale 1 image 2x.',
       outputs: request.inputPaths.map((inputPath) => ({
         inputPath,
-        outputPath: inputPath.replace(
-          /\.[^./\\]+$/,
-          `_${scale}x.png`,
-        ),
+        outputPath: inputPath.replace(/\.[^./\\]+$/, `_${scale}x.png`),
         outputKind: 'file',
         outputCount: 1,
         exists: false,
@@ -184,74 +191,88 @@ describe('ImageUpscale', () => {
   }
 
   function create(status: ToolchainStatus = readyToolchain()): void {
-    wailsSpy.getToolchainStatus.and.resolveTo(status);
+    wailsSpy.getToolchainStatus.mockResolvedValue(status);
     fixture = TestBed.createComponent(ImageUpscale);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'getToolchainStatus',
-      'getToolchainInstallState',
-      'startToolchainInstall',
-      'cancelToolchainInstall',
-      'inspectFiles',
-      'getThumbnail',
-      'planJob',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openDirectoryDialog',
-      'openMultipleFilesDialog',
-      'openPath',
-      'revealInFolder',
-      'verifyJob',
-    ]);
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ = EMPTY;
-    (wailsSpy as unknown as { toolchainInstall$: unknown }).toolchainInstall$ =
-      EMPTY;
+    wailsSpy = {
+      getToolchainStatus: vi.fn().mockName('Wails.getToolchainStatus'),
+      getToolchainInstallState: vi
+        .fn()
+        .mockName('Wails.getToolchainInstallState'),
+      startToolchainInstall: vi.fn().mockName('Wails.startToolchainInstall'),
+      cancelToolchainInstall: vi.fn().mockName('Wails.cancelToolchainInstall'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      planJob: vi.fn().mockName('Wails.planJob'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      verifyJob: vi.fn().mockName('Wails.verifyJob'),
+    } as unknown as MockedObject<Wails>;
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = EMPTY;
+    (
+      wailsSpy as unknown as {
+        toolchainInstall$: unknown;
+      }
+    ).toolchainInstall$ = EMPTY;
     jobStateSubject = new Subject<JobResult>();
-    (wailsSpy as unknown as { jobState$: unknown }).jobState$ =
-      jobStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobState$: unknown;
+      }
+    ).jobState$ = jobStateSubject.asObservable();
 
-    wailsSpy.getToolchainStatus.and.resolveTo(readyToolchain());
-    wailsSpy.getToolchainInstallState.and.resolveTo(readyToolchain());
-    wailsSpy.startToolchainInstall.and.resolveTo(missingToolchain());
-    wailsSpy.cancelToolchainInstall.and.resolveTo(missingToolchain());
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.getToolchainStatus.mockResolvedValue(readyToolchain());
+    wailsSpy.getToolchainInstallState.mockResolvedValue(readyToolchain());
+    wailsSpy.startToolchainInstall.mockResolvedValue(missingToolchain());
+    wailsSpy.cancelToolchainInstall.mockResolvedValue(missingToolchain());
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'upscale-job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(status(jobId, 'running', [])),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancel requested',
       jobId: 'upscale-job-1',
     });
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
-    wailsSpy.verifyJob.and.resolveTo({
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.verifyJob.mockResolvedValue({
       success: false,
       message: 'unavailable',
       outputs: [],
@@ -272,18 +293,18 @@ describe('ImageUpscale', () => {
     clearToolStorage();
   });
 
-  it('plans with the default general 2x options', fakeAsync(() => {
+  it('plans with the default general 2x options', async () => {
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.packReady()).toBeTrue();
+    expect(component.packReady()).toBe(true);
     expect(component.packBadge()).toBe('Pack ready');
 
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const request = lastPlanRequest();
     expect(request.toolId).toBe('tool.image.upscale');
@@ -294,18 +315,18 @@ describe('ImageUpscale', () => {
       tileSize: 128,
       format: 'png',
     });
-    expect(component.canRun()).toBeTrue();
+    expect(component.canRun()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain(
       'One download, then offline',
     );
-  }));
+  });
 
-  it('blocks plan and run when the pack is missing and links to Settings', fakeAsync(() => {
+  it('blocks plan and run when the pack is missing and links to Settings', async () => {
     create(missingToolchain());
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.packReady()).toBeFalse();
+    expect(component.packReady()).toBe(false);
     expect(component.packBanner()?.title).toBe(
       'The upscale pack is not installed.',
     );
@@ -315,43 +336,43 @@ describe('ImageUpscale', () => {
     expect(link?.getAttribute('href')).toBe('/settings');
 
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe(
       'The upscale engine or the selected model is not installed. Use Install upscale pack above.',
     );
-    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBeTrue();
-  }));
+    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBe(true);
+  });
 
-  it('uses the bundled illustration model without a user file', fakeAsync(() => {
+  it('uses the bundled illustration model without a user file', async () => {
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.onModelChange(inputEvent('anime'));
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.modelReady()).toBeTrue();
+    expect(component.modelReady()).toBe(true);
     expect(component.packBanner()).toBeNull();
     expect(fixture.nativeElement.textContent).toContain(
       'The illustration model is included in the pack.',
     );
 
     component.onPathsSelected(['/tmp/in/art.png']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     const request = lastPlanRequest();
     expect(request.options['model']).toBe('anime');
     expect(request.options['modelPath']).toBeUndefined();
-    expect(component.canRun()).toBeTrue();
-  }));
+    expect(component.canRun()).toBe(true);
+  });
 
-  it('reports a missing illustration model only when no override is set', fakeAsync(() => {
+  it('reports a missing illustration model only when no override is set', async () => {
     const status = readyToolchain({
       components: [
         {
@@ -374,22 +395,22 @@ describe('ImageUpscale', () => {
       ],
     });
     create(status);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     component.onModelChange(inputEvent('anime'));
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.modelReady()).toBeFalse();
+    expect(component.modelReady()).toBe(false);
     expect(component.packBanner()?.title).toBe(
       'The upscale pack needs repair.',
     );
 
     component.onPathsSelected(['/tmp/in/art.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
     expect(component.actionHelper()).toBe(
       'The illustration model is missing. Use Install upscale pack above.',
@@ -400,16 +421,16 @@ describe('ImageUpscale', () => {
     TestBed.inject(PreferencesService).setUpscaleAnimeModelPath(
       '/models/anime.onnx',
     );
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.modelReady()).toBeTrue();
+    expect(component.modelReady()).toBe(true);
     expect(component.packBanner()).toBeNull();
-  }));
+  });
 
-  it('sends the anime model path and quality for JPEG output', fakeAsync(() => {
+  it('sends the anime model path and quality for JPEG output', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     TestBed.inject(PreferencesService).setUpscaleAnimeModelPath(
       '/models/anime.onnx',
     );
@@ -418,8 +439,8 @@ describe('ImageUpscale', () => {
     component.onFormatChange(inputEvent('jpeg'));
     component.onQualityInput(inputEvent('85'));
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     const request = lastPlanRequest();
     expect(request.options).toEqual({
@@ -430,9 +451,9 @@ describe('ImageUpscale', () => {
       quality: 85,
       modelPath: '/models/anime.onnx',
     });
-  }));
+  });
 
-  it('offers the inline install, shows progress and re-plans afterwards', fakeAsync(() => {
+  it('offers the inline install, shows progress and re-plans afterwards', async () => {
     const missing = missingToolchain();
     const installing = missingToolchain({
       installing: true,
@@ -441,19 +462,19 @@ describe('ImageUpscale', () => {
       detail: 'Installing the shared ONNX engine…',
     });
 
-    wailsSpy.getToolchainStatus.and.resolveTo(missing);
-    wailsSpy.startToolchainInstall.and.resolveTo(installing);
+    wailsSpy.getToolchainStatus.mockResolvedValue(missing);
+    wailsSpy.startToolchainInstall.mockResolvedValue(installing);
     fixture = TestBed.createComponent(ImageUpscale);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.packReady()).toBeFalse();
+    expect(component.packReady()).toBe(false);
 
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
     const install = query<HTMLButtonElement>('.pack-install');
@@ -462,15 +483,15 @@ describe('ImageUpscale', () => {
     );
 
     // The install finishes shortly after it starts.
-    wailsSpy.getToolchainStatus.and.resolveTo(readyToolchain());
-    wailsSpy.getToolchainInstallState.and.resolveTo(readyToolchain());
+    wailsSpy.getToolchainStatus.mockResolvedValue(readyToolchain());
+    wailsSpy.getToolchainInstallState.mockResolvedValue(readyToolchain());
 
     install?.click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.startToolchainInstall).toHaveBeenCalled();
-    expect(component.packInstalling()).toBeTrue();
+    expect(component.packInstalling()).toBe(true);
     expect(component.packPercent()).toBe(12);
     expect(fixture.nativeElement.textContent).toContain(
       'Installing the shared ONNX engine…',
@@ -478,20 +499,19 @@ describe('ImageUpscale', () => {
     expect(query<HTMLButtonElement>('.pack-cancel')).not.toBeNull();
 
     // The service polls the installer, then the page re-plans.
-    tick(1500);
-    flushMicrotasks();
-    tick(500);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.packInstalling()).toBeFalse();
-    expect(component.packReady()).toBeTrue();
+    expect(component.packInstalling()).toBe(false);
+    expect(component.packReady()).toBe(true);
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
     expect(query<HTMLButtonElement>('.pack-install')).toBeNull();
-    discardPeriodicTasks();
-  }));
+  });
 
-  it('cancels the inline install', fakeAsync(() => {
+  it('cancels the inline install', async () => {
     const missing = missingToolchain();
     const installing = missingToolchain({
       installing: true,
@@ -499,50 +519,49 @@ describe('ImageUpscale', () => {
       phase: 'upscale',
     });
 
-    wailsSpy.getToolchainStatus.and.resolveTo(missing);
-    wailsSpy.startToolchainInstall.and.resolveTo(installing);
-    wailsSpy.cancelToolchainInstall.and.resolveTo(
+    wailsSpy.getToolchainStatus.mockResolvedValue(missing);
+    wailsSpy.startToolchainInstall.mockResolvedValue(installing);
+    wailsSpy.cancelToolchainInstall.mockResolvedValue(
       missingToolchain({ installing: true, cancelling: true }),
     );
 
     fixture = TestBed.createComponent(ImageUpscale);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     query<HTMLButtonElement>('.pack-install')?.click();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const cancel = query<HTMLButtonElement>('.pack-cancel');
     expect(cancel).not.toBeNull();
     cancel?.click();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.cancelToolchainInstall).toHaveBeenCalled();
 
     // Settle the background poll so the test leaves no pending timers.
-    wailsSpy.getToolchainInstallState.and.resolveTo(missingToolchain());
-    tick(1500);
-    flushMicrotasks();
-    tick(500);
-    flushMicrotasks();
-    discardPeriodicTasks();
-  }));
+    wailsSpy.getToolchainInstallState.mockResolvedValue(missingToolchain());
+    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(0);
+  });
 
-  it('sends batch mode and rejects unsupported files', fakeAsync(() => {
+  it('sends batch mode and rejects unsupported files', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected([
       '/tmp/in/a.png',
       '/tmp/in/b.jpg',
       '/tmp/in/c.heic',
     ]);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const request = lastPlanRequest();
     expect(request.mode).toBe('batch');
@@ -551,16 +570,16 @@ describe('ImageUpscale', () => {
       "1 file wasn't added. HEIC isn't supported.",
     );
     expect(component.primaryLabel()).toBe('Upscale 2 images');
-  }));
+  });
 
-  it('runs, observes and reports the processed summary', fakeAsync(() => {
+  it('runs, observes and reports the processed summary', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/photo.png']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const completed = status('upscale-job-1', 'success', [
       {
@@ -573,48 +592,46 @@ describe('ImageUpscale', () => {
     ]);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
 
     jobStateSubject.next(completed.result!);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.jobResult()?.status).toBe('success');
-    expect(component.isPolling()).toBeFalse();
-    expect(fixture.nativeElement.textContent).toContain(
-      '2x upscale, 1280×960',
-    );
-  }));
+    expect(component.isPolling()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('2x upscale, 1280×960');
+  });
 
-  it('consumes queued drop intake paths on init', fakeAsync(() => {
+  it('consumes queued drop intake paths on init', async () => {
     TestBed.inject(DropIntakeService).queue('/image-upscale', [
       '/tmp/queued-one.png',
     ]);
 
     create();
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual(['/tmp/queued-one.png']);
     expect(wailsSpy.planJob).toHaveBeenCalled();
-  }));
+  });
 
-  it('renders the page copy in Spanish', fakeAsync(() => {
+  it('renders the page copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
     expect(title).toContain('Ampliar');
-    expect(
-      element.querySelector('.action-primary')?.textContent,
-    ).toContain('Ampliar imagen');
+    expect(element.querySelector('.action-primary')?.textContent).toContain(
+      'Ampliar imagen',
+    );
     expect(element.textContent).toContain('Solo local');
-  }));
+  });
 });

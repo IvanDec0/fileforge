@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { AudioNormalize } from './audio-normalize';
@@ -21,11 +24,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('AudioNormalize', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<AudioNormalize>;
   let component: AudioNormalize;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
@@ -122,65 +132,70 @@ describe('AudioNormalize', () => {
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openDirectoryDialog',
-      'isRuntimeAvailable',
-      'listTools',
-      'validateJob',
-      'getThumbnail',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      isRuntimeAvailable: vi.fn().mockName('Wails.isRuntimeAvailable'),
+      listTools: vi.fn().mockName('Wails.listTools'),
+      validateJob: vi.fn().mockName('Wails.validateJob'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-default',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(runningStatus(jobId)),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.getThumbnail.and.resolveTo(null);
-    wailsSpy.isRuntimeAvailable.and.returnValue(true);
-    wailsSpy.listTools.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.getThumbnail.mockResolvedValue(null);
+    wailsSpy.isRuntimeAvailable.mockReturnValue(true);
+    wailsSpy.listTools.mockResolvedValue({
       success: true,
       message: 'ok',
       tools: [],
     });
-    wailsSpy.validateJob.and.resolveTo({
+    wailsSpy.validateJob.mockResolvedValue({
       success: true,
       message: 'ok',
       valid: true,
@@ -194,7 +209,7 @@ describe('AudioNormalize', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(AudioNormalize);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -223,80 +238,80 @@ describe('AudioNormalize', () => {
     ).toBe('-1.5');
   });
 
-  it('plans only the two backend option keys with their defaults', fakeAsync(() => {
+  it('plans only the two backend option keys with their defaults', async () => {
     component.onPathsSelected(['/tmp/voice.wav']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.audio.normalize');
     expect(request.options['targetLufs']).toBe('streaming');
     expect(request.options['truePeak']).toBe(-1.5);
-    expect('format' in request.options).toBeFalse();
-    expect('bitrateKbps' in request.options).toBeFalse();
-    expect('startTime' in request.options).toBeFalse();
-    expect('endTime' in request.options).toBeFalse();
+    expect('format' in request.options).toBe(false);
+    expect('bitrateKbps' in request.options).toBe(false);
+    expect('startTime' in request.options).toBe(false);
+    expect('endTime' in request.options).toBe(false);
     expect(component.primaryLabel()).toBe('Normalize 1 audio file');
-  }));
+  });
 
-  it('renders no range fields and never sends a range', fakeAsync(() => {
+  it('renders no range fields and never sends a range', async () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('#audio-tool-range-start')).toBeNull();
     expect(element.querySelector('#audio-tool-range-end')).toBeNull();
 
     component.onPathsSelected(['/tmp/voice.wav']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
-    expect('startTime' in request.options).toBeFalse();
-    expect('endTime' in request.options).toBeFalse();
-  }));
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
+    expect('startTime' in request.options).toBe(false);
+    expect('endTime' in request.options).toBe(false);
+  });
 
-  it('sends the chosen target and true peak', fakeAsync(() => {
+  it('sends the chosen target and true peak', async () => {
     component.onPathsSelected(['/tmp/voice.wav']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onTargetChange(changeEvent('podcast'));
     component.onTruePeakInput(changeEvent('-2.5'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options['targetLufs']).toBe('podcast');
     expect(request.options['truePeak']).toBe(-2.5);
     expect(component.outputBadge()).toBe('Podcast (-16 LUFS) · -2.5 dBTP');
-  }));
+  });
 
-  it('blocks the run and clears the plan for an out-of-range true peak', fakeAsync(() => {
+  it('blocks the run and clears the plan for an out-of-range true peak', async () => {
     component.onPathsSelected(['/tmp/voice.wav']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.plan()).not.toBeNull();
 
     component.onTruePeakInput(changeEvent('2'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.plan()).toBeNull();
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.truePeakError()).toContain('-9');
     expect(component.truePeakError()).toContain('0');
 
-    fixture.detectChanges();
-    expect(
-      fixture.nativeElement.textContent,
-    ).toContain('Enter a true peak between -9 and 0 dBTP.');
-  }));
+    detectChanges(fixture);
+    expect(fixture.nativeElement.textContent).toContain(
+      'Enter a true peak between -9 and 0 dBTP.',
+    );
+  });
 
-  it('stores the accepted options and renders the measured loudness', fakeAsync(() => {
+  it('stores the accepted options and renders the measured loudness', async () => {
     const inputPath = '/tmp/in/voice.wav';
     const outputPath = '/tmp/in/voice_normalized.wav';
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-4',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus(
         'job-4',
         successItem(inputPath, outputPath, {
@@ -312,14 +327,14 @@ describe('AudioNormalize', () => {
     );
 
     component.onPathsSelected([inputPath]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onTargetChange(changeEvent('podcast'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     const stored = TestBed.inject(PreferencesService).readToolOptions(
       'tool.audio.normalize',
@@ -329,48 +344,46 @@ describe('AudioNormalize', () => {
     expect(stored).toEqual({ targetLufs: 'podcast', truePeak: -1.5 });
 
     expect(component.terminalJob()?.status).toBe('success');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('1 file normalized');
     const row = element.querySelector('.loudness-row');
     expect(row?.textContent).toContain('voice_normalized.wav');
-    expect(row?.textContent).toContain(
-      'Input -18.4 LUFS → Output -14.2 LUFS',
-    );
-  }));
+    expect(row?.textContent).toContain('Input -18.4 LUFS → Output -14.2 LUFS');
+  });
 
-  it('renders no loudness block when the result has no details', fakeAsync(() => {
+  it('renders no loudness block when the result has no details', async () => {
     const inputPath = '/tmp/in/voice.wav';
     const outputPath = '/tmp/in/voice_normalized.wav';
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-5',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus('job-5', successItem(inputPath, outputPath)),
     );
 
     component.onPathsSelected([inputPath]);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.terminalJob()?.status).toBe('success');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.result-card')).not.toBeNull();
     expect(element.querySelector('.loudness-panel')).toBeNull();
-  }));
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('.page-title')?.textContent).toContain(

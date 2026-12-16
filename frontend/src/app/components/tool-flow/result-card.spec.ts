@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   JobRequest,
@@ -15,13 +24,14 @@ import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
 import { ClipboardService } from '../../services/clipboard.service';
 import { ResultCard } from './result-card';
+import { detectChanges, whenStable } from '../../../testing/fixture';
 
 describe('ResultCard', () => {
   let fixture: ComponentFixture<ResultCard>;
   let component: ResultCard;
-  let recentSpy: jasmine.SpyObj<RecentConversionsService>;
-  let wailsSpy: jasmine.SpyObj<Wails>;
-  let clipboardSpy: jasmine.SpyObj<ClipboardService>;
+  let recentSpy: MockedObject<RecentConversionsService>;
+  let wailsSpy: MockedObject<Wails>;
+  let clipboardSpy: MockedObject<ClipboardService>;
 
   function clearLastRequests(): void {
     try {
@@ -36,7 +46,7 @@ describe('ResultCard', () => {
         localStorage.removeItem(key);
       }
     } catch {
-      // Storage is available in Karma; guard keeps the spec resilient.
+      // Storage is available in the browser; guard keeps the spec resilient.
     }
   }
 
@@ -46,46 +56,45 @@ describe('ResultCard', () => {
       PREFERENCES_STORAGE_KEY,
       JSON.stringify({ language: 'en' }),
     );
-    recentSpy = jasmine.createSpyObj<RecentConversionsService>(
-      'RecentConversionsService',
-      ['record'],
-    );
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'verifyJob',
-      'listJobHistory',
-      'undoJob',
-      'restoreJob',
-      'emptyTrash',
-      'listRecipes',
-      'planRecipe',
-      'runRecipe',
-      'getRecipeStatus',
-      'cancelRecipe',
-      'planJob',
-      'runJob',
-    ]);
+    recentSpy = {
+      record: vi.fn().mockName('RecentConversionsService.record'),
+    } as unknown as MockedObject<RecentConversionsService>;
+    wailsSpy = {
+      verifyJob: vi.fn().mockName('Wails.verifyJob'),
+      listJobHistory: vi.fn().mockName('Wails.listJobHistory'),
+      undoJob: vi.fn().mockName('Wails.undoJob'),
+      restoreJob: vi.fn().mockName('Wails.restoreJob'),
+      emptyTrash: vi.fn().mockName('Wails.emptyTrash'),
+      listRecipes: vi.fn().mockName('Wails.listRecipes'),
+      planRecipe: vi.fn().mockName('Wails.planRecipe'),
+      runRecipe: vi.fn().mockName('Wails.runRecipe'),
+      getRecipeStatus: vi.fn().mockName('Wails.getRecipeStatus'),
+      cancelRecipe: vi.fn().mockName('Wails.cancelRecipe'),
+      planJob: vi.fn().mockName('Wails.planJob'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+    } as unknown as MockedObject<Wails>;
 
-    wailsSpy.verifyJob.and.resolveTo({
+    wailsSpy.verifyJob.mockResolvedValue({
       success: false,
       message: 'no outputs to verify',
       outputs: [],
     });
-    wailsSpy.undoJob.and.resolveTo({
+    wailsSpy.undoJob.mockResolvedValue({
       success: true,
       message: 'Moved 1 file to the app trash',
       moved: ['/tmp/a.webp'],
       skipped: [],
     });
-    wailsSpy.restoreJob.and.resolveTo({
+    wailsSpy.restoreJob.mockResolvedValue({
       success: true,
       message: 'Restored 1 file',
       moved: ['/tmp/a.webp'],
       skipped: [],
     });
-    clipboardSpy = jasmine.createSpyObj<ClipboardService>('ClipboardService', [
-      'writeText',
-    ]);
-    clipboardSpy.writeText.and.resolveTo(true);
+    clipboardSpy = {
+      writeText: vi.fn().mockName('ClipboardService.writeText'),
+    } as unknown as MockedObject<ClipboardService>;
+    clipboardSpy.writeText.mockResolvedValue(true);
 
     await TestBed.configureTestingModule({
       imports: [ResultCard],
@@ -135,9 +144,7 @@ describe('ResultCard', () => {
     });
   }
 
-  function lastRequest(
-    overrides: Partial<JobRequest> = {},
-  ): JobRequest {
+  function lastRequest(overrides: Partial<JobRequest> = {}): JobRequest {
     return {
       toolId: 'tool.pdf.optimize',
       mode: 'single',
@@ -201,39 +208,41 @@ describe('ResultCard', () => {
   }
 
   it('renders nothing without a job', () => {
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.querySelector('.result-card')).toBeNull();
     expect(recentSpy.record).not.toHaveBeenCalled();
   });
 
   it('records a terminal job once and ignores repeat renders', () => {
     component.job = job({ jobId: 'job-42' });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(recentSpy.record).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({ jobId: 'job-42' }),
+    expect(recentSpy.record).toHaveBeenCalledTimes(1);
+
+    expect(recentSpy.record).toHaveBeenCalledWith(
+      expect.objectContaining({ jobId: 'job-42' }),
     );
 
     component.job = job({ jobId: 'job-42' });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(recentSpy.record).toHaveBeenCalledTimes(1);
   });
 
   it('does not record a non-terminal or missing job', () => {
     component.job = job({ jobId: 'job-running', status: 'running' });
-    fixture.detectChanges();
+    detectChanges(fixture);
     component.job = null;
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(recentSpy.record).not.toHaveBeenCalled();
   });
 
   it('records a new job id on the same card', () => {
     component.job = job({ jobId: 'job-a' });
-    fixture.detectChanges();
+    detectChanges(fixture);
     component.job = job({ jobId: 'job-b' });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(recentSpy.record).toHaveBeenCalledTimes(2);
   });
@@ -266,15 +275,17 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
-    expect(fixture.nativeElement.querySelector('.result-summary')?.textContent).toContain(
-      '2 of 3 converted',
-    );
+    expect(
+      fixture.nativeElement.querySelector('.result-summary')?.textContent,
+    ).toContain('2 of 3 converted');
     expect(text).toContain('c.txt');
     expect(text).toContain('Choose a supported format or a different file.');
-    expect(text).toContain("Some files couldn't be converted. Retry them below.");
+    expect(text).toContain(
+      "Some files couldn't be converted. Retry them below.",
+    );
     expect(fixture.nativeElement.querySelector('.result-retry')).not.toBeNull();
   });
 
@@ -294,7 +305,7 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const detail = fixture.nativeElement.querySelector(
       '.result-card .panel-sub',
@@ -302,14 +313,12 @@ describe('ResultCard', () => {
     expect(detail.textContent).toContain(
       'Result created, but it is 12.4 MB: above the 10 MB target.',
     );
-    expect(fixture.nativeElement.textContent).not.toContain(
-      'Retry them below',
-    );
+    expect(fixture.nativeElement.textContent).not.toContain('Retry them below');
   });
 
   it('emits open and reveal for an output row', () => {
-    const openSpy = jasmine.createSpy('open');
-    const revealSpy = jasmine.createSpy('reveal');
+    const openSpy = vi.fn().mockName('open');
+    const revealSpy = vi.fn().mockName('reveal');
     component.open.subscribe(openSpy);
     component.reveal.subscribe(revealSpy);
     component.job = job({
@@ -323,13 +332,20 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    (fixture.nativeElement.querySelector('.result-open') as HTMLButtonElement).click();
-    (fixture.nativeElement.querySelector('.result-reveal') as HTMLButtonElement).click();
+    (
+      fixture.nativeElement.querySelector('.result-open') as HTMLButtonElement
+    ).click();
+    (
+      fixture.nativeElement.querySelector('.result-reveal') as HTMLButtonElement
+    ).click();
 
-    expect(openSpy).toHaveBeenCalledOnceWith('/tmp/a.webp');
-    expect(revealSpy).toHaveBeenCalledOnceWith('/tmp/a.webp');
+    expect(openSpy).toHaveBeenCalledTimes(1);
+
+    expect(openSpy).toHaveBeenCalledWith('/tmp/a.webp');
+    expect(revealSpy).toHaveBeenCalledTimes(1);
+    expect(revealSpy).toHaveBeenCalledWith('/tmp/a.webp');
   });
 
   it('uses the tool label and file info size in the success summary', () => {
@@ -355,14 +371,14 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(fixture.nativeElement.querySelector('.result-summary')?.textContent).toContain(
-      '1 image converted',
-    );
-    expect(fixture.nativeElement.querySelector('.result-meta')?.textContent).toContain(
-      '1.5 KB',
-    );
+    expect(
+      fixture.nativeElement.querySelector('.result-summary')?.textContent,
+    ).toContain('1 image converted');
+    expect(
+      fixture.nativeElement.querySelector('.result-meta')?.textContent,
+    ).toContain('1.5 KB');
   });
 
   it('uses verbPast in the success summary', () => {
@@ -380,16 +396,16 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(fixture.nativeElement.querySelector('.result-summary')?.textContent).toContain(
-      '1 PDF split',
-    );
+    expect(
+      fixture.nativeElement.querySelector('.result-summary')?.textContent,
+    ).toContain('1 PDF split');
   });
 
   it('groups large output sets into one folder row', () => {
-    const revealSpy = jasmine.createSpy('reveal');
-    const openSpy = jasmine.createSpy('open');
+    const revealSpy = vi.fn().mockName('reveal');
+    const openSpy = vi.fn().mockName('open');
     component.reveal.subscribe(revealSpy);
     component.open.subscribe(openSpy);
     component.toolLabel = 'PDF';
@@ -410,7 +426,7 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const rows = fixture.nativeElement.querySelectorAll('.result-row');
     expect(rows.length).toBe(1);
@@ -426,7 +442,9 @@ describe('ResultCard', () => {
     expect(showFolder.textContent).toContain('Show in folder');
     showFolder.click();
 
-    expect(revealSpy).toHaveBeenCalledOnceWith('/tmp/out/a_pages');
+    expect(revealSpy).toHaveBeenCalledTimes(1);
+
+    expect(revealSpy).toHaveBeenCalledWith('/tmp/out/a_pages');
     expect(openSpy).not.toHaveBeenCalled();
   });
 
@@ -449,30 +467,36 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const toggle = fixture.nativeElement.querySelector(
       '.result-toggle-outputs',
     ) as HTMLButtonElement;
     expect(toggle.textContent).toContain('Show all 6 outputs');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(fixture.nativeElement.querySelectorAll('.result-row').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.result-row').length).toBe(
+      1,
+    );
 
     toggle.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(toggle.textContent).toContain('Show fewer outputs');
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(fixture.nativeElement.querySelectorAll('.result-row').length).toBe(6);
+    expect(fixture.nativeElement.querySelectorAll('.result-row').length).toBe(
+      6,
+    );
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('page_1.pdf');
     expect(text).toContain('page_6.pdf');
     expect(text).not.toContain('6 files in a_pages');
 
     toggle.click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(fixture.nativeElement.querySelectorAll('.result-row').length).toBe(1);
+    expect(fixture.nativeElement.querySelectorAll('.result-row').length).toBe(
+      1,
+    );
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -495,10 +519,14 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(fixture.nativeElement.querySelectorAll('.result-row').length).toBe(4);
-    expect(fixture.nativeElement.querySelector('.result-show-folder')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.result-row').length).toBe(
+      4,
+    );
+    expect(
+      fixture.nativeElement.querySelector('.result-show-folder'),
+    ).toBeNull();
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('page_1.pdf');
     expect(text).toContain('page_4.pdf');
@@ -516,16 +544,16 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(fixture.nativeElement.querySelector('.result-meta')?.textContent).toContain(
-      '3 files',
-    );
+    expect(
+      fixture.nativeElement.querySelector('.result-meta')?.textContent,
+    ).toContain('3 files');
     expect(fixture.nativeElement.textContent).not.toContain('0 B');
   });
 
   it('emits reset from Convert more', () => {
-    const spy = jasmine.createSpy('reset');
+    const spy = vi.fn().mockName('reset');
     component.reset.subscribe(spy);
     component.job = job({
       items: [
@@ -537,9 +565,11 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    (fixture.nativeElement.querySelector('.result-reset') as HTMLButtonElement).click();
+    (
+      fixture.nativeElement.querySelector('.result-reset') as HTMLButtonElement
+    ).click();
 
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -547,9 +577,9 @@ describe('ResultCard', () => {
   it('renders a supplied verification report without fetching', async () => {
     component.verification = verificationReport();
     component.job = pdfJob({ jobId: 'job-verified' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.verifyJob).not.toHaveBeenCalled();
 
@@ -568,14 +598,16 @@ describe('ResultCard', () => {
   });
 
   it('fetches verification for a normal terminal job and renders the checks', async () => {
-    wailsSpy.verifyJob.and.resolveTo(verificationReport());
+    wailsSpy.verifyJob.mockResolvedValue(verificationReport());
     component.job = pdfJob({ jobId: 'job-fetch' });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    expect(wailsSpy.verifyJob).toHaveBeenCalledOnceWith('job-fetch');
+    expect(wailsSpy.verifyJob).toHaveBeenCalledTimes(1);
 
-    await fixture.whenStable();
-    fixture.detectChanges();
+    expect(wailsSpy.verifyJob).toHaveBeenCalledWith('job-fetch');
+
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.querySelector('.verify-block')
       ?.textContent as string;
@@ -611,9 +643,9 @@ describe('ResultCard', () => {
       ],
     };
     component.job = pdfJob({ jobId: 'job-target-met' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const targetRow = fixture.nativeElement.querySelector(
       '.verify-output-target',
@@ -621,9 +653,9 @@ describe('ResultCard', () => {
     expect(targetRow).not.toBeNull();
     expect(targetRow?.textContent).toContain('8.2 MB / target 10 MB');
     expect(targetRow?.textContent).toContain('met');
-    expect(
-      targetRow?.classList.contains('verify-output-target-failed'),
-    ).toBeFalse();
+    expect(targetRow?.classList.contains('verify-output-target-failed')).toBe(
+      false,
+    );
     expect(fixture.nativeElement.textContent).toContain('Verified');
     expect(fixture.nativeElement.textContent).toContain('Checks passed: 1/1');
     expect(fixture.nativeElement.textContent).not.toContain('Target size ·');
@@ -657,9 +689,9 @@ describe('ResultCard', () => {
       ],
     };
     component.job = pdfJob({ jobId: 'job-target-missed' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const block = fixture.nativeElement.querySelector(
       '.verify-block',
@@ -670,9 +702,9 @@ describe('ResultCard', () => {
     expect(targetRow).not.toBeNull();
     expect(targetRow?.textContent).toContain('2 MB / target 1 MB');
     expect(targetRow?.textContent).toContain('over target');
-    expect(
-      targetRow?.classList.contains('verify-output-target-failed'),
-    ).toBeTrue();
+    expect(targetRow?.classList.contains('verify-output-target-failed')).toBe(
+      true,
+    );
 
     expect(block.textContent).toContain('Verified');
     expect(block.textContent).not.toContain('Needs attention');
@@ -701,9 +733,9 @@ describe('ResultCard', () => {
       ],
     };
     component.job = pdfJob({ jobId: 'job-without-target' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(
       fixture.nativeElement.querySelector('.verify-output-target'),
@@ -714,15 +746,15 @@ describe('ResultCard', () => {
   });
 
   it('does not fabricate a pass when verification is unavailable', async () => {
-    wailsSpy.verifyJob.and.resolveTo({
+    wailsSpy.verifyJob.mockResolvedValue({
       success: false,
       message: 'verification service unavailable',
       outputs: [],
     });
     component.job = pdfJob({ jobId: 'job-unavailable' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const block = fixture.nativeElement.querySelector(
       '.verify-block',
@@ -739,9 +771,9 @@ describe('ResultCard', () => {
       jobId: 'recipe-job-1',
       toolId: 'recipe.email_pdf',
     });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.verifyJob).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('.verify-block')).toBeNull();
@@ -750,16 +782,16 @@ describe('ResultCard', () => {
   it('skips recent conversions when recordRecent is false', () => {
     component.recordRecent = false;
     component.job = pdfJob({ jobId: 'job-no-recent' });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(recentSpy.record).not.toHaveBeenCalled();
   });
 
   it('undoes a job, then restores it from the swapped action', async () => {
     component.job = pdfJob({ jobId: 'job-undo' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     let button = fixture.nativeElement.querySelector(
       '.result-undo',
@@ -767,10 +799,12 @@ describe('ResultCard', () => {
     expect(button.textContent).toContain('Undo');
 
     button.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    expect(wailsSpy.undoJob).toHaveBeenCalledOnceWith('job-undo');
+    expect(wailsSpy.undoJob).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.undoJob).toHaveBeenCalledWith('job-undo');
     button = fixture.nativeElement.querySelector(
       '.result-undo',
     ) as HTMLButtonElement;
@@ -780,10 +814,12 @@ describe('ResultCard', () => {
     );
 
     button.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    expect(wailsSpy.restoreJob).toHaveBeenCalledOnceWith('job-undo');
+    expect(wailsSpy.restoreJob).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.restoreJob).toHaveBeenCalledWith('job-undo');
     button = fixture.nativeElement.querySelector(
       '.result-undo',
     ) as HTMLButtonElement;
@@ -792,13 +828,11 @@ describe('ResultCard', () => {
   });
 
   it('keeps the Undo action and reports skipped files when undo fails', async () => {
-    wailsSpy.undoJob.and.resolveTo({
+    wailsSpy.undoJob.mockResolvedValue({
       success: false,
       message: 'Could not undo the job.',
       moved: [],
-      skipped: [
-        { path: '/tmp/a.webp', reason: 'modified after conversion' },
-      ],
+      skipped: [{ path: '/tmp/a.webp', reason: 'modified after conversion' }],
     });
     component.job = job({
       jobId: 'job-undo-failed',
@@ -811,16 +845,16 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const button = fixture.nativeElement.querySelector(
       '.result-undo',
     ) as HTMLButtonElement;
     button.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(
       (fixture.nativeElement.querySelector('.result-undo') as HTMLButtonElement)
@@ -845,7 +879,7 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const summary = fixture.nativeElement.querySelector(
       '.result-summary',
@@ -880,7 +914,7 @@ describe('ResultCard', () => {
         },
       ],
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('No se pudo completar la conversión');
@@ -892,7 +926,7 @@ describe('ResultCard', () => {
 
   it('hides run again when no request was stored for the tool', () => {
     component.job = pdfJob({ jobId: 'job-no-request' });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.querySelector('.result-run-again')).toBeNull();
   });
@@ -908,29 +942,31 @@ describe('ResultCard', () => {
       }),
     );
     component.job = pdfJob({ jobId: 'job-empty-inputs' });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(fixture.nativeElement.querySelector('.result-run-again')).toBeNull();
   });
 
   it('shows the confirmation with the tool, input count and destinations', async () => {
     const request = savedRequest();
-    wailsSpy.planJob.and.resolveTo(planFor(request));
+    wailsSpy.planJob.mockResolvedValue(planFor(request));
     component.toolLabel = 'PDF';
     component.job = pdfJob({ jobId: 'job-confirm' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const button = fixture.nativeElement.querySelector(
       '.result-run-again',
     ) as HTMLButtonElement;
     expect(button).not.toBeNull();
     button.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    expect(wailsSpy.planJob).toHaveBeenCalledOnceWith(request);
+    expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.planJob).toHaveBeenCalledWith(request);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
 
     const block = fixture.nativeElement.querySelector(
@@ -944,7 +980,7 @@ describe('ResultCard', () => {
 
   it('shows a plan failure inline and never runs the job', async () => {
     const request = savedRequest();
-    wailsSpy.planJob.and.resolveTo({
+    wailsSpy.planJob.mockResolvedValue({
       success: false,
       message: 'options.compress is invalid',
       outputs: [],
@@ -955,57 +991,69 @@ describe('ResultCard', () => {
       },
     });
     component.job = pdfJob({ jobId: 'job-plan-failure' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    (fixture.nativeElement.querySelector(
-      '.result-run-again',
-    ) as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector(
+        '.result-run-again',
+      ) as HTMLButtonElement
+    ).click();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('.run-again-block')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.run-again-block'),
+    ).not.toBeNull();
     const error = fixture.nativeElement.querySelector(
       '.run-again-error',
     ) as HTMLElement;
     expect(error.textContent).toContain('options.compress is invalid');
-    expect(fixture.nativeElement.querySelector('.run-again-block')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('.run-again-block'),
+    ).not.toBeNull();
   });
 
   it('runs once on confirm with the stored options and inputs', async () => {
     const request = savedRequest();
-    wailsSpy.planJob.and.resolveTo(planFor(request));
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.planJob.mockResolvedValue(planFor(request));
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-again-9',
       status: 'queued',
     });
-    const startedSpy = jasmine.createSpy('runAgainStarted');
+    const startedSpy = vi.fn().mockName('runAgainStarted');
     component.runAgainStarted.subscribe(startedSpy);
     component.job = pdfJob({ jobId: 'job-confirm-run' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    (fixture.nativeElement.querySelector(
-      '.result-run-again',
-    ) as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector(
+        '.result-run-again',
+      ) as HTMLButtonElement
+    ).click();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    (fixture.nativeElement.querySelector(
-      '.result-run-again-confirm',
-    ) as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector(
+        '.result-run-again-confirm',
+      ) as HTMLButtonElement
+    ).click();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    expect(wailsSpy.runJob).toHaveBeenCalledOnceWith(request);
-    expect(startedSpy).toHaveBeenCalledOnceWith(
-      jasmine.objectContaining({
+    expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
+    expect(wailsSpy.runJob).toHaveBeenCalledWith(request);
+    expect(startedSpy).toHaveBeenCalledTimes(1);
+    expect(startedSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
         jobId: 'job-again-9',
         request,
       }),
@@ -1016,17 +1064,19 @@ describe('ResultCard', () => {
   it('localizes the run again confirmation in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
     const request = savedRequest();
-    wailsSpy.planJob.and.resolveTo(planFor(request));
+    wailsSpy.planJob.mockResolvedValue(planFor(request));
     component.job = pdfJob({ jobId: 'job-again-es' });
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await whenStable(fixture);
+    detectChanges(fixture);
 
-    (fixture.nativeElement.querySelector(
-      '.result-run-again',
-    ) as HTMLButtonElement).click();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    (
+      fixture.nativeElement.querySelector(
+        '.result-run-again',
+      ) as HTMLButtonElement
+    ).click();
+    await whenStable(fixture);
+    detectChanges(fixture);
 
     const block = fixture.nativeElement.querySelector(
       '.run-again-block',
@@ -1058,7 +1108,9 @@ describe('ResultCard', () => {
     }
 
     function menu(): HTMLElement | null {
-      return fixture.nativeElement.querySelector('.context-menu') as HTMLElement | null;
+      return fixture.nativeElement.querySelector(
+        '.context-menu',
+      ) as HTMLElement | null;
     }
 
     function labels(): string[] {
@@ -1075,7 +1127,7 @@ describe('ResultCard', () => {
         clientY: y,
       });
       target.dispatchEvent(event);
-      fixture.detectChanges();
+      detectChanges(fixture);
       return event;
     }
 
@@ -1120,18 +1172,18 @@ describe('ResultCard', () => {
     }
 
     it('opens the output menu at the pointer with Open, Reveal and Copy path', () => {
-      const openSpy = jasmine.createSpy('open');
+      const openSpy = vi.fn().mockName('open');
       component.open.subscribe(openSpy);
       component.job = partialJob();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       const row = outputRow();
-      const clickSpy = jasmine.createSpy('click');
+      const clickSpy = vi.fn().mockName('click');
       row.addEventListener('click', clickSpy);
 
       const event = rightClick(row, 64, 90);
 
-      expect(event.defaultPrevented).toBeTrue();
+      expect(event.defaultPrevented).toBe(true);
       expect(clickSpy).not.toHaveBeenCalled();
       expect(openSpy).not.toHaveBeenCalled();
 
@@ -1144,7 +1196,7 @@ describe('ResultCard', () => {
 
     it('opens the failed-row menu with a Retry item', () => {
       component.job = partialJob();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       rightClick(failedRow());
 
@@ -1158,41 +1210,46 @@ describe('ResultCard', () => {
     });
 
     it('reuses the existing open, reveal and retry paths', async () => {
-      const openSpy = jasmine.createSpy('open');
-      const revealSpy = jasmine.createSpy('reveal');
-      const retrySpy = jasmine.createSpy('retry');
+      const openSpy = vi.fn().mockName('open');
+      const revealSpy = vi.fn().mockName('reveal');
+      const retrySpy = vi.fn().mockName('retry');
       component.open.subscribe(openSpy);
       component.reveal.subscribe(revealSpy);
       component.retryFailed.subscribe(retrySpy);
       component.job = partialJob();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       rightClick(outputRow());
       item('open').click();
-      await fixture.whenStable();
+      await whenStable(fixture);
 
       rightClick(outputRow());
       item('reveal').click();
-      await fixture.whenStable();
+      await whenStable(fixture);
 
       rightClick(failedRow());
       item('retry').click();
 
-      expect(openSpy).toHaveBeenCalledOnceWith('/tmp/out/a.pdf');
-      expect(revealSpy).toHaveBeenCalledOnceWith('/tmp/out/a.pdf');
+      expect(openSpy).toHaveBeenCalledTimes(1);
+
+      expect(openSpy).toHaveBeenCalledWith('/tmp/out/a.pdf');
+      expect(revealSpy).toHaveBeenCalledTimes(1);
+      expect(revealSpy).toHaveBeenCalledWith('/tmp/out/a.pdf');
       expect(retrySpy).toHaveBeenCalledTimes(1);
     });
 
     it('opens the input file from a failed row', () => {
-      const openSpy = jasmine.createSpy('open');
+      const openSpy = vi.fn().mockName('open');
       component.open.subscribe(openSpy);
       component.job = partialJob();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       rightClick(failedRow());
       item('open').click();
 
-      expect(openSpy).toHaveBeenCalledOnceWith('/tmp/broken.pdf');
+      expect(openSpy).toHaveBeenCalledTimes(1);
+
+      expect(openSpy).toHaveBeenCalledWith('/tmp/broken.pdf');
     });
 
     it('disables Open for a collapsed folder summary but keeps reveal and copy', () => {
@@ -1218,7 +1275,7 @@ describe('ResultCard', () => {
           },
         ],
       });
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       const grouped = fixture.nativeElement.querySelector(
         '.result-row-grouped',
@@ -1227,14 +1284,14 @@ describe('ResultCard', () => {
 
       rightClick(grouped);
 
-      expect(item('open').disabled).toBeTrue();
-      expect(item('reveal').disabled).toBeFalse();
-      expect(item('copyPath').disabled).toBeFalse();
+      expect(item('open').disabled).toBe(true);
+      expect(item('reveal').disabled).toBe(false);
+      expect(item('copyPath').disabled).toBe(false);
     });
 
     it('does not act on an action that does not apply', () => {
-      const openSpy = jasmine.createSpy('open');
-      const revealSpy = jasmine.createSpy('reveal');
+      const openSpy = vi.fn().mockName('open');
+      const revealSpy = vi.fn().mockName('reveal');
       component.open.subscribe(openSpy);
       component.reveal.subscribe(revealSpy);
       component.job = job({
@@ -1250,14 +1307,14 @@ describe('ResultCard', () => {
           },
         ],
       });
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       rightClick(failedRow());
 
-      expect(item('open').disabled).toBeTrue();
-      expect(item('reveal').disabled).toBeTrue();
-      expect(item('copyPath').disabled).toBeTrue();
-      expect(item('retry').disabled).toBeFalse();
+      expect(item('open').disabled).toBe(true);
+      expect(item('reveal').disabled).toBe(true);
+      expect(item('copyPath').disabled).toBe(true);
+      expect(item('retry').disabled).toBe(false);
 
       item('open').click();
       item('copyPath').click();
@@ -1268,14 +1325,14 @@ describe('ResultCard', () => {
     });
 
     it('copies through ClipboardService and reports failure in a danger banner', async () => {
-      clipboardSpy.writeText.and.resolveTo(false);
+      clipboardSpy.writeText.mockResolvedValue(false);
       component.job = partialJob();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       rightClick(outputRow());
       item('copyPath').click();
-      await fixture.whenStable();
-      fixture.detectChanges();
+      await whenStable(fixture);
+      detectChanges(fixture);
 
       expect(clipboardSpy.writeText).toHaveBeenCalledWith('/tmp/out/a.pdf');
       const banner = fixture.nativeElement.querySelector(
@@ -1287,11 +1344,11 @@ describe('ResultCard', () => {
 
     it('opens from Shift+F10 on the focused output row', () => {
       component.job = partialJob();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       const row = outputRow();
       row.focus();
-      spyOn(row, 'getBoundingClientRect').and.returnValue(rect(18, 72));
+      vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(rect(18, 72));
 
       row.dispatchEvent(
         new KeyboardEvent('keydown', {
@@ -1301,7 +1358,7 @@ describe('ResultCard', () => {
           cancelable: true,
         }),
       );
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(menu()?.style.left).toBe('18px');
       expect(menu()?.style.top).toBe('72px');
@@ -1309,7 +1366,7 @@ describe('ResultCard', () => {
 
     it('closes on Escape and restores focus to the row', () => {
       component.job = partialJob();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       const row = outputRow();
       rightClick(row);
@@ -1321,7 +1378,7 @@ describe('ResultCard', () => {
           cancelable: true,
         }),
       );
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       expect(menu()).toBeNull();
       expect(document.activeElement).toBe(row);
@@ -1330,7 +1387,7 @@ describe('ResultCard', () => {
     it('renders the Spanish menu copy', () => {
       TestBed.inject(I18nService).setLocale('es');
       component.job = partialJob();
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       rightClick(failedRow());
 
@@ -1356,7 +1413,7 @@ describe('ResultCard', () => {
           },
         ],
       });
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       const badge = fixture.nativeElement.querySelector(
         '.network-badge',
@@ -1380,7 +1437,7 @@ describe('ResultCard', () => {
           },
         ],
       });
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       const badge = fixture.nativeElement.querySelector(
         '.network-badge',
@@ -1396,7 +1453,7 @@ describe('ResultCard', () => {
       component.job = job({
         network: { used: true, operations: 1, attributedOnly: false },
       });
-      fixture.detectChanges();
+      detectChanges(fixture);
 
       const badge = fixture.nativeElement.querySelector(
         '.network-badge',

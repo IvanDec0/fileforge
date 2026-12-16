@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import { DropIntakeService } from './drop-intake.service';
@@ -25,9 +26,17 @@ describe('DropIntakeService', () => {
   });
 
   it('normalises routes, trims paths and drops blanks and duplicates', () => {
-    service.queue('/video-trim/', ['  /tmp/clip.mp4  ', '', '/tmp/clip.mp4', '/tmp/other.mp4']);
+    service.queue('/video-trim/', [
+      '  /tmp/clip.mp4  ',
+      '',
+      '/tmp/clip.mp4',
+      '/tmp/other.mp4',
+    ]);
 
-    expect(service.take('video-trim')).toEqual(['/tmp/clip.mp4', '/tmp/other.mp4']);
+    expect(service.take('video-trim')).toEqual([
+      '/tmp/clip.mp4',
+      '/tmp/other.mp4',
+    ]);
   });
 
   it('replaces a previous pending intake', () => {

@@ -1,3 +1,4 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
@@ -56,25 +57,33 @@ class WailsStub {
   readonly updateState$ = new Subject<UpdateStatus>();
   readonly updateProgress$ = new Subject<UpdateProgressEvent>();
 
-  isRuntimeAvailable = jasmine
-    .createSpy('isRuntimeAvailable')
-    .and.returnValue(true);
-  getAppInfo = jasmine.createSpy('getAppInfo').and.resolveTo(APP_INFO);
-  getUpdateStatus = jasmine
-    .createSpy('getUpdateStatus')
-    .and.resolveTo(updateStatus());
-  checkForUpdates = jasmine
-    .createSpy('checkForUpdates')
-    .and.resolveTo(updateStatus({ state: 'available', updateAvailable: true }));
-  downloadUpdate = jasmine
-    .createSpy('downloadUpdate')
-    .and.resolveTo(updateStatus({ state: 'ready' }));
-  grantInstallConsent = jasmine
-    .createSpy('grantInstallConsent')
-    .and.resolveTo(updateStatus({ state: 'ready', consentGranted: true }));
-  installUpdate = jasmine
-    .createSpy('installUpdate')
-    .and.resolveTo(updateStatus({ state: 'installed' }));
+  isRuntimeAvailable = vi
+    .fn()
+    .mockName('isRuntimeAvailable')
+    .mockReturnValue(true);
+  getAppInfo = vi.fn().mockName('getAppInfo').mockResolvedValue(APP_INFO);
+  getUpdateStatus = vi
+    .fn()
+    .mockName('getUpdateStatus')
+    .mockResolvedValue(updateStatus());
+  checkForUpdates = vi
+    .fn()
+    .mockName('checkForUpdates')
+    .mockResolvedValue(
+      updateStatus({ state: 'available', updateAvailable: true }),
+    );
+  downloadUpdate = vi
+    .fn()
+    .mockName('downloadUpdate')
+    .mockResolvedValue(updateStatus({ state: 'ready' }));
+  grantInstallConsent = vi
+    .fn()
+    .mockName('grantInstallConsent')
+    .mockResolvedValue(updateStatus({ state: 'ready', consentGranted: true }));
+  installUpdate = vi
+    .fn()
+    .mockName('installUpdate')
+    .mockResolvedValue(updateStatus({ state: 'installed' }));
 }
 
 describe('UpdateStateService', () => {
@@ -93,7 +102,7 @@ describe('UpdateStateService', () => {
     try {
       localStorage.removeItem(UPDATE_LAST_CHECK_STORAGE_KEY);
     } catch {
-      // Storage is available in Karma; keep the spec resilient.
+      // Storage is available in the browser; keep the spec resilient.
     }
 
     wails = new WailsStub();
@@ -106,15 +115,15 @@ describe('UpdateStateService', () => {
   it('decides the 24 hour window from the stored timestamp', () => {
     const now = Date.now();
 
-    expect(isUpdateCheckDue(null, now)).toBeTrue();
-    expect(isUpdateCheckDue(now, now)).toBeFalse();
-    expect(
-      isUpdateCheckDue(now - UPDATE_CHECK_INTERVAL_MS - 1000, now),
-    ).toBeTrue();
-    expect(isUpdateCheckDue(Number.NaN, now)).toBeTrue();
-    expect(
-      isUpdateCheckDue(now + UPDATE_CHECK_INTERVAL_MS * 2, now),
-    ).toBeTrue();
+    expect(isUpdateCheckDue(null, now)).toBe(true);
+    expect(isUpdateCheckDue(now, now)).toBe(false);
+    expect(isUpdateCheckDue(now - UPDATE_CHECK_INTERVAL_MS - 1000, now)).toBe(
+      true,
+    );
+    expect(isUpdateCheckDue(Number.NaN, now)).toBe(true);
+    expect(isUpdateCheckDue(now + UPDATE_CHECK_INTERVAL_MS * 2, now)).toBe(
+      true,
+    );
   });
 
   it('classifies every backend gate reason', () => {
@@ -137,9 +146,9 @@ describe('UpdateStateService', () => {
       updateUnavailableReason('Updates are not supported on this platform.'),
     ).toBe('platform');
     expect(updateUnavailableReason('')).toBe('generic');
-    expect(
-      updateUnavailableReason('', { ...APP_INFO, release: false }),
-    ).toBe('dev');
+    expect(updateUnavailableReason('', { ...APP_INFO, release: false })).toBe(
+      'dev',
+    );
     expect(
       updateUnavailableReason('', { ...APP_INFO, updateKeyConfigured: false }),
     ).toBe('noKey');
@@ -152,11 +161,11 @@ describe('UpdateStateService', () => {
     expect(wails.isRuntimeAvailable).toHaveBeenCalledTimes(1);
     expect(wails.getAppInfo).toHaveBeenCalledTimes(1);
     expect(wails.checkForUpdates).toHaveBeenCalledTimes(1);
-    expect(service.launchCheckRequested()).toBeTrue();
+    expect(service.launchCheckRequested()).toBe(true);
 
     const stored = lastCheckAt();
     expect(stored).not.toBeNull();
-    expect(stored! > 0).toBeTrue();
+    expect(stored! > 0).toBe(true);
   });
 
   it('skips the launch check inside the 24 hour window', async () => {
@@ -165,11 +174,11 @@ describe('UpdateStateService', () => {
     await service.ensureLaunchCheck();
 
     expect(wails.checkForUpdates).not.toHaveBeenCalled();
-    expect(service.launchCheckRequested()).toBeTrue();
+    expect(service.launchCheckRequested()).toBe(true);
   });
 
   it('never checks from a development build', async () => {
-    wails.getAppInfo.and.resolveTo({ ...APP_INFO, release: false });
+    wails.getAppInfo.mockResolvedValue({ ...APP_INFO, release: false });
 
     await service.ensureLaunchCheck();
 
@@ -178,7 +187,7 @@ describe('UpdateStateService', () => {
   });
 
   it('never checks when the runtime is unavailable', async () => {
-    wails.isRuntimeAvailable.and.returnValue(false);
+    wails.isRuntimeAvailable.mockReturnValue(false);
 
     await service.ensureLaunchCheck();
 
@@ -187,16 +196,16 @@ describe('UpdateStateService', () => {
   });
 
   it('stays silent when the launch check fails', async () => {
-    wails.checkForUpdates.and.rejectWith(new Error('offline'));
+    wails.checkForUpdates.mockRejectedValue(new Error('offline'));
 
-    await expectAsync(service.ensureLaunchCheck()).toBeResolved();
+    await expect(service.ensureLaunchCheck()).resolves.not.toThrow();
 
     expect(service.status()).toBeNull();
     expect(lastCheckAt()).not.toBeNull();
   });
 
   it('stays silent when the launch check reports a failure', async () => {
-    wails.checkForUpdates.and.resolveTo(
+    wails.checkForUpdates.mockResolvedValue(
       updateStatus({
         success: false,
         state: 'error',
@@ -210,7 +219,7 @@ describe('UpdateStateService', () => {
   });
 
   it('always reports a manual check, including its failure', async () => {
-    wails.checkForUpdates.and.resolveTo(
+    wails.checkForUpdates.mockResolvedValue(
       updateStatus({
         success: false,
         state: 'error',
@@ -228,7 +237,11 @@ describe('UpdateStateService', () => {
 
   it('applies status and progress events from the backend', () => {
     wails.updateState$.next(
-      updateStatus({ state: 'available', updateAvailable: true, release: RELEASE }),
+      updateStatus({
+        state: 'available',
+        updateAvailable: true,
+        release: RELEASE,
+      }),
     );
     expect(service.status()?.state).toBe('available');
 
@@ -267,7 +280,7 @@ describe('UpdateStateService', () => {
   });
 
   it('keeps the status unknown when the cached read fails', async () => {
-    wails.getUpdateStatus.and.resolveTo(
+    wails.getUpdateStatus.mockResolvedValue(
       updateStatus({ success: false, state: 'error' }),
     );
 

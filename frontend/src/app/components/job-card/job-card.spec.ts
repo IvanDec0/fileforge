@@ -1,15 +1,19 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { JobCard } from './job-card';
 import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
 import { JobResult } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('JobCard', () => {
   let fixture: ComponentFixture<JobCard>;
   let component: JobCard;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({ imports: [JobCard] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [JobCard],
+    }).compileComponents();
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(JobCard);
     component = fixture.componentInstance;
@@ -27,7 +31,13 @@ describe('JobCard', () => {
       message: 'uploading',
       toolId: 't1',
       status: 'running',
-      progress: { current: 0, total: 0, stage: 'uploading', message: 'sending', etaSeconds: 30 } as any,
+      progress: {
+        current: 0,
+        total: 0,
+        stage: 'uploading',
+        message: 'sending',
+        etaSeconds: 30,
+      } as any,
       items: [],
       startedAt: Date.now(),
     };
@@ -35,7 +45,7 @@ describe('JobCard', () => {
     (job.progress as any).bytesTransferred = 512;
     (job.progress as any).bytesTotal = 1024;
     component.job = job;
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.currentStage()).toBe('uploading');
     expect(component.bytesInfo()).toContain('512');
@@ -49,16 +59,31 @@ describe('JobCard', () => {
       message: 'processing',
       toolId: 't1',
       status: 'running',
-      progress: { current: 2, total: 5, stage: 'processing', message: 'working' },
+      progress: {
+        current: 2,
+        total: 5,
+        stage: 'processing',
+        message: 'working',
+      },
       items: [
-        { inputPath: '/a', outputPath: '/a', success: true, message: 'ok' } as any,
-        { inputPath: '/b', outputPath: '/b', success: false, message: 'fail' } as any,
+        {
+          inputPath: '/a',
+          outputPath: '/a',
+          success: true,
+          message: 'ok',
+        } as any,
+        {
+          inputPath: '/b',
+          outputPath: '/b',
+          success: false,
+          message: 'fail',
+        } as any,
       ],
       startedAt: Date.now(),
     };
 
     component.job = job;
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.currentStage()).toBe('processing');
     expect(component.processingInfo()).toContain('2');
@@ -83,15 +108,21 @@ describe('JobCard', () => {
       items: [],
       startedAt: Date.now(),
     };
-    fixture.detectChanges();
+    detectChanges(fixture);
 
-    const stage = fixture.nativeElement.querySelector('.job-card-stage') as HTMLElement;
+    const stage = fixture.nativeElement.querySelector(
+      '.job-card-stage',
+    ) as HTMLElement;
     expect(stage.textContent).toContain('Procesando');
 
-    const message = fixture.nativeElement.querySelector('.job-card-message') as HTMLElement;
+    const message = fixture.nativeElement.querySelector(
+      '.job-card-message',
+    ) as HTMLElement;
     expect(message.textContent).toContain('Trabajando en tus archivos');
 
-    const eta = fixture.nativeElement.querySelector('.job-card-eta') as HTMLElement;
+    const eta = fixture.nativeElement.querySelector(
+      '.job-card-eta',
+    ) as HTMLElement;
     expect(eta.textContent).toContain('Tiempo restante: 1m 30s');
 
     expect(component.progressValueText()).toBe('Procesando 50%');

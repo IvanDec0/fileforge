@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import {
@@ -11,7 +12,9 @@ describe('createToolOptions', () => {
   type Options = {
     quality: number;
     strip: boolean;
-    nested: { label: string };
+    nested: {
+      label: string;
+    };
   };
 
   function defaults(): Options {
@@ -58,7 +61,7 @@ describe('createToolOptions', () => {
         localStorage.removeItem(key);
       }
     } catch {
-      // Storage is available in Karma; guard keeps the spec resilient.
+      // Storage is available in the browser; guard keeps the spec resilient.
     }
   }
 
@@ -75,7 +78,11 @@ describe('createToolOptions', () => {
     const first = store().restore();
     const second = store().restore();
 
-    expect(first).toEqual({ quality: 80, strip: true, nested: { label: 'auto' } });
+    expect(first).toEqual({
+      quality: 80,
+      strip: true,
+      nested: { label: 'auto' },
+    });
     expect(second).toEqual(first);
     expect(second).not.toBe(first);
     expect(second.nested).not.toBe(first.nested);
@@ -108,7 +115,9 @@ describe('createToolOptions', () => {
       strip: true,
       nested: { label: 'auto' },
     });
-    expect((restored as unknown as Record<string, unknown>)['injected']).toBeUndefined();
+    expect(
+      (restored as unknown as Record<string, unknown>)['injected'],
+    ).toBeUndefined();
     // The raw document is untouched; the helper owns the projection.
     expect(service.readToolOptions('tool.helper', 3, ['quality'])).toEqual({
       quality: 60,
@@ -140,14 +149,17 @@ describe('createToolOptions', () => {
   });
 
   it('falls back to defaults when normalization throws', () => {
-    const options = createToolOptions<Options>(TestBed.inject(PreferencesService), {
-      toolId: 'tool.throwing',
-      schemaVersion: 1,
-      defaults,
-      normalize: () => {
-        throw new Error('bad stored value');
+    const options = createToolOptions<Options>(
+      TestBed.inject(PreferencesService),
+      {
+        toolId: 'tool.throwing',
+        schemaVersion: 1,
+        defaults,
+        normalize: () => {
+          throw new Error('bad stored value');
+        },
       },
-    });
+    );
     TestBed.inject(PreferencesService).saveToolOptions('tool.throwing', 1, {
       quality: 10,
     });

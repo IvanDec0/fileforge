@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { ImageWatermark } from './image-watermark';
@@ -21,14 +24,21 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 const PIXEL_PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 describe('ImageWatermark', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<ImageWatermark>;
   let component: ImageWatermark;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobProgressSubject: Subject<JobProgressEvent>;
 
   function planResponse(request: JobRequest): PlanJobResponse {
@@ -82,7 +92,7 @@ describe('ImageWatermark', () => {
   }
 
   function lastPlanRequest(): JobRequest {
-    return wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    return vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
   }
 
   function terminalStatus(
@@ -120,38 +130,45 @@ describe('ImageWatermark', () => {
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'planJob',
-      'inspectFiles',
-      'getThumbnail',
-      'getImagePreviewSource',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openPath',
-      'revealInFolder',
-      'openMultipleFilesDialog',
-      'openFileDialog',
-      'openDirectoryDialog',
-      'verifyJob',
-    ]);
+    wailsSpy = {
+      planJob: vi.fn().mockName('Wails.planJob'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      getImagePreviewSource: vi.fn().mockName('Wails.getImagePreviewSource'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openFileDialog: vi.fn().mockName('Wails.openFileDialog'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      verifyJob: vi.fn().mockName('Wails.verifyJob'),
+    } as unknown as MockedObject<Wails>;
 
     jobProgressSubject = new Subject<JobProgressEvent>();
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ =
-      jobProgressSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = jobProgressSubject.asObservable();
 
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map((path) => fileInfo(path)),
       }),
     );
-    wailsSpy.getThumbnail.and.resolveTo(`data:image/png;base64,${PIXEL_PNG}`);
-    wailsSpy.getImagePreviewSource.and.callFake((path: string) =>
+    wailsSpy.getThumbnail.mockResolvedValue(
+      `data:image/png;base64,${PIXEL_PNG}`,
+    );
+    wailsSpy.getImagePreviewSource.mockImplementation((path: string) =>
       Promise.resolve(
         path === '/tmp/logo-small.png'
           ? {
@@ -165,13 +182,13 @@ describe('ImageWatermark', () => {
           : previewResponse(),
       ),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-default',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo({
+    wailsSpy.getJobStatus.mockResolvedValue({
       success: true,
       message: 'running',
       found: true,
@@ -191,20 +208,20 @@ describe('ImageWatermark', () => {
         startedAt: 1,
       },
     });
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancelled',
       jobId: 'job-1',
     });
-    wailsSpy.openPath.and.resolveTo({ success: true, message: 'opened' });
-    wailsSpy.revealInFolder.and.resolveTo({
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: 'opened' });
+    wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
       message: 'revealed',
     });
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openFileDialog.and.resolveTo('');
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.verifyJob.and.resolveTo({
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openFileDialog.mockResolvedValue('');
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.verifyJob.mockResolvedValue({
       success: false,
       message: 'unavailable',
       outputs: [],
@@ -218,7 +235,7 @@ describe('ImageWatermark', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(ImageWatermark);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -237,25 +254,25 @@ describe('ImageWatermark', () => {
     expect(component.scalePercent()).toBe(5);
     expect(component.opacity()).toBe(0.6);
     expect(component.color()).toBe('#FFFFFF');
-    expect(component.bold()).toBeTrue();
-    expect(component.tile()).toBeFalse();
+    expect(component.bold()).toBe(true);
+    expect(component.tile()).toBe(false);
     expect(component.rotationDegrees()).toBe(-30);
     expect(component.format()).toBe('auto');
     expect(component.quality()).toBe(92);
     expect(component.activeAnchor().label).toBe('Bottom right');
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
   });
 
-  it('sends the text watermark request shape', fakeAsync(() => {
+  it('sends the text watermark request shape', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     // Empty text is invalid, so no plan request is sent yet.
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
     component.onTextInput(inputEvent('Confidential'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.planJob).toHaveBeenCalledTimes(1);
     const request = lastPlanRequest();
@@ -277,14 +294,14 @@ describe('ImageWatermark', () => {
     });
     expect(request.options['logoPath']).toBeUndefined();
     expect(request.options['rotationDegrees']).toBeUndefined();
-  }));
+  });
 
-  it('maps the logo request without text-only options', fakeAsync(() => {
+  it('maps the logo request without text-only options', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onLogoSelected(['/tmp/logo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.kind()).toBe('logo');
     expect(component.actionHelper()).toBe('');
@@ -296,20 +313,20 @@ describe('ImageWatermark', () => {
     expect(request.options['color']).toBeUndefined();
     expect(request.options['bold']).toBeUndefined();
     expect(request.options['rotationDegrees']).toBeUndefined();
-  }));
+  });
 
-  it('updates the anchor in the request and the overlay', fakeAsync(() => {
+  it('updates the anchor in the request and the overlay', async () => {
     component.onTextInput(inputEvent('Draft'));
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
-    tick(150);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.imageWidth()).toBe(800);
     expect(component.imageHeight()).toBe(600);
 
     component.setAnchor('top-left');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().options['anchor']).toBe('top-left');
     // 3% of the 600 px short edge = 18 px; the block starts at the anchor.
@@ -318,33 +335,33 @@ describe('ImageWatermark', () => {
     expect(component.activeAnchor().label).toBe('Top left');
 
     component.setAnchor('center');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().options['anchor']).toBe('center');
     expect(component.textPreview()?.x).toBe(400);
     expect(component.textPreview()?.anchor).toBe('middle');
 
     component.setAnchor('bottom-right');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.textPreview()?.x).toBe(782);
     expect(component.textPreview()?.anchor).toBe('end');
-  }));
+  });
 
-  it('sends rotation only for tiled text and disables logo mode', fakeAsync(() => {
+  it('sends rotation only for tiled text and disables logo mode', async () => {
     component.onTextInput(inputEvent('Sample'));
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
-    tick(150);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(lastPlanRequest().options['rotationDegrees']).toBeUndefined();
 
     component.onTileToggle(checkedEvent(true));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.tile()).toBeTrue();
-    expect(lastPlanRequest().options['tile']).toBeTrue();
+    expect(component.tile()).toBe(true);
+    expect(lastPlanRequest().options['tile']).toBe(true);
     expect(lastPlanRequest().options['rotationDegrees']).toBe(-30);
     expect(component.tilePreview()).not.toBeNull();
     // The backend rotates counter-clockwise for positive angles while SVG
@@ -352,32 +369,34 @@ describe('ImageWatermark', () => {
     expect(component.tilePreview()?.transform).toContain('rotate(30 ');
 
     component.onRotationInput(inputEvent('45'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
     expect(lastPlanRequest().options['rotationDegrees']).toBe(45);
     expect(component.tilePreview()?.transform).toContain('rotate(-45 ');
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     const logoButton = Array.from(
       fixture.nativeElement.querySelectorAll(
         '.segmented .chip',
       ) as NodeListOf<HTMLButtonElement>,
     ).find((button) => button.textContent?.trim() === 'Logo');
-    expect(logoButton?.disabled).toBeTrue();
+    expect(logoButton?.disabled).toBe(true);
 
     component.setKind('logo');
-    flushMicrotasks();
-    expect(component.tile()).toBeFalse();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(component.tile()).toBe(false);
     expect(component.tilePreview()).toBeNull();
-  }));
+  });
 
-  it('loads the first image and the logo thumbnail for the preview', fakeAsync(() => {
+  it('loads the first image and the logo thumbnail for the preview', async () => {
     component.onPathsSelected(['/tmp/first.png', '/tmp/second.png']);
-    flushMicrotasks();
-    tick(150);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(wailsSpy.getImagePreviewSource).toHaveBeenCalledOnceWith(
+    expect(wailsSpy.getImagePreviewSource).toHaveBeenCalledTimes(1);
+
+    expect(wailsSpy.getImagePreviewSource).toHaveBeenCalledWith(
       '/tmp/first.png',
     );
     expect(component.previewUrl()).toContain('data:image/png;base64,');
@@ -385,7 +404,7 @@ describe('ImageWatermark', () => {
     expect(component.imageHeight()).toBe(600);
 
     component.onLogoSelected(['/tmp/logo.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.getThumbnail).toHaveBeenCalledWith('/tmp/logo.png', 256);
     expect(wailsSpy.getImagePreviewSource).toHaveBeenCalledWith(
@@ -394,16 +413,16 @@ describe('ImageWatermark', () => {
     expect(component.logoThumbnailUrl()).toContain('data:image/png;base64,');
     expect(component.logoNaturalWidth()).toBe(800);
     expect(component.logoPreview()?.width).toBe(160);
-  }));
+  });
 
-  it('caps the preview logo at its natural width instead of upscaling it', fakeAsync(() => {
+  it('caps the preview logo at its natural width instead of upscaling it', async () => {
     component.onPathsSelected(['/tmp/first.png']);
-    flushMicrotasks();
-    tick(150);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onLogoSelected(['/tmp/logo-small.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.logoNaturalWidth()).toBe(100);
     expect(component.logoAspect()).toBe(2);
@@ -412,24 +431,24 @@ describe('ImageWatermark', () => {
 
     // 60% of the 800 px image is 480 px, still above the natural 100 px.
     component.onScaleInput(inputEvent('60'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.logoPreview()?.width).toBe(100);
 
     // 5% of the image is 40 px, below the natural width, so it scales down.
     component.onScaleInput(inputEvent('5'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.logoPreview()?.width).toBe(40);
     expect(component.logoPreview()?.height).toBe(20);
-  }));
+  });
 
-  it('left-aligns multi-line text at one block edge', fakeAsync(() => {
+  it('left-aligns multi-line text at one block edge', async () => {
     component.onTextInput(inputEvent('WIDE LINE\nX'));
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
-    tick(150);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(0);
 
     const preview = component.textPreview();
     expect(preview?.fontSize).toBe(30);
@@ -438,74 +457,74 @@ describe('ImageWatermark', () => {
     // bottom-right anchor at 782 px.
     expect(preview?.x).toBeCloseTo(625.4, 1);
     expect(preview?.lines.map((line) => line.text)).toEqual(['WIDE LINE', 'X']);
-  }));
+  });
 
-  it('applies the backend 12 px font floor to the preview', fakeAsync(() => {
+  it('applies the backend 12 px font floor to the preview', async () => {
     component.onTextInput(inputEvent('Hi'));
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
-    tick(150);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(0);
 
     component.imageWidth.set(100);
     component.imageHeight.set(100);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.textPreview()?.fontSize).toBe(12);
 
     component.onTileToggle(checkedEvent(true));
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(component.tilePreview()?.fontSize).toBe(12);
-  }));
+  });
 
-  it('blocks the run while the text is empty or too long', fakeAsync(() => {
+  it('blocks the run while the text is empty or too long', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe('Enter the watermark text.');
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
 
     component.onTextInput(inputEvent('x'.repeat(201)));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe(
       'Text must be at most 200 characters.',
     );
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('blocks the run without a valid logo', fakeAsync(() => {
+  it('blocks the run without a valid logo', async () => {
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.setKind('logo');
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe('Choose a logo image.');
 
     component.onLogoSelected(['/tmp/logo.txt']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.logoPath()).toBe('');
     expect(component.logoError()).toBe('Use a PNG, JPEG or WebP logo.');
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('blocks the run when the backend rejects the plan', fakeAsync(() => {
-    wailsSpy.planJob.and.resolveTo({
+  it('blocks the run when the backend rejects the plan', async () => {
+    wailsSpy.planJob.mockResolvedValue({
       success: false,
       message: 'The watermark text contains an unsupported character.',
       outputs: [],
@@ -520,97 +539,96 @@ describe('ImageWatermark', () => {
 
     component.onPathsSelected(['/tmp/a.png']);
     component.onTextInput(inputEvent('Draft'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
-    expect(component.planBlocked()).toBeTrue();
+    expect(component.planBlocked()).toBe(true);
     expect(component.plan()?.error?.message).toBe(
       'The watermark text contains an unsupported character.',
     );
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('runs, observes and reports the watermarked result', fakeAsync(() => {
+  it('runs, observes and reports the watermarked result', async () => {
     const inputPath = '/tmp/in/photo.png';
     const outputPath = '/tmp/in/photo_watermarked.png';
 
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'job-3',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       terminalStatus('job-3', inputPath, outputPath),
     );
 
     component.onPathsSelected([inputPath]);
     component.onTextInput(inputEvent('Draft'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    tick(1000);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
-    const request = wailsSpy.runJob.calls.mostRecent()
-      .args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.runJob).mock.lastCall![0] as JobRequest;
     expect(request.options['text']).toBe('Draft');
     expect(request.options['kind']).toBe('text');
 
     expect(component.jobResult()?.status).toBe('success');
     expect(component.terminalJob()).not.toBeNull();
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
     expect(component.activeJobId()).toBe('');
     expect(component.outputInfos()[outputPath].sizeBytes).toBe(2048);
 
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain('1 image watermarked');
 
     component.onReveal(outputPath);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.revealInFolder).toHaveBeenCalledWith(outputPath);
-  }));
+  });
 
-  it('updates the margin, scale, opacity and color options', fakeAsync(() => {
+  it('updates the margin, scale, opacity and color options', async () => {
     component.onTextInput(inputEvent('Draft'));
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onMarginInput(inputEvent('5'));
     component.onScaleInput(inputEvent('8'));
     component.onOpacityInput(inputEvent('0.25'));
     component.onColorInput(inputEvent('#ff8800'));
     component.onBoldToggle(checkedEvent(false));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     const options = lastPlanRequest().options;
     expect(options['marginPercent']).toBe(5);
     expect(options['scalePercent']).toBe(8);
     expect(options['opacity']).toBe(0.25);
     expect(options['color']).toBe('#ff8800');
-    expect(options['bold']).toBeFalse();
-  }));
+    expect(options['bold']).toBe(false);
+  });
 
-  it('clamps out-of-range numeric settings', fakeAsync(() => {
+  it('clamps out-of-range numeric settings', async () => {
     component.onTextInput(inputEvent('Draft'));
     component.onPathsSelected(['/tmp/a.png']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onMarginInput(inputEvent('1'));
     component.onScaleInput(inputEvent('40'));
     component.onOpacityInput(inputEvent('0'));
     component.onRotationInput(inputEvent('-200'));
     component.onQualityInput(inputEvent('5'));
-    tick(200);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(0);
 
     const options = lastPlanRequest().options;
     expect(options['marginPercent']).toBe(2);
@@ -618,20 +636,20 @@ describe('ImageWatermark', () => {
     expect(options['opacity']).toBe(0.05);
     expect(component.rotationDegrees()).toBe(-90);
     expect(options['quality']).toBe(40);
-  }));
+  });
 
-  it('rejects unsupported extensions with a notice', fakeAsync(() => {
+  it('rejects unsupported extensions with a notice', async () => {
     component.onPathsSelected(['/tmp/one.heic']);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.selectedPaths()).toEqual([]);
     expect(component.notice()?.text).toBe(
       "one.heic wasn't added because it isn't an image.",
     );
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('consumes queued drop intake paths on init', fakeAsync(() => {
+  it('consumes queued drop intake paths on init', async () => {
     TestBed.inject(DropIntakeService).queue('/image-watermark', [
       '/tmp/queued-one.png',
       '/tmp/queued-two.jpg',
@@ -639,10 +657,10 @@ describe('ImageWatermark', () => {
 
     const queuedFixture = TestBed.createComponent(ImageWatermark);
     queuedFixture.componentInstance.onTextInput(inputEvent('Queued'));
-    queuedFixture.detectChanges();
-    flushMicrotasks();
-    tick(150);
-    flushMicrotasks();
+    detectChanges(queuedFixture);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(150);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(queuedFixture.componentInstance.selectedPaths()).toEqual([
       '/tmp/queued-one.png',
@@ -653,21 +671,21 @@ describe('ImageWatermark', () => {
     );
 
     queuedFixture.destroy();
-  }));
+  });
 
   it('renders the page copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
     expect(title).toContain('Añadir');
     expect(title).toContain('marca de agua');
-    expect(
-      element.querySelector('.segmented .chip')?.textContent,
-    ).toContain('Texto');
-    expect(
-      element.querySelector('.action-primary')?.textContent,
-    ).toContain('Aplicar marca de agua');
+    expect(element.querySelector('.segmented .chip')?.textContent).toContain(
+      'Texto',
+    );
+    expect(element.querySelector('.action-primary')?.textContent).toContain(
+      'Aplicar marca de agua',
+    );
   });
 });

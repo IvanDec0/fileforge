@@ -1,10 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-  tick,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EMPTY, Subject } from 'rxjs';
 
 import { PdfOcr } from './pdf-ocr';
@@ -21,11 +24,18 @@ import {
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 describe('PdfOcr', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<PdfOcr>;
   let component: PdfOcr;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let jobStateSubject: Subject<JobResult>;
 
   function query<T extends Element>(selector: string): T | null {
@@ -141,63 +151,72 @@ describe('PdfOcr', () => {
 
   /** Creates the page with the given capabilities and renders the first frame. */
   function create(caps: OCRCapabilitiesResponse = capabilities()): void {
-    wailsSpy.getOCRCapabilities.and.resolveTo(caps);
+    wailsSpy.getOCRCapabilities.mockResolvedValue(caps);
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(PdfOcr);
     component = fixture.componentInstance;
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   beforeEach(async () => {
     localStorage.removeItem('ff-preferences');
     clearToolStorage();
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'getOCRCapabilities',
-      'inspectFiles',
-      'planJob',
-      'runJob',
-      'getJobStatus',
-      'cancelJob',
-      'openDirectoryDialog',
-      'openMultipleFilesDialog',
-      'openPath',
-      'revealInFolder',
-    ]);
-    (wailsSpy as unknown as { jobProgress$: unknown }).jobProgress$ = EMPTY;
+    wailsSpy = {
+      getOCRCapabilities: vi.fn().mockName('Wails.getOCRCapabilities'),
+      inspectFiles: vi.fn().mockName('Wails.inspectFiles'),
+      planJob: vi.fn().mockName('Wails.planJob'),
+      runJob: vi.fn().mockName('Wails.runJob'),
+      getJobStatus: vi.fn().mockName('Wails.getJobStatus'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      openMultipleFilesDialog: vi
+        .fn()
+        .mockName('Wails.openMultipleFilesDialog'),
+      openPath: vi.fn().mockName('Wails.openPath'),
+      revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
+    } as unknown as MockedObject<Wails>;
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = EMPTY;
     jobStateSubject = new Subject<JobResult>();
-    (wailsSpy as unknown as { jobState$: unknown }).jobState$ =
-      jobStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobState$: unknown;
+      }
+    ).jobState$ = jobStateSubject.asObservable();
 
-    wailsSpy.getOCRCapabilities.and.resolveTo(capabilities());
-    wailsSpy.inspectFiles.and.callFake((paths: string[]) =>
+    wailsSpy.getOCRCapabilities.mockResolvedValue(capabilities());
+    wailsSpy.inspectFiles.mockImplementation((paths: string[]) =>
       Promise.resolve({
         success: true,
         message: 'ok',
         files: paths.map(fileInfo),
       }),
     );
-    wailsSpy.planJob.and.callFake((request: JobRequest) =>
+    wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
     );
-    wailsSpy.runJob.and.resolveTo({
+    wailsSpy.runJob.mockResolvedValue({
       success: true,
       message: 'queued',
       jobId: 'ocr-job-1',
       status: 'queued',
     });
-    wailsSpy.getJobStatus.and.callFake((jobId: string) =>
+    wailsSpy.getJobStatus.mockImplementation((jobId: string) =>
       Promise.resolve(status(jobId, 'running', [])),
     );
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancel requested',
       jobId: 'ocr-job-1',
     });
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.openMultipleFilesDialog.and.resolveTo([]);
-    wailsSpy.openPath.and.resolveTo({ success: true, message: '' });
-    wailsSpy.revealInFolder.and.resolveTo({ success: true, message: '' });
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.openMultipleFilesDialog.mockResolvedValue([]);
+    wailsSpy.openPath.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
 
     await TestBed.configureTestingModule({
       imports: [PdfOcr],
@@ -212,25 +231,29 @@ describe('PdfOcr', () => {
     clearToolStorage();
   });
 
-  it('loads capabilities, selects the recommended language and renders the page', fakeAsync(() => {
-    create(capabilities({ languages: ['afr', 'eng'], recommendedLanguage: 'eng' }));
-    flushMicrotasks();
-    fixture.detectChanges();
+  it('loads capabilities, selects the recommended language and renders the page', async () => {
+    create(
+      capabilities({ languages: ['afr', 'eng'], recommendedLanguage: 'eng' }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.getOCRCapabilities).toHaveBeenCalled();
-    expect(component.capabilities()?.available).toBeTrue();
-    expect(component.ocrAvailable()).toBeTrue();
-    expect(component.ocrBlocked()).toBeFalse();
+    expect(component.capabilities()?.available).toBe(true);
+    expect(component.ocrAvailable()).toBe(true);
+    expect(component.ocrBlocked()).toBe(false);
     expect(component.language()).toBe('eng');
     expect(component.languages()).toEqual(['afr', 'eng']);
 
     const select = query<HTMLSelectElement>('#pdf-ocr-language');
     expect(select).not.toBeNull();
-    expect(select?.disabled).toBeFalse();
+    expect(select?.disabled).toBe(false);
     expect(select?.value).toBe('eng');
     expect(select?.options.length).toBe(2);
 
-    expect((query<HTMLInputElement>('#pdf-ocr-sidecar') as HTMLInputElement).checked).toBeTrue();
+    expect(
+      (query<HTMLInputElement>('#pdf-ocr-sidecar') as HTMLInputElement).checked,
+    ).toBe(true);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('PDF OCR');
@@ -241,12 +264,12 @@ describe('PdfOcr', () => {
     );
     expect(text).not.toContain('Local OCR is unavailable.');
     expect(component.actionHelper()).toBe('Add at least one PDF.');
-  }));
+  });
 
-  it('falls back to the first installed language without a recommendation', fakeAsync(() => {
+  it('falls back to the first installed language without a recommendation', async () => {
     create(capabilities({ languages: ['afr'], recommendedLanguage: '' }));
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.language()).toBe('afr');
     expect(component.weakLanguageWarning()).toBe(
@@ -255,9 +278,9 @@ describe('PdfOcr', () => {
     expect(fixture.nativeElement.textContent).toContain(
       'Only AFR language data is installed. Install eng/spa Tesseract data for better accuracy.',
     );
-  }));
+  });
 
-  it('shows the danger banner and blocks the run when OCR is unavailable', fakeAsync(() => {
+  it('shows the danger banner and blocks the run when OCR is unavailable', async () => {
     create(
       capabilities({
         message: 'Local OCR is unavailable: install pdftoppm and tesseract.',
@@ -269,11 +292,11 @@ describe('PdfOcr', () => {
         recommendedLanguage: '',
       }),
     );
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.ocrAvailable()).toBeFalse();
-    expect(component.ocrBlocked()).toBeTrue();
+    expect(component.ocrAvailable()).toBe(false);
+    expect(component.ocrBlocked()).toBe(true);
     expect(component.missingPieces()).toEqual([
       'pdftoppm',
       'tesseract',
@@ -288,89 +311,97 @@ describe('PdfOcr', () => {
     );
 
     component.onPathsSelected(['/tmp/in/scan.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.canRun()).toBeFalse();
+    expect(component.canRun()).toBe(false);
     expect(component.actionHelper()).toBe(
       'Local OCR is unavailable on this machine.',
     );
-    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBeTrue();
+    expect(query<HTMLButtonElement>('.action-primary')?.disabled).toBe(true);
     expect(wailsSpy.planJob).not.toHaveBeenCalled();
 
     void component.run();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     expect(wailsSpy.runJob).not.toHaveBeenCalled();
-  }));
+  });
 
-  it('plans with the chosen language and sidecar, and follows both changes', fakeAsync(() => {
-    create(capabilities({ languages: ['afr', 'eng', 'spa'], recommendedLanguage: 'eng' }));
-    flushMicrotasks();
+  it('plans with the chosen language and sidecar, and follows both changes', async () => {
+    create(
+      capabilities({
+        languages: ['afr', 'eng', 'spa'],
+        recommendedLanguage: 'eng',
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/scan.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    let request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    let request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.toolId).toBe('tool.pdf.ocr');
     expect(request.mode).toBe('single');
     expect(request.inputPaths).toEqual(['/tmp/in/scan.pdf']);
     expect(request.outputDir).toBe('');
     expect(request.options).toEqual({ language: 'eng', textSidecar: true });
-    expect(component.plan()?.outputs.map((output) => output.outputPath)).toEqual([
-      '/tmp/in/scan_ocr.pdf',
-      '/tmp/in/scan_ocr.txt',
-    ]);
+    expect(
+      component.plan()?.outputs.map((output) => output.outputPath),
+    ).toEqual(['/tmp/in/scan_ocr.pdf', '/tmp/in/scan_ocr.txt']);
     expect(component.primaryLabel()).toBe('OCR 1 PDF');
 
-    component.onLanguageChange({ target: { value: 'spa' } } as unknown as Event);
-    tick(250);
-    flushMicrotasks();
+    component.onLanguageChange({
+      target: { value: 'spa' },
+    } as unknown as Event);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
-    request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options).toEqual({ language: 'spa', textSidecar: true });
 
-    component.onSidecarToggle({ target: { checked: false } } as unknown as Event);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    component.onSidecarToggle({
+      target: { checked: false },
+    } as unknown as Event);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options).toEqual({ language: 'spa', textSidecar: false });
-    expect(component.plan()?.outputs.map((output) => output.outputPath)).toEqual([
-      '/tmp/in/scan_ocr.pdf',
-    ]);
-    expect(component.sidecar()).toBeFalse();
-  }));
+    expect(
+      component.plan()?.outputs.map((output) => output.outputPath),
+    ).toEqual(['/tmp/in/scan_ocr.pdf']);
+    expect(component.sidecar()).toBe(false);
+  });
 
-  it('uses batch mode for several PDFs and rejects non-PDF drops', fakeAsync(() => {
+  it('uses batch mode for several PDFs and rejects non-PDF drops', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected([
       '/tmp/in/a.pdf',
       '/tmp/in/b.pdf',
       '/tmp/in/notes.txt',
     ]);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    const request = wailsSpy.planJob.calls.mostRecent().args[0] as JobRequest;
+    const request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.mode).toBe('batch');
     expect(request.inputPaths).toEqual(['/tmp/in/a.pdf', '/tmp/in/b.pdf']);
     expect(component.notice()?.text).toContain("isn't a PDF");
     expect(component.primaryLabel()).toBe('OCR 2 PDFs');
     expect(component.plan()?.outputs.length).toBe(4);
-  }));
+  });
 
-  it('runs, observes to terminal and shows the recognized summary and result', fakeAsync(() => {
+  it('runs, observes to terminal and shows the recognized summary and result', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('ocr-job-1', 'running', [], {
         stage: 'ocr',
         current: 3,
@@ -390,13 +421,13 @@ describe('PdfOcr', () => {
     ]);
 
     component.onPathsSelected(['/tmp/in/scan.pdf']);
-    tick(250);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.runJob).toHaveBeenCalledTimes(1);
     expect(component.activeJobId()).toBe('ocr-job-1');
@@ -404,8 +435,8 @@ describe('PdfOcr', () => {
     expect(fixture.nativeElement.textContent).toContain('OCR page 3 of 5');
 
     jobStateSubject.next(completed.result!);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.terminalJob()?.status).toBe('success');
     expect(component.recognizedSummary()?.tone).toBe('success');
@@ -414,30 +445,32 @@ describe('PdfOcr', () => {
     );
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('OCR finished: 5 pages, 1234 characters recognized.');
+    expect(text).toContain(
+      'OCR finished: 5 pages, 1234 characters recognized.',
+    );
     expect(query('app-result-card')).not.toBeNull();
     expect(text).toContain('scan_ocr.pdf');
 
-    const inspectedPaths = wailsSpy.inspectFiles.calls
-      .allArgs()
-      .map((args) => args[0] as string[]);
+    const inspectedPaths = vi
+      .mocked(wailsSpy.inspectFiles)
+      .mock.calls.map((args) => args[0] as string[]);
     expect(
       inspectedPaths.some(
         (paths) =>
           paths.includes('/tmp/in/scan_ocr.pdf') &&
           paths.includes('/tmp/in/scan_ocr.txt'),
       ),
-    ).toBeTrue();
+    ).toBe(true);
 
     (query<HTMLButtonElement>('.result-open') as HTMLButtonElement).click();
     expect(wailsSpy.openPath).toHaveBeenCalledWith('/tmp/in/scan_ocr.pdf');
-  }));
+  });
 
-  it('uses the warning tone when no text was recognized', fakeAsync(() => {
+  it('uses the warning tone when no text was recognized', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.getJobStatus.and.resolveTo(
+    wailsSpy.getJobStatus.mockResolvedValue(
       status('ocr-job-1', 'partial_success', [
         {
           inputPath: '/tmp/in/scan.pdf',
@@ -452,101 +485,103 @@ describe('PdfOcr', () => {
     );
 
     component.onPathsSelected(['/tmp/in/scan.pdf']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.recognizedSummary()?.tone).toBe('warning');
     const summary = query<HTMLElement>('.recognized-summary');
-    expect(summary?.classList.contains('banner-warning')).toBeTrue();
-    expect(summary?.classList.contains('banner-success')).toBeFalse();
-  }));
+    expect(summary?.classList.contains('banner-warning')).toBe(true);
+    expect(summary?.classList.contains('banner-success')).toBe(false);
+  });
 
-  it('cancels the running job', fakeAsync(() => {
+  it('cancels the running job', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     component.onPathsSelected(['/tmp/in/scan.pdf']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.run();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.isPolling()).toBeTrue();
+    expect(component.isPolling()).toBe(true);
 
     void component.cancel();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(wailsSpy.cancelJob).toHaveBeenCalledWith('ocr-job-1');
 
     jobStateSubject.next(status('ocr-job-1', 'cancelled', []).result!);
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.terminalJob()?.status).toBe('cancelled');
-    expect(component.isPolling()).toBeFalse();
+    expect(component.isPolling()).toBe(false);
     expect(component.activeJobId()).toBe('');
 
     component.reset();
-    flushMicrotasks();
-    expect(component.isPolling()).toBeFalse();
-  }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(component.isPolling()).toBe(false);
+  });
 
-  it('uses the chosen output folder in the plan', fakeAsync(() => {
+  it('uses the chosen output folder in the plan', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
 
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/out');
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/out');
 
     component.onPathsSelected(['/tmp/in/scan.pdf']);
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     void component.chooseOutputFolder();
-    flushMicrotasks();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('/tmp/out');
     expect(component.destinationLabel()).toBe('/tmp/out');
-    expect(component.isDefaultDestination()).toBeFalse();
-    expect(wailsSpy.planJob.calls.mostRecent().args[0].outputDir).toBe(
+    expect(component.isDefaultDestination()).toBe(false);
+    expect(vi.mocked(wailsSpy.planJob).mock.lastCall![0].outputDir).toBe(
       '/tmp/out',
     );
-    expect(component.plan()?.outputs[0].outputPath).toBe('/tmp/out/scan_ocr.pdf');
+    expect(component.plan()?.outputs[0].outputPath).toBe(
+      '/tmp/out/scan_ocr.pdf',
+    );
 
     component.useOriginalFolders();
-    tick(250);
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(250);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(component.outputDir()).toBe('');
-    expect(wailsSpy.planJob.calls.mostRecent().args[0].outputDir).toBe('');
-  }));
+    expect(vi.mocked(wailsSpy.planJob).mock.lastCall![0].outputDir).toBe('');
+  });
 
-  it('seeds the destination from the saved preferences', fakeAsync(() => {
+  it('seeds the destination from the saved preferences', async () => {
     localStorage.setItem(
       'ff-preferences',
       JSON.stringify({ defaultOutputDir: '/tmp/default' }),
     );
 
     create();
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.outputDir()).toBe('/tmp/default');
     expect(component.destinationLabel()).toBe('/tmp/default');
-  }));
+  });
 
-  it('renders the page copy in Spanish', fakeAsync(() => {
+  it('renders the page copy in Spanish', async () => {
     create();
-    flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(0);
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;
     const title = element.querySelector('.page-title')?.textContent ?? '';
@@ -559,5 +594,5 @@ describe('PdfOcr', () => {
     expect(
       element.querySelector('.toolbar .btn-secondary')?.textContent,
     ).toContain('Elegir PDF');
-  }));
+  });
 });

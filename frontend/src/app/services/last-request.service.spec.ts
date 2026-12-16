@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import {
@@ -32,7 +33,7 @@ describe('LastRequestService', () => {
         localStorage.removeItem(key);
       }
     } catch {
-      // Storage is available in Karma; guard keeps the spec resilient.
+      // Storage is available in the browser; guard keeps the spec resilient.
     }
   }
 
@@ -54,7 +55,9 @@ describe('LastRequestService', () => {
   it('saves the request with the tool id and a timestamp', () => {
     const before = Date.now();
     TestBed.inject(LastRequestService).save(request());
-    const stored = TestBed.inject(LastRequestService).get('tool.image.compress');
+    const stored = TestBed.inject(LastRequestService).get(
+      'tool.image.compress',
+    );
 
     expect(stored).not.toBeNull();
     expect(stored?.toolId).toBe('tool.image.compress');
@@ -115,7 +118,9 @@ describe('LastRequestService', () => {
       }),
     );
 
-    expect(TestBed.inject(LastRequestService).get('tool.image.compress')).toBeNull();
+    expect(
+      TestBed.inject(LastRequestService).get('tool.image.compress'),
+    ).toBeNull();
   });
 
   it('returns null instead of throwing for a corrupt payload', () => {

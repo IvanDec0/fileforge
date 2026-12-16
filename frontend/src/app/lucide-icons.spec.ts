@@ -1,6 +1,11 @@
+import { describe, expect, it } from 'vitest';
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { LucideActivity as ActivityIcon, LucideDynamicIcon } from '@lucide/angular';
+import {
+  LucideActivity as ActivityIcon,
+  LucideDynamicIcon,
+} from '@lucide/angular';
+import { detectChanges, whenStable } from '../testing/fixture';
 
 @Component({
   standalone: true,
@@ -22,10 +27,12 @@ class IconHost {
 
 describe('Lucide icons', () => {
   it('renders the dynamic icon with class, size, stroke width and glyph', async () => {
-    await TestBed.configureTestingModule({ imports: [IconHost] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [IconHost],
+    }).compileComponents();
     const fixture = TestBed.createComponent(IconHost);
-    fixture.detectChanges();
-    await fixture.whenStable();
+    detectChanges(fixture);
+    await whenStable(fixture);
 
     const svg = fixture.nativeElement.querySelector('svg') as SVGSVGElement;
     expect(svg).toBeTruthy();
@@ -33,9 +40,11 @@ describe('Lucide icons', () => {
     expect(svg.getAttribute('height')).toBe('18');
     expect(svg.getAttribute('stroke-width')).toBe('1.75');
     expect(svg.getAttribute('aria-hidden')).toBe('true');
-    expect(svg.classList.contains('lucide')).toBeTrue();
-    expect(svg.classList.contains('lucide-activity')).toBeTrue();
-    expect(svg.classList.contains('home-search-icon')).toBeTrue();
-    expect(svg.querySelector('path, circle, line, polyline, rect, ellipse')).toBeTruthy();
+    expect(svg.classList.contains('lucide')).toBe(true);
+    expect(svg.classList.contains('lucide-activity')).toBe(true);
+    expect(svg.classList.contains('home-search-icon')).toBe(true);
+    expect(
+      svg.querySelector('path, circle, line, polyline, rect, ellipse'),
+    ).toBeTruthy();
   });
 });

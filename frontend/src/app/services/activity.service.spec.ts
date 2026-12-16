@@ -1,3 +1,13 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
@@ -28,9 +38,7 @@ function jobSnapshot(overrides: Partial<JobResult> = {}): JobResult {
   };
 }
 
-function recipeSnapshot(
-  overrides: Partial<RecipeResult> = {},
-): RecipeResult {
+function recipeSnapshot(overrides: Partial<RecipeResult> = {}): RecipeResult {
   return {
     jobId: 'recipe-job-1',
     recipeId: 'recipe.email_pdf',
@@ -71,9 +79,9 @@ function activityTask(overrides: Partial<ActivityTask> = {}): ActivityTask {
 describe('ActivityService', () => {
   let service: ActivityService;
   let registry: ToolRegistryService;
-  let wailsSpy: jasmine.SpyObj<Wails>;
-  let toastSpy: jasmine.SpyObj<ToastService>;
-  let hasFocus: jasmine.Spy;
+  let wailsSpy: MockedObject<Wails>;
+  let toastSpy: MockedObject<ToastService>;
+  let hasFocus: Mock;
 
   let jobState$: Subject<JobResult>;
   let recipeState$: Subject<RecipeResult>;
@@ -83,30 +91,30 @@ describe('ActivityService', () => {
   beforeEach(() => {
     localStorage.setItem('ff-preferences', JSON.stringify({ language: 'en' }));
 
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'listJobs',
-      'listRecipeRuns',
-      'cancelJob',
-      'cancelRecipe',
-      'notify',
-    ]);
-    wailsSpy.listJobs.and.resolveTo({
+    wailsSpy = {
+      listJobs: vi.fn().mockName('Wails.listJobs'),
+      listRecipeRuns: vi.fn().mockName('Wails.listRecipeRuns'),
+      cancelJob: vi.fn().mockName('Wails.cancelJob'),
+      cancelRecipe: vi.fn().mockName('Wails.cancelRecipe'),
+      notify: vi.fn().mockName('Wails.notify'),
+    } as unknown as MockedObject<Wails>;
+    wailsSpy.listJobs.mockResolvedValue({
       success: true,
       message: 'ok',
       jobs: [],
     });
-    wailsSpy.listRecipeRuns.and.resolveTo([]);
-    wailsSpy.cancelJob.and.resolveTo({
+    wailsSpy.listRecipeRuns.mockResolvedValue([]);
+    wailsSpy.cancelJob.mockResolvedValue({
       success: true,
       message: 'cancel requested',
       jobId: 'job-1',
     });
-    wailsSpy.cancelRecipe.and.resolveTo({
+    wailsSpy.cancelRecipe.mockResolvedValue({
       success: true,
       found: true,
       message: 'cancel requested',
     });
-    wailsSpy.notify.and.resolveTo({ success: true, message: 'sent' });
+    wailsSpy.notify.mockResolvedValue({ success: true, message: 'sent' });
 
     jobState$ = new Subject<JobResult>();
     recipeState$ = new Subject<RecipeResult>();
@@ -124,14 +132,14 @@ describe('ActivityService', () => {
     streams.jobProgress$ = jobProgress$;
     streams.recipeProgress$ = recipeProgress$;
 
-    toastSpy = jasmine.createSpyObj<ToastService>('ToastService', [
-      'push',
-      'dismiss',
-      'clear',
-    ]);
-    toastSpy.push.and.returnValue(1);
+    toastSpy = {
+      push: vi.fn().mockName('ToastService.push'),
+      dismiss: vi.fn().mockName('ToastService.dismiss'),
+      clear: vi.fn().mockName('ToastService.clear'),
+    } as unknown as MockedObject<ToastService>;
+    toastSpy.push.mockReturnValue(1);
 
-    hasFocus = spyOn(document, 'hasFocus').and.returnValue(true);
+    hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
 
     TestBed.configureTestingModule({
       providers: [
@@ -178,13 +186,18 @@ describe('ActivityService', () => {
   });
 
   it('pushes one toast per terminal transition and notifies natively only when unfocused', () => {
-    hasFocus.and.returnValue(false);
+    hasFocus.mockReturnValue(false);
     const finished = jobSnapshot({
       jobId: 'job-a',
       status: 'success',
       success: true,
       message: 'Merged 2 files',
-      progress: { current: 10, total: 10, stage: 'done', message: 'Merged 2 files' },
+      progress: {
+        current: 10,
+        total: 10,
+        stage: 'done',
+        message: 'Merged 2 files',
+      },
       items: [
         {
           inputPath: '/tmp/a.pdf',
@@ -208,12 +221,13 @@ describe('ActivityService', () => {
     jobState$.next(finished);
 
     expect(toastSpy.push).toHaveBeenCalledTimes(1);
-    const toast = toastSpy.push.calls.mostRecent().args[0];
+    const toast = vi.mocked(toastSpy.push).mock.lastCall![0];
     expect(toast.tone).toBe('success');
     expect(toast.title).toBe('Merge finished');
     expect(toast.body).toBe('Merged 2 files');
     expect(toast.actionLabel).toBe('View activity');
-    expect(wailsSpy.notify).toHaveBeenCalledOnceWith(
+    expect(wailsSpy.notify).toHaveBeenCalledTimes(1);
+    expect(wailsSpy.notify).toHaveBeenCalledWith(
       'Merge finished',
       'Merged 2 files',
     );
@@ -222,7 +236,7 @@ describe('ActivityService', () => {
     expect(toastSpy.push).toHaveBeenCalledTimes(1);
     expect(wailsSpy.notify).toHaveBeenCalledTimes(1);
 
-    hasFocus.and.returnValue(true);
+    hasFocus.mockReturnValue(true);
     const failed = jobSnapshot({
       jobId: 'job-b',
       status: 'failed',
@@ -235,7 +249,7 @@ describe('ActivityService', () => {
     jobState$.next(failed);
 
     expect(toastSpy.push).toHaveBeenCalledTimes(2);
-    const failureToast = toastSpy.push.calls.mostRecent().args[0];
+    const failureToast = vi.mocked(toastSpy.push).mock.lastCall![0];
     expect(failureToast.tone).toBe('danger');
     expect(failureToast.title).toBe('Merge failed');
     expect(failureToast.body).toBe('disk full');
@@ -353,7 +367,7 @@ describe('ActivityService', () => {
       }),
     );
 
-    const toast = toastSpy.push.calls.mostRecent().args[0];
+    const toast = vi.mocked(toastSpy.push).mock.lastCall![0];
     expect(toast.title).toBe('Unir finalizado');
     expect(toast.body).toBe('2 archivos listos');
     expect(toast.actionLabel).toBe('Ver actividad');
@@ -369,12 +383,12 @@ describe('ActivityService', () => {
 
   it('translates cancel failures in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
-    wailsSpy.cancelJob.and.rejectWith(new Error('boom'));
+    wailsSpy.cancelJob.mockRejectedValue(new Error('boom'));
 
     jobState$.next(jobSnapshot({ jobId: 'job-cancel-es' }));
 
     const message = await service.cancelTask(service.tasks()[0]);
-    const toast = toastSpy.push.calls.mostRecent().args[0];
+    const toast = vi.mocked(toastSpy.push).mock.lastCall![0];
 
     expect(message).toBe('boom');
     expect(toast.title).toBe('No se pudo cancelar');
@@ -389,12 +403,12 @@ describe('ActivityService', () => {
       progress: { current: 1, total: 1, stage: 'done', message: 'Done' },
       endedAt: 2000,
     });
-    wailsSpy.listJobs.and.resolveTo({
+    wailsSpy.listJobs.mockResolvedValue({
       success: true,
       message: 'ok',
       jobs: [finished],
     });
-    wailsSpy.listRecipeRuns.and.resolveTo([]);
+    wailsSpy.listRecipeRuns.mockResolvedValue([]);
 
     await service.refresh();
 
@@ -421,7 +435,9 @@ describe('ActivityService with a partial Wails double', () => {
   });
 
   it('constructs and stays idle without the new streams or methods', async () => {
-    const partial = jasmine.createSpyObj<Wails>('Wails', ['listTools']);
+    const partial = {
+      listTools: vi.fn().mockName('Wails.listTools'),
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -435,7 +451,7 @@ describe('ActivityService with a partial Wails double', () => {
     expect(activity.tasks()).toEqual([]);
     expect(activity.runningCount()).toBe(0);
 
-    await expectAsync(activity.refresh()).toBeResolved();
+    await expect(activity.refresh()).resolves.not.toThrow();
     expect(activity.tasks()).toEqual([]);
 
     const message = await activity.cancelTask(activityTask());

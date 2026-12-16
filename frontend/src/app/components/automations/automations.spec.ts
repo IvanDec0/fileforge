@@ -1,9 +1,13 @@
 import {
-  ComponentFixture,
-  fakeAsync,
-  flushMicrotasks,
-  TestBed,
-} from '@angular/core/testing';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 
 import { Automations } from './automations';
@@ -22,9 +26,10 @@ import {
   Recipe,
   Wails,
 } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
-const LAST_RUN_AT = Date.now() - 2 * 60_000;
-const HISTORY_RUN_AT = Date.now() - 5 * 60_000;
+const LAST_RUN_AT = Date.now() - 2 * 60000;
+const HISTORY_RUN_AT = Date.now() - 5 * 60000;
 
 const EMAIL_RECIPE: Recipe = {
   id: 'recipe.email_pdf',
@@ -39,9 +44,7 @@ const EMAIL_RECIPE: Recipe = {
   duplicable: false,
 };
 
-function sampleRule(
-  overrides: Partial<AutomationRule> = {},
-): AutomationRule {
+function sampleRule(overrides: Partial<AutomationRule> = {}): AutomationRule {
   return {
     id: 'rule_1',
     name: 'Inbox PDFs',
@@ -50,7 +53,7 @@ function sampleRule(
     recipeId: EMAIL_RECIPE.id,
     extensions: ['pdf'],
     outputDir: '/tmp/out',
-    options: { targetSizeBytes: 10_000_000 },
+    options: { targetSizeBytes: 10000000 },
     createdAt: 1,
     lastRunAt: LAST_RUN_AT,
     lastStatus: 'success',
@@ -237,9 +240,15 @@ function samplePreview(
 }
 
 describe('Automations', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<Automations>;
   let component: Automations;
-  let wailsSpy: jasmine.SpyObj<Wails>;
+  let wailsSpy: MockedObject<Wails>;
   let automationRunSubject: Subject<AutomationRunEvent>;
 
   function query<T extends Element>(selector: string): T | null {
@@ -261,7 +270,7 @@ describe('Automations', () => {
     }
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   function setSelect(selector: string, value: string): void {
@@ -271,63 +280,71 @@ describe('Automations', () => {
     }
     select.value = value;
     select.dispatchEvent(new Event('change', { bubbles: true }));
-    fixture.detectChanges();
+    detectChanges(fixture);
   }
 
   beforeEach(async () => {
-    wailsSpy = jasmine.createSpyObj<Wails>('Wails', [
-      'listAutomationRules',
-      'listRecipes',
-      'getAutomationStatus',
-      'listAutomationRuns',
-      'clearAutomationRuns',
-      'saveAutomationRule',
-      'deleteAutomationRule',
-      'setAutomationRuleEnabled',
-      'previewAutomationRule',
-      'getLocalCapabilities',
-      'openDirectoryDialog',
-      'listAutomationTemplates',
-      'previewAutomationTemplate',
-      'installAutomationTemplate',
-    ]);
+    wailsSpy = {
+      listAutomationRules: vi.fn().mockName('Wails.listAutomationRules'),
+      listRecipes: vi.fn().mockName('Wails.listRecipes'),
+      getAutomationStatus: vi.fn().mockName('Wails.getAutomationStatus'),
+      listAutomationRuns: vi.fn().mockName('Wails.listAutomationRuns'),
+      clearAutomationRuns: vi.fn().mockName('Wails.clearAutomationRuns'),
+      saveAutomationRule: vi.fn().mockName('Wails.saveAutomationRule'),
+      deleteAutomationRule: vi.fn().mockName('Wails.deleteAutomationRule'),
+      setAutomationRuleEnabled: vi
+        .fn()
+        .mockName('Wails.setAutomationRuleEnabled'),
+      previewAutomationRule: vi.fn().mockName('Wails.previewAutomationRule'),
+      getLocalCapabilities: vi.fn().mockName('Wails.getLocalCapabilities'),
+      openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
+      listAutomationTemplates: vi
+        .fn()
+        .mockName('Wails.listAutomationTemplates'),
+      previewAutomationTemplate: vi
+        .fn()
+        .mockName('Wails.previewAutomationTemplate'),
+      installAutomationTemplate: vi
+        .fn()
+        .mockName('Wails.installAutomationTemplate'),
+    } as unknown as MockedObject<Wails>;
 
-    wailsSpy.listRecipes.and.resolveTo({
+    wailsSpy.listRecipes.mockResolvedValue({
       success: true,
       message: 'ok',
       recipes: [EMAIL_RECIPE],
     });
-    wailsSpy.listAutomationRules.and.resolveTo({
+    wailsSpy.listAutomationRules.mockResolvedValue({
       success: true,
       message: 'ok',
       rules: [sampleRule()],
     });
-    wailsSpy.getAutomationStatus.and.resolveTo(sampleStatus());
-    wailsSpy.listAutomationRuns.and.resolveTo({
+    wailsSpy.getAutomationStatus.mockResolvedValue(sampleStatus());
+    wailsSpy.listAutomationRuns.mockResolvedValue({
       success: true,
       message: 'ok',
       runs: [sampleRun()],
     });
-    wailsSpy.clearAutomationRuns.and.resolveTo({
+    wailsSpy.clearAutomationRuns.mockResolvedValue({
       success: true,
       message: 'Automation run history cleared.',
     });
-    wailsSpy.saveAutomationRule.and.resolveTo({
+    wailsSpy.saveAutomationRule.mockResolvedValue({
       success: true,
       message: 'Automation rule saved.',
       rule: sampleRule(),
     });
-    wailsSpy.deleteAutomationRule.and.resolveTo({
+    wailsSpy.deleteAutomationRule.mockResolvedValue({
       success: true,
       message: 'Automation rule deleted.',
     });
-    wailsSpy.setAutomationRuleEnabled.and.resolveTo({
+    wailsSpy.setAutomationRuleEnabled.mockResolvedValue({
       success: true,
       message: 'Automation rule disabled.',
       rule: sampleRule({ enabled: false, runtimeStatus: 'stopped' }),
     });
-    wailsSpy.previewAutomationRule.and.resolveTo(samplePreview());
-    wailsSpy.getLocalCapabilities.and.resolveTo({
+    wailsSpy.previewAutomationRule.mockResolvedValue(samplePreview());
+    wailsSpy.getLocalCapabilities.mockResolvedValue({
       success: true,
       message: 'ok',
       checks: [
@@ -358,18 +375,22 @@ describe('Automations', () => {
       ],
       ocrLanguages: [],
     } as never);
-    wailsSpy.openDirectoryDialog.and.resolveTo('');
-    wailsSpy.listAutomationTemplates.and.resolveTo({
+    wailsSpy.openDirectoryDialog.mockResolvedValue('');
+    wailsSpy.listAutomationTemplates.mockResolvedValue({
       success: true,
       message: 'ok',
       templates: [SCANNED_TEMPLATE],
     });
-    wailsSpy.previewAutomationTemplate.and.resolveTo(sampleTemplatePreview());
-    wailsSpy.installAutomationTemplate.and.resolveTo(sampleInstall());
+    wailsSpy.previewAutomationTemplate.mockResolvedValue(
+      sampleTemplatePreview(),
+    );
+    wailsSpy.installAutomationTemplate.mockResolvedValue(sampleInstall());
 
     automationRunSubject = new Subject<AutomationRunEvent>();
     (
-      wailsSpy as unknown as { automationRun$: unknown }
+      wailsSpy as unknown as {
+        automationRun$: unknown;
+      }
     ).automationRun$ = automationRunSubject.asObservable();
 
     await TestBed.configureTestingModule({
@@ -380,9 +401,9 @@ describe('Automations', () => {
     TestBed.inject(I18nService).setLocale('en');
     fixture = TestBed.createComponent(Automations);
     component = fixture.componentInstance;
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
   });
 
   afterEach(() => {
@@ -409,19 +430,19 @@ describe('Automations', () => {
   });
 
   it('shows the empty state and opens the create form', async () => {
-    wailsSpy.listAutomationRules.and.resolveTo({
+    wailsSpy.listAutomationRules.mockResolvedValue({
       success: true,
       message: 'No automation rules yet.',
       rules: [],
     });
-    wailsSpy.getAutomationStatus.and.resolveTo(
+    wailsSpy.getAutomationStatus.mockResolvedValue(
       sampleStatus({ totalRules: 0, activeRules: 0, lastRunAt: undefined }),
     );
 
     const emptyFixture = TestBed.createComponent(Automations);
-    emptyFixture.detectChanges();
-    await emptyFixture.whenStable();
-    emptyFixture.detectChanges();
+    detectChanges(emptyFixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(emptyFixture);
 
     const empty = emptyFixture.nativeElement.querySelector(
       '.empty-state',
@@ -433,7 +454,7 @@ describe('Automations', () => {
       '.empty-state-action',
     ) as HTMLButtonElement | null;
     action?.click();
-    emptyFixture.detectChanges();
+    detectChanges(emptyFixture);
 
     expect(
       emptyFixture.nativeElement.querySelector('.automation-form'),
@@ -443,34 +464,33 @@ describe('Automations', () => {
     emptyFixture.destroy();
   });
 
-  it('blocks save when the name or watch folder is missing', fakeAsync(() => {
+  it('blocks save when the name or watch folder is missing', async () => {
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
     expect(query('.automation-form-error')?.textContent).toContain('name');
 
     setInput('#automation-name', 'Inbox PDFs');
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
     expect(query('.automation-form-error')?.textContent).toContain(
       'folder to watch',
     );
-  }));
+  });
 
-  it('saves the parsed payload and refreshes the list', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.returnValues(
-      Promise.resolve(' /tmp/watch '),
-      Promise.resolve('/tmp/out'),
-    );
-    wailsSpy.saveAutomationRule.and.resolveTo({
+  it('saves the parsed payload and refreshes the list', async () => {
+    wailsSpy.openDirectoryDialog
+      .mockReturnValueOnce(Promise.resolve(' /tmp/watch '))
+      .mockReturnValueOnce(Promise.resolve('/tmp/out'));
+    wailsSpy.saveAutomationRule.mockResolvedValue({
       success: true,
       message: 'Automation rule saved.',
       rule: sampleRule({
@@ -479,56 +499,56 @@ describe('Automations', () => {
         watchDir: '/tmp/watch',
       }),
     });
-    wailsSpy.listAutomationRules.and.resolveTo({
+    wailsSpy.listAutomationRules.mockResolvedValue({
       success: true,
       message: 'ok',
       rules: [sampleRule({ id: 'rule_2', name: 'Inbox PDFs' })],
     });
 
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     setInput('#automation-name', 'Inbox PDFs');
 
     click('.automation-watch-folder');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     click('.automation-output-folder');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     setInput('#automation-extensions', ' PDF, .jpg  png ');
 
     click('#automation-delete-source');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.saveAutomationRule).toHaveBeenCalledTimes(1);
-    const payload = wailsSpy.saveAutomationRule.calls.mostRecent()
-      .args[0] as AutomationRule;
+    const payload = vi.mocked(wailsSpy.saveAutomationRule).mock
+      .lastCall![0] as AutomationRule;
     expect(payload.name).toBe('Inbox PDFs');
     expect(payload.watchDir).toBe('/tmp/watch');
     expect(payload.recipeId).toBe(EMAIL_RECIPE.id);
     expect(payload.extensions).toEqual(['pdf', 'jpg', 'png']);
     expect(payload.outputDir).toBe('/tmp/out');
-    expect(payload.deleteSource).toBeTrue();
-    expect(payload.enabled).toBeTrue();
+    expect(payload.deleteSource).toBe(true);
+    expect(payload.enabled).toBe(true);
 
     expect(wailsSpy.listAutomationRules).toHaveBeenCalledTimes(2);
     expect(query('.automation-form')).toBeNull();
     expect(fixture.nativeElement.textContent).toContain(
       'Automation rule saved.',
     );
-  }));
+  });
 
-  it('saves recursion and patterns and renders them when set', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/watch');
-    wailsSpy.listAutomationRules.and.resolveTo({
+  it('saves recursion and patterns and renders them when set', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/watch');
+    wailsSpy.listAutomationRules.mockResolvedValue({
       success: true,
       message: 'ok',
       rules: [
@@ -541,25 +561,25 @@ describe('Automations', () => {
     });
 
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     setInput('#automation-name', 'Inbox PDFs');
     click('.automation-watch-folder');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     click('#automation-recursive');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     setInput('#automation-patterns', ' invoice-*.pdf, report-*.pdf ');
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    const payload = wailsSpy.saveAutomationRule.calls.mostRecent()
-      .args[0] as AutomationRule;
-    expect(payload.recursive).toBeTrue();
+    const payload = vi.mocked(wailsSpy.saveAutomationRule).mock
+      .lastCall![0] as AutomationRule;
+    expect(payload.recursive).toBe(true);
     expect(payload.patterns).toEqual(['invoice-*.pdf', 'report-*.pdf']);
 
     const text = fixture.nativeElement.textContent as string;
@@ -567,34 +587,34 @@ describe('Automations', () => {
     expect(text).toContain('Included');
     expect(text).toContain('File name patterns');
     expect(text).toContain('invoice-*.pdf');
-  }));
+  });
 
-  it('shows inline feedback and blocks folder-scoped patterns', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/watch');
+  it('shows inline feedback and blocks folder-scoped patterns', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/watch');
 
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     setInput('#automation-name', 'Inbox PDFs');
     click('.automation-watch-folder');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     setInput('#automation-patterns', 'nested/*.pdf');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(query('.automation-patterns-error')?.textContent).toContain(
       'file name only',
     );
 
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
 
     setInput('#automation-patterns', 'invoice-[12.pdf');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(query('.automation-patterns-error')?.textContent).toContain(
       'is not valid',
@@ -602,42 +622,43 @@ describe('Automations', () => {
     expect(query('#automation-patterns')?.getAttribute('aria-invalid')).toBe(
       'true',
     );
-  }));
+  });
 
   it('renders existing rules without recursion or pattern rows', () => {
     const text = fixture.nativeElement.textContent as string;
 
     expect(text).not.toContain('Include subfolders');
     expect(text).not.toContain('File name patterns');
-    expect(fixture.nativeElement.querySelectorAll('.automation-meta-row').length)
-      .toBe(4);
+    expect(
+      fixture.nativeElement.querySelectorAll('.automation-meta-row').length,
+    ).toBe(4);
   });
 
-  it('preserves id, createdAt, options and last-run fields when editing', fakeAsync(() => {
+  it('preserves id, createdAt, options and last-run fields when editing', async () => {
     click('.automation-edit');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     setInput('#automation-name', 'Inbox renamed');
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.saveAutomationRule).toHaveBeenCalledTimes(1);
-    const payload = wailsSpy.saveAutomationRule.calls.mostRecent()
-      .args[0] as AutomationRule;
+    const payload = vi.mocked(wailsSpy.saveAutomationRule).mock
+      .lastCall![0] as AutomationRule;
     expect(payload.id).toBe('rule_1');
     expect(payload.createdAt).toBe(1);
-    expect(payload.options).toEqual({ targetSizeBytes: 10_000_000 });
+    expect(payload.options).toEqual({ targetSizeBytes: 10000000 });
     expect(payload.lastRunAt).toBe(LAST_RUN_AT);
     expect(payload.lastStatus).toBe('success');
     expect(payload.lastOutputs).toEqual(['/tmp/out/a.pdf']);
     expect(payload.name).toBe('Inbox renamed');
-  }));
+  });
 
-  it('toggles a rule and deletes only after confirmation', fakeAsync(() => {
+  it('toggles a rule and deletes only after confirmation', async () => {
     click('.automation-toggle');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.setAutomationRuleEnabled).toHaveBeenCalledWith(
       'rule_1',
@@ -648,30 +669,30 @@ describe('Automations', () => {
     );
 
     click('.automation-delete');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(wailsSpy.deleteAutomationRule).not.toHaveBeenCalled();
     expect(query('.automation-confirm')).not.toBeNull();
 
     click('.automation-confirm-cancel');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(query('.automation-confirm')).toBeNull();
     expect(wailsSpy.deleteAutomationRule).not.toHaveBeenCalled();
 
     click('.automation-delete');
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('.automation-confirm-delete');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.deleteAutomationRule).toHaveBeenCalledWith('rule_1');
     expect(fixture.nativeElement.textContent).toContain(
       'Automation rule deleted.',
     );
-  }));
+  });
 
-  it('applies a live run event to the matching rule only', fakeAsync(() => {
+  it('applies a live run event to the matching rule only', async () => {
     const other = sampleRule({
       id: 'rule_2',
       name: 'Drop images',
@@ -681,7 +702,7 @@ describe('Automations', () => {
       lastMessage: 'Still the old message.',
     });
     component.rules.set([sampleRule(), other]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     automationRunSubject.next({
       ruleId: 'rule_1',
@@ -690,14 +711,14 @@ describe('Automations', () => {
       status: 'failed',
       message: 'Ghostscript is missing.',
       outputs: [],
-      at: LAST_RUN_AT + 5_000,
+      at: LAST_RUN_AT + 5000,
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.rules()[0].lastStatus).toBe('failed');
     expect(component.rules()[0].lastMessage).toBe('Ghostscript is missing.');
     expect(component.rules()[0].lastFile).toBe('/tmp/inbox/late.pdf');
-    expect(component.rules()[0].lastRunAt).toBe(LAST_RUN_AT + 5_000);
+    expect(component.rules()[0].lastRunAt).toBe(LAST_RUN_AT + 5000);
     expect(component.rules()[1].lastStatus).toBe('success');
     expect(component.rules()[1].lastMessage).toBe('Still the old message.');
     expect(component.status()?.lastStatus).toBe('failed');
@@ -711,11 +732,11 @@ describe('Automations', () => {
       outputs: [],
       at: 0,
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.rules()[0].lastStatus).toBe('failed');
     expect(fixture.nativeElement.textContent).not.toContain('Not ours.');
-  }));
+  });
 
   it('renders persisted recent runs', () => {
     const text = fixture.nativeElement.textContent as string;
@@ -730,7 +751,7 @@ describe('Automations', () => {
     expect(wailsSpy.listAutomationRuns).toHaveBeenCalledWith(20);
   });
 
-  it('prepends terminal live runs and ignores running events', fakeAsync(() => {
+  it('prepends terminal live runs and ignores running events', async () => {
     automationRunSubject.next({
       ruleId: 'rule_1',
       ruleName: 'Inbox PDFs',
@@ -738,12 +759,12 @@ describe('Automations', () => {
       status: 'failed',
       message: 'Ghostscript is missing.',
       outputs: [],
-      at: LAST_RUN_AT + 5_000,
+      at: LAST_RUN_AT + 5000,
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.runs().length).toBe(2);
-    expect(component.runs()[0].id).toBe(`live-${LAST_RUN_AT + 5_000}-rule_1`);
+    expect(component.runs()[0].id).toBe(`live-${LAST_RUN_AT + 5000}-rule_1`);
     expect(component.runs()[0].filePath).toBe('/tmp/inbox/live.pdf');
     expect(component.runs()[0].status).toBe('failed');
     expect(fixture.nativeElement.textContent).toContain('live.pdf');
@@ -755,33 +776,35 @@ describe('Automations', () => {
       status: 'running',
       message: 'Working…',
       outputs: [],
-      at: LAST_RUN_AT + 6_000,
+      at: LAST_RUN_AT + 6000,
     });
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.runs().length).toBe(2);
     expect(component.runs()[0].status).toBe('failed');
-    expect(component.runs().some((run) => run.status === 'running')).toBeFalse();
-  }));
+    expect(component.runs().some((run) => run.status === 'running')).toBe(
+      false,
+    );
+  });
 
-  it('clears the run history only after confirmation', fakeAsync(() => {
+  it('clears the run history only after confirmation', async () => {
     click('.automation-clear-runs');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(wailsSpy.clearAutomationRuns).not.toHaveBeenCalled();
     expect(query('.automation-confirm-clear-runs')).not.toBeNull();
 
     click('.automation-cancel-clear-runs');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(query('.automation-confirm-clear-runs')).toBeNull();
     expect(wailsSpy.clearAutomationRuns).not.toHaveBeenCalled();
 
     click('.automation-clear-runs');
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('.automation-confirm-clear-runs');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.clearAutomationRuns).toHaveBeenCalledTimes(1);
     expect(component.runs().length).toBe(0);
@@ -791,34 +814,34 @@ describe('Automations', () => {
     expect(fixture.nativeElement.textContent).toContain(
       'Automation run history cleared.',
     );
-  }));
+  });
 
-  it('renders the page, rule status and validation copy in Spanish', fakeAsync(() => {
+  it('renders the page, rule status and validation copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(query('.page-title')?.textContent).toContain('Automatizaciones');
     expect(fixture.nativeElement.textContent).toContain('Vigilando');
 
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(fixture.nativeElement.textContent).toContain('Incluir subcarpetas');
     expect(fixture.nativeElement.textContent).toContain(
       'Patrones de nombre de archivo',
     );
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
     expect(query('.automation-form-error')?.textContent).toContain(
       'Dale un nombre a la regla.',
     );
-  }));
+  });
 
   it('switches the editor between the recipe and organize actions', () => {
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(query('#automation-recipe')).not.toBeNull();
     expect(query('#automation-folder-template')).toBeNull();
@@ -849,32 +872,32 @@ describe('Automations', () => {
 
   it('loads an existing rule as process with its fields untouched', () => {
     click('.automation-edit');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(component.formAction()).toBe('recipe');
     expect(component.formRecipeId()).toBe(EMAIL_RECIPE.id);
     expect(component.formOutputDir()).toBe('/tmp/out');
-    expect(component.formDeleteSource()).toBeFalse();
+    expect(component.formDeleteSource()).toBe(false);
     expect(component.formTargetDir()).toBe('');
     expect(component.formFolderTemplate()).toBe('');
     expect(component.formNameTemplate()).toBe('');
     expect(component.formCollisionPolicy()).toBe('skip');
   });
 
-  it('names the offending token and blocks save on an invalid template', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/library');
+  it('names the offending token and blocks save on an invalid template', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/library');
 
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
     setInput('#automation-name', 'Sort downloads');
     click('.automation-watch-folder');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     setSelect('#automation-action', 'organize');
     click('.automation-target-folder');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(component.formTargetDir()).toBe('/tmp/library');
 
@@ -888,8 +911,8 @@ describe('Automations', () => {
     ).toBe('true');
 
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
 
     setInput('#automation-folder-template', '{year}/{month}');
@@ -900,8 +923,8 @@ describe('Automations', () => {
     );
 
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
 
     setInput('#automation-name-template', '{naem}');
@@ -914,31 +937,31 @@ describe('Automations', () => {
     expect(query('.automation-folder-template-error')?.textContent).toContain(
       'cannot contain',
     );
-  }));
+  });
 
-  it('blocks saving an organize rule without a target folder', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/inbox');
+  it('blocks saving an organize rule without a target folder', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/inbox');
 
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
     setInput('#automation-name', 'Sort downloads');
 
     setSelect('#automation-action', 'organize');
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
     expect(query('.automation-form-error')?.textContent).toContain(
       'folder to watch',
     );
 
     click('.automation-watch-folder');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
     expect(query('.automation-form-error')?.textContent).toContain(
       'target folder',
@@ -946,37 +969,39 @@ describe('Automations', () => {
     expect(query('.automation-form-error')?.textContent).not.toContain(
       'recipe',
     );
-  }));
+  });
 
-  it('renders the planned moves, skip reasons and totals', fakeAsync(() => {
+  it('renders the planned moves, skip reasons and totals', async () => {
     component.rules.set([sampleOrganizeRule({ enabled: false })]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     click('.automation-edit');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     // The saved rule carries a preview of exactly these settings, so the gate
     // is already open without previewing again.
     expect(
       (query<HTMLInputElement>('#automation-enabled') as HTMLInputElement)
         .disabled,
-    ).toBeFalse();
+    ).toBe(false);
     expect(query('.automation-enable-gate')).toBeNull();
 
     click('.automation-preview');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.previewAutomationRule).toHaveBeenCalledTimes(1);
-    const payload = wailsSpy.previewAutomationRule.calls.mostRecent()
-      .args[0] as AutomationRule;
+    const payload = vi.mocked(wailsSpy.previewAutomationRule).mock
+      .lastCall![0] as AutomationRule;
     expect(payload.action).toBe('organize');
     expect(payload.targetDir).toBe('/tmp/library');
     expect(payload.folderTemplate).toBe('{year}/{month}');
     expect(payload.nameTemplate).toBe('{name}-{date}{ext}');
     expect(payload.collisionPolicy).toBe('suffix');
 
-    const rows = fixture.nativeElement.querySelectorAll('.organize-preview-row');
+    const rows = fixture.nativeElement.querySelectorAll(
+      '.organize-preview-row',
+    );
     expect(rows.length).toBe(3);
 
     const text = fixture.nativeElement.textContent as string;
@@ -996,24 +1021,27 @@ describe('Automations', () => {
       ) as NodeListOf<HTMLElement>,
     ).map((badge) => (badge.textContent ?? '').trim());
     expect(badges).toEqual(['Move', 'Suffix', 'Skip']);
-  }));
+  });
 
-  it('caps the preview list and shows every move on request', fakeAsync(() => {
-    const moves: OrganizePlannedMove[] = Array.from({ length: 25 }, (_, index) => ({
-      source: `/tmp/inbox/file-${index}.pdf`,
-      destination: `/tmp/library/file-${index}.pdf`,
-      action: 'move',
-      sizeBytes: 100,
-    }));
-    wailsSpy.previewAutomationRule.and.resolveTo(samplePreview({ moves }));
+  it('caps the preview list and shows every move on request', async () => {
+    const moves: OrganizePlannedMove[] = Array.from(
+      { length: 25 },
+      (_, index) => ({
+        source: `/tmp/inbox/file-${index}.pdf`,
+        destination: `/tmp/library/file-${index}.pdf`,
+        action: 'move',
+        sizeBytes: 100,
+      }),
+    );
+    wailsSpy.previewAutomationRule.mockResolvedValue(samplePreview({ moves }));
 
     component.rules.set([sampleOrganizeRule({ enabled: false })]);
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('.automation-edit');
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('.automation-preview');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(
       fixture.nativeElement.querySelectorAll('.organize-preview-row').length,
@@ -1023,7 +1051,7 @@ describe('Automations', () => {
     );
 
     click('.automation-preview-toggle');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(
       fixture.nativeElement.querySelectorAll('.organize-preview-row').length,
@@ -1034,48 +1062,48 @@ describe('Automations', () => {
     expect(query('.automation-preview-planned')?.textContent).toContain(
       '25 moves planned',
     );
-  }));
+  });
 
-  it('invalidates the preview when a relevant field changes', fakeAsync(() => {
+  it('invalidates the preview when a relevant field changes', async () => {
     component.rules.set([sampleOrganizeRule({ enabled: false })]);
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('.automation-edit');
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('.automation-preview');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const enabled = (): HTMLInputElement =>
       query<HTMLInputElement>('#automation-enabled') as HTMLInputElement;
 
-    expect(enabled().disabled).toBeFalse();
+    expect(enabled().disabled).toBe(false);
     expect(query('.organize-preview-row')).not.toBeNull();
 
     setInput('#automation-folder-template', '{year}');
 
     expect(query('.automation-preview-stale')).not.toBeNull();
     expect(query('.organize-preview-row')).toBeNull();
-    expect(enabled().disabled).toBeTrue();
+    expect(enabled().disabled).toBe(true);
     expect(query('.automation-enable-gate')?.textContent).toContain(
       'changed after the last preview',
     );
 
     click('.automation-preview');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(enabled().disabled).toBeFalse();
+    expect(enabled().disabled).toBe(false);
     expect(query('.automation-preview-stale')).toBeNull();
-  }));
+  });
 
-  it('keeps the editor open when the name changes without a re-preview', fakeAsync(() => {
+  it('keeps the editor open when the name changes without a re-preview', async () => {
     component.rules.set([sampleOrganizeRule({ enabled: false })]);
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('.automation-edit');
-    fixture.detectChanges();
+    detectChanges(fixture);
     click('.automation-preview');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     // The name is not part of the preview fingerprint, so it never invalidates.
     setInput('#automation-name', 'Sort everything');
@@ -1084,10 +1112,10 @@ describe('Automations', () => {
     expect(
       (query<HTMLInputElement>('#automation-enabled') as HTMLInputElement)
         .disabled,
-    ).toBeFalse();
-  }));
+    ).toBe(false);
+  });
 
-  it('gates enabling on a preview of the exact settings', fakeAsync(() => {
+  it('gates enabling on a preview of the exact settings', async () => {
     component.rules.set([
       sampleOrganizeRule({
         enabled: false,
@@ -1096,98 +1124,98 @@ describe('Automations', () => {
         runtimeStatus: 'stopped',
       }),
     ]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const toggle = (): HTMLButtonElement =>
       query<HTMLButtonElement>('.automation-toggle') as HTMLButtonElement;
 
-    expect(toggle().disabled).toBeTrue();
+    expect(toggle().disabled).toBe(true);
     expect(query('.automation-rule-preview-needed')).not.toBeNull();
     expect(query('.automation-rule-gate')?.textContent).toContain(
       'preview of the current settings',
     );
 
     click('.automation-edit');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(
       (query<HTMLInputElement>('#automation-enabled') as HTMLInputElement)
         .disabled,
-    ).toBeTrue();
+    ).toBe(true);
     expect(query('.automation-enable-gate')).not.toBeNull();
 
     click('.automation-preview');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.previewStored()).toBeTrue();
+    expect(component.previewStored()).toBe(true);
     expect(
       (query<HTMLInputElement>('#automation-enabled') as HTMLInputElement)
         .disabled,
-    ).toBeFalse();
+    ).toBe(false);
     expect(query('.automation-preview-stored')?.textContent).toContain(
       'can be enabled',
     );
 
     click('#automation-enabled');
-    fixture.detectChanges();
-    expect(component.formEnabled()).toBeTrue();
+    detectChanges(fixture);
+    expect(component.formEnabled()).toBe(true);
 
     setInput('#automation-name-template', '{name}{ext}');
 
     expect(
       (query<HTMLInputElement>('#automation-enabled') as HTMLInputElement)
         .disabled,
-    ).toBeTrue();
+    ).toBe(true);
 
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    const payload = wailsSpy.saveAutomationRule.calls.mostRecent()
-      .args[0] as AutomationRule;
-    expect(payload.enabled).toBeFalse();
+    const payload = vi.mocked(wailsSpy.saveAutomationRule).mock
+      .lastCall![0] as AutomationRule;
+    expect(payload.enabled).toBe(false);
     expect(payload.nameTemplate).toBe('{name}{ext}');
-  }));
+  });
 
-  it('does not open the gate for a preview of unsaved settings', fakeAsync(() => {
-    wailsSpy.previewAutomationRule.and.resolveTo(
+  it('does not open the gate for a preview of unsaved settings', async () => {
+    wailsSpy.previewAutomationRule.mockResolvedValue(
       samplePreview({ ruleId: '', previewStored: false }),
     );
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/library');
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/library');
 
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
     setInput('#automation-name', 'Fresh organize');
     click('.automation-watch-folder');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     setSelect('#automation-action', 'organize');
     click('.automation-target-folder');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     click('.automation-preview');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    expect(component.previewStored()).toBeFalse();
+    expect(component.previewStored()).toBe(false);
     expect(query('.automation-preview-not-stored')).not.toBeNull();
     expect(
       (query<HTMLInputElement>('#automation-enabled') as HTMLInputElement)
         .disabled,
-    ).toBeTrue();
+    ).toBe(true);
     expect(query('.automation-enable-gate')?.textContent).toContain(
       'Save the rule',
     );
     // A preview the server did not store never refreshes the saved list.
     expect(wailsSpy.listAutomationRules).toHaveBeenCalledTimes(1);
-  }));
+  });
 
   it('renders an organize rule card with its target and templates', () => {
     component.rules.set([sampleOrganizeRule()]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Organize');
@@ -1216,7 +1244,7 @@ describe('Automations', () => {
         at: HISTORY_RUN_AT,
       }),
     ]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Organize files');
@@ -1227,10 +1255,10 @@ describe('Automations', () => {
 
   it('renders the organize copy in Spanish', () => {
     TestBed.inject(I18nService).setLocale('es');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
     setSelect('#automation-action', 'organize');
 
     const text = fixture.nativeElement.textContent as string;
@@ -1245,32 +1273,32 @@ describe('Automations', () => {
     expect(text).toContain('Guarda esta regla una vez');
   });
 
-  it('saves content conditions and size bounds', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/watch');
+  it('saves content conditions and size bounds', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/watch');
 
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
     setInput('#automation-name', 'Invoices');
     click('.automation-watch-folder');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     setInput('#automation-document-text', ' invoice ');
     click('.automation-add-document');
-    fixture.detectChanges();
+    detectChanges(fixture);
     setInput('#automation-document-text', 'total');
     click('.automation-add-document');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     setInput('#automation-ocr-text', 'paid');
     click('.automation-add-ocr');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     setInput('#automation-min-size', '1');
     setSelect('.automation-min-size-unit', 'kib');
     setSelect('.automation-max-size-unit', 'mib');
     setInput('#automation-max-size', '2');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(
       fixture.nativeElement.querySelectorAll('.automation-chip').length,
@@ -1278,30 +1306,30 @@ describe('Automations', () => {
     expect(fixture.nativeElement.textContent).toContain('OCR costs time');
 
     click('.automation-save');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.saveAutomationRule).toHaveBeenCalledTimes(1);
-    const payload = wailsSpy.saveAutomationRule.calls.mostRecent()
-      .args[0] as AutomationRule;
+    const payload = vi.mocked(wailsSpy.saveAutomationRule).mock
+      .lastCall![0] as AutomationRule;
     expect(payload.documentTextContains).toEqual(['invoice', 'total']);
     expect(payload.ocrTextContains).toEqual(['paid']);
     expect(payload.minSizeBytes).toBe(1024);
     expect(payload.maxSizeBytes).toBe(2 * 1024 * 1024);
-  }));
+  });
 
-  it('shows the content caps and size errors before saving', fakeAsync(() => {
+  it('shows the content caps and size errors before saving', async () => {
     click('.automation-new-rule');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     component.formDocumentText.set(['a', 'b', 'c', 'd']);
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(query('.automation-content-error')?.textContent).toContain(
       'at most 3',
     );
 
     component.formDocumentText.set(['a'.repeat(2001)]);
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(query('.automation-content-error')?.textContent).toContain(
       '2,000 characters',
     );
@@ -1311,14 +1339,14 @@ describe('Automations', () => {
     setSelect('.automation-min-size-unit', 'mib');
     setSelect('.automation-max-size-unit', 'mib');
     setInput('#automation-max-size', '1');
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(query('.automation-size-error')?.textContent).toContain(
       'minimum size',
     );
-  }));
+  });
 
   it('warns about OCR cost and blocks enabling when its dependencies are missing', async () => {
-    wailsSpy.getLocalCapabilities.and.resolveTo({
+    wailsSpy.getLocalCapabilities.mockResolvedValue({
       success: true,
       message: 'ok',
       checks: [
@@ -1349,7 +1377,7 @@ describe('Automations', () => {
       ],
       ocrLanguages: [],
     } as never);
-    wailsSpy.listAutomationRules.and.resolveTo({
+    wailsSpy.listAutomationRules.mockResolvedValue({
       success: true,
       message: 'ok',
       rules: [
@@ -1364,9 +1392,9 @@ describe('Automations', () => {
     });
 
     const missingFixture = TestBed.createComponent(Automations);
-    missingFixture.detectChanges();
-    await missingFixture.whenStable();
-    missingFixture.detectChanges();
+    detectChanges(missingFixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(missingFixture);
 
     expect(
       missingFixture.nativeElement.querySelector('.automation-rule-dependency'),
@@ -1374,14 +1402,14 @@ describe('Automations', () => {
     const toggle = missingFixture.nativeElement.querySelector(
       '.automation-toggle',
     ) as HTMLButtonElement;
-    expect(toggle.disabled).toBeTrue();
+    expect(toggle.disabled).toBe(true);
 
     (
       missingFixture.nativeElement.querySelector(
         '.automation-edit',
       ) as HTMLButtonElement
     ).click();
-    missingFixture.detectChanges();
+    detectChanges(missingFixture);
 
     expect(
       missingFixture.nativeElement.querySelector('.automation-ocr-dependency'),
@@ -1395,7 +1423,7 @@ describe('Automations', () => {
           '#automation-enabled',
         ) as HTMLInputElement
       ).disabled,
-    ).toBeTrue();
+    ).toBe(true);
     expect(
       missingFixture.nativeElement.querySelector('.automation-enable-gate')
         ?.textContent,
@@ -1408,30 +1436,30 @@ describe('Automations', () => {
     missingFixture.destroy();
   });
 
-  it('says content conditions are evaluated when the rule runs, not in the preview', fakeAsync(() => {
+  it('says content conditions are evaluated when the rule runs, not in the preview', async () => {
     component.rules.set([
       sampleOrganizeRule({ enabled: false, documentTextContains: ['invoice'] }),
     ]);
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     click('.automation-edit');
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(query('.automation-content-deferred')?.textContent).toContain(
       'evaluated when the rule runs',
     );
 
     click('.automation-preview');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(query('.automation-preview-content-note')?.textContent).toContain(
       'evaluated when the rule runs',
     );
-  }));
+  });
 
   it('renders the scanned documents template card', () => {
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     const card = query<HTMLElement>('.automation-template-card');
     expect(card).not.toBeNull();
@@ -1440,15 +1468,15 @@ describe('Automations', () => {
     expect(card?.textContent).toContain('Scanned PDFs');
   });
 
-  it('previews and installs the template into the chosen folder', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/intake');
+  it('previews and installs the template into the chosen folder', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/intake');
 
     click('.automation-template-choose');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.previewAutomationTemplate).toHaveBeenCalledWith(
-      jasmine.objectContaining({
+      expect.objectContaining({
         templateId: 'scanned-documents',
         folder: '/tmp/intake',
       }),
@@ -1460,11 +1488,11 @@ describe('Automations', () => {
     expect(review?.textContent).toContain('/tmp/intake/scanned');
 
     click('.automation-template-install');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(wailsSpy.installAutomationTemplate).toHaveBeenCalledWith(
-      jasmine.objectContaining({
+      expect.objectContaining({
         templateId: 'scanned-documents',
         folder: '/tmp/intake',
       }),
@@ -1473,11 +1501,11 @@ describe('Automations', () => {
       'Installed 2 disabled rules',
     );
     expect(wailsSpy.listAutomationRules).toHaveBeenCalled();
-  }));
+  });
 
-  it('shows the template preview error and offers no install', fakeAsync(() => {
-    wailsSpy.openDirectoryDialog.and.resolveTo('/tmp/intake');
-    wailsSpy.previewAutomationTemplate.and.resolveTo(
+  it('shows the template preview error and offers no install', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/intake');
+    wailsSpy.previewAutomationTemplate.mockResolvedValue(
       sampleTemplatePreview({
         success: false,
         message: 'The watch folder does not exist: /tmp/intake',
@@ -1486,12 +1514,12 @@ describe('Automations', () => {
     );
 
     click('.automation-template-choose');
-    flushMicrotasks();
-    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(query('.automation-template-error')?.textContent).toContain(
       'does not exist',
     );
     expect(query('.automation-template-install')).toBeNull();
-  }));
+  });
 });

@@ -1,4 +1,5 @@
-import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 
@@ -6,10 +7,8 @@ import { ToolchainSetup } from './toolchain-setup';
 import { I18nService } from '../../services/i18n.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
 import { ToolchainStateService } from '../../services/toolchain-state.service';
-import {
-  ToolchainInstallEvent,
-  ToolchainStatus,
-} from '../../services/wails';
+import { ToolchainInstallEvent, ToolchainStatus } from '../../services/wails';
+import { detectChanges } from '../../../testing/fixture';
 
 class ToolchainStateStub {
   readonly status = signal<ToolchainStatus | null>(null);
@@ -17,10 +16,13 @@ class ToolchainStateStub {
   readonly loading = signal(false);
   readonly isBusy = computed(() => this.status()?.installing === true);
 
-  refresh = jasmine.createSpy('refresh').and.resolveTo(undefined);
-  ensureStarted = jasmine.createSpy('ensureStarted').and.resolveTo(undefined);
-  install = jasmine.createSpy('install').and.resolveTo(null);
-  cancel = jasmine.createSpy('cancel').and.resolveTo(null);
+  refresh = vi.fn().mockName('refresh').mockResolvedValue(undefined);
+  ensureStarted = vi
+    .fn()
+    .mockName('ensureStarted')
+    .mockResolvedValue(undefined);
+  install = vi.fn().mockName('install').mockResolvedValue(null);
+  cancel = vi.fn().mockName('cancel').mockResolvedValue(null);
 }
 
 function toolchainStatus(
@@ -48,6 +50,12 @@ function toolchainStatus(
 }
 
 describe('ToolchainSetup', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   let fixture: ComponentFixture<ToolchainSetup>;
   let stub: ToolchainStateStub;
 
@@ -87,7 +95,7 @@ describe('ToolchainSetup', () => {
     fixture.destroy();
   });
 
-  it('renders the overlay with progress and phase while installing', fakeAsync(() => {
+  it('renders the overlay with progress and phase while installing', async () => {
     stub.status.set(
       toolchainStatus({
         installing: true,
@@ -97,9 +105,9 @@ describe('ToolchainSetup', () => {
       }),
     );
 
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(element().querySelector('.toolchain-backdrop')).not.toBeNull();
@@ -112,11 +120,11 @@ describe('ToolchainSetup', () => {
 
     const fill = element().querySelector<HTMLElement>('.progress-fill');
     expect(fill?.style.width).toBe('35%');
-    expect(fill?.classList.contains('is-indeterminate')).toBeFalse();
+    expect(fill?.classList.contains('is-indeterminate')).toBe(false);
     expect(stub.ensureStarted).toHaveBeenCalled();
-  }));
+  });
 
-  it('lists the standard upscale engine and models with the shared phases', fakeAsync(() => {
+  it('lists the standard upscale engine and models with the shared phases', async () => {
     stub.status.set(
       toolchainStatus({
         installing: true,
@@ -150,9 +158,9 @@ describe('ToolchainSetup', () => {
       }),
     );
 
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(text).toContain('Installing the shared ONNX engine');
@@ -163,11 +171,7 @@ describe('ToolchainSetup', () => {
     const ids = Array.from(
       element().querySelectorAll('.toolchain-component-row'),
     ).map((row) => row.getAttribute('data-component'));
-    expect(ids).toEqual([
-      'upscale',
-      'upscale-model',
-      'upscale-anime-model',
-    ]);
+    expect(ids).toEqual(['upscale', 'upscale-model', 'upscale-anime-model']);
     expect(
       element()
         .querySelector('[data-component="upscale-anime-model"]')
@@ -176,9 +180,9 @@ describe('ToolchainSetup', () => {
 
     // Cancellation still works while the standard components install.
     expect(button('.toolchain-cancel')).toBeTruthy();
-  }));
+  });
 
-  it('surfaces a failed standard component and still starts the app', fakeAsync(() => {
+  it('surfaces a failed standard component and still starts the app', async () => {
     stub.status.set(
       toolchainStatus({
         ready: true,
@@ -217,9 +221,9 @@ describe('ToolchainSetup', () => {
       }),
     );
 
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(text).toContain('Photo upscale model');
@@ -231,11 +235,11 @@ describe('ToolchainSetup', () => {
 
     // The rest of the toolchain is ready, so Continue returns to the app.
     button('.toolchain-continue').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
     expect(element().querySelector('.toolchain-backdrop')).toBeNull();
-  }));
+  });
 
-  it('hides the overlay when the toolchain is ready', fakeAsync(() => {
+  it('hides the overlay when the toolchain is ready', async () => {
     stub.status.set(
       toolchainStatus({
         ready: true,
@@ -253,15 +257,15 @@ describe('ToolchainSetup', () => {
       }),
     );
 
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(element().querySelector('.toolchain-backdrop')).toBeNull();
     expect(stub.ensureStarted).toHaveBeenCalled();
-  }));
+  });
 
-  it('shows Retry and Continue on error; Retry starts and Continue dismisses', fakeAsync(() => {
+  it('shows Retry and Continue on error; Retry starts and Continue dismisses', async () => {
     stub.status.set(
       toolchainStatus({
         success: false,
@@ -271,9 +275,9 @@ describe('ToolchainSetup', () => {
       }),
     );
 
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(text).toContain('The Whisper model download failed.');
@@ -286,12 +290,12 @@ describe('ToolchainSetup', () => {
     });
 
     button('.toolchain-continue').click();
-    fixture.detectChanges();
+    detectChanges(fixture);
 
     expect(element().querySelector('.toolchain-backdrop')).toBeNull();
-  }));
+  });
 
-  it('updates percent, phase and message from installer events', fakeAsync(() => {
+  it('updates percent, phase and message from installer events', async () => {
     stub.status.set(
       toolchainStatus({
         installing: true,
@@ -305,9 +309,9 @@ describe('ToolchainSetup', () => {
       message: 'Downloading the Whisper model…',
     });
 
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(text).toContain('63%');
@@ -316,9 +320,9 @@ describe('ToolchainSetup', () => {
 
     const fill = element().querySelector<HTMLElement>('.progress-fill');
     expect(fill?.style.width).toBe('63%');
-  }));
+  });
 
-  it('renders the overlay copy in Spanish', fakeAsync(() => {
+  it('renders the overlay copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
     stub.status.set(
       toolchainStatus({
@@ -329,9 +333,9 @@ describe('ToolchainSetup', () => {
       }),
     );
 
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     const text = element().textContent ?? '';
     expect(text).toContain('PRIMERA EJECUCIÓN');
@@ -343,9 +347,9 @@ describe('ToolchainSetup', () => {
       'FileForge está preparando Whisper, Tesseract, FFmpeg, la eliminación de fondos, la ampliación',
     );
     expect(text).toContain('Descarga de unos 73 MB');
-  }));
+  });
 
-  it('stays hidden when IPC is unavailable (success: false preview)', fakeAsync(() => {
+  it('stays hidden when IPC is unavailable (success: false preview)', async () => {
     stub.status.set(
       toolchainStatus({
         success: false,
@@ -354,10 +358,10 @@ describe('ToolchainSetup', () => {
       }),
     );
 
-    fixture.detectChanges();
-    flushMicrotasks();
-    fixture.detectChanges();
+    detectChanges(fixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
     expect(element().querySelector('.toolchain-backdrop')).toBeNull();
-  }));
+  });
 });

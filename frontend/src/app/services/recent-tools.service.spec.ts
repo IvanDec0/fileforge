@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
@@ -30,7 +31,10 @@ describe('RecentToolsService', () => {
     service.record('/pdf-merge');
     service.record('/image-crop');
 
-    expect(service.recent().map((tool) => tool.route)).toEqual(['/image-crop', '/pdf-merge']);
+    expect(service.recent().map((tool) => tool.route)).toEqual([
+      '/image-crop',
+      '/pdf-merge',
+    ]);
   });
 
   it('deduplicates tools that were already recorded', () => {
@@ -40,7 +44,10 @@ describe('RecentToolsService', () => {
     service.record('/image-converter');
     service.record('/pdf-merge');
 
-    expect(service.recent().map((tool) => tool.route)).toEqual(['/pdf-merge', '/image-converter']);
+    expect(service.recent().map((tool) => tool.route)).toEqual([
+      '/pdf-merge',
+      '/image-converter',
+    ]);
   });
 
   it('caps the history at four tools', () => {
@@ -78,7 +85,10 @@ describe('RecentToolsService', () => {
     TestBed.resetTestingModule();
     const reloaded = createService();
 
-    expect(reloaded.recent().map((tool) => tool.route)).toEqual(['/image-crop', '/pdf-merge']);
+    expect(reloaded.recent().map((tool) => tool.route)).toEqual([
+      '/image-crop',
+      '/pdf-merge',
+    ]);
   });
 
   it('ignores corrupted storage values', () => {
@@ -87,9 +97,14 @@ describe('RecentToolsService', () => {
     expect(corrupted.recent()).toEqual([]);
 
     TestBed.resetTestingModule();
-    localStorage.setItem(storageKey, JSON.stringify(['/pdf-merge', 42, '/unknown-route']));
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify(['/pdf-merge', 42, '/unknown-route']),
+    );
     const partlyValid = createService();
 
-    expect(partlyValid.recent().map((tool) => tool.route)).toEqual(['/pdf-merge']);
+    expect(partlyValid.recent().map((tool) => tool.route)).toEqual([
+      '/pdf-merge',
+    ]);
   });
 });

@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import { RecentConversionsService } from './recent-conversions.service';
@@ -129,7 +130,10 @@ describe('RecentConversionsService', () => {
 
   it('caps the outputs collected from one job', () => {
     const service = createService();
-    const outputs = Array.from({ length: 25 }, (_, index) => `/tmp/out/${index}.webp`);
+    const outputs = Array.from(
+      { length: 25 },
+      (_, index) => `/tmp/out/${index}.webp`,
+    );
 
     service.record(
       job({
@@ -162,7 +166,7 @@ describe('RecentConversionsService', () => {
 
     expect(reloaded.recent().length).toBe(1);
     expect(reloaded.recent()[0]).toEqual(
-      jasmine.objectContaining({
+      expect.objectContaining({
         id: 'job-1',
         toolName: 'Image Convert',
         route: '/image-converter',

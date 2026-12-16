@@ -1,3 +1,4 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import type { TranslationKey } from '../i18n';
@@ -69,15 +70,15 @@ describe('I18nService', () => {
   it('interpolates named parameters in both languages', () => {
     const service = TestBed.inject(I18nService);
 
-    expect(
-      service.t('shell.locale.toggle', { language: 'Español' }),
-    ).toBe('Switch language. Current: Español');
+    expect(service.t('shell.locale.toggle', { language: 'Español' })).toBe(
+      'Switch language. Current: Español',
+    );
 
     service.setLocale('es');
 
-    expect(
-      service.t('shell.locale.toggle', { language: 'English' }),
-    ).toBe('Cambiar idioma. Actual: English');
+    expect(service.t('shell.locale.toggle', { language: 'English' })).toBe(
+      'Cambiar idioma. Actual: English',
+    );
   });
 
   it('joins array translations with a middle dot through t()', () => {
@@ -107,7 +108,9 @@ describe('I18nService', () => {
   it('tList returns array translations as an independent copy', () => {
     const service = TestBed.inject(I18nService);
 
-    const highlights = service.tList('recipes.clean_scan.highlights', ['Fallback']);
+    const highlights = service.tList('recipes.clean_scan.highlights', [
+      'Fallback',
+    ]);
 
     expect(highlights).toEqual(['Local OCR', 'Searchable PDF', 'Text sidecar']);
 
@@ -146,7 +149,10 @@ describe('I18nService', () => {
     ]);
 
     expect(
-      service.tList('home.missing.key' as TranslationKey, ['Inline', 'Fallback']),
+      service.tList('home.missing.key' as TranslationKey, [
+        'Inline',
+        'Fallback',
+      ]),
     ).toEqual(['Inline', 'Fallback']);
   });
 
@@ -172,13 +178,17 @@ describe('I18nService', () => {
 
     service.setLocale('es');
 
-    expect(service.tOr('tools.tool.pdf.merge.name', 'PDF Merge')).toBe('Unir PDF');
+    expect(service.tOr('tools.tool.pdf.merge.name', 'PDF Merge')).toBe(
+      'Unir PDF',
+    );
   });
 
   it('tOr resolves known keys through the English dictionary', () => {
     const service = TestBed.inject(I18nService);
 
-    expect(service.tOr('tools.tool.pdf.merge.name', 'Fallback')).toBe('PDF Merge');
+    expect(service.tOr('tools.tool.pdf.merge.name', 'Fallback')).toBe(
+      'PDF Merge',
+    );
   });
 
   it('tOr falls back to the call-site English string when the key is missing', () => {
@@ -196,8 +206,10 @@ describe('I18nService', () => {
 
     service.setLocale('es');
 
-    expect(service.tOr('palette.empty.title', 'No matches for “{query}”', { query: 'unir' })).toBe(
-      'Sin resultados para «unir»',
-    );
+    expect(
+      service.tOr('palette.empty.title', 'No matches for “{query}”', {
+        query: 'unir',
+      }),
+    ).toBe('Sin resultados para «unir»');
   });
 });

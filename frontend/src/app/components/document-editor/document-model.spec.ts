@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   DOCUMENT_DRAFT_KEY,
   DOCUMENT_MARK_TYPES,
@@ -50,7 +51,7 @@ describe('document-model', () => {
     expect(settings.fontFamily).toBe('sans');
     expect(settings.fontSizePT).toBe(11);
     expect(settings.lineHeight).toBe(1.5);
-    expect(settings.sectionNumbering).toBeFalse();
+    expect(settings.sectionNumbering).toBe(false);
     expect(settings.tableOfContents).toEqual({
       enabled: false,
       title: 'Contents',
@@ -91,13 +92,13 @@ describe('document-model', () => {
     expect(settings.fontFamily).toBe('sans');
     expect(settings.fontSizePT).toBe(72);
     expect(settings.lineHeight).toBe(0.8);
-    expect(settings.sectionNumbering).toBeFalse();
+    expect(settings.sectionNumbering).toBe(false);
     expect(settings.tableOfContents).toEqual({
       enabled: false,
       title: 'Contents',
       maxLevel: 3,
     });
-    expect(settings.cover.enabled).toBeTrue();
+    expect(settings.cover.enabled).toBe(true);
     expect(settings.template).toBe('');
   });
 
@@ -119,13 +120,13 @@ describe('document-model', () => {
 
   it('never enables a cover without a title', () => {
     const withoutTitle = normalizeSettings({ cover: { enabled: true } });
-    expect(withoutTitle.cover.enabled).toBeFalse();
+    expect(withoutTitle.cover.enabled).toBe(false);
 
     const fromDocumentTitle = normalizeSettings({
       title: 'Annual report',
       cover: { enabled: true },
     });
-    expect(fromDocumentTitle.cover.enabled).toBeTrue();
+    expect(fromDocumentTitle.cover.enabled).toBe(true);
     expect(fromDocumentTitle.cover.title).toBe('Annual report');
   });
 
@@ -231,14 +232,21 @@ describe('document-model', () => {
                 content: [
                   {
                     type: 'tableCell',
-                    attrs: { colspan: 2, colwidth: [120, 120], align: 'center' },
+                    attrs: {
+                      colspan: 2,
+                      colwidth: [120, 120],
+                      align: 'center',
+                    },
                     content: [{ type: 'paragraph' }],
                   },
                 ],
               },
             ],
           },
-          { type: 'paragraph', content: [{ type: 'text', text: 'drop me too' }] },
+          {
+            type: 'paragraph',
+            content: [{ type: 'text', text: 'drop me too' }],
+          },
         ],
       },
     );
@@ -276,7 +284,9 @@ describe('document-model', () => {
 
     expect(json.content.content?.length).toBe(1);
     expect(json.content.content?.[0]?.type).toBe('image');
-    expect(json.content.content?.[0]?.attrs?.['src']).toContain('data:image/png');
+    expect(json.content.content?.[0]?.attrs?.['src']).toContain(
+      'data:image/png',
+    );
   });
 
   it('drops empty tables, empty rows and nested tables', () => {
@@ -424,8 +434,8 @@ describe('document-model', () => {
       left: 13,
     });
     expect(draft?.settings.fontSizePT).toBe(12);
-    expect(draft?.settings.tableOfContents.enabled).toBeFalse();
-    expect(draft?.settings.cover.enabled).toBeFalse();
+    expect(draft?.settings.tableOfContents.enabled).toBe(false);
+    expect(draft?.settings.cover.enabled).toBe(false);
     expect(draft?.settings.template).toBe('');
     expect(documentText(draft?.content)).toBe('Legacy body');
   });
@@ -477,11 +487,11 @@ describe('document-model', () => {
     expect(report.fontFamily).toBe('serif');
     expect(report.fontSizePT).toBe(11);
     expect(report.lineHeight).toBe(1.55);
-    expect(report.sectionNumbering).toBeTrue();
-    expect(report.tableOfContents.enabled).toBeTrue();
+    expect(report.sectionNumbering).toBe(true);
+    expect(report.tableOfContents.enabled).toBe(true);
     expect(report.tableOfContents.maxLevel).toBe(2);
     // The cover is enabled, but its title came from the document title.
-    expect(report.cover.enabled).toBeTrue();
+    expect(report.cover.enabled).toBe(true);
     expect(report.cover.title).toBe('Keep the title');
     // Outside the preset scope nothing moves.
     expect(report.title).toBe('Keep the title');
@@ -491,9 +501,9 @@ describe('document-model', () => {
 
     const letter = applyTemplatePreset(report, 'letter');
     expect(letter.pageSize).toBe('letter');
-    expect(letter.sectionNumbering).toBeFalse();
-    expect(letter.tableOfContents.enabled).toBeFalse();
-    expect(letter.cover.enabled).toBeFalse();
+    expect(letter.sectionNumbering).toBe(false);
+    expect(letter.tableOfContents.enabled).toBe(false);
+    expect(letter.cover.enabled).toBe(false);
     expect(letter.title).toBe('Keep the title');
 
     const cleared = applyTemplatePreset(letter, '');
@@ -512,7 +522,7 @@ describe('document-model', () => {
       'academic',
     );
 
-    expect(settings.cover.enabled).toBeTrue();
+    expect(settings.cover.enabled).toBe(true);
     expect(settings.cover.title).toBe('My own cover');
   });
 
@@ -543,9 +553,9 @@ describe('document-model', () => {
     );
 
     const settings = { ...defaultSettings(), title: 'Report' };
-    expect(
-      previewPlaceholders('Page {page}/{pages} · {title}', settings),
-    ).toBe('Page 1/1 · Report');
+    expect(previewPlaceholders('Page {page}/{pages} · {title}', settings)).toBe(
+      'Page 1/1 · Report',
+    );
   });
 
   it('exports only allowlisted node and mark types', () => {
@@ -579,11 +589,11 @@ describe('document-model', () => {
       ],
     });
 
-    expect(DOCUMENT_NODE_TYPES.has(json.content.type ?? '')).toBeTrue();
+    expect(DOCUMENT_NODE_TYPES.has(json.content.type ?? '')).toBe(true);
     const marks = json.content.content?.[0]?.content?.[0]?.marks ?? [];
     expect(marks.length).toBe(DOCUMENT_MARK_TYPES.size);
     for (const mark of marks) {
-      expect(DOCUMENT_MARK_TYPES.has(mark.type ?? '')).toBeTrue();
+      expect(DOCUMENT_MARK_TYPES.has(mark.type ?? '')).toBe(true);
     }
     const footnote = marks.find((mark) => mark.type === 'footnote');
     expect(footnote?.attrs?.['text']).toBe('A note');
@@ -637,15 +647,15 @@ describe('document-model', () => {
     expect(blocks[2]?.attrs).toBeUndefined();
     // A footnote without text is dropped instead of failing export validation.
     expect(blocks[3]?.content?.[0]?.marks).toBeUndefined();
-    expect(DOCUMENT_PARAGRAPH_STYLES.has('lead')).toBeTrue();
-    expect(DOCUMENT_MARK_TYPES.has('footnote')).toBeTrue();
+    expect(DOCUMENT_PARAGRAPH_STYLES.has('lead')).toBe(true);
+    expect(DOCUMENT_MARK_TYPES.has('footnote')).toBe(true);
   });
 
   it('caps footnote text at the backend limit', () => {
     expect(normalizeFootnoteText('  short note  ')).toBe('short note');
-    expect(normalizeFootnoteText('x'.repeat(FOOTNOTE_TEXT_MAX + 20)).length).toBe(
-      FOOTNOTE_TEXT_MAX,
-    );
+    expect(
+      normalizeFootnoteText('x'.repeat(FOOTNOTE_TEXT_MAX + 20)).length,
+    ).toBe(FOOTNOTE_TEXT_MAX);
     expect(normalizeFootnoteText('bad\u0000text')).toBe('badtext');
   });
 

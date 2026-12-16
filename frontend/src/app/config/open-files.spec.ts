@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 import {
   OPEN_FILE_ROUTES,
   UNKNOWN_OPEN_FILE_ROUTE,

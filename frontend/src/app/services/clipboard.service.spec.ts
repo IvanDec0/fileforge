@@ -1,3 +1,12 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockedObject,
+  vi,
+} from 'vitest';
 import { TestBed } from '@angular/core/testing';
 
 import {
@@ -7,7 +16,7 @@ import {
 } from './clipboard.service';
 
 describe('ClipboardService', () => {
-  let runtime: jasmine.SpyObj<RuntimeClipboard>;
+  let runtime: MockedObject<RuntimeClipboard>;
   let service: ClipboardService;
   const originalClipboard = Object.getOwnPropertyDescriptor(
     navigator,
@@ -30,10 +39,10 @@ describe('ClipboardService', () => {
   }
 
   beforeEach(() => {
-    runtime = jasmine.createSpyObj<RuntimeClipboard>('RuntimeClipboard', [
-      'SetText',
-    ]);
-    runtime.SetText.and.resolveTo();
+    runtime = {
+      SetText: vi.fn().mockName('RuntimeClipboard.SetText'),
+    } as unknown as MockedObject<RuntimeClipboard>;
+    runtime.SetText.mockResolvedValue(undefined);
     service = configure();
   });
 
@@ -42,43 +51,50 @@ describe('ClipboardService', () => {
     if (originalClipboard) {
       Object.defineProperty(navigator, 'clipboard', originalClipboard);
     } else {
-      delete (navigator as unknown as { clipboard?: unknown }).clipboard;
+      delete (
+        navigator as unknown as {
+          clipboard?: unknown;
+        }
+      ).clipboard;
     }
   });
 
   it('copies through the Wails runtime first', async () => {
-    const browserWriteText = jasmine.createSpy('browserWriteText').and.resolveTo();
+    const browserWriteText = vi
+      .fn()
+      .mockName('browserWriteText')
+      .mockResolvedValue(undefined);
     setBrowserClipboard({ writeText: browserWriteText });
 
-    await expectAsync(service.writeText('/tmp/photos/a.bin')).toBeResolvedTo(
-      true,
-    );
+    await expect(service.writeText('/tmp/photos/a.bin')).resolves.toEqual(true);
 
     expect(runtime.SetText).toHaveBeenCalledWith('/tmp/photos/a.bin');
     expect(browserWriteText).not.toHaveBeenCalled();
   });
 
   it('falls back to navigator.clipboard when the runtime fails', async () => {
-    runtime.SetText.and.rejectWith(new Error('runtime unavailable'));
-    const browserWriteText = jasmine.createSpy('browserWriteText').and.resolveTo();
+    runtime.SetText.mockRejectedValue(new Error('runtime unavailable'));
+    const browserWriteText = vi
+      .fn()
+      .mockName('browserWriteText')
+      .mockResolvedValue(undefined);
     setBrowserClipboard({ writeText: browserWriteText });
 
-    await expectAsync(service.writeText('/tmp/photos/a.bin')).toBeResolvedTo(
-      true,
-    );
+    await expect(service.writeText('/tmp/photos/a.bin')).resolves.toEqual(true);
 
     expect(runtime.SetText).toHaveBeenCalledWith('/tmp/photos/a.bin');
     expect(browserWriteText).toHaveBeenCalledWith('/tmp/photos/a.bin');
   });
 
   it('returns false when the runtime and the browser API both fail', async () => {
-    runtime.SetText.and.rejectWith(new Error('runtime unavailable'));
-    const browserWriteText = jasmine
-      .createSpy('browserWriteText')
-      .and.rejectWith(new Error('clipboard unavailable'));
+    runtime.SetText.mockRejectedValue(new Error('runtime unavailable'));
+    const browserWriteText = vi
+      .fn()
+      .mockName('browserWriteText')
+      .mockRejectedValue(new Error('clipboard unavailable'));
     setBrowserClipboard({ writeText: browserWriteText });
 
-    await expectAsync(service.writeText('/tmp/photos/a.bin')).toBeResolvedTo(
+    await expect(service.writeText('/tmp/photos/a.bin')).resolves.toEqual(
       false,
     );
 
@@ -86,19 +102,22 @@ describe('ClipboardService', () => {
   });
 
   it('returns false when the runtime fails and no browser API exists', async () => {
-    runtime.SetText.and.rejectWith(new Error('runtime unavailable'));
+    runtime.SetText.mockRejectedValue(new Error('runtime unavailable'));
     setBrowserClipboard(undefined);
 
-    await expectAsync(service.writeText('/tmp/photos/a.bin')).toBeResolvedTo(
+    await expect(service.writeText('/tmp/photos/a.bin')).resolves.toEqual(
       false,
     );
   });
 
   it('rejects empty text without touching either clipboard', async () => {
-    const browserWriteText = jasmine.createSpy('browserWriteText').and.resolveTo();
+    const browserWriteText = vi
+      .fn()
+      .mockName('browserWriteText')
+      .mockResolvedValue(undefined);
     setBrowserClipboard({ writeText: browserWriteText });
 
-    await expectAsync(service.writeText('')).toBeResolvedTo(false);
+    await expect(service.writeText('')).resolves.toEqual(false);
 
     expect(runtime.SetText).not.toHaveBeenCalled();
     expect(browserWriteText).not.toHaveBeenCalled();

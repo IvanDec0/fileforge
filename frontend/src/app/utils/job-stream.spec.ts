@@ -1,4 +1,7 @@
+import { describe, expect, it, type Mock, vi } from 'vitest';
 import { Subject } from 'rxjs';
+
+import { flushMicrotasks } from '../../testing/flush';
 
 import { observeJob, observeRecipe } from './job-stream';
 import {
@@ -57,8 +60,8 @@ interface FakeWails {
   state: Subject<JobResult>;
   recipeProgress: Subject<RecipeProgressEvent>;
   recipeState: Subject<RecipeResult>;
-  getJobStatus: jasmine.Spy;
-  getRecipeStatus: jasmine.Spy;
+  getJobStatus: Mock;
+  getRecipeStatus: Mock;
 }
 
 function fakeWails(): FakeWails {
@@ -66,8 +69,8 @@ function fakeWails(): FakeWails {
   const state = new Subject<JobResult>();
   const recipeProgress = new Subject<RecipeProgressEvent>();
   const recipeState = new Subject<RecipeResult>();
-  const getJobStatus = jasmine.createSpy('getJobStatus');
-  const getRecipeStatus = jasmine.createSpy('getRecipeStatus');
+  const getJobStatus = vi.fn().mockName('getJobStatus');
+  const getRecipeStatus = vi.fn().mockName('getRecipeStatus');
 
   const wails = {
     jobProgress$: progress.asObservable(),
@@ -92,9 +95,11 @@ function fakeWails(): FakeWails {
 describe('observeJob', () => {
   it('forwards progress and state events for the observed job only', () => {
     const fake = fakeWails();
-    fake.getJobStatus.and.resolveTo(jobStatus(jobResult('job-1', 'running')));
-    const progress = jasmine.createSpy('onProgress');
-    const state = jasmine.createSpy('onState');
+    fake.getJobStatus.mockResolvedValue(
+      jobStatus(jobResult('job-1', 'running')),
+    );
+    const progress = vi.fn().mockName('onProgress');
+    const state = vi.fn().mockName('onState');
 
     observeJob(fake.wails, 'job-1', { onProgress: progress, onState: state });
 
@@ -118,22 +123,24 @@ describe('observeJob', () => {
     fake.state.next(jobResult('job-1', 'success'));
 
     expect(progress).toHaveBeenCalledTimes(1);
-    expect(progress.calls.mostRecent().args[0].progress.stage).toBe('merge');
+    expect(vi.mocked(progress).mock.lastCall![0].progress.stage).toBe('merge');
     expect(state).toHaveBeenCalledWith(jobResult('job-1', 'success'));
   });
 
   it('seeds the current snapshot with one status fetch', async () => {
     const fake = fakeWails();
     const seeded = jobResult('job-1', 'running');
-    fake.getJobStatus.and.resolveTo(jobStatus(seeded));
-    const state = jasmine.createSpy('onState');
+    fake.getJobStatus.mockResolvedValue(jobStatus(seeded));
+    const state = vi.fn().mockName('onState');
 
     observeJob(fake.wails, 'job-1', { onState: state });
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
-    expect(fake.getJobStatus).toHaveBeenCalledOnceWith('job-1');
-    expect(state).toHaveBeenCalledOnceWith(seeded);
+    expect(fake.getJobStatus).toHaveBeenCalledTimes(1);
+
+    expect(fake.getJobStatus).toHaveBeenCalledWith('job-1');
+    expect(state).toHaveBeenCalledTimes(1);
+    expect(state).toHaveBeenCalledWith(seeded);
   });
 
   it('reports a missing job through onMissing', async () => {
@@ -143,35 +150,36 @@ describe('observeJob', () => {
       found: false,
       message: 'job not found',
     };
-    fake.getJobStatus.and.resolveTo(response);
-    const missing = jasmine.createSpy('onMissing');
+    fake.getJobStatus.mockResolvedValue(response);
+    const missing = vi.fn().mockName('onMissing');
 
     observeJob(fake.wails, 'job-missing', { onMissing: missing });
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
-    expect(missing).toHaveBeenCalledOnceWith(response);
+    expect(missing).toHaveBeenCalledTimes(1);
+
+    expect(missing).toHaveBeenCalledWith(response);
   });
 
   it('keeps a newer state event when the seed resolves late', async () => {
     const fake = fakeWails();
     let resolveSeed: (value: JobStatusResponse) => void = () => undefined;
-    fake.getJobStatus.and.returnValue(
+    fake.getJobStatus.mockReturnValue(
       new Promise<JobStatusResponse>((resolve) => {
         resolveSeed = resolve;
       }),
     );
-    const state = jasmine.createSpy('onState');
+    const state = vi.fn().mockName('onState');
 
     observeJob(fake.wails, 'job-1', { onState: state });
 
     const terminal = jobResult('job-1', 'success');
     fake.state.next(terminal);
-    expect(state).toHaveBeenCalledOnceWith(terminal);
+    expect(state).toHaveBeenCalledTimes(1);
+    expect(state).toHaveBeenCalledWith(terminal);
 
     resolveSeed(jobStatus(jobResult('job-1', 'running')));
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
     expect(state).toHaveBeenCalledTimes(1);
   });
@@ -179,22 +187,23 @@ describe('observeJob', () => {
   it('still seeds when the replayed state event is not terminal', async () => {
     const fake = fakeWails();
     const seeded = jobResult('job-1', 'running');
-    fake.getJobStatus.and.resolveTo(jobStatus(seeded));
-    const state = jasmine.createSpy('onState');
+    fake.getJobStatus.mockResolvedValue(jobStatus(seeded));
+    const state = vi.fn().mockName('onState');
 
     observeJob(fake.wails, 'job-1', { onState: state });
     fake.state.next(jobResult('job-1', 'queued'));
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
     expect(state).toHaveBeenCalledTimes(2);
-    expect(state.calls.mostRecent().args[0]).toBe(seeded);
+    expect(vi.mocked(state).mock.lastCall![0]).toBe(seeded);
   });
 
   it('stops forwarding once the subscription is closed', async () => {
     const fake = fakeWails();
-    fake.getJobStatus.and.resolveTo(jobStatus(jobResult('job-1', 'running')));
-    const progress = jasmine.createSpy('onProgress');
+    fake.getJobStatus.mockResolvedValue(
+      jobStatus(jobResult('job-1', 'running')),
+    );
+    const progress = vi.fn().mockName('onProgress');
 
     const subscription = observeJob(fake.wails, 'job-1', {
       onProgress: progress,
@@ -207,8 +216,7 @@ describe('observeJob', () => {
       status: 'running',
       progress: { current: 1, total: 2, stage: 'merge', message: 'merging' },
     });
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
     expect(progress).not.toHaveBeenCalled();
   });
@@ -218,19 +226,21 @@ describe('observeRecipe', () => {
   it('filters recipe events and seeds the run snapshot', async () => {
     const fake = fakeWails();
     const seeded = recipeResult('recipe-job-1', 'running');
-    fake.getRecipeStatus.and.resolveTo(recipeStatus(seeded));
-    const progress = jasmine.createSpy('onProgress');
-    const state = jasmine.createSpy('onState');
+    fake.getRecipeStatus.mockResolvedValue(recipeStatus(seeded));
+    const progress = vi.fn().mockName('onProgress');
+    const state = vi.fn().mockName('onState');
 
     observeRecipe(fake.wails, 'recipe-job-1', {
       onProgress: progress,
       onState: state,
     });
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
-    expect(fake.getRecipeStatus).toHaveBeenCalledOnceWith('recipe-job-1');
-    expect(state).toHaveBeenCalledOnceWith(seeded);
+    expect(fake.getRecipeStatus).toHaveBeenCalledTimes(1);
+
+    expect(fake.getRecipeStatus).toHaveBeenCalledWith('recipe-job-1');
+    expect(state).toHaveBeenCalledTimes(1);
+    expect(state).toHaveBeenCalledWith(seeded);
 
     fake.recipeProgress.next({
       jobId: 'other-job',
@@ -257,7 +267,8 @@ describe('observeRecipe', () => {
       percent: 50,
     };
     fake.recipeProgress.next(event);
-    expect(progress).toHaveBeenCalledOnceWith(event);
+    expect(progress).toHaveBeenCalledTimes(1);
+    expect(progress).toHaveBeenCalledWith(event);
 
     const terminal = recipeResult('recipe-job-1', 'success');
     fake.recipeState.next(terminal);
@@ -271,13 +282,14 @@ describe('observeRecipe', () => {
       found: false,
       message: 'recipe run not found',
     };
-    fake.getRecipeStatus.and.resolveTo(response);
-    const missing = jasmine.createSpy('onMissing');
+    fake.getRecipeStatus.mockResolvedValue(response);
+    const missing = vi.fn().mockName('onMissing');
 
     observeRecipe(fake.wails, 'recipe-job-1', { onMissing: missing });
-    await Promise.resolve();
-    await Promise.resolve();
+    await flushMicrotasks();
 
-    expect(missing).toHaveBeenCalledOnceWith(response);
+    expect(missing).toHaveBeenCalledTimes(1);
+
+    expect(missing).toHaveBeenCalledWith(response);
   });
 });

@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { EMPTY } from 'rxjs';
@@ -9,7 +9,8 @@ import { GlobalDropService } from './services/global-drop.service';
 import { ShortcutService } from './services/shortcut.service';
 import { ToolchainStatus, Wails } from './services/wails';
 
-@Component({ selector: 'app-test-deep-link', standalone: true, template: '' })
+@Component({ selector: 'app-test-deep-link', standalone: true, changeDetection: ChangeDetectionStrategy.Eager,
+ template: '' })
 class TestDeepLinkPage {}
 
 const TEST_ROUTES = [{ path: 'image-crop', component: TestDeepLinkPage }];

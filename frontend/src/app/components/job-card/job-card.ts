@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input, inject } from '@angular/core';
+import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
 import { I18nService } from '../../services/i18n.service';
 import { JobResult } from '../../services/wails';
 import { jobStatusDefinition } from '../../utils/job-status';
@@ -9,6 +9,7 @@ import { jobStatusDefinition } from '../../utils/job-status';
   standalone: true,
   imports: [CommonModule],
   templateUrl: './job-card.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './job-card.css',
 })
 export class JobCard {

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -141,6 +141,7 @@ function normalizeOptions(
     PdfSplitPreview,
   ],
   templateUrl: './pdf-split.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-split.css',
 })
 export class PdfSplit implements OnDestroy, OnInit {

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
@@ -6,7 +6,8 @@ import { ToolWindowResponse } from '../../services/wails';
 import { WindowLauncher } from '../../services/window-launcher.service';
 import { OpenWindowAction } from './open-window-action';
 
-@Component({ template: '' })
+@Component({ changeDetection: ChangeDetectionStrategy.Eager,
+ template: '' })
 class BlankPage {}
 
 describe('OpenWindowAction', () => {

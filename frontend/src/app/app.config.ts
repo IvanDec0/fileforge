@@ -7,7 +7,7 @@ import {
   provideRouter,
   withRouterConfig,
 } from '@angular/router';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 
 import { routes } from './app.routes';
 import { ReloadRouteReuseStrategy } from './app-route-reuse.strategy';
@@ -17,6 +17,6 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withRouterConfig({ onSameUrlNavigation: 'reload' })),
     { provide: RouteReuseStrategy, useClass: ReloadRouteReuseStrategy },
-    provideHttpClient(),
+    provideHttpClient(withXhr()),
   ],
 };

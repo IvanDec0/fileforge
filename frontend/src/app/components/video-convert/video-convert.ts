@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -171,6 +171,7 @@ function normalizeOptions(
     PresetBarComponent,
   ],
   templateUrl: './video-convert.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-convert.css',
 })
 export class VideoConvert implements OnDestroy, OnInit {

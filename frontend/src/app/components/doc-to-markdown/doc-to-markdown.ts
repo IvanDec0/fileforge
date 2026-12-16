@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideFileText as FileText,
@@ -222,6 +223,7 @@ export function fidelityRowFromItem(
     JobCard,
   ],
   templateUrl: './doc-to-markdown.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './doc-to-markdown.css',
 })
 export class DocToMarkdown implements OnDestroy, OnInit {

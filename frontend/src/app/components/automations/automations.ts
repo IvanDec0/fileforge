@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideArrowRight as ArrowRight,
@@ -141,6 +142,7 @@ const TERMINAL_RUN_STATUSES = new Set([
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './automations.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './automations.css',
 })
 export class Automations implements OnInit, OnDestroy {

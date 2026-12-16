@@ -8,6 +8,7 @@ import {
   output,
   signal,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import type { Editor } from '@tiptap/core';
 import {
@@ -95,6 +96,7 @@ const HIGHLIGHT_COLORS: readonly Swatch[] = [
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './document-toolbar.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './document-toolbar.css',
 })
 export class DocumentToolbar {

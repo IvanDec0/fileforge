@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RouteReuseStrategy, provideRouter, withRouterConfig } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -9,6 +9,7 @@ import { DropIntakeService } from './services/drop-intake.service';
 @Component({
   selector: 'app-reload-stub',
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: '{{ label }}',
 })
 class ReloadStub implements OnInit {

@@ -1,10 +1,11 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LucideActivity as ActivityIcon, LucideDynamicIcon } from '@lucide/angular';
 
 @Component({
   standalone: true,
   imports: [LucideDynamicIcon],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <svg
       class="home-search-icon"

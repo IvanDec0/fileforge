@@ -1,4 +1,4 @@
-import { Component, effect, signal } from '@angular/core';
+import { Component, effect, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -74,6 +74,7 @@ type PdfcpuFormDocument = {
     JobCard,
   ],
   templateUrl: './pdf-forms.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-forms.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfForms extends PdfPageOpsToolPage {

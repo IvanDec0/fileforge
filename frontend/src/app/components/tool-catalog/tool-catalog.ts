@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   LucideActivity as Activity,
@@ -20,6 +20,7 @@ import { ToolCatalogEntry, Wails } from '../../services/wails';
   standalone: true,
   imports: [CommonModule, RouterLink, LucideDynamicIcon],
   templateUrl: './tool-catalog.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './tool-catalog.css',
 })
 export class ToolCatalog implements OnInit {

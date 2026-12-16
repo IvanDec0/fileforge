@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideFileImage as FileImage,
   LucideFolderOpen as FolderOpen,
@@ -186,6 +186,7 @@ function detailPage(details: JobResultItem['details']): number {
   ],
   templateUrl: './pdf-to-images.html',
   styleUrl: '../pdf-page-ops/pdf-page-ops.css',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .dpi-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));

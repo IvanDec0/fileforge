@@ -1,4 +1,4 @@
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
 
 import { I18nService } from '../../services/i18n.service';
 import type { InsightsDay } from '../../services/wails';
@@ -58,6 +58,7 @@ function isoKey(date: Date): string {
   selector: 'app-insights-heatmap',
   standalone: true,
   templateUrl: './insights-heatmap.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './insights-heatmap.css',
 })
 export class InsightsHeatmap {

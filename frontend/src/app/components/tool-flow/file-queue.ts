@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideArrowDown as ArrowDown,
   LucideArrowUp as ArrowUp,
@@ -71,6 +71,7 @@ interface ActionMessage {
   standalone: true,
   imports: [LucideDynamicIcon, ContextMenu],
   templateUrl: './file-queue.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './file-queue.css',
 })
 export class FileQueue {

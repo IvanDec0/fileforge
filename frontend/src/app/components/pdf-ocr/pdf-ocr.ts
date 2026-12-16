@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -108,6 +109,7 @@ function joinWords(values: readonly string[], conjunction: string): string {
     JobCard,
   ],
   templateUrl: './pdf-ocr.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-ocr.css',
 })
 export class PdfOcr implements OnDestroy, OnInit {

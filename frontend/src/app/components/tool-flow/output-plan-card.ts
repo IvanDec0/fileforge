@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideFolder as Folder,
   LucideFolderOpen as FolderOpen,
@@ -20,6 +20,7 @@ const VISIBLE_OUTPUT_LIMIT = 4;
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './output-plan-card.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './output-plan-card.css',
 })
 export class OutputPlanCard {

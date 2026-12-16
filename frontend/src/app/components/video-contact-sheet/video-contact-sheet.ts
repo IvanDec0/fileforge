@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -98,6 +99,7 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './video-contact-sheet.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-contact-sheet.css',
 })
 export class VideoContactSheet implements OnDestroy, OnInit {

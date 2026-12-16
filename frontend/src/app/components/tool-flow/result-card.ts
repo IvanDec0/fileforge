@@ -6,6 +6,7 @@ import {
   Output,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideCheck as Check,
@@ -140,6 +141,7 @@ interface CopyMessage {
   standalone: true,
   imports: [LucideDynamicIcon, ContextMenu],
   templateUrl: './result-card.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './result-card.css',
 })
 export class ResultCard implements DoCheck {

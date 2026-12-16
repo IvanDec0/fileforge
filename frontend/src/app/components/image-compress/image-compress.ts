@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -194,6 +195,7 @@ function normalizeOptions(
     PresetBarComponent,
   ],
   templateUrl: './image-compress.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-compress.css',
 })
 export class ImageCompress implements OnDestroy, OnInit {

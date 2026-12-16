@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import { Router } from '@angular/router';
 import { LucideDynamicIcon, LucideTriangleAlert as TriangleAlert, LucideWrench as Wrench } from '@lucide/angular';
 
@@ -21,6 +21,7 @@ const FALLBACK_OCR_LANGUAGES = ['eng', 'spa'];
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './toolchain-setup.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './toolchain-setup.css',
 })
 export class ToolchainSetup implements OnInit {

@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideArrowUpDown as ArrowUpDown,
   LucideFolderOpen as FolderOpen,
@@ -49,6 +49,7 @@ const PDF_REORDER_TOOL_ID = 'tool.pdf.reorder';
     JobCard,
   ],
   templateUrl: './pdf-reorder.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-page-ops.css',
 })
 export class PdfReorder extends PdfPageOpsToolPage {

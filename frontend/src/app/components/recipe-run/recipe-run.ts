@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
@@ -129,6 +130,7 @@ function splitTitle(name: string): TitleParts {
     ResultCard,
   ],
   templateUrl: './recipe-run.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './recipe-run.css',
 })
 export class RecipeRun implements OnDestroy, OnInit {

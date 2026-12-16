@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideArchive as Archive,
@@ -131,6 +132,7 @@ function numberOption(
     JobCard,
   ],
   templateUrl: './archive-create.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './archive-create.css',
 })
 export class ArchiveCreate implements OnDestroy, OnInit {

@@ -4,6 +4,7 @@ import {
   OnInit,
   computed,
   inject,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -122,6 +123,7 @@ export const FIDELITY_FEATURES: readonly FidelityFeature[] = [
     JobCard,
   ],
   templateUrl: './pdf-to-docx.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-to-docx.css',
 })
 export class PdfToDocx implements OnDestroy, OnInit {

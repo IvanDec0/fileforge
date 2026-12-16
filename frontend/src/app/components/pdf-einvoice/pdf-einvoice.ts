@@ -1,4 +1,4 @@
-import { Component, effect, signal } from '@angular/core';
+import { Component, effect, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideFileText as FileText,
   LucideFolderOpen as FolderOpen,
@@ -126,6 +126,7 @@ type DetailsRecord = Record<string, unknown>;
     JobCard,
   ],
   templateUrl: './pdf-einvoice.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-einvoice.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfEinvoice extends PdfPageOpsToolPage {

@@ -6,6 +6,7 @@ import {
   inject,
   signal,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -29,6 +30,7 @@ type GrantKind = 'allow' | 'deny';
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './mcp.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './mcp.css',
 })
 export class SettingsMCP implements OnInit {

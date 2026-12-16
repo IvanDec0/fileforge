@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -291,6 +292,7 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-watermark.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-watermark.css',
 })
 export class ImageWatermark implements OnDestroy, OnInit {

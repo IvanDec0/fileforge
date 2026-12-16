@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -127,6 +128,7 @@ function joinWordsWith(
     JobCard,
   ],
   templateUrl: './image-ocr.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-ocr.css',
 })
 export class ImageOcr implements OnDestroy, OnInit {

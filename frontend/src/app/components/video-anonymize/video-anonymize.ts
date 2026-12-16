@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -124,6 +125,7 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './video-anonymize.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-anonymize.css',
 })
 export class VideoAnonymize implements OnDestroy, OnInit {

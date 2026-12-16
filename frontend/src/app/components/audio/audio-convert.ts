@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -36,6 +36,7 @@ const AUDIO_CONVERT_TOOL_ID = 'tool.audio.convert';
     JobCard,
   ],
   templateUrl: './audio-conversion.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './audio-tools.css',
 })
 export class AudioConvert extends AudioConversionPage {

@@ -5,6 +5,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -150,6 +151,7 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-upscale.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-upscale.css',
 })
 export class ImageUpscale implements OnDestroy, OnInit {

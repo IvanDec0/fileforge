@@ -2,6 +2,7 @@ import {
   Component,
   ElementRef,
   ViewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -11,6 +12,7 @@ import { ContextMenuItem } from './context-menu.types';
 @Component({
   standalone: true,
   imports: [ContextMenu],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <button #opener type="button" class="opener">Opener</button>
     <app-context-menu

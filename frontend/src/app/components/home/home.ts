@@ -11,6 +11,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -91,6 +92,7 @@ function normalize(value: string): string {
   standalone: true,
   imports: [RouterLink, LucideDynamicIcon, RecipeOptionFields, HomeWeekly],
   templateUrl: './home.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './home.css',
 })
 export class Home implements OnInit {

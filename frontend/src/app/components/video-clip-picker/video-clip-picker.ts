@@ -10,6 +10,7 @@ import {
   inject,
   signal,
   viewChild,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import {
   LucideDynamicIcon,
@@ -44,6 +45,7 @@ export interface ClipSelection {
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './video-clip-picker.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-clip-picker.css',
 })
 export class VideoClipPicker implements OnChanges, OnDestroy {

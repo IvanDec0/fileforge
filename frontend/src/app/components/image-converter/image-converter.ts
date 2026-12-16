@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -201,6 +201,7 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-converter.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-converter.css',
 })
 export class ImageConverter implements OnDestroy, OnInit {

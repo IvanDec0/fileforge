@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -65,6 +65,7 @@ export interface AudioLoudnessRow {
     JobCard,
   ],
   templateUrl: './audio-normalize.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './audio-tools.css',
 })
 export class AudioNormalize extends AudioToolPage {

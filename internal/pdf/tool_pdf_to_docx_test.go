@@ -43,15 +43,6 @@ func writePDFToDOCXToolFixture(t *testing.T, path string, pages int) {
 	}
 }
 
-// writePDFToDOCXToolPackage writes a minimal, structurally valid DOCX package.
-func writePDFToDOCXToolPackage(t *testing.T, path string) {
-	t.Helper()
-
-	if err := writePDFToDOCXToolPackageFile(path); err != nil {
-		t.Fatalf("write docx fixture %s: %v", path, err)
-	}
-}
-
 func writePDFToDOCXToolPackageFile(path string) error {
 	file, createErr := os.Create(path)
 	if createErr != nil {

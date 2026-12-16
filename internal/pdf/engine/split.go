@@ -477,7 +477,7 @@ func executeSplitPlan(ctx context.Context, inputPath string, planned []splitPlan
 			return nil, &SplitError{Code: ErrorCodeOutputDirNotWritable, Message: fmt.Sprintf("output directory is not writable: %s", filepath.Dir(entry.Output)), Cause: err}
 		}
 
-		selected, selectionErr := api.PagesForPageSelection(sourceCtx.PageCount, []string{entry.Selection}, false, true)
+		selected, selectionErr := api.PagesForSelection(sourceCtx.PageCount, []string{entry.Selection}, false)
 		if selectionErr != nil {
 			return nil, &SplitError{Code: ErrorCodeSplitFailed, Message: fmt.Sprintf("failed to resolve selection %s", entry.Selection), Cause: selectionErr}
 		}

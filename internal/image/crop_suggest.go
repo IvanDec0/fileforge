@@ -91,7 +91,6 @@ func AnalyzeCropBorders(img image.Image) CropBorderSuggestion {
 	}
 
 	analysis := imaging.Clone(img)
-	analysisWidth, analysisHeight := origWidth, origHeight
 	if longest := max(origWidth, origHeight); longest > cropSuggestionMaxDimension {
 		resizeWidth, resizeHeight := 0, 0
 		if origWidth >= origHeight {
@@ -100,12 +99,10 @@ func AnalyzeCropBorders(img image.Image) CropBorderSuggestion {
 			resizeHeight = cropSuggestionMaxDimension
 		}
 		analysis = imaging.Resize(analysis, resizeWidth, resizeHeight, imaging.NearestNeighbor)
-		analysisWidth = analysis.Bounds().Dx()
-		analysisHeight = analysis.Bounds().Dy()
 	}
 
-	analysisWidth = analysis.Bounds().Dx()
-	analysisHeight = analysis.Bounds().Dy()
+	analysisWidth := analysis.Bounds().Dx()
+	analysisHeight := analysis.Bounds().Dy()
 
 	maxInsetX := max(1, int(float64(analysisWidth)*cropSuggestionMaxInsetFraction))
 	maxInsetY := max(1, int(float64(analysisHeight)*cropSuggestionMaxInsetFraction))

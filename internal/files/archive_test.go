@@ -266,40 +266,6 @@ func sortedNames(names map[string]bool) []string {
 	return result
 }
 
-func compareExtractedTree(t *testing.T, sourceRoot, destination string) {
-	t.Helper()
-
-	err := filepath.WalkDir(sourceRoot, func(path string, entry os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if entry.IsDir() {
-			return nil
-		}
-
-		relative, relErr := filepath.Rel(sourceRoot, path)
-		if relErr != nil {
-			return relErr
-		}
-		want, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return readErr
-		}
-		got, gotErr := os.ReadFile(filepath.Join(destination, relative))
-		if gotErr != nil {
-			t.Fatalf("extracted %s is missing: %v", relative, gotErr)
-		}
-		if string(got) != string(want) {
-			t.Fatalf("extracted %s differs: %q != %q", relative, got, want)
-		}
-
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk source tree: %v", err)
-	}
-}
-
 func TestArchiveCreateVerifiesCrcAndSize(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "data")
 	writeFixtureFile(t, filepath.Join(root, "a.txt"), "hello")

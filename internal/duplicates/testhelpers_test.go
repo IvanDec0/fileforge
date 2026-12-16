@@ -150,12 +150,6 @@ func marshalResult(t *testing.T, result Result) string {
 	return string(data)
 }
 
-func defaultScanMaxDistance() *int {
-	value := DefaultMaxDistance
-
-	return &value
-}
-
 func threshold(value int) *int {
 	return &value
 }

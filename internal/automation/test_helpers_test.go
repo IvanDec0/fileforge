@@ -438,12 +438,6 @@ func waitForRunCount(t *testing.T, runner *fakeRecipeRunner, want int, timeout t
 	}
 }
 
-func assertNoRun(t *testing.T, runner *fakeRecipeRunner, wait time.Duration) {
-	t.Helper()
-
-	assertRunStaysAt(t, runner, 0, wait)
-}
-
 func assertRunStaysAt(t *testing.T, runner *fakeRecipeRunner, want int, wait time.Duration) {
 	t.Helper()
 

@@ -15,6 +15,16 @@ import (
 
 const cacheEntrySuffix = ".bin"
 
+const (
+	// Ristretto's sketch stores a small counter set per cache. Preview
+	// thumbnails are small WebP/JPEG payloads, so budget roughly one counter
+	// per KiB of memory capacity (ten counters per estimated 10 KiB item),
+	// with hard bounds to keep the sketch proportional to the cache.
+	minCacheCounters     int64 = 1_000
+	maxCacheCounters     int64 = 1_000_000
+	cacheBytesPerCounter int64 = 1 << 10
+)
+
 // errCacheAdmission reports that the cache rejected an item instead of storing
 // it. Callers may treat it as a soft failure: the preview still works, it is
 // just not cached.
@@ -61,7 +71,7 @@ func NewPreviewCache(maxCacheBytes int64, diskDir string, maxDiskBytes int64, sp
 		return nil, errors.New("maxCacheBytes must be > 0")
 	}
 	cfg := &ristretto.Config[string, cacheEntry]{
-		NumCounters: 1e4, // number of keys to track frequency
+		NumCounters: cacheNumCounters(maxCacheBytes),
 		MaxCost:     maxCacheBytes,
 		BufferItems: 64,
 	}
@@ -83,6 +93,24 @@ func NewPreviewCache(maxCacheBytes int64, diskDir string, maxDiskBytes int64, sp
 		maxMem:   maxCacheBytes,
 		ttl:      ttl,
 	}, nil
+}
+
+// cacheNumCounters sizes ristretto's frequency sketch from the memory budget
+// instead of using a fixed 10k counters for every cache.
+func cacheNumCounters(maxCacheBytes int64) int64 {
+	if maxCacheBytes <= 0 {
+		return minCacheCounters
+	}
+
+	counters := maxCacheBytes / cacheBytesPerCounter
+	if counters < minCacheCounters {
+		counters = minCacheCounters
+	}
+	if counters > maxCacheCounters {
+		counters = maxCacheCounters
+	}
+
+	return counters
 }
 
 // Put stores data in cache; may spill to disk if over threshold.

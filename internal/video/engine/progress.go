@@ -42,10 +42,6 @@ func withFFmpegProgressArgs(args []string) []string {
 	return ffmpegex.WithProgressArgs(args)
 }
 
-func parseFFmpegTimestamp(value string) (int64, bool) {
-	return ffmpegex.ParseFFmpegTimestamp(value)
-}
-
 // runFFmpegWithProgress runs one command and streams percent updates when the
 // runner supports them.
 func runFFmpegWithProgress(ctx context.Context, runner CommandRunner, args []string, durationSeconds float64, onProgress func(percent float64, message string)) error {

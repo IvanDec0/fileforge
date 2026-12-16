@@ -14,15 +14,6 @@ import (
 	"time"
 )
 
-// Config holds preview service configuration used at construction.
-type Config struct {
-	AllowedRoots    []string
-	MaxQueue        int
-	JobTTL          time.Duration
-	CleanupInterval time.Duration
-	JobTimeout      time.Duration
-}
-
 // PreviewService manages preview jobs.
 type PreviewService struct {
 	cfg Config
@@ -59,8 +50,9 @@ func NewPreviewService(cfg Config) *PreviewService {
 		cfg:  cfg,
 		jobs: make(map[string]*previewJob),
 	}
-	// initialize worker pool with defaults; caller can replace wp if desired
-	svc.wp = NewWorkerPool(4, cfg.MaxQueue)
+	// Initialize the worker pool from the resolved worker budget; callers can
+	// still replace wp in package tests.
+	svc.wp = NewWorkerPool(cfg.Workers, cfg.MaxQueue)
 	// initialize cache with defaults
 	// defaults: 100MB mem, spill threshold 1MB, 1GB disk, TTL 5m
 	diskDir, _ := EnsureDiskDir("")
@@ -105,6 +97,9 @@ func contextError(ctx context.Context) error {
 func applyPreviewDefaults(cfg Config) Config {
 	if cfg.MaxQueue <= 0 {
 		cfg.MaxQueue = DefaultMaxQueue
+	}
+	if cfg.Workers <= 0 {
+		cfg.Workers = defaultPreviewWorkers()
 	}
 	if cfg.JobTTL <= 0 {
 		cfg.JobTTL = DefaultJobTTL

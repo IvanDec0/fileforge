@@ -44,12 +44,6 @@ type ToolingService struct {
 	bus      eventbus.Bus
 }
 
-// NewToolingService builds the tooling service without an event bus. Events are
-// dropped; use NewToolingServiceWithBus when the caller can deliver them.
-func NewToolingService(reg *registry.Registry) *ToolingService {
-	return newToolingService(reg, jobhistory.NewStore(jobhistory.DefaultPath()))
-}
-
 // NewToolingServiceWithBus builds the tooling service with an event bus so
 // progress and state events reach the UI without importing the desktop runtime.
 func NewToolingServiceWithBus(reg *registry.Registry, bus eventbus.Bus) *ToolingService {

@@ -226,8 +226,9 @@ Rules:
 ## Known constraints
 
 - The Angular dev server has no Wails IPC. Pages show `Preview only` and the static registry; this is expected.
-- The production bundle is over the default 500 kB warning budget because the app ships PDF.js, fonts and tool pages. The initial error budget is 1.25 MB.
-- `home.css`, `image-annotate.css` and `pdf-merge.css` are slightly over the 4 kB per-component warning threshold. They are under the 8 kB error limit; move shared rules into `styles.css` before adding much more.
+- The production bundle is over the default 500 kB warning budget because the app ships PDF.js, fonts and lazy tool pages. `angular.json` budgets the initial bundle at 1.9 MB warning / 2.2 MB error (measured build: ~1.77 MB raw, ~269 kB transfer).
+- Fonts are self-hosted through `@fontsource`, declaring only the WOFF2 files the Latin UI needs (`latin` + `latin-ext` for Archivo; Latin-only Instrument Serif and IBM Plex Mono) for ~140 kB total. Do not reintroduce legacy WOFF fallbacks or unused subsets without measuring the build.
+- `document-editor.css`, `duplicates.css` and `automations.css` exceed the 8 kB per-component warning threshold but stay under the 12 kB error limit; move shared rules into `styles.css` before adding much more.
 - Queue reordering uses native HTML5 drag events and has no touch path; the move-up/move-down buttons are the touch and keyboard fallback.
 - Close-to-hide needs a usable tray. On Linux the tray requires a StatusNotifierWatcher host (KDE, or GNOME with the AppIndicator extension); without one the app quits on close and no job is hidden.
 - Generated files in `frontend/bindings/` are read-only.

@@ -349,10 +349,10 @@ func TestWatermarkTextOpacityBlendsWithBackground(t *testing.T) {
 	}
 
 	blended := color.NRGBAModel.Convert(after.At(best.X, best.Y)).(color.NRGBA)
-	if blended.R <= background.R || blended.R >= 255 {
+	if blended.R <= background.R || blended.R == 255 {
 		t.Fatalf("expected red between %d and 255, got %d at %v", background.R, blended.R, best)
 	}
-	if blended.G >= background.G || blended.G < 0 {
+	if blended.G >= background.G || blended.G == 0 {
 		t.Fatalf("expected green between 0 and %d, got %d at %v", background.G, blended.G, best)
 	}
 	if blended.B >= background.B {

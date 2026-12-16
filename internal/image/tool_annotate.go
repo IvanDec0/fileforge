@@ -926,9 +926,7 @@ func normalizeColor(raw string) string {
 	if trimmed == "" {
 		return ""
 	}
-	if strings.HasPrefix(trimmed, "#") {
-		trimmed = strings.TrimPrefix(trimmed, "#")
-	}
+	trimmed = strings.TrimPrefix(trimmed, "#")
 	if len(trimmed) == 3 {
 		trimmed = fmt.Sprintf("%c%c%c%c%c%c", trimmed[0], trimmed[0], trimmed[1], trimmed[1], trimmed[2], trimmed[2])
 	}

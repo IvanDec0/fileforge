@@ -50,21 +50,6 @@ func (p *path) closePath() {
 	}
 }
 
-// MoveTo starts a new subpath at (x, y).
-func (c *Context) MoveTo(x, y float64) { c.path.moveTo(x, y) }
-
-// LineTo adds a line segment from the current point to (x, y).
-func (c *Context) LineTo(x, y float64) { c.path.lineTo(x, y) }
-
-// ClosePath closes the current subpath.
-func (c *Context) ClosePath() { c.path.closePath() }
-
-// NewSubPath ends the current subpath so the next line starts a new one.
-func (c *Context) NewSubPath() { c.path.newSubPath() }
-
-// ClearPath discards the current path.
-func (c *Context) ClearPath() { c.path.clear() }
-
 // DrawLine sets the path to a single line segment.
 func (c *Context) DrawLine(x1, y1, x2, y2 float64) {
 	c.path.newSubPath()

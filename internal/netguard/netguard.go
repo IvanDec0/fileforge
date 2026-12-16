@@ -149,15 +149,6 @@ func SetOffline(enabled bool) error {
 	return g.persistLocked()
 }
 
-// RetentionDays is the configured retention window in whole days.
-func RetentionDays() int {
-	g := currentGuard
-	g.mu.Lock()
-	defer g.mu.Unlock()
-
-	return int(g.retention / (24 * time.Hour))
-}
-
 // Entries returns the log newest first. The slice never aliases the guard.
 func Entries() []models.PrivacyEntry {
 	g := currentGuard

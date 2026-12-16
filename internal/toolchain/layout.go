@@ -57,11 +57,6 @@ func ManagedModelPaths(dataDir string) []string {
 	return paths
 }
 
-// ManagedTessdataDir returns the managed Tesseract language data folder.
-func ManagedTessdataDir(dataDir string) string {
-	return filepath.Join(ToolchainDir(dataDir), "tessdata")
-}
-
 // ManagedPDF2DOCXPythonPath returns the interpreter of the managed PDF to DOCX
 // virtual environment for the running OS. It is exported so the PDF to DOCX
 // engine runs with the exact package set installed by the toolchain.

@@ -497,10 +497,6 @@ func isTrimFallbackEligible(err *VideoError) bool {
 	return false
 }
 
-func IsTrimFallbackEligible(err *VideoError) bool {
-	return isTrimFallbackEligible(err)
-}
-
 func validateTrimOutputDir(outputPath string) *VideoError {
 	dir := filepath.Dir(strings.TrimSpace(outputPath))
 	if strings.TrimSpace(dir) == "" {

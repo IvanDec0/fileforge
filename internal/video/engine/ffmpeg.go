@@ -8,11 +8,6 @@ import (
 // internal/platform/ffmpegex so the audio domain reuses them. These aliases keep
 // the video engine contract and every video test unchanged.
 
-const (
-	ffmpegStderrTailLines = ffmpegex.StderrTailLines
-	ffmpegStderrTailBytes = ffmpegex.StderrTailBytes
-)
-
 var ffmpegGlobalArgs = ffmpegex.GlobalArgs
 
 func withFFmpegGlobalArgs(args []string) []string {

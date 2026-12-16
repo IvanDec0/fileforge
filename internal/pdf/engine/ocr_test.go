@@ -100,13 +100,6 @@ func (r *stubCommandRunner) Output(ctx context.Context, name string, args []stri
 	return nil, fmt.Errorf("unexpected command: %s", call)
 }
 
-func (r *stubCommandRunner) snapshotCalls() []string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	return append([]string{}, r.calls...)
-}
-
 func TestDetectCapabilitiesExcludesOSDAndRecommends(t *testing.T) {
 	if !ocrBinaryAvailable("tesseract") {
 		t.Skip("tesseract is not installed")

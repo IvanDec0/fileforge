@@ -20,8 +20,9 @@ size before hashing, so a file with a unique size is never read.
 
 A dHash is 64 bits computed from a 9×8 grayscale thumbnail:
 
-1. Decode and scale the image through bimg/libvips (the same engine as every
-   image tool), so HEIC and AVIF work without a second decoder.
+1. Decode and scale the image through the shared `vips` package (libvips, the
+   same engine as every image tool), so HEIC and AVIF work without a second
+   decoder.
 2. Read the 9×8 grid as luminance.
 3. For each row and each of the 8 horizontal neighbours, set a bit when the
    left pixel is brighter than the right one.
@@ -88,7 +89,7 @@ included in the walk and the rollup.
 
 | Kind | Probe | Failure reasons |
 | --- | --- | --- |
-| Image | strict decode for PNG/JPEG/GIF, then bimg for every format | `image_decode_failed`, `image_too_large`, `empty_file`, `unreadable` |
+| Image | strict decode for PNG/JPEG/GIF, then the `vips` package for every format | `image_decode_failed`, `image_too_large`, `empty_file`, `unreadable` |
 | PDF | `pdfcpu validate` | `pdf_invalid`, `pdf_encrypted` |
 | Video/audio | `ffprobe` stream probe | `media_probe_failed`, `media_no_stream`, `probe_timeout` |
 | Anything else | not probed | — |

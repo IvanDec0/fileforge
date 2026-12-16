@@ -11,7 +11,8 @@ libvips build can really read and write, and the UI and plan follow it.
 | JPEG, PNG, WebP, GIF, TIFF, BMP | Yes | JPEG, PNG, WebP, GIF, TIFF | Always available in the linked libvips |
 | AVIF | Probed (libheif + AV1 decoder) | Probed (libheif + AV1 encoder) | `heifload` / `heifsave` with `compression=av1` |
 | HEIC / HEIF | Probed (libheif + HEVC decoder) | **Never** | `heifload` only; no HEVC encoder is bundled |
-| JXL | No | No | Deferred; bimg v1.1.9 has no JXL type and bimg v2 is an untagged pseudo-version |
+| JXL | Probed (libvips JXL module) | Probed (libvips JXL module) | Supported by the `vips` library; not exposed by FileForge tool manifests yet |
+| QOI | Probed (libvips 8.19+) | Probed (libvips 8.19+) | Supported by the `vips` library; not exposed by FileForge tool manifests yet |
 
 Tools touched: `tool.image.convert`, `tool.image.resize`, `tool.image.compress`.
 The other image tools keep the original extension list until their own coverage
@@ -21,22 +22,24 @@ is verified.
 
 `internal/image/format_support.go` answers `ReadHEIF`, `ReadAVIF` and
 `WriteAVIF` once behind a `sync.Once`. It is lazy: it never runs from `init()`
-before libvips is ready, and a panic inside bimg is contained as "not
-supported".
+before libvips is ready, and a panic inside the native library is contained as
+"not supported".
 
-Two bimg v1.1.9 aliases make the raw floats unsafe on their own:
+The shared `vips` package reports the raw libvips operations, and AVIF shares
+the HEIF loader/saver there too:
 
-- `IsTypeSupported(bimg.AVIF)` asks for the **HEIF loader**, not an AVIF
-  decoder.
-- `VipsIsTypeSupportedSave(bimg.AVIF)` asks for the **HEIF saver**, which can be
-  true on a build whose libheif has no AV1 encoder.
+- `vips.IsLoadSupported(vips.FormatAVIF)` asks for the **HEIF loader**, not an
+  AVIF decoder.
+- `vips.IsSaveSupported(vips.FormatAVIF)` asks for the **HEIF saver**, which can
+  be true on a build whose libheif has no AV1 encoder.
 
 Both raw answers are therefore only gates. Read support is proven by decoding a
 2×2 AVIF sample embedded in `format_support.go`; a HEIF-only build fails that
-decode, so `ReadAVIF` stays false instead of optimistic. Write support is proven
-by a tiny in-memory AVIF encode; if it fails, `WriteAVIF` is false. This is the
-difference between "heifsave exists" and "AVIF works", and it is why a HEIF-only
-build cannot be advertised as AVIF-capable.
+decode, so `ReadAVIF` stays false instead of optimistic. Write support uses
+`vips.TrySaveSupport(vips.FormatAVIF)`, which performs a tiny in-memory AVIF
+encode; if it fails, `WriteAVIF` is false. This is the difference between
+"heifsave exists" and "AVIF works", and it is why a HEIF-only build cannot be
+advertised as AVIF-capable.
 
 `Manifest()` never calls the probe. `TestToolManifestsGolden` and
 `ListToolsContract` stay deterministic across machines. The probe drives:
@@ -54,20 +57,20 @@ build cannot be advertised as AVIF-capable.
 
 libvips `heifsave` uses `Q` (its own default is 50, and Q 30 is roughly JPEG
 75). AVIF is efficient: 50–65 is comparable to JPEG 80–85. The `Speed` value
-maps to the AVIF encoder effort (libvips calls it `effort`, default 4, 0–9;
-bimg exposes 0–8).
+maps to the AVIF encoder effort: the `vips` package preserves the legacy 0–8
+speed range as `effort = 9 - Speed`, so higher speed means faster/less effort.
 
 HEIC output is rejected everywhere with `IMAGE_FORMAT_UNSUPPORTED`: the format
 is decode-only and FileForge never bundles an HEVC encoder.
 
-The documented `avifQuality` range starts at 1 because bimg reserves
-`Quality: 0` for "unset" and substitutes its own default (80). The plan accepts
-0 for API symmetry and floors the encode at 1; the UI numbers the field 1–100.
+The documented `avifQuality` range starts at 1 because `Quality: 0` is reserved
+for "unset" and selects the package default (75). The plan accepts 0 for API
+symmetry and floors the encode at 1; the UI numbers the field 1–100.
 
 ## Alpha and metadata
 
-- AVIF keeps the alpha channel. bimg only flattens when a `background` colour is
-  explicitly supplied; the default path leaves transparency intact.
+- AVIF keeps the alpha channel. The pipeline only flattens when a `background`
+  colour is explicitly supplied; the default path leaves transparency intact.
 - AVIF output strips EXIF by default, consistent with the Phase 1 image tools.
   Passing `stripMetadata: false` explicitly preserves it.
 
@@ -79,9 +82,10 @@ ships or enables an HEVC encoder. AVIF uses AV1, which is royalty-free, but it
 still depends on the libheif build having an AV1 encoder (aom, rav1e or
 SVT-AV1). The capability panel says which half is missing.
 
-JXL is deferred, not rejected on principle: bimg v1.1.9 has no JXL image type
-and bimg v2 is an untagged pseudo-version. Neither is a dependency change this
-phase can justify.
+JXL and QOI are implemented in the standalone `vips` package behind runtime
+capability probes; the FileForge converter/resize/compress manifests still
+expose the documented format set only, so adding them to a tool is a separate
+product decision.
 
 ## Platform notes
 
@@ -113,5 +117,6 @@ phase can justify.
 `compression` is `av1`; it saves alpha when needed and exposes `Q`, `effort`
 (0–9), `bitdepth`, `lossless`, `subsample_mode` and `encoder`. libheif can be
 built with libde265 only (HEIC decode), with aom/rav1e/SVT-AV1 for AVIF, or with
-any subset; that is why runtime probing is mandatory. bimg's `Options.Speed`
-is documented for AVIF 0–8 and is the value the tool exposes as `avifSpeed`.
+any subset; that is why runtime probing is mandatory. The `vips` package maps
+`Options.Speed` for AVIF 0–8 to libvips `effort = 9 - Speed`, preserving the
+value FileForge exposes as `avifSpeed`.

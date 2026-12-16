@@ -820,3 +820,202 @@ func TestTolerantReadOfMinimalPackage(t *testing.T) {
 		t.Fatalf("rewrite minimal doc: %v", err)
 	}
 }
+
+func minimalDOCXWithDocument(t *testing.T, documentXML string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	writer := zip.NewWriter(&buf)
+	entries := map[string]string{
+		"[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+</Types>`,
+		"_rels/.rels": `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`,
+		"word/document.xml": documentXML,
+	}
+	for name, content := range entries {
+		entry, err := writer.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := entry.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestRawXMLAlternateContentOMMLAndContentControlsRoundTrip(t *testing.T) {
+	documentXML := `<?xml version="1.0" encoding="UTF-8"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+  xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
+  xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+  xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
+  xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+  xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+  xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"
+  xmlns:v="urn:schemas-microsoft-com:vml">
+  <w:body>
+    <w:p><w:r><w:t>Equation: </w:t></w:r><m:oMath><m:r><m:t>a+b</m:t></m:r></m:oMath></w:p>
+    <w:p>
+      <mc:AlternateContent>
+        <mc:Choice Requires="wps"><w:r><w:t>choice text</w:t></w:r></mc:Choice>
+        <mc:Fallback><w:r><w:t>fallback text</w:t></w:r></mc:Fallback>
+      </mc:AlternateContent>
+    </w:p>
+    <w:p>
+      <w:sdt>
+        <w:sdtPr><w:alias w:val="inline-control"/><w:tag w:val="tag1"/></w:sdtPr>
+        <w:sdtContent><w:r><w:t>inside inline control</w:t></w:r></w:sdtContent>
+      </w:sdt>
+      <w:r><w:t> </w:t></w:r>
+      <w:weirdInline w:val="x"/>
+      <w:r><w:object w:dxaOrig="10"><w:t>object</w:t></w:object></w:r>
+      <w:r><w:drawing><wp:inline><wp:extent cx="100" cy="100"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="rId99"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>
+      <w:r><w:pict><v:shape id="shape1"/></w:pict></w:r>
+    </w:p>
+    <w:sdt>
+      <w:sdtPr><w:alias w:val="block-control"/></w:sdtPr>
+      <w:sdtContent>
+        <w:p><w:r><w:t>inside block control</w:t></w:r></w:p>
+      </w:sdtContent>
+    </w:sdt>
+    <w:customBlock w:val="keep-me"/>
+    <mc:AlternateContent>
+      <mc:Choice Requires="wps"><w:p><w:r><w:t>body choice</w:t></w:r></w:p></mc:Choice>
+      <mc:Fallback><w:p><w:r><w:t>body fallback</w:t></w:r></w:p></mc:Fallback>
+    </mc:AlternateContent>
+    <w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>
+  </w:body>
+</w:document>`
+	data := minimalDOCXWithDocument(t, documentXML)
+	doc, err := Open(data)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	blocks := doc.Section(0).Blocks
+	// First paragraph: raw math inline with extracted text.
+	p0, ok := blocks[0].(*Paragraph)
+	if !ok || len(p0.Content) < 2 {
+		t.Fatalf("first paragraph = %#v", blocks[0])
+	}
+	rawMath, ok := p0.Content[1].(*RawInline)
+	if !ok || rawMath.Text != "a+b" || !strings.Contains(rawMath.XML, "oMath") {
+		t.Errorf("math inline = %#v", p0.Content[1])
+	}
+	// AlternateContent selected the fallback branch.
+	p1 := blocks[1].(*Paragraph)
+	fallbackText := ""
+	for _, inline := range p1.Content {
+		if run, ok := inline.(*Run); ok {
+			for _, content := range run.Content {
+				if text, ok := content.(Text); ok {
+					fallbackText += text.Value
+				}
+			}
+		}
+	}
+	if fallbackText != "fallback text" {
+		t.Errorf("alternate fallback text = %q", fallbackText)
+	}
+	// Inline content control preserves its properties and content.
+	p2 := blocks[2].(*Paragraph)
+	var inlineCC *ContentControlInline
+	var rawInline, rawRun, rawChart, rawShape bool
+	for _, inline := range p2.Content {
+		switch item := inline.(type) {
+		case *ContentControlInline:
+			inlineCC = item
+		case *RawInline:
+			if strings.Contains(item.XML, "weirdInline") {
+				rawInline = true
+			}
+		case *Run:
+			for _, content := range item.Content {
+				if raw, ok := content.(*RawRunContent); ok {
+					if strings.Contains(raw.XML, "object") {
+						rawRun = true
+					}
+					if strings.Contains(raw.XML, "chart") {
+						rawChart = true
+					}
+					if strings.Contains(raw.XML, "shape1") {
+						rawShape = true
+					}
+				}
+			}
+		}
+	}
+	if inlineCC == nil || len(inlineCC.Properties) != 1 || len(inlineCC.Content) == 0 ||
+		!strings.Contains(inlineCC.Properties[0], "inline-control") || !strings.Contains(inlineCC.Properties[0], "tag1") {
+		t.Errorf("inline content control = %#v", inlineCC)
+	}
+	if !rawInline || !rawRun || !rawChart || !rawShape {
+		t.Errorf("raw inline=%v raw run=%v raw chart=%v raw shape=%v", rawInline, rawRun, rawChart, rawShape)
+	}
+	// Block content control, raw block, body alternate fallback.
+	var blockCC bool
+	var rawBlock, bodyFallback bool
+	for _, block := range blocks[3:] {
+		switch item := block.(type) {
+		case *ContentControlBlock:
+			blockCC = len(item.Properties) == 1 && len(item.Blocks) == 1
+		case *RawBlock:
+			if strings.Contains(item.XML, "customBlock") && strings.Contains(item.XML, "keep-me") {
+				rawBlock = true
+			}
+		case *Paragraph:
+			for _, inline := range item.Content {
+				if run, ok := inline.(*Run); ok {
+					for _, content := range run.Content {
+						if text, ok := content.(Text); ok && text.Value == "body fallback" {
+							bodyFallback = true
+						}
+					}
+				}
+			}
+		}
+	}
+	if !blockCC || !rawBlock || !bodyFallback {
+		t.Errorf("block content control=%v raw block=%v body fallback=%v", blockCC, rawBlock, bodyFallback)
+	}
+	foundControlledParagraph := false
+	for _, paragraph := range doc.Paragraphs() {
+		for _, inline := range paragraph.Content {
+			if run, ok := inline.(*Run); ok {
+				for _, content := range run.Content {
+					if text, ok := content.(Text); ok && text.Value == "inside block control" {
+						foundControlledParagraph = true
+					}
+				}
+			}
+		}
+	}
+	if !foundControlledParagraph {
+		t.Error("Paragraphs() did not traverse block content controls")
+	}
+
+	out, err := doc.Bytes()
+	if err != nil {
+		t.Fatalf("Bytes: %v", err)
+	}
+	xmlOut := mustParts(t, zipParts(t, out), "word/document.xml")
+	for _, want := range []string{
+		`oMath`, `a+b`, `fallback text`, `inline-control`, `tag1`, `weirdInline`, `object`, `chart`, `shape1`, `block-control`, `customBlock`, `keep-me`, `body fallback`,
+	} {
+		if !strings.Contains(xmlOut, want) {
+			t.Errorf("round-tripped document XML missing %q", want)
+		}
+	}
+	// Reopen the rewritten package to ensure raw fragments stayed valid XML.
+	if _, err := Open(out); err != nil {
+		t.Fatalf("reopen rewritten document: %v", err)
+	}
+}

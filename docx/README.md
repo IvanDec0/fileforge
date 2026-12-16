@@ -91,9 +91,15 @@ inside `docx/` and update that same prefix once.
   parts with separator notes and references; `word/comments.xml` with author,
   initials and timestamps plus comment ranges/references; note numbering and
   position settings.
-- **Reader tolerance**: Strict and Transitional namespaces, unknown parts and
-  relationships preserved, malformed XML/images reported as typed errors,
-  resource limits enforced before allocation.
+- **Reader tolerance and round-trip preservation**: Strict and Transitional
+  namespaces, unknown parts and relationships preserved, malformed XML/images
+  reported as typed errors, resource limits enforced before allocation.
+  Unsupported block, inline and run XML (for example chart/shape/SmartArt
+  drawings, OMML equations, OLE objects and unknown extension elements) is
+  preserved as `RawBlock`, `RawInline` and `RawRunContent`; OMML exposes a
+  plain-text `m:t` fallback. Block and inline `w:sdt` content controls keep
+  their properties and content, and `mc:AlternateContent` resolves to its
+  fallback branch (or first choice) when parsing for reading/rendering.
 - **Typed errors** with contextual operation, message and cause: `Error`,
   `ErrInvalidOption`, `ErrInvalidState`, `ErrNotFound`, `ErrInvalidPackage`,
   `ErrInvalidDocument`, `ErrUnsupported`, `ErrClosed`, `ErrResourceLimit`,
@@ -217,6 +223,20 @@ p.Content = append(p.Content, &docx.CommentRangeEnd{ID: commentID})
 `AddEndnote` and endnote references work analogously. Footnote/endnote/
 comment parts and content types are written automatically.
 
+Unsupported XML parsed from an existing package is available through the raw
+model types and is written back on save:
+
+```go
+for _, block := range section.Blocks {
+    switch raw := block.(type) {
+    case *docx.RawBlock:
+        fmt.Println(raw.XML) // preserved chart/shape/OMML/control block XML
+    case *docx.ContentControlBlock:
+        fmt.Println(len(raw.Properties), len(raw.Blocks))
+    }
+}
+```
+
 ### Open, edit and round-trip
 
 ```go
@@ -274,15 +294,23 @@ Units and helpers: `Points`, `Millimeters`, `Centimeters`, `Inches`,
 ### Known limits
 
 - The library models the production WordprocessingML subset above; complex
-  DrawingML/VML shapes, charts, SmartArt, OMML equations, content controls
-  (`w:sdt` wrappers are transparently traversed) and embedded OLE objects are
-  not authored. Unknown parts are preserved, but unknown inline/body XML inside
-  `document.xml` is not modeled.
+  DrawingML/VML shapes, charts, SmartArt, OMML equation composition and
+  embedded OLE objects are not authored through typed APIs or rendered by the
+  standalone library. Parsed unsupported block, inline and run XML is preserved
+  as raw XML (`RawBlock`, `RawInline`, `RawRunContent`; OMML also exposes its
+  `m:t` text), and `w:sdt` properties/content are modeled, but unmodeled
+  property children inside `pPr`/`rPr`/`tblPr` and unchosen
+  `mc:AlternateContent` branches are not retained. Raw XML is re-emitted with
+  normalized namespace prefixes rather than byte-for-byte original formatting.
 - Word does not populate a TOC field on open; readers must update fields (Word
   F9 / LibreOffice Update Indexes) to build entries. TOC field instructions and
   cached result runs are preserved.
 - The standalone package reads SVG dimensions but does not rasterize SVG; a
-  renderer consuming the model decides how to draw it.
+  renderer consuming the model decides how to draw it. FileForge's DOCX → PDF
+  renderer rasterizes SVG through libvips, lays out basic multi-column sections,
+  keeps footnotes at the bottom of their page, and uses a discovered or
+  `FILEFORGE_DOCX_FALLBACK_FONT`/`DOCX2PDF_FALLBACK_FONT`/`DOCX2PDF_FONT`
+  font for scripts not covered by the bundled Noto Latin fonts (for example CJK).
 
 ## Tests and benchmarks
 

@@ -107,18 +107,37 @@ func (pp *paragraphParser) parseRun(node *ooxml.Node) error {
 		})
 		content = nil
 	}
-	for _, child := range node.Children {
+	var process func(child *ooxml.Node) error
+	process = func(child *ooxml.Node) error {
+		if child.Space == ooxml.NSMarkupCompat && child.Local == "AlternateContent" {
+			if branch := selectedAlternateBranch(child); branch != nil {
+				for _, nested := range branch.Children {
+					if err := process(nested); err != nil {
+						return err
+					}
+				}
+			} else if xml := fragmentXML(child); xml != "" {
+				content = append(content, &core.RawRunContent{XML: xml})
+			}
+			return nil
+		}
 		if child.Space != ooxml.NSWord && child.Space != ooxml.NSMath {
-			continue
+			if xml := fragmentXML(child); xml != "" {
+				content = append(content, &core.RawRunContent{XML: xml})
+			}
+			return nil
+		}
+		if child.Space == ooxml.NSMath {
+			text := mathText(child)
+			content = append(content, &core.RawRunContent{XML: fragmentXML(child), Text: text})
+			return nil
 		}
 		switch child.Local {
 		case "rPr":
-			continue
+			return nil
 		case "fldChar":
 			flush()
-			if err := pp.parseFieldChar(child); err != nil {
-				return err
-			}
+			return pp.parseFieldChar(child)
 		case "instrText":
 			if len(pp.frames) > 0 {
 				pp.frames[len(pp.frames)-1].instruction.WriteString(child.TextContent())
@@ -171,10 +190,15 @@ func (pp *paragraphParser) parseRun(node *ooxml.Node) error {
 			}
 			if item != nil {
 				content = append(content, item)
+			} else if xml := fragmentXML(child); xml != "" {
+				content = append(content, &core.RawRunContent{XML: xml})
 			}
 		case "pict":
-			if item, err := pp.ctx.parseVMLImage(child, pp.source); err == nil && item != nil {
+			item, err := pp.ctx.parseVMLImage(child, pp.source)
+			if err == nil && item != nil {
 				content = append(content, item)
+			} else if xml := fragmentXML(child); xml != "" {
+				content = append(content, &core.RawRunContent{XML: xml})
 			}
 		case "footnoteReference":
 			if id, ok := parseIntAttr(child, "id"); ok {
@@ -191,14 +215,16 @@ func (pp *paragraphParser) parseRun(node *ooxml.Node) error {
 		case "lastRenderedPageBreak", "proofErr", "commentRangeStart", "commentRangeEnd", "bookmarkStart", "bookmarkEnd":
 			// Ignored inside runs; paragraph-level anchors are parsed
 			// separately when present as paragraph children.
-		case "object", "AlternateContent", "ruby", "dir", "bdo":
-			// Unsupported complex run content is skipped safely.
 		default:
-			if child.Space == ooxml.NSMath {
-				if text := child.TextContent(); text != "" {
-					content = append(content, core.Text{Value: text})
-				}
+			if xml := fragmentXML(child); xml != "" {
+				content = append(content, &core.RawRunContent{XML: xml})
 			}
+		}
+		return nil
+	}
+	for _, child := range node.Children {
+		if err := process(child); err != nil {
+			return err
 		}
 	}
 	flush()
@@ -263,7 +289,24 @@ func (pp *paragraphParser) parseSimpleField(node *ooxml.Node) error {
 
 func (pp *paragraphParser) parseNodes(nodes []*ooxml.Node) error {
 	for _, child := range nodes {
+		if child.Space == ooxml.NSMarkupCompat && child.Local == "AlternateContent" {
+			if branch := selectedAlternateBranch(child); branch != nil {
+				if err := pp.parseNodes(branch.Children); err != nil {
+					return err
+				}
+			} else if xml := fragmentXML(child); xml != "" {
+				pp.emit(&core.RawInline{XML: xml})
+			}
+			continue
+		}
+		if child.Space == ooxml.NSMath || child.Local == "oMath" || child.Local == "oMathPara" {
+			pp.emit(&core.RawInline{XML: fragmentXML(child), Text: mathText(child)})
+			continue
+		}
 		if child.Space != ooxml.NSWord {
+			if xml := fragmentXML(child); xml != "" {
+				pp.emit(&core.RawInline{XML: xml})
+			}
 			continue
 		}
 		switch child.Local {
@@ -313,14 +356,22 @@ func (pp *paragraphParser) parseNodes(nodes []*ooxml.Node) error {
 				return err
 			}
 		case "sdt":
+			cc := &core.ContentControlInline{Properties: contentControlProperties(child)}
 			if content := child.WChild("sdtContent"); content != nil {
-				if err := pp.parseNodes(content.Children); err != nil {
+				sub := &paragraphParser{ctx: pp.ctx, source: pp.source, revision: pp.revision, deleted: pp.deleted, paragraph: &core.Paragraph{}}
+				if err := sub.parseNodes(content.Children); err != nil {
 					return err
 				}
+				cc.Content = sub.paragraph.Content
 			}
+			pp.emit(cc)
 		case "smartTag", "customXml":
 			if err := pp.parseNodes(child.Children); err != nil {
 				return err
+			}
+		default:
+			if xml := fragmentXML(child); xml != "" {
+				pp.emit(&core.RawInline{XML: xml})
 			}
 		}
 	}
@@ -389,7 +440,23 @@ func (c *parseContext) parseBlocks(parent *ooxml.Node, source string) ([]core.Bl
 		return blocks, nil
 	}
 	for _, child := range parent.Children {
+		if child.Space == ooxml.NSMarkupCompat && child.Local == "AlternateContent" {
+			if branch := selectedAlternateBranch(child); branch != nil {
+				synthetic := &ooxml.Node{Children: branch.Children}
+				inner, err := c.parseBlocks(synthetic, source)
+				if err != nil {
+					return nil, err
+				}
+				blocks = append(blocks, inner...)
+			} else if xml := fragmentXML(child); xml != "" {
+				blocks = append(blocks, &core.RawBlock{XML: xml})
+			}
+			continue
+		}
 		if child.Space != ooxml.NSWord {
+			if xml := fragmentXML(child); xml != "" {
+				blocks = append(blocks, &core.RawBlock{XML: xml})
+			}
 			continue
 		}
 		switch child.Local {
@@ -406,19 +473,27 @@ func (c *parseContext) parseBlocks(parent *ooxml.Node, source string) ([]core.Bl
 			}
 			blocks = append(blocks, table)
 		case "sdt":
+			cc := &core.ContentControlBlock{Properties: contentControlProperties(child)}
 			if content := child.WChild("sdtContent"); content != nil {
 				inner, err := c.parseBlocks(content, source)
 				if err != nil {
 					return nil, err
 				}
-				blocks = append(blocks, inner...)
+				cc.Blocks = inner
 			}
+			blocks = append(blocks, cc)
 		case "customXml":
 			inner, err := c.parseBlocks(child, source)
 			if err != nil {
 				return nil, err
 			}
 			blocks = append(blocks, inner...)
+		case "sectPr":
+			// Section properties are consumed by the document body parser.
+		default:
+			if xml := fragmentXML(child); xml != "" {
+				blocks = append(blocks, &core.RawBlock{XML: xml})
+			}
 		}
 	}
 	return blocks, nil
@@ -895,7 +970,23 @@ func (c *parseContext) parseDocumentBody(root *ooxml.Node, source string) ([]cor
 	var current []core.Block
 	var finalSect *ooxml.Node
 	for _, child := range body.Children {
+		if child.Space == ooxml.NSMarkupCompat && child.Local == "AlternateContent" {
+			if branch := selectedAlternateBranch(child); branch != nil {
+				synthetic := &ooxml.Node{Children: branch.Children}
+				inner, err := c.parseBlocks(synthetic, source)
+				if err != nil {
+					return nil, err
+				}
+				current = append(current, inner...)
+			} else if xml := fragmentXML(child); xml != "" {
+				current = append(current, &core.RawBlock{XML: xml})
+			}
+			continue
+		}
 		if child.Space != ooxml.NSWord {
+			if xml := fragmentXML(child); xml != "" {
+				current = append(current, &core.RawBlock{XML: xml})
+			}
 			continue
 		}
 		switch child.Local {
@@ -921,13 +1012,15 @@ func (c *parseContext) parseDocumentBody(root *ooxml.Node, source string) ([]cor
 			}
 			current = append(current, table)
 		case "sdt":
+			cc := &core.ContentControlBlock{Properties: contentControlProperties(child)}
 			if content := child.WChild("sdtContent"); content != nil {
 				inner, err := c.parseBlocks(content, source)
 				if err != nil {
 					return nil, err
 				}
-				current = append(current, inner...)
+				cc.Blocks = inner
 			}
+			current = append(current, cc)
 		case "sectPr":
 			finalSect = child
 		case "customXml":
@@ -936,6 +1029,10 @@ func (c *parseContext) parseDocumentBody(root *ooxml.Node, source string) ([]cor
 				return nil, err
 			}
 			current = append(current, inner...)
+		default:
+			if xml := fragmentXML(child); xml != "" {
+				current = append(current, &core.RawBlock{XML: xml})
+			}
 		}
 	}
 	if finalSect != nil || len(current) > 0 || len(sections) == 0 {

@@ -868,3 +868,71 @@ func hasColor(c core.ColorSpec) bool {
 func formatError(part string, format string, args ...any) error {
 	return fmt.Errorf("%s: "+format, append([]any{part}, args...)...)
 }
+
+func fragmentXML(node *ooxml.Node) string {
+	if node == nil {
+		return ""
+	}
+	return string(ooxml.MarshalFragment(node))
+}
+
+func selectedAlternateBranch(node *ooxml.Node) *ooxml.Node {
+	if node == nil {
+		return nil
+	}
+	var fallback, choice *ooxml.Node
+	for _, child := range node.Children {
+		if child.Space != ooxml.NSMarkupCompat {
+			continue
+		}
+		switch child.Local {
+		case "Fallback":
+			if fallback == nil {
+				fallback = child
+			}
+		case "Choice":
+			if choice == nil {
+				choice = child
+			}
+		}
+	}
+	if fallback != nil {
+		return fallback
+	}
+	if choice != nil {
+		return choice
+	}
+	return nil
+}
+
+func mathText(node *ooxml.Node) string {
+	if node == nil {
+		return ""
+	}
+	var b strings.Builder
+	var walk func(*ooxml.Node)
+	walk = func(n *ooxml.Node) {
+		if n.Space == ooxml.NSMath && n.Local == "t" {
+			b.WriteString(n.TextContent())
+			return
+		}
+		for _, child := range n.Children {
+			walk(child)
+		}
+	}
+	walk(node)
+	return b.String()
+}
+
+func contentControlProperties(node *ooxml.Node) []string {
+	var props []string
+	for _, child := range node.Children {
+		if child.Space == ooxml.NSWord && child.Local == "sdtContent" {
+			continue
+		}
+		if xml := fragmentXML(child); xml != "" {
+			props = append(props, xml)
+		}
+	}
+	return props
+}

@@ -87,6 +87,50 @@ type Paragraph struct {
 
 func (*Paragraph) blockMarker() {}
 
+// RawBlock preserves an unsupported body-level XML element verbatim so it
+// survives read-modify-save round trips.
+type RawBlock struct {
+	XML string
+}
+
+func (*RawBlock) blockMarker() {}
+
+// RawInline preserves an unsupported paragraph-level XML element verbatim.
+// Text carries a plain-text fallback for readers/renderers when one exists
+// (for example OMML equations extracted from m:t runs).
+type RawInline struct {
+	XML  string
+	Text string
+}
+
+func (*RawInline) inlineMarker() {}
+
+// RawRunContent preserves an unsupported run child element verbatim. Text is
+// an optional plain-text fallback.
+type RawRunContent struct {
+	XML  string
+	Text string
+}
+
+func (*RawRunContent) runContentMarker() {}
+
+// ContentControlBlock models a block-level w:sdt content control. Properties
+// holds serialized non-content children (sdtPr, sdtEndPr, ...) for round-trip.
+type ContentControlBlock struct {
+	Properties []string
+	Blocks     []Block
+}
+
+func (*ContentControlBlock) blockMarker() {}
+
+// ContentControlInline models an inline w:sdt content control.
+type ContentControlInline struct {
+	Properties []string
+	Content    []Inline
+}
+
+func (*ContentControlInline) inlineMarker() {}
+
 // Inline is inline paragraph content: *Run, *Field, *Hyperlink,
 // *BookmarkStart, *BookmarkEnd, *CommentRangeStart, *CommentRangeEnd.
 type Inline interface{ inlineMarker() }

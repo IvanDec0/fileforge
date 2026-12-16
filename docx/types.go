@@ -19,6 +19,11 @@ type (
 	HeaderFooterType      = core.HeaderFooterType
 	Block                 = core.Block
 	Paragraph             = core.Paragraph
+	RawBlock              = core.RawBlock
+	RawInline             = core.RawInline
+	RawRunContent         = core.RawRunContent
+	ContentControlBlock   = core.ContentControlBlock
+	ContentControlInline  = core.ContentControlInline
 	ParagraphProperties   = core.ParagraphProperties
 	ParagraphSpacing      = core.ParagraphSpacing
 	Indent                = core.Indent

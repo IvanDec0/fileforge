@@ -322,10 +322,26 @@ func (d *Document) Blocks() []core.Block {
 	return blocks
 }
 
-// Paragraphs returns every top-level paragraph across sections.
+func flattenContentControlBlocks(blocks []core.Block) []core.Block {
+	var out []core.Block
+	for _, block := range blocks {
+		if control, ok := block.(*core.ContentControlBlock); ok {
+			if control == nil {
+				continue
+			}
+			out = append(out, flattenContentControlBlocks(control.Blocks)...)
+			continue
+		}
+		out = append(out, block)
+	}
+	return out
+}
+
+// Paragraphs returns every top-level paragraph across sections, traversing
+// block content controls transparently.
 func (d *Document) Paragraphs() []*core.Paragraph {
 	var paragraphs []*core.Paragraph
-	for _, block := range d.Blocks() {
+	for _, block := range flattenContentControlBlocks(d.Blocks()) {
 		if p, ok := block.(*core.Paragraph); ok {
 			paragraphs = append(paragraphs, p)
 		}
@@ -333,10 +349,11 @@ func (d *Document) Paragraphs() []*core.Paragraph {
 	return paragraphs
 }
 
-// Tables returns every top-level table across sections.
+// Tables returns every top-level table across sections, traversing block
+// content controls transparently.
 func (d *Document) Tables() []*core.Table {
 	var tables []*core.Table
-	for _, block := range d.Blocks() {
+	for _, block := range flattenContentControlBlocks(d.Blocks()) {
 		if t, ok := block.(*core.Table); ok {
 			tables = append(tables, t)
 		}
@@ -610,6 +627,17 @@ func validateBlocks(blocks []core.Block) error {
 					}
 				}
 			}
+		case *core.RawBlock:
+			if b == nil || strings.TrimSpace(b.XML) == "" {
+				return core.NewError("validate", "raw block XML is empty", core.ErrInvalidDocument)
+			}
+		case *core.ContentControlBlock:
+			if b == nil {
+				return core.NewError("validate", "nil content control", core.ErrInvalidDocument)
+			}
+			if err := validateBlocks(b.Blocks); err != nil {
+				return err
+			}
 		case nil:
 			return core.NewError("validate", "nil block", core.ErrInvalidDocument)
 		default:
@@ -627,9 +655,14 @@ func validateInlines(inlines []core.Inline) error {
 				continue
 			}
 			for _, content := range item.Content {
-				if img, ok := content.(*core.Image); ok {
-					if img == nil || len(img.Data) == 0 {
+				switch c := content.(type) {
+				case *core.Image:
+					if c == nil || len(c.Data) == 0 {
 						return core.NewError("validate", "image has no data", core.ErrInvalidDocument)
+					}
+				case *core.RawRunContent:
+					if c == nil || strings.TrimSpace(c.XML) == "" {
+						return core.NewError("validate", "raw run XML is empty", core.ErrInvalidDocument)
 					}
 				}
 			}
@@ -644,6 +677,16 @@ func validateInlines(inlines []core.Inline) error {
 				if err := validateInlines(item.Content); err != nil {
 					return err
 				}
+			}
+		case *core.ContentControlInline:
+			if item != nil {
+				if err := validateInlines(item.Content); err != nil {
+					return err
+				}
+			}
+		case *core.RawInline:
+			if item == nil || strings.TrimSpace(item.XML) == "" {
+				return core.NewError("validate", "raw inline XML is empty", core.ErrInvalidDocument)
 			}
 		}
 	}

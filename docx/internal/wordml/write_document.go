@@ -77,6 +77,26 @@ func (w *writer) writeBlocks(blocks []core.Block, source string) ([]*ooxml.Node,
 				return nil, err
 			}
 			nodes = append(nodes, node)
+		case *core.RawBlock:
+			if b == nil || strings.TrimSpace(b.XML) == "" {
+				continue
+			}
+			node, err := parseRawNode(b.XML)
+			if err != nil {
+				return nil, err
+			}
+			nodes = append(nodes, node)
+		case *core.ContentControlBlock:
+			if b == nil {
+				continue
+			}
+			sdt, err := w.buildContentControl(b.Properties, func() ([]*ooxml.Node, error) {
+				return w.writeBlocks(b.Blocks, source)
+			})
+			if err != nil {
+				return nil, err
+			}
+			nodes = append(nodes, sdt)
 		default:
 			if block != nil {
 				return nil, fmt.Errorf("wordml: unsupported block type %T", block)
@@ -169,6 +189,26 @@ func (w *writer) writeInlines(inlines []core.Inline, source string) ([]*ooxml.No
 			if item != nil {
 				nodes = append(nodes, ooxml.W("commentRangeEnd", ooxml.WAttr("id", strconv.Itoa(item.ID))))
 			}
+		case *core.RawInline:
+			if item == nil || strings.TrimSpace(item.XML) == "" {
+				continue
+			}
+			node, err := parseRawNode(item.XML)
+			if err != nil {
+				return nil, err
+			}
+			nodes = append(nodes, node)
+		case *core.ContentControlInline:
+			if item == nil {
+				continue
+			}
+			sdt, err := w.buildContentControl(item.Properties, func() ([]*ooxml.Node, error) {
+				return w.writeInlines(item.Content, source)
+			})
+			if err != nil {
+				return nil, err
+			}
+			nodes = append(nodes, sdt)
 		default:
 			if inline != nil {
 				return nil, fmt.Errorf("wordml: unsupported inline type %T", inline)
@@ -285,6 +325,15 @@ func (w *writer) writeRun(run *core.Run, source string) (*ooxml.Node, error) {
 				return nil, err
 			}
 			node.Add(drawing)
+		case *core.RawRunContent:
+			if item == nil || strings.TrimSpace(item.XML) == "" {
+				continue
+			}
+			rawNode, err := parseRawNode(item.XML)
+			if err != nil {
+				return nil, err
+			}
+			node.Add(rawNode)
 		default:
 			if content != nil {
 				return nil, fmt.Errorf("wordml: unsupported run content type %T", content)
@@ -797,4 +846,33 @@ func normalizePartPath(value string) string {
 		return value
 	}
 	return path.Clean(value)
+}
+
+func parseRawNode(raw string) (*ooxml.Node, error) {
+	node, err := ooxml.Parse([]byte(raw), ooxml.ParseLimits{MaxElements: 1_000_000, MaxDepth: 512})
+	if err != nil {
+		return nil, fmt.Errorf("%w: raw XML: %v", core.ErrInvalidDocument, err)
+	}
+	return node, nil
+}
+
+func (w *writer) buildContentControl(properties []string, content func() ([]*ooxml.Node, error)) (*ooxml.Node, error) {
+	sdt := ooxml.W("sdt")
+	for _, raw := range properties {
+		if strings.TrimSpace(raw) == "" {
+			continue
+		}
+		node, err := parseRawNode(raw)
+		if err != nil {
+			return nil, err
+		}
+		sdt.Add(node)
+	}
+	sdtContent := sdt.Add(ooxml.W("sdtContent"))
+	children, err := content()
+	if err != nil {
+		return nil, err
+	}
+	sdtContent.Children = append(sdtContent.Children, children...)
+	return sdt, nil
 }

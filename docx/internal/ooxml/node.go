@@ -382,6 +382,20 @@ func Marshal(root *Node) []byte {
 	return buf.Bytes()
 }
 
+// MarshalFragment serializes a single node as a self-contained XML fragment
+// (no XML declaration) with its namespace declarations on the node itself.
+// This is used to preserve unknown body/inline/run XML verbatim.
+func MarshalFragment(root *Node) []byte {
+	if root == nil {
+		return nil
+	}
+	var buf bytes.Buffer
+	used := collectSpaces(root)
+	prefixes := assignPrefixes(used)
+	writeNode(&buf, root, prefixes, true)
+	return buf.Bytes()
+}
+
 func collectSpaces(root *Node) map[string]bool {
 	used := make(map[string]bool)
 	var walk func(*Node)

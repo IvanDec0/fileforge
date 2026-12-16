@@ -1,309 +1,210 @@
 package vips
 
-/*
-#include <stdlib.h>
-#include "bridge.h"
-*/
-import "C"
-
 import (
-	"runtime"
-	"strings"
-	"sync"
-	"unsafe"
+	"fileforge-desktop/vips/internal/core"
+	"fileforge-desktop/vips/internal/engine"
 )
 
-// Image is a handle to a libvips image pipeline. It is safe for one goroutine
-// to use; Close is idempotent and a finalizer releases leaked handles.
+// Image is a handle to a libvips image pipeline. It is safe for concurrent
+// reads and encodes; Close is idempotent and a finalizer releases leaked
+// handles.
 type Image struct {
-	mu     sync.Mutex
-	img    *C.VipsImage
-	format Format
-	loader string
+	inner *engine.Image
 }
 
-func newImage(native *C.VipsImage, format Format, loader string) *Image {
-	img := &Image{img: native, format: format, loader: loader}
-	runtime.SetFinalizer(img, (*Image).finalize)
-	return img
-}
-
-func (i *Image) finalize() {
-	_ = i.Close()
-}
-
-// Close releases the native image handle. It is safe to call multiple times.
-func (i *Image) Close() error {
-	if i == nil {
+func wrapImage(inner *engine.Image) *Image {
+	if inner == nil {
 		return nil
 	}
-	i.mu.Lock()
-	native := i.img
-	i.img = nil
-	i.mu.Unlock()
-	if native != nil {
-		C.vipsx_unref(native)
-	}
-	return nil
-}
-
-func (i *Image) native(op string) (*C.VipsImage, error) {
-	if i == nil {
-		return nil, &Error{Op: op, Cause: ErrClosed}
-	}
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.img == nil {
-		return nil, &Error{Op: op, Cause: ErrClosed}
-	}
-	return C.vipsx_ref(i.img), nil
-}
-
-func (i *Image) peek() *C.VipsImage {
-	if i == nil {
-		return nil
-	}
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	if i.img == nil {
-		return nil
-	}
-	return C.vipsx_ref(i.img)
-}
-
-// Closed reports whether the handle has been released.
-func (i *Image) Closed() bool {
-	if i == nil {
-		return true
-	}
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	return i.img == nil
-}
-
-// Format returns the container format detected when the image was opened.
-func (i *Image) Format() Format {
-	if i == nil {
-		return FormatUnknown
-	}
-	return i.format
-}
-
-// Loader returns the libvips loader operation that accepted the input.
-func (i *Image) Loader() string {
-	if i == nil {
-		return ""
-	}
-	return i.loader
-}
-
-// Width returns the stored pixel width.
-func (i *Image) Width() int {
-	native := i.peek()
-	if native == nil {
-		return 0
-	}
-	defer C.vipsx_unref(native)
-	return int(C.vips_image_get_width(native))
-}
-
-// Height returns the stored pixel height.
-func (i *Image) Height() int {
-	native := i.peek()
-	if native == nil {
-		return 0
-	}
-	defer C.vipsx_unref(native)
-	return int(C.vips_image_get_height(native))
-}
-
-// Size returns the stored pixel dimensions.
-func (i *Image) Size() Size {
-	return Size{Width: i.Width(), Height: i.Height()}
-}
-
-func nativeError(op string) error {
-	raw := C.GoString(C.vipsx_error_buffer())
-	C.vipsx_error_clear()
-	msg := strings.TrimSpace(raw)
-	if msg == "" {
-		msg = "libvips operation failed"
-	}
-	return &Error{Op: op, Message: msg}
-}
-
-func clearNativeError() {
-	C.vipsx_error_clear()
-}
-
-func buildLoaderOptions(opts []LoadOption) LoadOptions {
-	var cfg LoadOptions
-	for _, opt := range opts {
-		if opt != nil {
-			opt(&cfg)
-		}
-	}
-	return cfg
-}
-
-func loaderOptionString(cfg LoadOptions) string {
-	var parts []string
-	switch cfg.Access {
-	case AccessRandom:
-		parts = append(parts, "access=random")
-	case AccessSequential:
-		parts = append(parts, "access=sequential")
-	}
-	switch cfg.FailOn {
-	case FailOnNone:
-		parts = append(parts, "fail_on=none")
-	case FailOnTruncated:
-		parts = append(parts, "fail_on=truncated")
-	case FailOnError:
-		parts = append(parts, "fail_on=error")
-	case FailOnWarning:
-		parts = append(parts, "fail_on=warning")
-	}
-	if cfg.Shrink > 1 {
-		parts = append(parts, "shrink="+itoa(cfg.Shrink))
-	}
-	if cfg.Page > 0 {
-		parts = append(parts, "page="+itoa(cfg.Page-1))
-	}
-	if cfg.OptionString != "" {
-		parts = append(parts, cfg.OptionString)
-	}
-	return strings.Join(parts, ",")
-}
-
-func itoa(value int) string {
-	if value == 0 {
-		return "0"
-	}
-	negative := value < 0
-	if negative {
-		value = -value
-	}
-	var buf [20]byte
-	pos := len(buf)
-	for value > 0 {
-		pos--
-		buf[pos] = byte('0' + value%10)
-		value /= 10
-	}
-	if negative {
-		pos--
-		buf[pos] = '-'
-	}
-	return string(buf[pos:])
-}
-
-func detectLoaderName(data []byte) string {
-	if len(data) == 0 {
-		return ""
-	}
-	name := C.vipsx_foreign_find_load_buffer_name(unsafe.Pointer(&data[0]), C.size_t(len(data)))
-	if name == nil {
-		clearNativeError()
-		return ""
-	}
-	result := C.GoString(name)
-	// The returned string is owned by libvips; no free needed.
-	return result
-}
-
-func loaderNameOf(native *C.VipsImage) string {
-	if native == nil {
-		return ""
-	}
-	var name *C.char
-	if C.vipsx_image_loader_name(native, &name) != 0 || name == nil {
-		clearNativeError()
-		return ""
-	}
-	return C.GoString(name)
+	return &Image{inner: inner}
 }
 
 // OpenBuffer loads an image from encoded bytes. The bytes are copied into
 // native memory so the caller may reuse or mutate the slice immediately.
 func OpenBuffer(data []byte, options ...LoadOption) (*Image, error) {
-	if len(data) == 0 {
-		return nil, &Error{Op: "open buffer", Cause: ErrEmptyInput}
-	}
-	if err := ensureInit(); err != nil {
+	img, err := engine.OpenBuffer(data, options...)
+	if err != nil {
 		return nil, err
 	}
-	cfg := buildLoaderOptions(options)
-	optionString := loaderOptionString(cfg)
-	var cOptions *C.char
-	if optionString != "" {
-		cOptions = C.CString(optionString)
-		defer C.free(unsafe.Pointer(cOptions))
-	}
-	detected := DetectFormat(data)
-	loader := detectLoaderName(data)
-	if loader == "" && detected == FormatUnknown {
-		return nil, &Error{Op: "open buffer", Cause: ErrUnsupportedFormat}
-	}
-	native := C.vipsx_image_from_buffer_copy(unsafe.Pointer(&data[0]), C.size_t(len(data)), cOptions)
-	if native == nil {
-		err := nativeError("open buffer")
-		if detected != FormatUnknown && !IsLoadSupported(detected) {
-			return nil, &Error{Op: "open buffer", Message: "no loader available for format " + detected.String(), Cause: ErrUnsupportedLoad}
-		}
-		return nil, err
-	}
-	loaderName := loaderNameOf(native)
-	if detected == FormatUnknown {
-		detected = FormatFromLoaderName(loaderName)
-		if detected == FormatUnknown {
-			detected = FormatFromLoaderName(loader)
-		}
-	}
-	if loaderName == "" {
-		loaderName = loader
-	}
-	return newImage(native, detected, loaderName), nil
+	return wrapImage(img), nil
 }
 
 // OpenFile loads the metadata and pixel pipeline from an image file. Loading
 // is lazy, matching libvips: the file is read when pixels are evaluated.
 func OpenFile(path string, options ...LoadOption) (*Image, error) {
-	if strings.TrimSpace(path) == "" {
-		return nil, &Error{Op: "open file", Message: "path is empty", Cause: ErrInvalidOption}
-	}
-	if err := ensureInit(); err != nil {
+	img, err := engine.OpenFile(path, options...)
+	if err != nil {
 		return nil, err
 	}
-	cfg := buildLoaderOptions(options)
-	optionString := loaderOptionString(cfg)
-	cPath := C.CString(path)
-	defer C.free(unsafe.Pointer(cPath))
-	var cOptions *C.char
-	if optionString != "" {
-		cOptions = C.CString(optionString)
-		defer C.free(unsafe.Pointer(cOptions))
+	return wrapImage(img), nil
+}
+
+// Close releases the native image handle. It is safe to call multiple times.
+func (i *Image) Close() error {
+	if i == nil || i.inner == nil {
+		return nil
 	}
-	native := C.vipsx_image_from_file(cPath, cOptions)
-	if native == nil {
-		return nil, nativeError("open file")
+	return i.inner.Close()
+}
+
+// Closed reports whether the handle has been released.
+func (i *Image) Closed() bool {
+	if i == nil || i.inner == nil {
+		return true
 	}
-	loaderName := loaderNameOf(native)
-	format := FormatFromLoaderName(loaderName)
-	if format == FormatUnknown {
-		if detected, ok := FormatFromExtension(path); ok {
-			format = detected
-		}
+	return i.inner.Closed()
+}
+
+// Format returns the container format detected when the image was opened.
+func (i *Image) Format() Format {
+	if i == nil || i.inner == nil {
+		return FormatUnknown
 	}
-	return newImage(native, format, loaderName), nil
+	return i.inner.Format()
+}
+
+// Loader returns the libvips loader operation that accepted the input.
+func (i *Image) Loader() string {
+	if i == nil || i.inner == nil {
+		return ""
+	}
+	return i.inner.Loader()
+}
+
+// Width returns the stored pixel width.
+func (i *Image) Width() int {
+	if i == nil || i.inner == nil {
+		return 0
+	}
+	return i.inner.Width()
+}
+
+// Height returns the stored pixel height.
+func (i *Image) Height() int {
+	if i == nil || i.inner == nil {
+		return 0
+	}
+	return i.inner.Height()
+}
+
+// Size returns the stored pixel dimensions.
+func (i *Image) Size() Size {
+	if i == nil || i.inner == nil {
+		return Size{}
+	}
+	return i.inner.Size()
+}
+
+func (i *Image) closedError(op string) error {
+	return core.NewError(op, "", core.ErrClosed)
 }
 
 // Clone returns a shallow copy of the image pipeline handle (cheap; the
 // underlying pixels are shared and evaluated lazily).
 func (i *Image) Clone() (*Image, error) {
-	native, err := i.native("clone")
+	if i == nil || i.inner == nil {
+		return nil, i.closedError("clone")
+	}
+	inner, err := i.inner.Clone()
 	if err != nil {
 		return nil, err
 	}
-	return newImage(native, i.format, i.loader), nil
+	return wrapImage(inner), nil
+}
+
+// Encode applies the full decode-transform-encode pipeline to an opened image
+// using opts and returns encoded bytes. The Image remains usable.
+func (i *Image) Encode(opts Options) ([]byte, error) {
+	if i == nil || i.inner == nil {
+		return nil, i.closedError("encode")
+	}
+	return i.inner.Encode(opts)
+}
+
+// Process is an alias for Encode kept for callers migrating from bimg.
+func (i *Image) Process(opts Options) ([]byte, error) {
+	return i.Encode(opts)
+}
+
+// Transform runs the decode/orientation/geometry/effects pipeline and returns
+// a new lazily evaluated Image handle without encoding it.
+func (i *Image) Transform(opts Options) (*Image, error) {
+	if i == nil || i.inner == nil {
+		return nil, i.closedError("transform")
+	}
+	inner, err := i.inner.Transform(opts)
+	if err != nil {
+		return nil, err
+	}
+	return wrapImage(inner), nil
+}
+
+// AutoOrient returns a new image handle with the EXIF orientation physically
+// applied and the orientation metadata cleared.
+func (i *Image) AutoOrient() (*Image, error) {
+	return i.Transform(Options{})
+}
+
+// ExtractArea extracts a rectangle from an open image handle.
+func (i *Image) ExtractArea(left, top, width, height int) (*Image, error) {
+	if width <= 0 || height <= 0 {
+		return nil, core.NewError("extract area", "width and height must be positive", core.ErrInvalidOption)
+	}
+	if i == nil || i.inner == nil {
+		return nil, i.closedError("transform")
+	}
+	inner, err := i.inner.ExtractArea(left, top, width, height)
+	if err != nil {
+		return nil, err
+	}
+	return wrapImage(inner), nil
+}
+
+// Metadata returns the header metadata of the opened image.
+func (i *Image) Metadata() (ImageMetadata, error) {
+	if i == nil || i.inner == nil {
+		return ImageMetadata{}, i.closedError("metadata")
+	}
+	return i.inner.Metadata()
+}
+
+// Orientation returns the EXIF orientation tag (0 when absent).
+func (i *Image) Orientation() int {
+	if i == nil || i.inner == nil {
+		return 0
+	}
+	return i.inner.Orientation()
+}
+
+// Interpretation returns the libvips interpretation of the image.
+func (i *Image) Interpretation() (Interpretation, error) {
+	if i == nil || i.inner == nil {
+		return InterpretationError, i.closedError("interpretation")
+	}
+	return i.inner.Interpretation()
+}
+
+// ColourspaceSupported reports whether libvips can convert the image's colour
+// space to another interpretation.
+func (i *Image) ColourspaceSupported() (bool, error) {
+	if i == nil || i.inner == nil {
+		return false, i.closedError("colourspace support")
+	}
+	return i.inner.ColourspaceSupported()
+}
+
+// HasAlpha reports whether the image carries an alpha channel.
+func (i *Image) HasAlpha() bool {
+	if i == nil || i.inner == nil {
+		return false
+	}
+	return i.inner.HasAlpha()
+}
+
+// HasProfile reports whether the image carries an ICC profile.
+func (i *Image) HasProfile() bool {
+	if i == nil || i.inner == nil {
+		return false
+	}
+	return i.inner.HasProfile()
 }

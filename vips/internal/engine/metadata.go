@@ -1,15 +1,11 @@
-package vips
-
-/*
-#include <stdlib.h>
-#include "bridge.h"
-*/
-import "C"
+package engine
 
 import (
 	"strconv"
 	"strings"
-	"unsafe"
+
+	"fileforge-desktop/vips/internal/core"
+	"fileforge-desktop/vips/internal/native"
 )
 
 // EXIF metadata field names used by libvips.
@@ -67,63 +63,53 @@ const (
 	exifGPSDateStamp            = "exif-ifd3-GPSDateStamp"
 )
 
-func interpretationToNative(interp Interpretation) C.int {
-	if interp == InterpretationUnspecified {
-		interp = InterpretationSRGB
+func interpretationToNative(interp core.Interpretation) int {
+	if interp == core.InterpretationUnspecified {
+		interp = core.InterpretationSRGB
 	}
-	name := interpretationNames[interp]
+	name := interp.String()
 	if name == "" {
 		name = "srgb"
 	}
-	cName := C.CString(name)
-	defer C.free(unsafe.Pointer(cName))
-	return C.vipsx_image_interpretation_from_name(cName)
+	return native.InterpretationFromName(name)
 }
 
-func interpretationFromNative(value C.int) Interpretation {
-	nick := C.vipsx_image_interpretation_nick(value)
-	if nick == nil {
-		return InterpretationError
-	}
-	name := strings.ToLower(C.GoString(nick))
+func interpretationFromNative(value int) core.Interpretation {
+	name := strings.ToLower(native.InterpretationNick(value))
 	switch name {
 	case "error":
-		return InterpretationError
+		return core.InterpretationError
 	case "multiband":
-		return InterpretationMultiband
+		return core.InterpretationMultiband
 	case "b-w", "bw":
-		return InterpretationBW
+		return core.InterpretationBW
 	case "cmyk":
-		return InterpretationCMYK
+		return core.InterpretationCMYK
 	case "rgb":
-		return InterpretationRGB
+		return core.InterpretationRGB
 	case "srgb":
-		return InterpretationSRGB
+		return core.InterpretationSRGB
 	case "rgb16":
-		return InterpretationRGB16
+		return core.InterpretationRGB16
 	case "grey16":
-		return InterpretationGREY16
+		return core.InterpretationGREY16
 	case "scrgb":
-		return InterpretationScRGB
+		return core.InterpretationScRGB
 	case "lab":
-		return InterpretationLAB
+		return core.InterpretationLAB
 	case "xyz":
-		return InterpretationXYZ
+		return core.InterpretationXYZ
 	default:
-		return InterpretationError
+		return core.InterpretationError
 	}
 }
 
-func rawStringField(img *C.VipsImage, name string) string {
-	cName := C.CString(name)
-	defer C.free(unsafe.Pointer(cName))
-	var raw *C.char
-	code := C.vipsx_image_get_string_flexible(img, cName, &raw)
-	if code != 0 || raw == nil {
-		clearNativeError()
+func rawStringField(img *native.Image, name string) string {
+	value, ok := img.FlexibleString(name)
+	if !ok {
 		return ""
 	}
-	return C.GoString(raw)
+	return value
 }
 
 func shortExifValue(value string) string {
@@ -133,7 +119,7 @@ func shortExifValue(value string) string {
 	return value
 }
 
-func exifString(img *C.VipsImage, tag string) string {
+func exifString(img *native.Image, tag string) string {
 	value := rawStringField(img, tag)
 	if value == "" {
 		return ""
@@ -157,38 +143,21 @@ func parseIntPrefix(value string) int {
 	return parsed
 }
 
-func exifInt(img *C.VipsImage, tag string) int {
-	cName := C.CString(tag)
-	defer C.free(unsafe.Pointer(cName))
-	var value C.int
-	code := C.vipsx_image_get_int_flexible(img, cName, &value)
-	if code == 0 {
-		return int(value)
+func exifInt(img *native.Image, tag string) int {
+	if value, ok := img.FlexibleInt(tag); ok {
+		return value
 	}
-	clearNativeError()
 	return parseIntPrefix(rawStringField(img, tag))
 }
 
-func hasField(img *C.VipsImage, name string) bool {
-	cName := C.CString(name)
-	defer C.free(unsafe.Pointer(cName))
-	return C.vipsx_has_field(img, cName) != 0
-}
-
-func removeField(img *C.VipsImage, name string) {
-	cName := C.CString(name)
-	defer C.free(unsafe.Pointer(cName))
-	C.vipsx_image_remove_field(img, cName)
-}
-
-func readEXIF(img *C.VipsImage) (int, EXIF) {
+func readEXIF(img *native.Image) (int, core.EXIF) {
 	orientation := exifInt(img, exifOrientation)
 	if orientation == 0 {
-		if metaOrientation := int(C.vipsx_image_get_orientation_meta(img)); metaOrientation > 1 {
+		if metaOrientation := img.OrientationMeta(); metaOrientation > 1 {
 			orientation = metaOrientation
 		}
 	}
-	exif := EXIF{
+	exif := core.EXIF{
 		Make:                    exifString(img, exifMake),
 		Model:                   exifString(img, exifModel),
 		Orientation:             orientation,
@@ -244,50 +213,43 @@ func readEXIF(img *C.VipsImage) (int, EXIF) {
 	return orientation, exif
 }
 
-func metadataFromNative(img *C.VipsImage, format Format, loader string) ImageMetadata {
+func metadataFromNative(img *native.Image, format core.Format, loader string) core.ImageMetadata {
 	orientation, exif := readEXIF(img)
-	interp := C.vipsx_image_get_interpretation(img)
-	space := ""
-	if nick := C.vipsx_image_interpretation_nick(interp); nick != nil {
-		space = C.GoString(nick)
-	}
-	width := int(C.vips_image_get_width(img))
-	height := int(C.vips_image_get_height(img))
+	space := native.InterpretationNick(img.Interpretation())
 	formatName := format.String()
-	if format == FormatUnknown && loader != "" {
+	if format == core.FormatUnknown && loader != "" {
 		formatName = "unknown"
 	}
-	meta := ImageMetadata{
-		Size:        Size{Width: width, Height: height},
-		Channels:    int(C.vipsx_image_get_bands(img)),
-		Alpha:       C.vipsx_image_has_alpha(img) != 0,
-		Profile:     C.vipsx_image_has_profile(img) != 0,
+	return core.ImageMetadata{
+		Size:        core.Size{Width: img.Width(), Height: img.Height()},
+		Channels:    img.Bands(),
+		Alpha:       img.HasAlpha(),
+		Profile:     img.HasProfile(),
 		Type:        formatName,
 		Format:      format,
 		Space:       space,
 		Colourspace: space,
 		Orientation: orientation,
-		Pages:       int(C.vipsx_image_get_n_pages(img)),
-		PageHeight:  int(C.vipsx_image_get_page_height(img)),
-		DensityX:    float64(C.vipsx_image_get_xres(img)),
-		DensityY:    float64(C.vipsx_image_get_yres(img)),
+		Pages:       img.Pages(),
+		PageHeight:  img.PageHeight(),
+		DensityX:    img.DensityX(),
+		DensityY:    img.DensityY(),
 		Loader:      loader,
 		EXIF:        exif,
 	}
-	return meta
 }
 
-func (i *Image) metadataInternal(op string) (ImageMetadata, error) {
-	native, err := i.native(op)
+func (i *Image) metadataInternal(op string) (core.ImageMetadata, error) {
+	img, err := i.native(op)
 	if err != nil {
-		return ImageMetadata{}, err
+		return core.ImageMetadata{}, err
 	}
-	defer C.vipsx_unref(native)
-	return metadataFromNative(native, i.format, i.loader), nil
+	defer img.Unref()
+	return metadataFromNative(img, i.format, i.loader), nil
 }
 
 // Metadata returns the header metadata of the opened image.
-func (i *Image) Metadata() (ImageMetadata, error) {
+func (i *Image) Metadata() (core.ImageMetadata, error) {
 	return i.metadataInternal("metadata")
 }
 
@@ -301,81 +263,81 @@ func (i *Image) Orientation() int {
 }
 
 // Interpretation returns the libvips interpretation of the image.
-func (i *Image) Interpretation() (Interpretation, error) {
-	native, err := i.native("interpretation")
+func (i *Image) Interpretation() (core.Interpretation, error) {
+	img, err := i.native("interpretation")
 	if err != nil {
-		return InterpretationError, err
+		return core.InterpretationError, err
 	}
-	defer C.vipsx_unref(native)
-	return interpretationFromNative(C.vipsx_image_get_interpretation(native)), nil
+	defer img.Unref()
+	return interpretationFromNative(img.Interpretation()), nil
 }
 
 // ColourspaceSupported reports whether libvips can convert the image's colour
 // space to another interpretation.
 func (i *Image) ColourspaceSupported() (bool, error) {
-	native, err := i.native("colourspace support")
+	img, err := i.native("colourspace support")
 	if err != nil {
 		return false, err
 	}
-	defer C.vipsx_unref(native)
-	return C.vipsx_colourspace_supported(native) != 0, nil
+	defer img.Unref()
+	return img.ColourspaceSupported(), nil
 }
 
 // HasAlpha reports whether the image carries an alpha channel.
 func (i *Image) HasAlpha() bool {
-	native := i.peek()
-	if native == nil {
+	img := i.peek()
+	if img == nil {
 		return false
 	}
-	defer C.vipsx_unref(native)
-	return C.vipsx_image_has_alpha(native) != 0
+	defer img.Unref()
+	return img.HasAlpha()
 }
 
 // HasProfile reports whether the image carries an ICC profile.
 func (i *Image) HasProfile() bool {
-	native := i.peek()
-	if native == nil {
+	img := i.peek()
+	if img == nil {
 		return false
 	}
-	defer C.vipsx_unref(native)
-	return C.vipsx_image_has_profile(native) != 0
+	defer img.Unref()
+	return img.HasProfile()
 }
 
 // ReadMetadata reads header metadata from encoded bytes without decoding the
 // pixel data.
-func ReadMetadata(data []byte, options ...LoadOption) (ImageMetadata, error) {
+func ReadMetadata(data []byte, options ...core.LoadOption) (core.ImageMetadata, error) {
 	img, err := OpenBuffer(data, options...)
 	if err != nil {
-		return ImageMetadata{}, err
+		return core.ImageMetadata{}, err
 	}
 	defer img.Close()
 	return img.Metadata()
 }
 
 // ReadSize reads the stored pixel dimensions from encoded bytes.
-func ReadSize(data []byte, options ...LoadOption) (Size, error) {
+func ReadSize(data []byte, options ...core.LoadOption) (core.Size, error) {
 	meta, err := ReadMetadata(data, options...)
 	if err != nil {
-		return Size{}, err
+		return core.Size{}, err
 	}
 	return meta.Size, nil
 }
 
 // ReadMetadataFile reads header metadata from an image file.
-func ReadMetadataFile(path string, options ...LoadOption) (ImageMetadata, error) {
+func ReadMetadataFile(path string, options ...core.LoadOption) (core.ImageMetadata, error) {
 	img, err := OpenFile(path, options...)
 	if err != nil {
-		return ImageMetadata{}, err
+		return core.ImageMetadata{}, err
 	}
 	defer img.Close()
 	return img.Metadata()
 }
 
 // ReadSizeFile reads the stored pixel dimensions of an image file.
-func ReadSizeFile(path string, options ...LoadOption) (Size, error) {
+func ReadSizeFile(path string, options ...core.LoadOption) (core.Size, error) {
 	meta, err := ReadMetadataFile(path, options...)
 	if err != nil {
-		return Size{}, err
+		return core.Size{}, err
 	}
 	return meta.Size, nil
 }

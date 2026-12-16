@@ -3,8 +3,11 @@
 // It exposes a small, typed API for loading images from buffers or files,
 // reading metadata, running a resize/orientation/crop/effect pipeline and
 // encoding JPEG, PNG, WebP, TIFF, GIF, AVIF, HEIF, JXL and QOI images. All CGo
-// usage is isolated in bridge.h/bridge.c; the Go API has no dependency on any
-// application package and can be copied into another module as a directory.
+// usage is isolated in internal/native (bridge.h/bridge.c); the Go API has no
+// dependency on any application package. The package is layered as
+// core (domain model) <- native (CGo bridge) <- engine (pipeline orchestration)
+// <- vips (public facade), with internal packages kept inside the vips
+// directory for clean extraction.
 //
 // Input buffers passed to OpenBuffer are copied into native memory, so the
 // caller may reuse or mutate its slice immediately. Handles are safe to close

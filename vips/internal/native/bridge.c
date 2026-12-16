@@ -145,37 +145,65 @@ VipsImage *vipsx_image_from_file(const char *path, const char *options) {
 
 int vipsx_thumbnail_buffer(const void *buf, size_t len, VipsImage **out,
 	int width, int height, int size, int crop, int no_rotate, const char *options) {
+	if (buf == NULL || len == 0) {
+		vips_error("vipsx", "thumbnail buffer is empty");
+		return -1;
+	}
+	VipsxSourceBuffer *source = g_new0(VipsxSourceBuffer, 1);
+	if (source == NULL) {
+		vips_error("vipsx", "out of memory allocating thumbnail buffer");
+		return -1;
+	}
+	source->data = g_malloc(len);
+	if (source->data == NULL) {
+		g_free(source);
+		vips_error("vipsx", "out of memory copying thumbnail buffer");
+		return -1;
+	}
+	memcpy(source->data, buf, len);
+	source->len = len;
+	const void *copy = source->data;
 	const char *opts = non_empty(options);
+	int result = 0;
 	if (height > 0 && opts != NULL) {
-		return vips_thumbnail_buffer((void *) buf, len, out, width,
+		result = vips_thumbnail_buffer((void *) copy, len, out, width,
 			"height", height,
 			"size", (VipsSize) size,
 			"crop", (VipsInteresting) crop,
 			"no_rotate", no_rotate ? TRUE : FALSE,
 			"option_string", opts,
 			NULL);
-	}
-	if (height > 0) {
-		return vips_thumbnail_buffer((void *) buf, len, out, width,
+	} else if (height > 0) {
+		result = vips_thumbnail_buffer((void *) copy, len, out, width,
 			"height", height,
 			"size", (VipsSize) size,
 			"crop", (VipsInteresting) crop,
 			"no_rotate", no_rotate ? TRUE : FALSE,
 			NULL);
-	}
-	if (opts != NULL) {
-		return vips_thumbnail_buffer((void *) buf, len, out, width,
+	} else if (opts != NULL) {
+		result = vips_thumbnail_buffer((void *) copy, len, out, width,
 			"size", (VipsSize) size,
 			"crop", (VipsInteresting) crop,
 			"no_rotate", no_rotate ? TRUE : FALSE,
 			"option_string", opts,
 			NULL);
+	} else {
+		result = vips_thumbnail_buffer((void *) copy, len, out, width,
+			"size", (VipsSize) size,
+			"crop", (VipsInteresting) crop,
+			"no_rotate", no_rotate ? TRUE : FALSE,
+			NULL);
 	}
-	return vips_thumbnail_buffer((void *) buf, len, out, width,
-		"size", (VipsSize) size,
-		"crop", (VipsInteresting) crop,
-		"no_rotate", no_rotate ? TRUE : FALSE,
-		NULL);
+	if (result != 0 || out == NULL || *out == NULL) {
+		vipsx_source_buffer_free(source);
+		if (result == 0) {
+			vips_error("vipsx", "thumbnail returned no image");
+			return -1;
+		}
+		return result;
+	}
+	g_object_set_data_full(G_OBJECT(*out), "vipsx-source-buffer", source, vipsx_source_buffer_free);
+	return 0;
 }
 
 int vipsx_thumbnail_image(VipsImage *in, VipsImage **out,

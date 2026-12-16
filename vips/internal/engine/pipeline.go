@@ -1,14 +1,10 @@
-package vips
-
-/*
-#include <stdlib.h>
-#include "bridge.h"
-*/
-import "C"
+package engine
 
 import (
 	"math"
-	"unsafe"
+
+	"fileforge-desktop/vips/internal/core"
+	"fileforge-desktop/vips/internal/native"
 )
 
 const (
@@ -17,35 +13,48 @@ const (
 )
 
 type nativePipeline struct {
-	img *C.VipsImage
+	img *native.Image
 }
 
-func (p *nativePipeline) replace(next *C.VipsImage) {
+func (p *nativePipeline) replace(next *native.Image) {
 	if p.img != nil {
-		C.vipsx_unref(p.img)
+		p.img.Unref()
 	}
 	p.img = next
 }
 
 func (p *nativePipeline) close() {
-	if p != nil && p.img != nil {
-		C.vipsx_unref(p.img)
-		p.img = nil
+	if p == nil || p.img == nil {
+		return
 	}
+	p.img.Unref()
+	p.img = nil
 }
 
-func validateOptions(o Options) error {
+func (p *nativePipeline) step(fn func(*native.Image) (*native.Image, error)) error {
+	next, err := fn(p.img)
+	if err != nil {
+		return err
+	}
+	if next == nil {
+		return core.NewError("pipeline", "libvips returned no image", nil)
+	}
+	p.replace(next)
+	return nil
+}
+
+func validateOptions(o core.Options) error {
 	if o.Width < 0 || o.Height < 0 || o.AreaWidth < 0 || o.AreaHeight < 0 {
-		return &Error{Op: "validate options", Message: "dimensions cannot be negative", Cause: ErrInvalidOption}
+		return core.NewError("validate options", "dimensions cannot be negative", core.ErrInvalidOption)
 	}
 	if o.Quality < 0 || o.Quality > 100 {
-		return &Error{Op: "validate options", Message: "quality must be between 0 and 100", Cause: ErrInvalidOption}
+		return core.NewError("validate options", "quality must be between 0 and 100", core.ErrInvalidOption)
 	}
 	if o.Compression < 0 || o.Compression > 9 {
-		return &Error{Op: "validate options", Message: "compression must be between 0 and 9", Cause: ErrInvalidOption}
+		return core.NewError("validate options", "compression must be between 0 and 9", core.ErrInvalidOption)
 	}
 	if o.RotateDegrees < -360 || o.RotateDegrees > 360 {
-		return &Error{Op: "validate options", Message: "rotate degrees must be between -360 and 360", Cause: ErrInvalidOption}
+		return core.NewError("validate options", "rotate degrees must be between -360 and 360", core.ErrInvalidOption)
 	}
 	if o.Rotate != 0 {
 		normalized := int(o.Rotate) % 360
@@ -53,7 +62,7 @@ func validateOptions(o Options) error {
 			normalized += 360
 		}
 		if normalized%45 != 0 {
-			return &Error{Op: "validate options", Message: "rotate must be a multiple of 45 degrees", Cause: ErrInvalidOption}
+			return core.NewError("validate options", "rotate must be a multiple of 45 degrees", core.ErrInvalidOption)
 		}
 	}
 	limit := maxDimensionLimit()
@@ -63,32 +72,30 @@ func validateOptions(o Options) error {
 			"areaWidth": o.AreaWidth, "areaHeight": o.AreaHeight,
 		} {
 			if value > limit {
-				return &Error{Op: "validate options", Message: name + " exceeds configured maximum dimension", Cause: ErrDimensionTooLarge}
+				return core.NewError("validate options", name+" exceeds configured maximum dimension", core.ErrDimensionTooLarge)
 			}
 		}
 	}
 	return nil
 }
 
-func applyDefaultOptions(o Options, format Format) Options {
+func applyDefaultOptions(o core.Options, format core.Format) core.Options {
 	if o.Quality == 0 {
 		o.Quality = defaultQuality
 	}
 	if o.Compression == 0 {
 		o.Compression = defaultCompression
 	}
-	if o.Type == FormatUnknown {
+	if o.Type == core.FormatUnknown {
 		o.Type = format
 	}
-	if o.Interpretation == InterpretationUnspecified {
-		o.Interpretation = InterpretationSRGB
+	if o.Interpretation == core.InterpretationUnspecified {
+		o.Interpretation = core.InterpretationSRGB
 	}
-	if o.Palette {
+	if o.Palette && o.Speed == 0 {
 		// Match libvips' historical default effort when palette quantisation
 		// is requested, unless the caller explicitly picked another speed.
-		if o.Speed == 0 {
-			o.Speed = 3
-		}
+		o.Speed = 3
 	}
 	return o
 }
@@ -121,12 +128,12 @@ func roundFloat(value float64) int {
 	return int(math.Floor(value + 0.5))
 }
 
-func calculateShrink(factor float64, interpolator Interpolator) int {
+func calculateShrink(factor float64, interpolator core.Interpolator) int {
 	if factor <= 0 || math.IsNaN(factor) || math.IsInf(factor, 0) {
 		return 1
 	}
 	var shrink float64
-	windowSize := interpolatorWindowSize(interpolator)
+	windowSize := native.InterpolatorWindowSize(interpolatorName(interpolator))
 	if factor >= 2 && windowSize > 3 {
 		shrink = math.Floor(factor * 3.0 / windowSize)
 	} else {
@@ -138,38 +145,50 @@ func calculateShrink(factor float64, interpolator Interpolator) int {
 	return int(shrink)
 }
 
-func interpolatorName(i Interpolator) string {
-	if name, ok := interpolatorNames[i]; ok {
-		return name
+func interpolatorName(i core.Interpolator) string {
+	name := i.String()
+	if name == "" || name == "bicubic" {
+		if i == core.InterpolatorBicubic {
+			return "bicubic"
+		}
 	}
-	return "bicubic"
+	switch i {
+	case core.InterpolatorBilinear:
+		return "bilinear"
+	case core.InterpolatorNohalo:
+		return "nohalo"
+	case core.InterpolatorNearest:
+		return "nearest"
+	case core.InterpolatorLanczos2:
+		return "lanczos2"
+	case core.InterpolatorLanczos3:
+		return "lanczos3"
+	case core.InterpolatorLBB:
+		return "lbb"
+	default:
+		return "bicubic"
+	}
 }
 
-func interpolatorWindowSize(i Interpolator) float64 {
-	cName := C.CString(interpolatorName(i))
-	defer C.free(unsafe.Pointer(cName))
-	return float64(C.vipsx_interpolator_window_size(cName))
-}
-
-func extendColor(o Options) (r, g, b float64) {
+func extendColor(o core.Options) (r, g, b float64) {
 	if o.Background != nil {
 		return float64(o.Background.R), float64(o.Background.G), float64(o.Background.B)
 	}
 	return 0, 0, 0
 }
 
-func calculateCrop(inWidth, inHeight, outWidth, outHeight int, gravity Gravity) (int, int) {
+func calculateCrop(inWidth, inHeight, outWidth, outHeight int, gravity core.Gravity) (int, int) {
 	left, top := 0, 0
 	switch gravity {
-	case GravityNorth:
+	case core.GravityNorth:
 		left = (inWidth - outWidth + 1) / 2
-	case GravityEast:
+	case core.GravityEast:
 		left = inWidth - outWidth
 		top = (inHeight - outHeight + 1) / 2
-	case GravitySouth:
+	case core.GravitySouth:
 		left = (inWidth - outWidth + 1) / 2
 		top = inHeight - outHeight
-	case GravityWest:
+	case core.GravityWest:
 		top = (inHeight - outHeight + 1) / 2
 	default:
 		left = (inWidth - outWidth + 1) / 2
@@ -178,8 +197,11 @@ func calculateCrop(inWidth, inHeight, outWidth, outHeight int, gravity Gravity) 
 	return left, top
 }
 
-func imageDimensions(img *C.VipsImage) (int, int) {
-	return int(C.vips_image_get_width(img)), int(C.vips_image_get_height(img))
+func imageDimensions(img *native.Image) (int, int) {
+	if img == nil {
+		return 0, 0
+	}
+	return img.Width(), img.Height()
 }
 
 func opRotate(p *nativePipeline, angle int) error {
@@ -190,82 +212,60 @@ func opRotate(p *nativePipeline, angle int) error {
 	if normalized%90 != 0 {
 		return opRotateDegrees(p, float64(normalized))
 	}
-	var out *C.VipsImage
-	if code := C.vipsx_rot(p.img, &out, C.int(normalized)); code != 0 {
-		return nativeError("rotate")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Rotate(normalized)
+	})
 }
 
 func opRotateDegrees(p *nativePipeline, degrees float64) error {
 	if degrees == 0 {
 		return nil
 	}
-	var out *C.VipsImage
-	if code := C.vipsx_rotate(p.img, &out, C.double(degrees)); code != 0 {
-		return nativeError("rotate degrees")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.RotateDegrees(degrees)
+	})
 }
 
-func opFlip(p *nativePipeline, direction Direction) error {
-	var out *C.VipsImage
-	if code := C.vipsx_flip(p.img, &out, C.int(direction)); code != 0 {
-		return nativeError("flip")
-	}
-	p.replace(out)
-	return nil
+func opFlip(p *nativePipeline, direction core.Direction) error {
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Flip(int(direction))
+	})
 }
 
 func opShrink(p *nativePipeline, shrink int) error {
 	if shrink <= 1 {
 		return nil
 	}
-	var out *C.VipsImage
-	scale := C.double(shrink)
-	if code := C.vipsx_shrink(p.img, &out, scale, scale); code != 0 {
-		return nativeError("shrink")
-	}
-	p.replace(out)
-	return nil
+	scale := float64(shrink)
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Shrink(scale, scale)
+	})
 }
 
 func opReduce(p *nativePipeline, hshrink, vshrink float64) error {
-	var out *C.VipsImage
-	if code := C.vipsx_reduce(p.img, &out, C.double(hshrink), C.double(vshrink)); code != 0 {
-		return nativeError("reduce")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Reduce(hshrink, vshrink)
+	})
 }
 
-func opAffine(p *nativePipeline, sx, sy float64, interpolator Interpolator, extend Extend) error {
-	cName := C.CString(interpolatorName(interpolator))
-	defer C.free(unsafe.Pointer(cName))
-	var out *C.VipsImage
+func opAffine(p *nativePipeline, sx, sy float64, interpolator core.Interpolator, extend core.Extend) error {
 	ext := int(extend)
-	if ext > int(ExtendBackground) {
-		ext = int(ExtendBackground)
+	if ext > int(core.ExtendBackground) {
+		ext = int(core.ExtendBackground)
 	}
-	if code := C.vipsx_affine(p.img, &out, C.double(sx), 0, 0, C.double(sy), C.int(ext), cName); code != 0 {
-		return nativeError("affine")
-	}
-	p.replace(out)
-	return nil
+	name := interpolatorName(interpolator)
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Affine(sx, sy, ext, name)
+	})
 }
 
 func opZoom(p *nativePipeline, factor int) error {
 	if factor <= 0 {
-		return &Error{Op: "zoom", Message: "zoom factor must be positive", Cause: ErrInvalidOption}
+		return core.NewError("zoom", "zoom factor must be positive", core.ErrInvalidOption)
 	}
-	var out *C.VipsImage
-	if code := C.vipsx_zoom(p.img, &out, C.int(factor), C.int(factor)); code != 0 {
-		return nativeError("zoom")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Zoom(factor)
+	})
 }
 
 func opExtract(p *nativePipeline, left, top, width, height int) error {
@@ -275,151 +275,109 @@ func opExtract(p *nativePipeline, left, top, width, height int) error {
 	if top < 0 {
 		top = 0
 	}
-	var out *C.VipsImage
-	if code := C.vipsx_extract_area(p.img, &out, C.int(left), C.int(top), C.int(width), C.int(height)); code != 0 {
-		return nativeError("extract area")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.ExtractArea(left, top, width, height)
+	})
 }
 
 func opSmartCrop(p *nativePipeline, width, height int) error {
-	var out *C.VipsImage
-	if code := C.vipsx_smartcrop(p.img, &out, C.int(width), C.int(height), -1); code != 0 {
-		return nativeError("smartcrop")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.SmartCrop(width, height)
+	})
 }
 
-func opEmbed(p *nativePipeline, left, top, width, height int, o Options) error {
+func opEmbed(p *nativePipeline, left, top, width, height int, o core.Options) error {
 	extend := int(o.Extend)
-	if extend > int(ExtendBackground) {
-		extend = int(ExtendBackground)
+	if extend > int(core.ExtendBackground) {
+		extend = int(core.ExtendBackground)
 	}
 	r, g, b := extendColor(o)
-	var out *C.VipsImage
-	if code := C.vipsx_embed(p.img, &out, C.int(left), C.int(top), C.int(width), C.int(height),
-		C.int(extend), C.int(boolToInt(pHasAlpha(p.img))), C.double(r), C.double(g), C.double(b)); code != 0 {
-		return nativeError("embed")
+	alpha := 0
+	if p.img != nil && p.img.HasAlpha() {
+		alpha = 1
 	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Embed(left, top, width, height, extend, alpha, r, g, b)
+	})
 }
 
-func pHasAlpha(img *C.VipsImage) bool {
-	return C.vipsx_image_has_alpha(img) != 0
-}
-
-func opFindTrim(p *nativePipeline, o Options) (left, top, width, height int, err error) {
+func opFindTrim(p *nativePipeline, o core.Options) (left, top, width, height int, err error) {
 	r, g, b := 0.0, 0.0, 0.0
 	if o.Background != nil {
 		r, g, b = float64(o.Background.R), float64(o.Background.G), float64(o.Background.B)
 	}
-	var cLeft, cTop, cWidth, cHeight C.int
-	if code := C.vipsx_find_trim(p.img, &cLeft, &cTop, &cWidth, &cHeight,
-		C.double(r), C.double(g), C.double(b), C.double(o.Threshold)); code != 0 {
-		return 0, 0, 0, 0, nativeError("find trim")
-	}
-	return int(cLeft), int(cTop), int(cWidth), int(cHeight), nil
+	return p.img.TrimBounds(r, g, b, o.Threshold)
 }
 
-func opFlatten(p *nativePipeline, o Options) error {
-	if o.Background == nil || *o.Background == ColorBlack || !pHasAlpha(p.img) {
+func opFlatten(p *nativePipeline, o core.Options) error {
+	if o.Background == nil || *o.Background == core.ColorBlack || p.img == nil || !p.img.HasAlpha() {
 		return nil
 	}
-	var out *C.VipsImage
-	if code := C.vipsx_flatten(p.img, &out,
-		C.double(o.Background.R), C.double(o.Background.G), C.double(o.Background.B)); code != 0 {
-		return nativeError("flatten")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Flatten(float64(o.Background.R), float64(o.Background.G), float64(o.Background.B))
+	})
 }
 
-func opGaussBlur(p *nativePipeline, blur GaussianBlur) error {
+func opGaussBlur(p *nativePipeline, blur core.GaussianBlur) error {
 	if blur.Sigma <= 0 && blur.MinAmpl <= 0 {
 		return nil
 	}
-	var out *C.VipsImage
-	if code := C.vipsx_gaussblur(p.img, &out, C.double(blur.Sigma), C.double(blur.MinAmpl)); code != 0 {
-		return nativeError("gaussian blur")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.GaussBlur(blur.Sigma, blur.MinAmpl)
+	})
 }
 
-func opSharpen(p *nativePipeline, sharpen Sharpen) error {
+func opSharpen(p *nativePipeline, sharpen core.Sharpen) error {
 	if !((sharpen.Radius > 0 && sharpen.Y2 > 0) || sharpen.Y3 > 0) {
 		return nil
 	}
-	var out *C.VipsImage
-	if code := C.vipsx_sharpen(p.img, &out,
-		C.int(sharpen.Radius), C.double(sharpen.X1), C.double(sharpen.Y2),
-		C.double(sharpen.Y3), C.double(sharpen.M1), C.double(sharpen.M2)); code != 0 {
-		return nativeError("sharpen")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Sharpen(sharpen.Radius, sharpen.X1, sharpen.Y2, sharpen.Y3, sharpen.M1, sharpen.M2)
+	})
 }
 
 func opGamma(p *nativePipeline, exponent float64) error {
 	if exponent <= 0 {
 		return nil
 	}
-	var out *C.VipsImage
-	if code := C.vipsx_gamma(p.img, &out, C.double(exponent)); code != 0 {
-		return nativeError("gamma")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Gamma(exponent)
+	})
 }
 
 func opBrightness(p *nativePipeline, offset float64) error {
 	if offset == 0 {
 		return nil
 	}
-	var out *C.VipsImage
-	if code := C.vipsx_linear1(p.img, &out, 1.0, C.double(offset)); code != 0 {
-		return nativeError("brightness")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Linear1(1.0, offset)
+	})
 }
 
 func opContrast(p *nativePipeline, contrast float64) error {
 	if contrast <= 0 || contrast == 1 {
 		return nil
 	}
-	var out *C.VipsImage
-	if code := C.vipsx_linear1(p.img, &out, C.double(contrast), 0.0); code != 0 {
-		return nativeError("contrast")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Linear1(contrast, 0.0)
+	})
 }
 
 func opInvert(p *nativePipeline) error {
-	var out *C.VipsImage
-	if code := C.vipsx_invert(p.img, &out); code != 0 {
-		return nativeError("invert")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.Invert()
+	})
 }
 
 func opNormalize(p *nativePipeline) error {
-	var out *C.VipsImage
-	if code := C.vipsx_hist_norm(p.img, &out); code != 0 {
-		return nativeError("normalize")
-	}
-	p.replace(out)
-	return nil
+	return p.step(func(img *native.Image) (*native.Image, error) {
+		return img.HistNorm()
+	})
 }
 
-func shrinkOnLoad(source *C.VipsImage, format Format, factor float64, shrink int) (*C.VipsImage, float64, error) {
+func shrinkOnLoad(source *native.Image, factor float64, shrink int) (*native.Image, float64, error) {
 	if shrink < 2 {
-		return nil, factor, &Error{Op: "shrink on load", Message: "only available for shrink >= 2", Cause: ErrInvalidOption}
+		return nil, factor, core.NewError("shrink on load", "only available for shrink >= 2", core.ErrInvalidOption)
 	}
 	loadShrink := 1
 	switch {
@@ -433,32 +391,25 @@ func shrinkOnLoad(source *C.VipsImage, format Format, factor float64, shrink int
 		factor /= 2
 		loadShrink = 2
 	}
-	options := "shrink=" + itoa(loadShrink)
-	cOptions := C.CString(options)
-	defer C.free(unsafe.Pointer(cOptions))
-	loaded := C.vipsx_reload_buffer(source, cOptions)
-	if loaded == nil {
-		return nil, factor, nativeError("shrink on load")
+	loaded, err := source.ReloadBuffer("shrink=" + itoa(loadShrink))
+	if err != nil {
+		return nil, factor, err
 	}
 	return loaded, factor, nil
 }
 
-func extractOrEmbed(p *nativePipeline, o Options) error {
+func extractOrEmbed(p *nativePipeline, o core.Options) error {
 	inWidth, inHeight := imageDimensions(p.img)
 	switch {
-	case o.Gravity == GravitySmart || o.SmartCrop:
+	case o.Gravity == core.GravitySmart || o.SmartCrop:
 		if inWidth <= o.Width && inHeight <= o.Height {
 			return nil
 		}
-		width := minInt(inWidth, o.Width)
-		height := minInt(inHeight, o.Height)
-		return opSmartCrop(p, width, height)
+		return opSmartCrop(p, minInt(inWidth, o.Width), minInt(inHeight, o.Height))
 	case o.Crop:
 		if inWidth <= o.Width && inHeight <= o.Height {
 			return nil
 		}
-		width := minInt(inWidth, o.Width)
-		height := minInt(inHeight, o.Height)
 		left, top := calculateCrop(inWidth, inHeight, o.Width, o.Height, o.Gravity)
 		if left < 0 {
 			left = 0
@@ -466,7 +417,7 @@ func extractOrEmbed(p *nativePipeline, o Options) error {
 		if top < 0 {
 			top = 0
 		}
-		return opExtract(p, left, top, width, height)
+		return opExtract(p, left, top, minInt(inWidth, o.Width), minInt(inHeight, o.Height))
 	case o.Embed:
 		left := (o.Width - inWidth) / 2
 		top := (o.Height - inHeight) / 2
@@ -477,7 +428,7 @@ func extractOrEmbed(p *nativePipeline, o Options) error {
 			return err
 		}
 		if width <= 0 || height <= 0 {
-			return &Error{Op: "trim", Message: "trimmed area is empty", Cause: ErrInvalidOption}
+			return core.NewError("trim", "trimmed area is empty", core.ErrInvalidOption)
 		}
 		return opExtract(p, left, top, width, height)
 	case o.Top != 0 || o.Left != 0 || o.AreaWidth != 0 || o.AreaHeight != 0:
@@ -490,14 +441,14 @@ func extractOrEmbed(p *nativePipeline, o Options) error {
 			areaHeight = o.Height
 		}
 		if areaWidth == 0 || areaHeight == 0 {
-			return &Error{Op: "extract area", Message: "extract area width/height params are required", Cause: ErrInvalidOption}
+			return core.NewError("extract area", "extract area width/height params are required", core.ErrInvalidOption)
 		}
 		return opExtract(p, o.Left, o.Top, areaWidth, areaHeight)
 	}
 	return nil
 }
 
-func imageCalculations(o *Options, inWidth, inHeight int) float64 {
+func imageCalculations(o *core.Options, inWidth, inHeight int) float64 {
 	factor := 1.0
 	xfactor := float64(inWidth) / float64(o.Width)
 	yfactor := float64(inHeight) / float64(o.Height)
@@ -529,7 +480,7 @@ func imageCalculations(o *Options, inWidth, inHeight int) float64 {
 	return factor
 }
 
-func shouldTransformImage(o Options, inWidth, inHeight int) bool {
+func shouldTransformImage(o core.Options, inWidth, inHeight int) bool {
 	return o.Force || (o.Width > 0 && o.Width != inWidth) ||
 		(o.Height > 0 && o.Height != inHeight) || o.AreaWidth > 0 || o.AreaHeight > 0 ||
 		o.Trim
@@ -538,26 +489,30 @@ func shouldTransformImage(o Options, inWidth, inHeight int) bool {
 // transformPipeline runs the decode-independent resize/orientation/effect
 // pipeline and returns a new native image reference. The caller owns the
 // result. The source reference is borrowed and never consumed.
-func transformPipeline(source *C.VipsImage, format Format, opts Options) (*C.VipsImage, Options, error) {
+func transformPipeline(source *native.Image, format core.Format, opts core.Options) (*native.Image, core.Options, error) {
 	if err := validateOptions(opts); err != nil {
 		return nil, opts, err
 	}
 	o := applyDefaultOptions(opts, format)
-	p := &nativePipeline{img: C.vipsx_ref(source)}
-
-	fail := func(err error) (*C.VipsImage, Options, error) {
+	if source == nil {
+		return nil, o, core.NewError("transform", "", core.ErrClosed)
+	}
+	p := &nativePipeline{img: source.Ref()}
+	if p.img == nil {
+		return nil, o, core.NewError("transform", "", core.ErrClosed)
+	}
+	fail := func(err error) (*native.Image, core.Options, error) {
 		p.close()
 		return nil, o, err
 	}
 
-	// Orientation and flips.
 	rotate := int(o.Rotate)
 	flip := o.Flip
 	flop := o.Flop
 	if !o.NoAutoRotate && rotate == 0 && o.RotateDegrees == 0 {
 		orientation := exifInt(p.img, exifOrientation)
 		if orientation == 0 {
-			if metaOrientation := int(C.vipsx_image_get_orientation_meta(p.img)); metaOrientation > 1 {
+			if metaOrientation := p.img.OrientationMeta(); metaOrientation > 1 {
 				orientation = metaOrientation
 			}
 		}
@@ -583,20 +538,20 @@ func transformPipeline(source *C.VipsImage, format Format, opts Options) (*C.Vip
 		geometryChanged = true
 	}
 	if flip {
-		if err := opFlip(p, DirectionHorizontal); err != nil {
+		if err := opFlip(p, core.DirectionHorizontal); err != nil {
 			return fail(err)
 		}
 		geometryChanged = true
 	}
 	if flop {
-		if err := opFlip(p, DirectionVertical); err != nil {
+		if err := opFlip(p, core.DirectionVertical); err != nil {
 			return fail(err)
 		}
 		geometryChanged = true
 	}
 	if geometryChanged {
-		removeField(p.img, "orientation")
-		removeField(p.img, exifOrientation)
+		p.img.RemoveField("orientation")
+		p.img.RemoveField(exifOrientation)
 	}
 	inWidth, inHeight := imageDimensions(p.img)
 
@@ -621,16 +576,13 @@ func transformPipeline(source *C.VipsImage, format Format, opts Options) (*C.Vip
 
 	// Shrink-on-load for JPEG and WebP when we still have the original buffer
 	// and no orientation/flip transform invalidated the source pixels.
-	if (format == FormatJPEG || format == FormatWebP) && shrink >= 2 && !geometryChanged &&
-		C.vipsx_has_source_buffer(source) != 0 {
-		if loaded, newFactor, err := shrinkOnLoad(source, format, factor, shrink); err == nil {
+	if (format == core.FormatJPEG || format == core.FormatWebP) && shrink >= 2 && !geometryChanged &&
+		source.HasSourceBuffer() {
+		if loaded, newFactor, err := shrinkOnLoad(source, factor, shrink); err == nil {
 			p.replace(loaded)
 			factor = math.Max(newFactor, 1.0)
 			shrink = int(math.Floor(factor))
 			residual = float64(shrink) / factor
-		} else {
-			// Shrink-on-load is an optimization; fall back to software shrink.
-			clearNativeError()
 		}
 	}
 
@@ -680,7 +632,6 @@ func transformPipeline(source *C.VipsImage, format Format, opts Options) (*C.Vip
 		}
 	}
 
-	// Effects.
 	if err := opGaussBlur(p, o.GaussianBlur); err != nil {
 		return fail(err)
 	}

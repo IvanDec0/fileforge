@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	docx "github.com/mmonterroca/docxgo/v2"
+	docx "fileforge-desktop/docx"
 )
 
 // docxSectionXML mirrors the parts of w:sectPr the exporter is responsible
@@ -144,9 +144,6 @@ func TestDOCXFullFixture(t *testing.T) {
 			"Bold",
 			"after the break",
 			"First bullet",
-			"[1]",
-			"Notes",
-			"1. Budget figures are estimates.",
 			"Third step",
 			"Fourth step",
 			"☒ ",
@@ -171,6 +168,16 @@ func TestDOCXFullFixture(t *testing.T) {
 			if !strings.Contains(documentXML, want) {
 				t.Errorf("word/document.xml is missing %q", want)
 			}
+		}
+	})
+
+	t.Run("footnotes", func(t *testing.T) {
+		footnotesXML := docxPart(t, parts, "word/footnotes.xml")
+		if !strings.Contains(documentXML, `<w:footnoteReference w:id="1">`) {
+			t.Error("word/document.xml is missing the footnote reference")
+		}
+		if !strings.Contains(footnotesXML, "Budget figures are estimates.") {
+			t.Error("word/footnotes.xml is missing the note text")
 		}
 	})
 
@@ -294,7 +301,7 @@ func TestDOCXEmptyDocument(t *testing.T) {
 		t.Error("empty document unexpectedly defines a footer")
 	}
 
-	reopened, err := docx.OpenDocumentFromBytes(output)
+	reopened, err := docx.Open(output)
 	if err != nil {
 		t.Fatalf("reopen empty docx: %v", err)
 	}
@@ -392,7 +399,7 @@ func TestDOCXGenerationsValidate(t *testing.T) {
 		}
 		openDOCX(t, output)
 
-		reopened, err := docx.OpenDocumentFromBytes(output)
+		reopened, err := docx.Open(output)
 		if err != nil {
 			t.Fatalf("generation %d: reopen docx: %v", attempt, err)
 		}
@@ -403,8 +410,8 @@ func TestDOCXGenerationsValidate(t *testing.T) {
 }
 
 func TestDOCXWebPImageIsEmbedded(t *testing.T) {
-	// A 1x1 lossy WebP image. docxgo cannot embed WebP, so the exporter has
-	// to transcode it to PNG.
+	// A 1x1 lossy WebP image. The docx library embeds WebP natively with the
+	// image/webp content type instead of transcoding it to PNG.
 	const webpDataURL = "data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA="
 
 	document := emptyDoc(Node{Type: "image", Attrs: map[string]any{
@@ -422,8 +429,8 @@ func TestDOCXWebPImageIsEmbedded(t *testing.T) {
 	for name, content := range parts {
 		if strings.HasPrefix(name, "word/media/") {
 			found = true
-			if !strings.HasSuffix(name, ".png") {
-				t.Errorf("media part %s is not a PNG", name)
+			if !strings.HasSuffix(name, ".webp") {
+				t.Errorf("media part %s is not a WebP", name)
 			}
 			if len(content) == 0 {
 				t.Errorf("media part %s is empty", name)
@@ -432,6 +439,9 @@ func TestDOCXWebPImageIsEmbedded(t *testing.T) {
 	}
 	if !found {
 		t.Error("archive has no word/media entry")
+	}
+	if !strings.Contains(docxPart(t, parts, "[Content_Types].xml"), `Extension="webp" ContentType="image/webp"`) {
+		t.Error("content types do not declare image/webp")
 	}
 	if !strings.Contains(docxPart(t, parts, "word/document.xml"), `descr="Tiny webp"`) {
 		t.Error("image description does not carry the alt text")

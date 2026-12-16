@@ -2,23 +2,21 @@
 //
 // Word stores a list item as a plain paragraph plus a numbering reference
 // (numId + ilvl); the bullet/number glyph is drawn by Word from numbering.xml.
-// docxgo hydrates the reference but not the abstract numbering definition, so
-// this file reads that one part and maps numId -> level -> numFmt. A paragraph
-// whose format is "bullet" becomes a bullet list, every other format becomes an
-// ordered list, and a reference with no readable definition keeps the old
-// body-paragraph fallback with a warning.
+// The docx library parses the numbering definitions into its model, so this
+// file maps numId -> level -> numFmt. A paragraph whose format is "bullet"
+// becomes a bullet list, every other format becomes an ordered list, and a
+// reference with no readable definition keeps the body-paragraph fallback with
+// a warning.
 //
 // A paragraph inside a list that carries no numbering reference (a wrapped
 // continuation line) closes the list: v1 does not infer continuation items.
 package document
 
 import (
-	"encoding/xml"
 	"fmt"
-	"strconv"
 	"strings"
 
-	"github.com/mmonterroca/docxgo/v2/domain"
+	docx "fileforge-desktop/docx"
 )
 
 // docxNumberingDefs maps a numbering instance and level to its Word number
@@ -31,92 +29,53 @@ func (d docxNumberingDefs) levelFormat(numID, level int) (string, bool) {
 		return "", false
 	}
 	format, ok := levels[level]
-
 	return format, ok
 }
 
-// readDOCXNumbering reads the numbering part of an open document. A package
-// without numbering definitions returns an empty map and no error; a package
-// with an unreadable part returns the parse error so the importer can warn.
-func readDOCXNumbering(source domain.Document) (docxNumberingDefs, error) {
-	provider, ok := source.(interface {
-		NumberingPartInfo() ([]byte, string)
-	})
-	if !ok {
+// readDOCXNumbering reads the numbering definitions of an open document.
+func readDOCXNumbering(source *docx.Document) (docxNumberingDefs, error) {
+	if source == nil || source.Numbering() == nil {
 		return nil, nil
 	}
-
-	data, _ := provider.NumberingPartInfo()
-	if len(data) == 0 {
-		return nil, nil
-	}
-
-	return parseDOCXNumbering(data)
-}
-
-func parseDOCXNumbering(data []byte) (docxNumberingDefs, error) {
-	var part docxNumberingPart
-	if err := xml.Unmarshal(data, &part); err != nil {
-		return nil, fmt.Errorf("numbering part: %w", err)
-	}
-
-	abstract := make(map[int]map[int]string, len(part.AbstractNums))
-	for _, definition := range part.AbstractNums {
-		id, err := strconv.Atoi(strings.TrimSpace(definition.ID))
-		if err != nil {
+	numbering := source.Numbering()
+	abstract := make(map[int]map[int]string, len(numbering.AbstractNums))
+	for _, definition := range numbering.AbstractNums {
+		if definition == nil {
 			continue
 		}
 		levels := make(map[int]string, len(definition.Levels))
 		for _, level := range definition.Levels {
-			levelID, err := strconv.Atoi(strings.TrimSpace(level.Level))
-			if err != nil {
-				continue
-			}
-			format := strings.TrimSpace(level.Format.Value)
+			format := strings.TrimSpace(level.Format)
 			if format == "" {
 				continue
 			}
-			levels[levelID] = format
+			levels[level.Level] = format
 		}
 		if len(levels) > 0 {
-			abstract[id] = levels
+			abstract[definition.ID] = levels
 		}
 	}
-
-	defs := make(docxNumberingDefs, len(part.Nums))
-	for _, instance := range part.Nums {
-		id, err := strconv.Atoi(strings.TrimSpace(instance.ID))
-		if err != nil {
+	defs := make(docxNumberingDefs, len(numbering.Nums))
+	for _, instance := range numbering.Nums {
+		if instance == nil {
 			continue
 		}
-		abstractID, err := strconv.Atoi(strings.TrimSpace(instance.Abstract.Value))
-		if err != nil {
+		base, ok := abstract[instance.AbstractNumID]
+		if !ok {
 			continue
 		}
-		if levels, ok := abstract[abstractID]; ok {
-			defs[id] = levels
+		levels := make(map[int]string, len(base)+len(instance.LevelOverrides))
+		for level, format := range base {
+			levels[level] = format
 		}
+		for _, override := range instance.LevelOverrides {
+			if override.LevelData != nil && strings.TrimSpace(override.LevelData.Format) != "" {
+				levels[override.Level] = strings.TrimSpace(override.LevelData.Format)
+			}
+		}
+		defs[instance.ID] = levels
 	}
-
 	return defs, nil
-}
-
-type docxNumberingPart struct {
-	AbstractNums []struct {
-		ID     string `xml:"abstractNumId,attr"`
-		Levels []struct {
-			Level  string `xml:"ilvl,attr"`
-			Format struct {
-				Value string `xml:"val,attr"`
-			} `xml:"numFmt"`
-		} `xml:"lvl"`
-	} `xml:"abstractNum"`
-	Nums []struct {
-		ID       string `xml:"numId,attr"`
-		Abstract struct {
-			Value string `xml:"val,attr"`
-		} `xml:"abstractNumId"`
-	} `xml:"num"`
 }
 
 // docxListEntry is either a block node or a nested list, kept in document
@@ -141,7 +100,6 @@ func (l *docxList) node() Node {
 	if l.ordered {
 		nodeType = "orderedList"
 	}
-
 	list := Node{Type: nodeType}
 	for _, item := range l.items {
 		itemNode := Node{Type: "listItem"}
@@ -157,7 +115,6 @@ func (l *docxList) node() Node {
 		}
 		list.Content = append(list.Content, itemNode)
 	}
-
 	return list
 }
 
@@ -168,14 +125,10 @@ type docxListBuilder struct {
 	roots []*docxList
 }
 
-// add appends one item at the given level. A same-level item of a different
-// kind starts a new list, and a deeper item nests inside the deepest open list,
-// which matches Word's outline numbering.
 func (b *docxListBuilder) add(level int, ordered bool, item *docxListItem) {
 	for len(b.stack) > 0 && b.stack[len(b.stack)-1].level > level {
 		b.stack = b.stack[:len(b.stack)-1]
 	}
-
 	if len(b.stack) > 0 {
 		top := b.stack[len(b.stack)-1]
 		if top.level == level {
@@ -186,7 +139,6 @@ func (b *docxListBuilder) add(level int, ordered bool, item *docxListItem) {
 			b.stack = b.stack[:len(b.stack)-1]
 		}
 	}
-
 	list := &docxList{level: level, ordered: ordered, items: []*docxListItem{item}}
 	if len(b.stack) == 0 {
 		b.roots = append(b.roots, list)
@@ -201,33 +153,25 @@ func (b *docxListBuilder) add(level int, ordered bool, item *docxListItem) {
 	b.stack = append(b.stack, list)
 }
 
-// flush closes every open list and returns the completed root lists. It is
-// called before any block that cannot belong to a list.
 func (b *docxListBuilder) flush() []Node {
 	if len(b.roots) == 0 {
 		b.stack = nil
 		return nil
 	}
-
 	nodes := make([]Node, 0, len(b.roots))
 	for _, list := range b.roots {
 		nodes = append(nodes, list.node())
 	}
 	b.roots = nil
 	b.stack = nil
-
 	return nodes
 }
 
-// appendNumberedParagraph turns one numbered Word paragraph into a list item.
-// It reports false when the paragraph is not a list item this build can
-// represent, so the caller falls back to the body-block path.
-func (i *docxImporter) appendNumberedParagraph(lists *docxListBuilder, paragraph domain.Paragraph) bool {
-	reference, ok := paragraph.Numbering()
-	if !ok {
+func (i *docxImporter) appendNumberedParagraph(lists *docxListBuilder, paragraph *docx.Paragraph) bool {
+	reference := paragraph.Properties.Numbering
+	if reference == nil {
 		return false
 	}
-
 	level := reference.Level
 	if level < 0 {
 		level = 0
@@ -236,12 +180,11 @@ func (i *docxImporter) appendNumberedParagraph(lists *docxListBuilder, paragraph
 		i.warn(fmt.Sprintf("A list item at level %d was clamped to level 9.", level+1))
 		level = 8
 	}
-
-	format, ok := i.numbering.levelFormat(reference.ID, level)
+	format, ok := i.numbering.levelFormat(reference.NumID, level)
 	if !ok {
 		i.warn(fmt.Sprintf(
 			"List %d has no readable numbering definition and its items were imported as body paragraphs.",
-			reference.ID,
+			reference.NumID,
 		))
 		return false
 	}
@@ -251,7 +194,7 @@ func (i *docxImporter) appendNumberedParagraph(lists *docxListBuilder, paragraph
 
 	inlines, images, pageBreak := i.paragraphContent(paragraph)
 	paragraphAttrs := map[string]any{}
-	if alignment := docxAlignment(paragraph.Alignment()); alignment != "" {
+	if alignment := docxAlignment(paragraph.Properties.Alignment); alignment != "" {
 		paragraphAttrs["textAlign"] = alignment
 	}
 	itemParagraph := Node{Type: "paragraph", Content: inlines}
@@ -266,8 +209,6 @@ func (i *docxImporter) appendNumberedParagraph(lists *docxListBuilder, paragraph
 	if pageBreak {
 		item.entries = append(item.entries, docxListEntry{node: Node{Type: "pageBreak"}})
 	}
-
 	lists.add(level, !strings.EqualFold(format, "bullet"), item)
-
 	return true
 }

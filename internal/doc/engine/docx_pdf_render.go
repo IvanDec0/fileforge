@@ -5,11 +5,13 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"image/color"
 	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
 	"math"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -22,6 +24,7 @@ import (
 	docx "fileforge-desktop/docx"
 	"fileforge-desktop/internal/document/fonts"
 	"fileforge-desktop/pdfgen"
+	"fileforge-desktop/vips"
 )
 
 var docxFieldHyperlinkPattern = regexp.MustCompile(`HYPERLINK\s+"([^"]*)"`)
@@ -29,9 +32,11 @@ var docxFieldHyperlinkPattern = regexp.MustCompile(`HYPERLINK\s+"([^"]*)"`)
 const docxPagePlaceholder = "{{pages}}"
 
 // renderDOCXToPDF renders a WordprocessingML package into a PDF using the
-// standalone docx parser and pdfgen. It supports sections, headers/footers,
-// lists with real numbering, tables, images, hyperlinks, fields, footnotes,
-// paragraph/run styles, shading/borders and basic tracked-change acceptance.
+// standalone docx parser and pdfgen. It supports sections (including basic
+// multi-column layout), headers/footers, lists with real numbering, tables,
+// images (with SVG rasterization), hyperlinks, fields, footnotes at the bottom
+// of their page, endnotes, paragraph/run styles, font fallback for uncovered
+// scripts, shading/borders and basic tracked-change acceptance.
 func renderDOCXToPDF(ctx context.Context, inputPath, outputPath string) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -56,6 +61,9 @@ type docxPDFRenderer struct {
 	pageWidth, pageHeight     float64 // points
 	marginTop, marginBottom   float64
 	marginLeft, marginRight   float64
+	pageBodyX, pageBodyWidth  float64
+	columnGap, columnWidth    float64
+	columnCount, columnIndex  int
 	contentX, contentWidth    float64
 	contentTop, contentBottom float64
 	y                         float64
@@ -65,11 +73,17 @@ type docxPDFRenderer struct {
 	sectionPageNumber         int
 	pageNumberRestart         bool
 
-	nextImageID    int
-	footnoteOrder  []int
-	footnoteSeen   map[int]bool
-	numberingState map[int][9]int // numId -> counters per level
-
+	nextImageID        int
+	footnoteOrder      []int
+	footnoteSeen       map[int]bool
+	footnoteQueued     map[int]bool
+	pageFootnotes      []int
+	pageFootnoteHeight float64
+	inFootnoteRender   bool
+	endnoteOrder       []int
+	endnoteSeen        map[int]bool
+	numberingState     map[int][9]int // numId -> counters per level
+	fallbackFamily     string
 }
 
 func newDOCXPDFRenderer(ctx context.Context, doc *docx.Document) (*docxPDFRenderer, error) {
@@ -92,10 +106,14 @@ func newDOCXPDFRenderer(ctx context.Context, doc *docx.Document) (*docxPDFRender
 	if err := registerDOCXFonts(pdf); err != nil {
 		return nil, err
 	}
+	fallback := registerFallbackFont(pdf)
 	r := &docxPDFRenderer{
 		ctx: ctx, doc: doc, pdf: pdf, styles: &doc.Model().Styles,
 		footnoteSeen:   make(map[int]bool),
+		footnoteQueued: make(map[int]bool),
+		endnoteSeen:    make(map[int]bool),
 		numberingState: make(map[int][9]int),
+		fallbackFamily: fallback,
 	}
 	return r, nil
 }
@@ -129,6 +147,51 @@ func registerDOCXFonts(pdf *pdfgen.Document) error {
 	// Mono has no italic face: alias italic requests to regular/bold at render
 	// time; pdfgen style lookup maps through fontFamily/style helper.
 	return nil
+}
+
+// registerFallbackFont discovers a broad-coverage system font for scripts not
+// covered by the bundled Noto Latin fonts (notably CJK). An explicit path can
+// be supplied via FILEFORGE_DOCX_FALLBACK_FONT or DOCX2PDF_FALLBACK_FONT.
+func registerFallbackFont(pdf *pdfgen.Document) string {
+	for _, env := range []string{"FILEFORGE_DOCX_FALLBACK_FONT", "DOCX2PDF_FALLBACK_FONT", "DOCX2PDF_FONT"} {
+		for _, candidate := range filepath.SplitList(os.Getenv(env)) {
+			candidate = strings.TrimSpace(candidate)
+			if candidate == "" {
+				continue
+			}
+			if data, err := os.ReadFile(candidate); err == nil {
+				if err := pdf.AddUTF8FontFromBytes("fffallback", "", data); err == nil {
+					return "fffallback"
+				}
+			}
+		}
+	}
+	candidates := []string{
+		"/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+		"/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+		"/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+		"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+		"/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+		"/usr/share/fonts/truetype/arphic/uming.ttc",
+		`C:\Windows\Fonts\msyh.ttc`,
+		`C:\Windows\Fonts\simsun.ttc`,
+		`C:\Windows\Fonts\simhei.ttf`,
+		`C:\Windows\Fonts\Deng.ttf`,
+		`C:\Windows\Fonts\meiryo.ttc`,
+		"/System/Library/Fonts/PingFang.ttc",
+		"/System/Library/Fonts/Supplemental/Songti.ttc",
+		"/Library/Fonts/Arial Unicode.ttf",
+	}
+	for _, candidate := range candidates {
+		data, err := os.ReadFile(candidate)
+		if err != nil || len(data) == 0 {
+			continue
+		}
+		if err := pdf.AddUTF8FontFromBytes("fffallback", "", data); err == nil {
+			return "fffallback"
+		}
+	}
+	return ""
 }
 
 func pageDimensions(section *docx.Section) (float64, float64) {
@@ -186,6 +249,9 @@ func (r *docxPDFRenderer) run(outputPath string) error {
 			}
 		}
 	}
+	if err := r.flushPageFootnotes(); err != nil {
+		return err
+	}
 	if err := r.renderNotes(); err != nil {
 		return err
 	}
@@ -219,11 +285,11 @@ func (r *docxPDFRenderer) applySectionGeometry(section *docx.Section) {
 	r.marginBottom = float64(m.Bottom) / 20.0
 	r.marginLeft = float64(m.Left) / 20.0
 	r.marginRight = float64(m.Right) / 20.0
-	r.contentX = r.marginLeft
-	r.contentWidth = width - r.marginLeft - r.marginRight
-	if r.contentWidth < 18 {
-		r.contentWidth = width - 36
-		r.contentX = 18
+	r.pageBodyX = r.marginLeft
+	r.pageBodyWidth = width - r.marginLeft - r.marginRight
+	if r.pageBodyWidth < 18 {
+		r.pageBodyWidth = width - 36
+		r.pageBodyX = 18
 	}
 	r.contentTop = r.marginTop
 	r.contentBottom = height - r.marginBottom
@@ -231,9 +297,48 @@ func (r *docxPDFRenderer) applySectionGeometry(section *docx.Section) {
 		r.contentBottom = height - 18
 		r.contentTop = 18
 	}
+	columnCount := 1
+	gap := 18.0
+	if section != nil && section.Columns.Count > 1 {
+		columnCount = section.Columns.Count
+		if columnCount > 6 {
+			columnCount = 6
+		}
+		if section.Columns.Space > 0 {
+			gap = twipsToPoints(section.Columns.Space)
+		}
+	}
+	columnWidth := (r.pageBodyWidth - gap*float64(columnCount-1)) / float64(columnCount)
+	if columnWidth < 36 {
+		columnCount = 1
+		gap = 0
+		columnWidth = r.pageBodyWidth
+	}
+	r.columnCount = columnCount
+	r.columnGap = gap
+	r.columnWidth = columnWidth
+	r.setColumn(0)
+}
+
+func (r *docxPDFRenderer) setColumn(index int) {
+	if r.columnCount <= 0 {
+		r.columnCount = 1
+	}
+	if index < 0 {
+		index = 0
+	}
+	if index >= r.columnCount {
+		index = r.columnCount - 1
+	}
+	r.columnIndex = index
+	r.contentX = r.pageBodyX + float64(index)*(r.columnWidth+r.columnGap)
+	r.contentWidth = r.columnWidth
 }
 
 func (r *docxPDFRenderer) startSection(section *docx.Section, addPage bool) error {
+	if err := r.flushPageFootnotes(); err != nil {
+		return err
+	}
 	r.applySectionGeometry(section)
 	r.currentSection = section
 	if r.currentPage > 0 {
@@ -259,6 +364,7 @@ func (r *docxPDFRenderer) startSection(section *docx.Section, addPage bool) erro
 	} else {
 		r.sectionPageNumber = r.currentPage
 	}
+	r.setColumn(0)
 	r.y = r.contentTop
 	contentY := r.y
 	if err := r.drawHeaderFooter(r.currentSection, r.sectionPageNumber, true); err != nil {
@@ -267,6 +373,7 @@ func (r *docxPDFRenderer) startSection(section *docx.Section, addPage bool) erro
 	if err := r.drawHeaderFooter(r.currentSection, r.sectionPageNumber, false); err != nil {
 		return err
 	}
+	r.setColumn(0)
 	r.y = contentY
 	return nil
 }
@@ -284,6 +391,9 @@ func (r *docxPDFRenderer) newPage() error {
 	if r.currentSection == nil {
 		return r.startSection(r.doc.Section(0), true)
 	}
+	if err := r.flushPageFootnotes(); err != nil {
+		return err
+	}
 	if samePageSize(r.currentSection, r.doc.Section(0)) {
 		if err := r.pdf.AddPage(); err != nil {
 			return err
@@ -299,6 +409,7 @@ func (r *docxPDFRenderer) newPage() error {
 	} else {
 		r.sectionPageNumber = r.currentPage
 	}
+	r.setColumn(0)
 	r.y = r.contentTop
 	contentY := r.y
 	if err := r.drawHeaderFooter(r.currentSection, r.sectionPageNumber, true); err != nil {
@@ -307,15 +418,33 @@ func (r *docxPDFRenderer) newPage() error {
 	if err := r.drawHeaderFooter(r.currentSection, r.sectionPageNumber, false); err != nil {
 		return err
 	}
+	r.setColumn(0)
 	r.y = contentY
 	return nil
 }
 
-func (r *docxPDFRenderer) ensureSpace(height float64) error {
-	if r.y+height <= r.contentBottom+0.01 {
+func (r *docxPDFRenderer) nextColumnOrPage() error {
+	if r.columnIndex+1 < r.columnCount {
+		r.setColumn(r.columnIndex + 1)
+		r.y = r.contentTop
 		return nil
 	}
 	return r.newPage()
+}
+
+func (r *docxPDFRenderer) availableBottom() float64 {
+	bottom := r.contentBottom - r.pageFootnoteHeight
+	if bottom < r.contentTop+12 {
+		bottom = r.contentTop + 12
+	}
+	return bottom
+}
+
+func (r *docxPDFRenderer) ensureSpace(height float64) error {
+	if r.y+height <= r.availableBottom()+0.01 {
+		return nil
+	}
+	return r.nextColumnOrPage()
 }
 
 func (r *docxPDFRenderer) renderBlock(block docx.Block) error {
@@ -330,6 +459,18 @@ func (r *docxPDFRenderer) renderBlock(block docx.Block) error {
 			return nil
 		}
 		return r.renderTable(b)
+	case *docx.ContentControlBlock:
+		if b == nil {
+			return nil
+		}
+		for _, nested := range b.Blocks {
+			if err := r.renderBlock(nested); err != nil {
+				return err
+			}
+		}
+		return nil
+	case *docx.RawBlock:
+		return nil
 	default:
 		return nil
 	}
@@ -342,8 +483,10 @@ const (
 	atomSpace
 	atomNewline
 	atomPageBreak
+	atomColumnBreak
 	atomImage
 	atomFootnote
+	atomEndnote
 )
 
 type docxAtom struct {
@@ -360,6 +503,7 @@ type docxAtom struct {
 	valign     docx.Valign
 	image      *docx.Image
 	footnoteID int
+	endnoteID  int
 }
 
 type docxLine struct {
@@ -1022,14 +1166,14 @@ func (r *docxPDFRenderer) layoutParagraph(p *docx.Paragraph) (*docxParagraphLayo
 			lines = append(lines, current)
 			current = docxLine{}
 			firstLineFlag = false
-		case atomPageBreak:
+		case atomPageBreak, atomColumnBreak:
 			trimTrailing(&current)
 			if len(current.atoms) > 0 {
 				current.height = lineHeightFor(current.atoms)
 				lines = append(lines, current)
 				current = docxLine{}
 			}
-			lines = append(lines, docxLine{atoms: []docxAtom{{kind: atomPageBreak}}})
+			lines = append(lines, docxLine{atoms: []docxAtom{{kind: atom.kind}}})
 			firstLineFlag = false
 		case atomSpace:
 			if len(current.atoms) == 0 {
@@ -1083,7 +1227,7 @@ func (r *docxPDFRenderer) layoutParagraph(p *docx.Paragraph) (*docxParagraphLayo
 		if lines[i].height <= 0 {
 			lines[i].height = lineHeightFor(lines[i].atoms)
 		}
-		if len(lines[i].atoms) == 1 && lines[i].atoms[0].kind == atomPageBreak {
+		if len(lines[i].atoms) == 1 && (lines[i].atoms[0].kind == atomPageBreak || lines[i].atoms[0].kind == atomColumnBreak) {
 			lines[i].height = 0
 		}
 		layout.height += lines[i].height
@@ -1170,18 +1314,10 @@ func (r *docxPDFRenderer) appendInlineAtoms(inline docx.Inline, paragraphRun doc
 			case *docx.Tab:
 				r.appendTextAtoms(atoms, "    ", props, family, style, size, color, shade, linkURL)
 			case docx.Break:
-				if c.Type == docx.BreakPage {
-					*atoms = append(*atoms, docxAtom{kind: atomPageBreak})
-				} else {
-					*atoms = append(*atoms, docxAtom{kind: atomNewline})
-				}
+				*atoms = append(*atoms, breakAtom(c.Type))
 			case *docx.Break:
 				if c != nil {
-					if c.Type == docx.BreakPage {
-						*atoms = append(*atoms, docxAtom{kind: atomPageBreak})
-					} else {
-						*atoms = append(*atoms, docxAtom{kind: atomNewline})
-					}
+					*atoms = append(*atoms, breakAtom(c.Type))
 				}
 			case *docx.Image:
 				if c != nil {
@@ -1194,15 +1330,19 @@ func (r *docxPDFRenderer) appendInlineAtoms(inline docx.Inline, paragraphRun doc
 					*atoms = append(*atoms, r.footnoteAtom(c.ID, props, family, style, size, color))
 				}
 			case docx.EndnoteReference:
-				*atoms = append(*atoms, r.footnoteAtom(c.ID, props, family, style, size, color))
+				*atoms = append(*atoms, r.endnoteAtom(c.ID, props, family, style, size, color))
 			case *docx.EndnoteReference:
 				if c != nil {
-					*atoms = append(*atoms, r.footnoteAtom(c.ID, props, family, style, size, color))
+					*atoms = append(*atoms, r.endnoteAtom(c.ID, props, family, style, size, color))
 				}
 			case docx.NoBreakHyphen, *docx.NoBreakHyphen:
 				r.appendTextAtoms(atoms, "\u2011", props, family, style, size, color, shade, linkURL)
 			case docx.SoftHyphen, *docx.SoftHyphen:
 				// Ignore optional soft hyphens for rendering.
+			case *docx.RawRunContent:
+				if c != nil && c.Text != "" {
+					r.appendTextAtoms(atoms, c.Text, props, family, style, size, color, shade, linkURL)
+				}
 			}
 		}
 	case *docx.Field:
@@ -1242,9 +1382,49 @@ func (r *docxPDFRenderer) appendInlineAtoms(inline docx.Inline, paragraphRun doc
 				return err
 			}
 		}
+	case *docx.ContentControlInline:
+		if item == nil {
+			return nil
+		}
+		for _, child := range item.Content {
+			if err := r.appendInlineAtoms(child, paragraphRun, linkURL, atoms, currentPage, headerMode); err != nil {
+				return err
+			}
+		}
+	case *docx.RawInline:
+		if item != nil && item.Text != "" {
+			props := paragraphRun
+			family, style, size, color := r.fontFor(props)
+			r.appendTextAtoms(atoms, item.Text, props, family, style, size, color, nil, linkURL)
+		}
 	case *docx.BookmarkStart, *docx.BookmarkEnd, *docx.CommentRangeStart, *docx.CommentRangeEnd:
 	}
 	return nil
+}
+
+func breakAtom(typ docx.BreakType) docxAtom {
+	switch typ {
+	case docx.BreakPage:
+		return docxAtom{kind: atomPageBreak}
+	case docx.BreakColumn:
+		return docxAtom{kind: atomColumnBreak}
+	default:
+		return docxAtom{kind: atomNewline}
+	}
+}
+
+func noteNumber(order []int, seen map[int]bool, id int) int {
+	for idx, existing := range order {
+		if existing == id {
+			return idx + 1
+		}
+	}
+	if !seen[id] {
+		seen[id] = true
+		order = append(order, id)
+		return len(order)
+	}
+	return 1
 }
 
 func (r *docxPDFRenderer) footnoteAtom(id int, props docx.RunProperties, family, style string, size float64, color pdfgen.Color) docxAtom {
@@ -1263,7 +1443,28 @@ func (r *docxPDFRenderer) footnoteAtom(id int, props docx.RunProperties, family,
 	superscript := props
 	superscript.VerticalAlign = docx.ValignSuperscript
 	return docxAtom{
-		kind: atomText, text: strconv.Itoa(number), props: superscript,
+		kind: atomFootnote, footnoteID: id, text: strconv.Itoa(number), props: superscript,
+		font: family, style: style, fontSize: size, color: color, valign: docx.ValignSuperscript,
+	}
+}
+
+func (r *docxPDFRenderer) endnoteAtom(id int, props docx.RunProperties, family, style string, size float64, color pdfgen.Color) docxAtom {
+	number := 1
+	for idx, existing := range r.endnoteOrder {
+		if existing == id {
+			number = idx + 1
+			break
+		}
+	}
+	if !r.endnoteSeen[id] {
+		r.endnoteSeen[id] = true
+		r.endnoteOrder = append(r.endnoteOrder, id)
+		number = len(r.endnoteOrder)
+	}
+	superscript := props
+	superscript.VerticalAlign = docx.ValignSuperscript
+	return docxAtom{
+		kind: atomEndnote, endnoteID: id, text: strconv.Itoa(number), props: superscript,
 		font: family, style: style, fontSize: size, color: color, valign: docx.ValignSuperscript,
 	}
 }
@@ -1369,13 +1570,54 @@ func (r *docxPDFRenderer) appendWrappedTextAtoms(atoms *[]docxAtom, text string,
 				props: props, font: family, style: style, fontSize: size, color: color, shade: shade, link: link, valign: valign,
 			})
 		} else {
-			*atoms = append(*atoms, docxAtom{
-				kind: atomText, text: chunk, width: measureRunWidth(r.pdf, family, style, size, chunk),
-				props: props, font: family, style: style, fontSize: size, color: color, shade: shade, link: link, valign: valign,
-			})
+			for _, piece := range r.coverageSegments(chunk, family, style) {
+				*atoms = append(*atoms, docxAtom{
+					kind: atomText, text: piece.text, width: measureRunWidth(r.pdf, piece.family, piece.style, size, piece.text),
+					props: props, font: piece.family, style: piece.style, fontSize: size, color: color, shade: shade, link: link, valign: valign,
+				})
+			}
 		}
 		start = end
 	}
+}
+
+type docxFontSegment struct {
+	text, family, style string
+}
+
+// coverageSegments splits a text chunk by font glyph coverage so missing
+// scripts (for example CJK when a fallback font is installed) use the
+// configured fallback family without changing the rest of the run.
+func (r *docxPDFRenderer) coverageSegments(text, family, style string) []docxFontSegment {
+	familyFor := func(ch rune) (string, string) {
+		if ch < 0x20 || ch == 0x7F {
+			return family, style
+		}
+		if r.pdf.HasGlyph(family, style, ch) {
+			return family, style
+		}
+		if r.fallbackFamily != "" && r.pdf.HasGlyph(r.fallbackFamily, "", ch) {
+			return r.fallbackFamily, ""
+		}
+		return family, style
+	}
+	runes := []rune(text)
+	if len(runes) == 0 {
+		return nil
+	}
+	var segments []docxFontSegment
+	start := 0
+	curFamily, curStyle := familyFor(runes[0])
+	for i := 1; i < len(runes); i++ {
+		f, st := familyFor(runes[i])
+		if f != curFamily || st != curStyle {
+			segments = append(segments, docxFontSegment{text: string(runes[start:i]), family: curFamily, style: curStyle})
+			start = i
+			curFamily, curStyle = f, st
+		}
+	}
+	segments = append(segments, docxFontSegment{text: string(runes[start:]), family: curFamily, style: curStyle})
+	return segments
 }
 
 func twipsToPoints(value docx.Twips) float64 { return float64(value) / 20.0 }
@@ -1415,9 +1657,41 @@ func (r *docxPDFRenderer) renderParagraph(p *docx.Paragraph, x, width float64, a
 			}
 			continue
 		}
-		if allowPageBreak {
-			if err := r.ensureSpace(line.height); err != nil {
-				return err
+		if len(line.atoms) == 1 && line.atoms[0].kind == atomColumnBreak {
+			if allowPageBreak {
+				if err := r.nextColumnOrPage(); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		if allowPageBreak && !r.inFootnoteRender {
+			newNotes := r.newFootnoteIDs(line.atoms)
+			moves := 0
+			for {
+				added := r.measureFootnoteIDs(newNotes)
+				if r.y+line.height <= r.contentBottom-r.pageFootnoteHeight-added+0.01 {
+					r.queueFootnotes(newNotes, added)
+					break
+				}
+				beforePage, beforeColumn := r.currentPage, r.columnIndex
+				if err := r.nextColumnOrPage(); err != nil {
+					return err
+				}
+				moves++
+				if r.currentPage == beforePage && r.columnIndex == beforeColumn || moves > 8 {
+					newNotes = r.newFootnoteIDs(line.atoms)
+					added = r.measureFootnoteIDs(newNotes)
+					r.queueFootnotes(newNotes, added)
+					break
+				}
+				newNotes = r.newFootnoteIDs(line.atoms)
+			}
+		} else if !r.inFootnoteRender {
+			newNotes := r.newFootnoteIDs(line.atoms)
+			if len(newNotes) > 0 {
+				added := r.measureFootnoteIDs(newNotes)
+				r.queueFootnotes(newNotes, added)
 			}
 		}
 		lineX := x + layout.indentLeft
@@ -1506,7 +1780,7 @@ func (r *docxPDFRenderer) renderParagraph(p *docx.Paragraph, x, width float64, a
 				cursorX += atom.width + extraSpace
 				continue
 			}
-			if atom.kind != atomText {
+			if atom.kind != atomText && atom.kind != atomFootnote && atom.kind != atomEndnote {
 				continue
 			}
 			family := atom.font
@@ -1642,6 +1916,27 @@ func (r *docxPDFRenderer) drawInlineImage(img *docx.Image, x, y, lineHeight floa
 }
 
 func convertImageToPNG(kind docx.ImageKind, data []byte) ([]byte, error) {
+	if kind == docx.ImageSVG {
+		out, err := vips.Transform(data, vips.Options{Type: vips.FormatPNG})
+		if err == nil && len(out) > 0 {
+			return out, nil
+		}
+		// Fall through to a simple raster placeholder rectangle if no SVG
+		// loader is available (for example librsvg missing).
+		placeholder := image.NewRGBA(image.Rect(0, 0, 120, 60))
+		for y := 0; y < 60; y++ {
+			for x := 0; x < 120; x++ {
+				placeholder.SetRGBA(x, y, color.RGBA{R: 235, G: 235, B: 240, A: 255})
+			}
+		}
+		var buf bytes.Buffer
+		if encErr := png.Encode(&buf, placeholder); encErr == nil {
+			return buf.Bytes(), nil
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
 	var img image.Image
 	var err error
 	switch kind {
@@ -1922,6 +2217,9 @@ func (r *docxPDFRenderer) drawHeaderFooter(section *docx.Section, pageNumber int
 	if section == nil {
 		return nil
 	}
+	savedContentX, savedContentWidth := r.contentX, r.contentWidth
+	r.contentX, r.contentWidth = r.pageBodyX, r.pageBodyWidth
+	defer func() { r.contentX, r.contentWidth = savedContentX, savedContentWidth }()
 	var hf *docx.HeaderFooter
 	if header {
 		hf = section.HeaderDefault
@@ -2033,13 +2331,10 @@ func resolveHeaderFooterContent(inlines []docx.Inline, r *docxPDFRenderer, pageN
 }
 
 func (r *docxPDFRenderer) renderNotes() error {
-	if len(r.footnoteOrder) == 0 {
+	if len(r.endnoteOrder) == 0 {
 		return nil
 	}
 	notesByID := make(map[int][]docx.Block)
-	for _, note := range r.doc.Model().Footnotes {
-		notesByID[note.ID] = note.Content
-	}
 	for _, note := range r.doc.Model().Endnotes {
 		notesByID[note.ID] = note.Content
 	}
@@ -2052,28 +2347,144 @@ func (r *docxPDFRenderer) renderNotes() error {
 		return err
 	}
 	heading := &docx.Paragraph{StyleID: "Heading1"}
-	heading.AddText("Notes")
+	heading.AddText("Endnotes")
 	if err := r.renderParagraph(heading, r.contentX, r.contentWidth, true); err != nil {
 		return err
 	}
-	for index, id := range r.footnoteOrder {
-		blocks := notesByID[id]
-		p := &docx.Paragraph{}
-		p.AddText(fmt.Sprintf("%d. ", index+1))
-		if len(blocks) == 0 {
-			p.AddText("")
-		} else if first, ok := blocks[0].(*docx.Paragraph); ok && first != nil {
-			p.Content = append(p.Content, first.Content...)
-		} else {
-			for _, block := range blocks {
-				if para, ok := block.(*docx.Paragraph); ok && para != nil {
-					p.Content = append(p.Content, para.Content...)
-				}
+	for index, id := range r.endnoteOrder {
+		for _, p := range noteParagraphs(notesByID[id], index+1) {
+			if err := r.renderParagraph(p, r.contentX, r.contentWidth, true); err != nil {
+				return err
 			}
 		}
-		if err := r.renderParagraph(p, r.contentX, r.contentWidth, true); err != nil {
-			return err
+	}
+	return r.flushPageFootnotes()
+}
+
+func (r *docxPDFRenderer) newFootnoteIDs(atoms []docxAtom) []int {
+	var ids []int
+	for _, atom := range atoms {
+		if atom.kind != atomFootnote || r.footnoteQueued[atom.footnoteID] {
+			continue
+		}
+		duplicate := false
+		for _, existing := range ids {
+			if existing == atom.footnoteID {
+				duplicate = true
+				break
+			}
+		}
+		if !duplicate {
+			ids = append(ids, atom.footnoteID)
 		}
 	}
+	return ids
+}
+
+func (r *docxPDFRenderer) queueFootnotes(ids []int, height float64) {
+	if len(ids) == 0 {
+		return
+	}
+	for _, id := range ids {
+		if r.footnoteQueued[id] {
+			continue
+		}
+		r.footnoteQueued[id] = true
+		r.pageFootnotes = append(r.pageFootnotes, id)
+	}
+	r.pageFootnoteHeight += height
+}
+
+func (r *docxPDFRenderer) measureFootnoteIDs(ids []int) float64 {
+	if len(ids) == 0 {
+		return 0
+	}
+	total := 0.0
+	if len(r.pageFootnotes) == 0 {
+		total += 8
+	}
+	for _, id := range ids {
+		for _, p := range r.footnoteParagraphs(id) {
+			layout, err := r.layoutParagraph(p)
+			if err == nil {
+				total += layout.spacingBefore + layout.height + layout.spacingAfter + 2
+			}
+		}
+	}
+	return total
+}
+
+func (r *docxPDFRenderer) footnoteParagraphs(id int) []*docx.Paragraph {
+	number := 1
+	for idx, existing := range r.footnoteOrder {
+		if existing == id {
+			number = idx + 1
+			break
+		}
+	}
+	var blocks []docx.Block
+	for _, note := range r.doc.Model().Footnotes {
+		if note.ID == id {
+			blocks = note.Content
+			break
+		}
+	}
+	return noteParagraphs(blocks, number)
+}
+
+func noteParagraphs(blocks []docx.Block, number int) []*docx.Paragraph {
+	var paras []*docx.Paragraph
+	for _, block := range blocks {
+		if p, ok := block.(*docx.Paragraph); ok && p != nil {
+			copyP := *p
+			copyP.Content = append([]docx.Inline(nil), p.Content...)
+			paras = append(paras, &copyP)
+		}
+	}
+	if len(paras) == 0 {
+		paras = []*docx.Paragraph{{}}
+	}
+	prefix := fmt.Sprintf("%d. ", number)
+	paras[0].Content = append([]docx.Inline{
+		&docx.Run{Content: []docx.RunContent{docx.Text{Value: prefix}}},
+	}, paras[0].Content...)
+	return paras
+}
+
+func (r *docxPDFRenderer) flushPageFootnotes() error {
+	if len(r.pageFootnotes) == 0 {
+		return nil
+	}
+	height := r.pageFootnoteHeight
+	top := r.contentBottom - height
+	if top < r.contentTop {
+		top = r.contentTop
+	}
+	saveX, saveWidth, saveY := r.contentX, r.contentWidth, r.y
+	saveInNote := r.inFootnoteRender
+	r.contentX, r.contentWidth = r.pageBodyX, r.pageBodyWidth
+	r.inFootnoteRender = true
+	r.y = top + 8
+	r.pdf.SetDrawColor(pdfgen.RGB(128, 128, 128))
+	r.pdf.SetLineWidth(0.5)
+	sepWidth := r.contentWidth
+	if sepWidth > 120 {
+		sepWidth = 120
+	}
+	r.pdf.Line(r.contentX, top+2, r.contentX+sepWidth, top+2)
+	notes := append([]int(nil), r.pageFootnotes...)
+	r.pageFootnotes = nil
+	r.pageFootnoteHeight = 0
+	for _, id := range notes {
+		for _, p := range r.footnoteParagraphs(id) {
+			if err := r.renderParagraph(p, r.contentX, r.contentWidth, false); err != nil {
+				r.inFootnoteRender = saveInNote
+				r.contentX, r.contentWidth, r.y = saveX, saveWidth, saveY
+				return err
+			}
+		}
+	}
+	r.inFootnoteRender = saveInNote
+	r.contentX, r.contentWidth, r.y = saveX, saveWidth, saveY
 	return nil
 }

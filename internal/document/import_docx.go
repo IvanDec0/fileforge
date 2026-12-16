@@ -281,25 +281,50 @@ func (i *docxImporter) settings(source *docx.Document) (Settings, error) {
 // headerFooterTemplate converts a representable header/footer story into the
 // model's template string. Only paragraphs made of text and recognized fields
 // are representable; tables, images and other drawings report false.
+func (i *docxImporter) headerFooterBlocks(blocks []docx.Block) ([]*docx.Paragraph, bool) {
+	var paragraphs []*docx.Paragraph
+	for _, block := range blocks {
+		switch item := block.(type) {
+		case *docx.Paragraph:
+			if item == nil {
+				return nil, false
+			}
+			paragraphs = append(paragraphs, item)
+		case *docx.ContentControlBlock:
+			if item == nil {
+				return nil, false
+			}
+			nested, ok := i.headerFooterBlocks(item.Blocks)
+			if !ok {
+				return nil, false
+			}
+			paragraphs = append(paragraphs, nested...)
+		default:
+			return nil, false
+		}
+	}
+	return paragraphs, true
+}
+
 func (i *docxImporter) headerFooterTemplate(hf *docx.HeaderFooter) (string, bool) {
 	if hf == nil || len(hf.Blocks) == 0 {
 		return "", true
 	}
-	var paragraphs []string
-	for _, block := range hf.Blocks {
-		paragraph, ok := block.(*docx.Paragraph)
-		if !ok || paragraph == nil {
-			return "", false
-		}
+	paragraphs, ok := i.headerFooterBlocks(hf.Blocks)
+	if !ok {
+		return "", false
+	}
+	var texts []string
+	for _, paragraph := range paragraphs {
 		text, ok := i.headerFooterParagraphTemplate(paragraph)
 		if !ok {
 			return "", false
 		}
 		if strings.TrimSpace(text) != "" {
-			paragraphs = append(paragraphs, text)
+			texts = append(texts, text)
 		}
 	}
-	return strings.Join(paragraphs, " "), true
+	return strings.Join(texts, " "), true
 }
 
 func (i *docxImporter) headerFooterParagraphTemplate(paragraph *docx.Paragraph) (string, bool) {
@@ -377,6 +402,21 @@ func (i *docxImporter) appendHeaderFooterInline(builder *strings.Builder, inline
 			if !i.appendHeaderFooterInline(builder, child) {
 				return false
 			}
+		}
+		return true
+	case *docx.ContentControlInline:
+		if item == nil {
+			return true
+		}
+		for _, child := range item.Content {
+			if !i.appendHeaderFooterInline(builder, child) {
+				return false
+			}
+		}
+		return true
+	case *docx.RawInline:
+		if item != nil && item.Text != "" {
+			builder.WriteString(item.Text)
 		}
 		return true
 	case *docx.BookmarkStart, *docx.BookmarkEnd, *docx.CommentRangeStart, *docx.CommentRangeEnd:
@@ -464,6 +504,27 @@ func (i *docxImporter) blocks(source *docx.Document) ([]Node, error) {
 					return nil, err
 				}
 				nodes = append(nodes, table...)
+			case *docx.ContentControlBlock:
+				if item == nil {
+					continue
+				}
+				flushLists()
+				for _, nested := range item.Blocks {
+					switch inner := nested.(type) {
+					case *docx.Paragraph:
+						if inner != nil && !i.appendNumberedParagraph(&lists, inner) {
+							nodes = append(nodes, i.paragraph(inner)...)
+						}
+					case *docx.Table:
+						if inner != nil {
+							table, err := i.table(inner)
+							if err != nil {
+								return nil, err
+							}
+							nodes = append(nodes, table...)
+						}
+					}
+				}
 			}
 		}
 	}
@@ -598,6 +659,10 @@ func (i *docxImporter) walkInline(inline docx.Inline, extraMarks []Mark, state *
 				i.appendImportedText(state, "\u00ad", marks)
 			case *docx.SoftHyphen:
 				i.appendImportedText(state, "\u00ad", marks)
+			case *docx.RawRunContent:
+				if c != nil && c.Text != "" {
+					i.appendImportedText(state, c.Text, marks)
+				}
 			}
 		}
 	case *docx.Hyperlink:
@@ -632,6 +697,17 @@ func (i *docxImporter) walkInline(inline docx.Inline, extraMarks []Mark, state *
 		}
 		for _, child := range item.Result {
 			i.walkInline(child, marks, state)
+		}
+	case *docx.ContentControlInline:
+		if item == nil {
+			return
+		}
+		for _, child := range item.Content {
+			i.walkInline(child, extraMarks, state)
+		}
+	case *docx.RawInline:
+		if item != nil && item.Text != "" {
+			i.appendImportedText(state, item.Text, extraMarks)
 		}
 	case *docx.BookmarkStart, *docx.BookmarkEnd, *docx.CommentRangeStart, *docx.CommentRangeEnd:
 	}
@@ -1065,6 +1141,25 @@ func (i *docxImporter) cellBlocks(cell *docx.TableCell) ([]Node, error) {
 				return nil, err
 			}
 			content = append(content, nested...)
+		case *docx.ContentControlBlock:
+			if item != nil {
+				for _, nested := range item.Blocks {
+					switch inner := nested.(type) {
+					case *docx.Paragraph:
+						if inner != nil {
+							content = append(content, i.paragraph(inner)...)
+						}
+					case *docx.Table:
+						if inner != nil {
+							table, err := i.table(inner)
+							if err != nil {
+								return nil, err
+							}
+							content = append(content, table...)
+						}
+					}
+				}
+			}
 		}
 	}
 	return content, nil

@@ -5,7 +5,6 @@ go 1.26.1
 require (
 	github.com/bobyeoh/docx2pdf-go v0.3.0
 	github.com/dgraph-io/ristretto/v2 v2.4.2
-	github.com/disintegration/imaging v1.6.2
 	github.com/fogleman/gg v1.3.0
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/godbus/dbus/v5 v5.2.4

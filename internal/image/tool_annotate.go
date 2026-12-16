@@ -18,12 +18,12 @@ import (
 	"strconv"
 	"strings"
 
+	"fileforge-desktop/internal/imaging"
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/outputplan"
 	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/utils"
 
-	"github.com/disintegration/imaging"
 	"github.com/fogleman/gg"
 	"github.com/h2non/bimg"
 	"golang.org/x/image/font/gofont/goregular"

@@ -13,7 +13,8 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/disintegration/imaging"
+	"fileforge-desktop/internal/imaging"
+
 	"github.com/fogleman/gg"
 	"github.com/h2non/bimg"
 	_ "golang.org/x/image/bmp"

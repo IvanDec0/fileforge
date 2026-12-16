@@ -40,6 +40,8 @@ describe('PdfRendererService', () => {
         cMapUrl: 'assets/pdfjs/cmaps/',
         cMapPacked: true,
         standardFontDataUrl: 'assets/pdfjs/standard_fonts/',
+        wasmUrl: 'assets/pdfjs/wasm/',
+        iccUrl: 'assets/pdfjs/iccs/',
         useWorkerFetch: true,
         isImageDecoderSupported: false,
         isOffscreenCanvasSupported: false,

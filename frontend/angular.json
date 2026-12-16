@@ -34,6 +34,16 @@
                 "glob": "**/*",
                 "input": "node_modules/pdfjs-dist/standard_fonts",
                 "output": "assets/pdfjs/standard_fonts"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/pdfjs-dist/wasm",
+                "output": "assets/pdfjs/wasm"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/pdfjs-dist/iccs",
+                "output": "assets/pdfjs/iccs"
               }
             ],
             "styles": ["src/styles.css"]
@@ -102,6 +112,16 @@
                 "glob": "**/*",
                 "input": "node_modules/pdfjs-dist/standard_fonts",
                 "output": "assets/pdfjs/standard_fonts"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/pdfjs-dist/wasm",
+                "output": "assets/pdfjs/wasm"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/pdfjs-dist/iccs",
+                "output": "assets/pdfjs/iccs"
               }
             ],
             "styles": ["src/styles.css"]

@@ -6,6 +6,8 @@ import { Wails } from './wails';
 const PDF_WORKER_PUBLIC_URL = 'assets/pdfjs/pdf.worker.min.mjs';
 const PDF_CMAP_PUBLIC_URL = 'assets/pdfjs/cmaps/';
 const PDF_STANDARD_FONT_PUBLIC_URL = 'assets/pdfjs/standard_fonts/';
+const PDF_WASM_PUBLIC_URL = 'assets/pdfjs/wasm/';
+const PDF_ICC_PUBLIC_URL = 'assets/pdfjs/iccs/';
 const BACKEND_PREVIEW_MAX_DIMENSION = 4096;
 const BACKEND_PREVIEW_POLL_ATTEMPTS = 300;
 const BACKEND_PREVIEW_POLL_DELAY_MS = 100;
@@ -51,6 +53,8 @@ export class PdfRendererService {
       cMapUrl: PDF_CMAP_PUBLIC_URL,
       cMapPacked: true,
       standardFontDataUrl: PDF_STANDARD_FONT_PUBLIC_URL,
+      wasmUrl: PDF_WASM_PUBLIC_URL,
+      iccUrl: PDF_ICC_PUBLIC_URL,
       useWorkerFetch: true,
       isImageDecoderSupported: false,
       isOffscreenCanvasSupported: false,
@@ -85,11 +89,7 @@ export class PdfRendererService {
     canvas.height = Math.max(1, Math.round(viewport.height));
     canvas.style.width = `${canvas.width}px`;
     canvas.style.height = `${canvas.height}px`;
-    const renderContext = {
-      canvasContext: ctx,
-      viewport,
-    };
-    const renderTask = page.render(renderContext);
+    const renderTask = page.render({ canvas, viewport });
     await renderTask.promise;
     return canvas;
   }

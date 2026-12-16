@@ -16,7 +16,7 @@ import (
 	"fileforge-desktop/internal/imaging"
 	"fileforge-desktop/internal/raster"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 	_ "golang.org/x/image/bmp"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gobold"
@@ -64,9 +64,9 @@ var watermarkAnchorNames = []string{
 //
 // Format accepts jpeg, png or webp. Quality defaults to 92 and only affects
 // JPEG and WebP; PNG is encoded losslessly with maximum compression. Background
-// is only used when the caller set it: bimg skips flattening when Background is
-// its zero value (black), so a white flatten for alpha JPEG output must be set
-// explicitly.
+// is only used when the caller set it: the pipeline skips flattening for a
+// zero-value (black) background, so a white flatten for alpha JPEG output must
+// be set explicitly.
 type WatermarkOptions struct {
 	Kind            string      // "text" | "logo"
 	Text            string      // text kind: may contain \n, max 10 lines
@@ -81,7 +81,7 @@ type WatermarkOptions struct {
 	RotationDegrees float64     // -90..90, tile only
 	Format          string      // jpeg|png|webp
 	Quality         int         // jpeg/webp, default 92
-	Background      *bimg.Color // optional, JPEG flatten
+	Background      *vips.Color // optional, JPEG flatten
 }
 
 // WatermarkOutcome reports what the engine actually drew.
@@ -112,9 +112,9 @@ type watermarkResolvedOptions struct {
 	tile            bool
 	rotationDegrees float64
 	format          string
-	imageType       bimg.ImageType
+	imageType       vips.Format
 	quality         int
-	background      *bimg.Color
+	background      *vips.Color
 }
 
 // watermarkTextBlock is the measured layout of a multi-line text watermark.
@@ -190,7 +190,7 @@ func ApplyWatermark(input []byte, opts WatermarkOptions) ([]byte, WatermarkOutco
 		return nil, WatermarkOutcome{}, encodeErr
 	}
 
-	size, sizeErr := bimg.NewImage(encoded).Size()
+	size, sizeErr := vips.ReadSize(encoded)
 	if sizeErr != nil {
 		return nil, WatermarkOutcome{}, fmt.Errorf("read watermarked image size: %w", sizeErr)
 	}
@@ -295,7 +295,7 @@ func watermarkResolveOptions(opts WatermarkOptions) (watermarkResolvedOptions, e
 		return watermarkResolvedOptions{}, fmt.Errorf("format must be jpeg, png or webp (got %q)", opts.Format)
 	}
 	resolved.imageType = mapFormatToImageType(resolved.format)
-	if !bimg.IsTypeSupportedSave(resolved.imageType) {
+	if !vips.IsSaveSupported(resolved.imageType) {
 		return watermarkResolvedOptions{}, fmt.Errorf("format %s is not supported by this libvips build", resolved.format)
 	}
 
@@ -907,34 +907,34 @@ func watermarkApplyOpacity(img *image.NRGBA, opacity float64) {
 	}
 }
 
-// watermarkEncode routes the drawn RGBA canvas through bimg with an explicit
-// output type. Metadata is always stripped because the pixels are already
-// orientation-normalized; a kept tag would rotate the output twice.
+// watermarkEncode routes the drawn RGBA canvas through the vips pipeline with
+// an explicit output type. Metadata is always stripped because the pixels are
+// already orientation-normalized; a kept tag would rotate the output twice.
 func watermarkEncode(canvas image.Image, opts watermarkResolvedOptions) ([]byte, error) {
 	var intermediate bytes.Buffer
 	if err := png.Encode(&intermediate, canvas); err != nil {
 		return nil, fmt.Errorf("encode intermediate png: %w", err)
 	}
 
-	encodeOptions := bimg.Options{
+	encodeOptions := vips.Options{
 		Type:          opts.imageType,
 		StripMetadata: true,
 		Enlarge:       false,
 	}
 	switch opts.imageType {
-	case bimg.JPEG:
+	case vips.FormatJPEG:
 		encodeOptions.Quality = opts.quality
 		encodeOptions.Interlace = true
-	case bimg.WEBP:
+	case vips.FormatWebP:
 		encodeOptions.Quality = opts.quality
-	case bimg.PNG:
+	case vips.FormatPNG:
 		encodeOptions.Compression = 9
 	}
 	if opts.background != nil {
-		encodeOptions.Background = *opts.background
+		encodeOptions.Background = opts.background
 	}
 
-	encoded, encodeErr := bimg.NewImage(intermediate.Bytes()).Process(encodeOptions)
+	encoded, encodeErr := vips.Transform(intermediate.Bytes(), encodeOptions)
 	if encodeErr != nil {
 		return nil, fmt.Errorf("encode %s: %w", opts.format, encodeErr)
 	}
@@ -948,7 +948,7 @@ func watermarkEncode(canvas image.Image, opts watermarkResolvedOptions) ([]byte,
 // range matters for 2..4 too: stripping the tag without mirroring would
 // silently lose the flip.
 func watermarkNormalizeOrientation(input []byte) ([]byte, error) {
-	metadata, metaErr := bimg.NewImage(input).Metadata()
+	metadata, metaErr := vips.ReadMetadata(input)
 	if metaErr != nil {
 		// Let image.Decode produce the user-facing error for unreadable input.
 		return input, nil
@@ -957,8 +957,8 @@ func watermarkNormalizeOrientation(input []byte) ([]byte, error) {
 		return input, nil
 	}
 
-	rotated, rotateErr := bimg.NewImage(input).Process(bimg.Options{
-		Type:          bimg.PNG,
+	rotated, rotateErr := vips.Transform(input, vips.Options{
+		Type:          vips.FormatPNG,
 		StripMetadata: true,
 	})
 	if rotateErr != nil {

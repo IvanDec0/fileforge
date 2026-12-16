@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 // compressNoiseNRGBA renders deterministic incompressible pixels so every
@@ -80,10 +80,10 @@ func compressDecodedSize(t *testing.T, data []byte) (int, int) {
 	return config.Width, config.Height
 }
 
-// compressPaletteSupported mirrors the libvips version gate in bimg's PNG save
-// bridge: older builds ignore the palette, quality and speed options.
+// compressPaletteSupported mirrors the libvips version gate for PNG palette
+// encoding: older builds ignore the palette, quality and speed options.
 func compressPaletteSupported() bool {
-	return bimg.VipsMajorVersion >= 8 && bimg.VipsMinorVersion >= 7
+	return vips.MajorVersion() > 8 || (vips.MajorVersion() == 8 && vips.MinorVersion() >= 7)
 }
 
 func writeCompressBytes(path string, data []byte) error {
@@ -137,8 +137,8 @@ func TestCompressQualitySearchReachesTarget(t *testing.T) {
 	// The chosen quality must be the highest one that fits: one step higher has
 	// to exceed the target.
 	if outcome.Quality < compressMaxQuality {
-		larger, encodeErr := bimg.NewImage(input).Process(bimg.Options{
-			Type:          bimg.JPEG,
+		larger, encodeErr := vips.Transform(input, vips.Options{
+			Type:          vips.FormatJPEG,
 			Quality:       outcome.Quality + 1,
 			StripMetadata: true,
 			Interlace:     true,
@@ -386,8 +386,8 @@ func TestCompressPNGUnreachableTargetReportsBestEffort(t *testing.T) {
 	// returned rung is the smallest of the four, which is not necessarily 80 on
 	// every libvips build; TestCompressPNGSelectsSmallestLadderCandidate proves
 	// the choice explicitly.
-	lossless, losslessErr := bimg.NewImage(input).Process(bimg.Options{
-		Type:          bimg.PNG,
+	lossless, losslessErr := vips.Transform(input, vips.Options{
+		Type:          vips.FormatPNG,
 		Quality:       compressLosslessQuality,
 		Compression:   9,
 		StripMetadata: true,
@@ -441,7 +441,7 @@ func TestCompressAlreadyUnderTargetReturnsOriginal(t *testing.T) {
 		t.Fatalf("expected 40x30, got %dx%d", outcome.Width, outcome.Height)
 	}
 
-	size, sizeErr := bimg.NewImage(output).Size()
+	size, sizeErr := vips.ReadSize(output)
 	if sizeErr != nil {
 		t.Fatalf("read original size: %v", sizeErr)
 	}
@@ -512,7 +512,7 @@ func TestCompressBackgroundFlattensAlphaForJPEG(t *testing.T) {
 }
 
 func TestCompressWebPQualitySearch(t *testing.T) {
-	if !bimg.IsTypeSupportedSave(bimg.WEBP) {
+	if !vips.IsSaveSupported(vips.FormatWebP) {
 		t.Skip("libvips build cannot save webp")
 	}
 
@@ -538,7 +538,7 @@ func TestCompressWebPQualitySearch(t *testing.T) {
 		t.Fatalf("expected <= %d bytes, got %d", target, outcome.SizeBytes)
 	}
 
-	size, sizeErr := bimg.NewImage(output).Size()
+	size, sizeErr := vips.ReadSize(output)
 	if sizeErr != nil {
 		t.Fatalf("read webp size: %v", sizeErr)
 	}
@@ -653,7 +653,7 @@ func injectCompressEXIFOrientation(t *testing.T, jpegBytes []byte) []byte {
 func TestCompressCopyPathReportsStoredAxes(t *testing.T) {
 	input := injectCompressEXIFOrientation(t, encodeCompressNoiseJPEG(t, 120, 80, 90))
 
-	metadata, metaErr := bimg.NewImage(input).Metadata()
+	metadata, metaErr := vips.ReadMetadata(input)
 	if metaErr != nil || metadata.Orientation != 6 {
 		t.Skipf("libvips build does not read the injected EXIF orientation (orientation=%d err=%v)", metadata.Orientation, metaErr)
 	}
@@ -679,7 +679,7 @@ func TestCompressCopyPathReportsStoredAxes(t *testing.T) {
 		t.Fatalf("expected stored axes %dx%d, got %dx%d", metadata.Size.Width, metadata.Size.Height, outcome.Width, outcome.Height)
 	}
 
-	size, sizeErr := bimg.NewImage(output).Size()
+	size, sizeErr := vips.ReadSize(output)
 	if sizeErr != nil {
 		t.Fatalf("read returned bytes size: %v", sizeErr)
 	}
@@ -765,7 +765,7 @@ func TestCompressStripMetadataCandidateWins(t *testing.T) {
 		t.Fatalf("expected the candidate to be smaller than the %d-byte original, got %d", len(input), outcome.SizeBytes)
 	}
 
-	size, sizeErr := bimg.NewImage(output).Size()
+	size, sizeErr := vips.ReadSize(output)
 	if sizeErr != nil {
 		t.Fatalf("read candidate size: %v", sizeErr)
 	}
@@ -809,8 +809,8 @@ func TestCompressPNGSelectsSmallestLadderCandidate(t *testing.T) {
 	sizes := make(map[int]int64, len(rungs))
 	smallestSize := int64(-1)
 	for _, rung := range rungs {
-		options := bimg.Options{
-			Type:          bimg.PNG,
+		options := vips.Options{
+			Type:          vips.FormatPNG,
 			Quality:       rung.quality,
 			Compression:   9,
 			StripMetadata: true,
@@ -820,7 +820,7 @@ func TestCompressPNGSelectsSmallestLadderCandidate(t *testing.T) {
 			options.Speed = 3
 		}
 
-		control, controlErr := bimg.NewImage(input).Process(options)
+		control, controlErr := vips.Transform(input, options)
 		if controlErr != nil {
 			t.Fatalf("encode control rung %d: %v", rung.quality, controlErr)
 		}
@@ -923,9 +923,9 @@ func TestCompressPlainReencodeSkipsResample(t *testing.T) {
 	}
 
 	// A plain re-encode must not request width/height: the bytes have to match
-	// the same bimg call without a resize.
-	control, controlErr := bimg.NewImage(input).Process(bimg.Options{
-		Type:          bimg.JPEG,
+	// the same pipeline call without a resize.
+	control, controlErr := vips.Transform(input, vips.Options{
+		Type:          vips.FormatJPEG,
 		Quality:       outcome.Quality,
 		StripMetadata: true,
 		Interlace:     true,

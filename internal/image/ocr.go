@@ -14,7 +14,7 @@ import (
 	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/platform/fsx"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 // Image OCR error codes. Every failure carries one of these stable codes so the
@@ -109,7 +109,7 @@ func (e *ImageOCRError) Unwrap() error {
 }
 
 // ImageOCRAvailable reports whether image OCR can run. Only Tesseract and at
-// least one installed language matter: images are normalized with bimg, so the
+// least one installed language matter: images are normalized with vips, so the
 // PDF pipeline's pdftoppm rasterizer must never gate this tool.
 func ImageOCRAvailable(capabilities engine.OCRCapabilities) bool {
 	return capabilities.Tesseract && len(capabilities.Languages) > 0
@@ -272,7 +272,7 @@ func RecognizeImageWithCapabilities(ctx context.Context, runner engine.CommandRu
 		}
 	}
 
-	size, sizeErr := bimg.NewImage(normalized).Size()
+	size, sizeErr := vips.ReadSize(normalized)
 	if sizeErr != nil {
 		return ImageOCRResult{}, &ImageOCRError{
 			Code:    ImageOCRCodeNormalizeFailed,
@@ -388,8 +388,8 @@ func imageOCRNormalizeToPNG(inputPath string) ([]byte, error) {
 		return nil, fmt.Errorf("read input: %w", readErr)
 	}
 
-	normalized, normalizeErr := bimg.NewImage(input).Process(bimg.Options{
-		Type:          bimg.PNG,
+	normalized, normalizeErr := vips.Transform(input, vips.Options{
+		Type:          vips.FormatPNG,
 		StripMetadata: true,
 	})
 	if normalizeErr != nil {

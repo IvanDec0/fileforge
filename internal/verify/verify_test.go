@@ -15,7 +15,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
@@ -52,9 +52,9 @@ func writeVerifyWebP(t *testing.T, path string, width, height int) {
 		t.Fatalf("read webp source png: %v", err)
 	}
 
-	converted, err := bimg.NewImage(content).Convert(bimg.WEBP)
+	converted, err := vips.Convert(content, vips.FormatWebP)
 	if err != nil {
-		if !bimg.IsTypeSupportedSave(bimg.WEBP) {
+		if !vips.IsSaveSupported(vips.FormatWebP) {
 			t.Skipf("this libvips build cannot save WebP: %v", err)
 		}
 		t.Fatalf("convert webp fixture: %v", err)

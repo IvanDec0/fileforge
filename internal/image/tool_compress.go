@@ -15,7 +15,7 @@ import (
 	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/utils"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 const ToolIDImageCompress = "tool.image.compress"
@@ -53,7 +53,7 @@ type preparedCompress struct {
 	quality         int
 	stripMetadata   bool
 	avifSpeed       int
-	background      *bimg.Color
+	background      *vips.Color
 }
 
 // compressExecution carries the encoder result plus the original size needed
@@ -656,8 +656,8 @@ func compressSupportsInputExtension(extension string) bool {
 	return false
 }
 
-// compressInputFrameCount reports the number of frames bimg would keep for the
-// input. bimg v1.1.9 does not expose a page count, so animated GIFs are counted
+// compressInputFrameCount reports the number of frames the pipeline would keep
+// for the input. Animated GIFs are counted
 // structurally from the plan metadata bytes. Other containers report one
 // frame without reading the file.
 func compressInputFrameCount(inputPath string) int {
@@ -1001,7 +1001,7 @@ func preparedCompressFromPlan(planned models.PlannedOutput, effective map[string
 	}
 
 	background, hasBackground, _ := backgroundOption(effective)
-	var backgroundPtr *bimg.Color
+	var backgroundPtr *vips.Color
 	if hasBackground {
 		color := background
 		backgroundPtr = &color

@@ -9,20 +9,19 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/h2non/bimg"
-
 	imagefmt "fileforge-desktop/internal/image"
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf"
 	"fileforge-desktop/internal/toolchain"
 	"fileforge-desktop/internal/video/engine"
+	"fileforge-desktop/vips"
 )
 
 // Options injects the binary lookup, the OCR capability provider, the managed
 // toolchain snapshot and the libvips build so tests can simulate a machine with
 // a specific toolchain. A nil LookPath uses exec.LookPath; a nil OCR provider
 // reports no language data, which keeps tests independent from the machine. A
-// nil Managed runs the real toolchain detectors and a nil Vips reads bimg.
+// nil Managed runs the real toolchain detectors and a nil Vips reads the linked libvips build.
 type Options struct {
 	LookPath func(string) (string, error)
 	OCR      func(context.Context) models.OCRCapabilitiesResponse
@@ -58,7 +57,7 @@ type ManagedRuntime struct {
 
 // Detect probes the real machine: binaries through exec.LookPath, OCR
 // languages through the PDF OCR detector, managed packs through the toolchain
-// layout and libvips through the linked bimg build.
+// layout and libvips through the bundled vips package.
 func Detect(ctx context.Context) models.LocalCapabilitiesResponse {
 	return DetectWith(ctx, Options{OCR: pdf.OCRCapabilities})
 }
@@ -404,17 +403,10 @@ func detectManagedRuntime() ManagedRuntime {
 	return state
 }
 
-// linkedVipsRuntime reports the libvips version bimg was built against and how
-// many image formats it exposes for loading.
+// linkedVipsRuntime reports the compiled libvips version and how many image
+// formats the linked build can load.
 func linkedVipsRuntime() (string, int) {
-	formats := 0
-	for imageType := range bimg.ImageTypes {
-		if bimg.VipsIsTypeSupported(imageType) {
-			formats++
-		}
-	}
-
-	return bimg.VipsVersion, formats
+	return vips.Version(), len(vips.SupportedFormats())
 }
 
 // managedReason keeps the detector guidance when it exists and falls back to

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 func readFixtureBytes(t *testing.T, path string) []byte {
@@ -27,7 +27,7 @@ func readFixtureBytes(t *testing.T, path string) []byte {
 func convertedSize(t *testing.T, output []byte) (int, int) {
 	t.Helper()
 
-	size, err := bimg.NewImage(output).Size()
+	size, err := vips.ReadSize(output)
 	if err != nil {
 		t.Fatalf("read converted size: %v", err)
 	}
@@ -229,14 +229,14 @@ func TestConvertLongestEdgeFollowsEXIFOrientation(t *testing.T) {
 	input := filepath.Join(dir, "photo.png")
 	writePlanPNG(t, input, 200, 100)
 
-	stored, err := bimg.NewImage(readFixtureBytes(t, input)).Convert(bimg.JPEG)
+	stored, err := vips.Convert(readFixtureBytes(t, input), vips.FormatJPEG)
 	if err != nil {
 		t.Fatalf("encode base jpeg: %v", err)
 	}
 
 	// Orientation 6 rotates the 200x100 stored image to a 100x200 portrait.
 	withOrientation := jpegWithEXIFOrientation(t, stored, 6)
-	metadata, metaErr := bimg.Metadata(withOrientation)
+	metadata, metaErr := vips.ReadMetadata(withOrientation)
 	if metaErr != nil || metadata.Orientation != 6 {
 		t.Skipf("libvips cannot read the injected EXIF orientation (orientation=%d err=%v)", metadata.Orientation, metaErr)
 	}
@@ -349,13 +349,13 @@ func TestConvertStripMetadataRemovesEXIFOrientation(t *testing.T) {
 	input := filepath.Join(dir, "photo.png")
 	writePlanPNG(t, input, 40, 20)
 
-	asJPEG, err := bimg.NewImage(readFixtureBytes(t, input)).Convert(bimg.JPEG)
+	asJPEG, err := vips.Convert(readFixtureBytes(t, input), vips.FormatJPEG)
 	if err != nil {
 		t.Fatalf("encode base jpeg: %v", err)
 	}
 
 	withOrientation := jpegWithEXIFOrientation(t, asJPEG, 6)
-	metadata, metaErr := bimg.Metadata(withOrientation)
+	metadata, metaErr := vips.ReadMetadata(withOrientation)
 	if metaErr != nil || metadata.Orientation != 6 {
 		t.Skipf("libvips cannot read the injected EXIF orientation (orientation=%d err=%v)", metadata.Orientation, metaErr)
 	}
@@ -366,7 +366,7 @@ func TestConvertStripMetadataRemovesEXIFOrientation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("convert keeping metadata: %v", err)
 	}
-	keptMetadata, keptErr := bimg.Metadata(kept)
+	keptMetadata, keptErr := vips.ReadMetadata(kept)
 	if keptErr != nil || keptMetadata.Orientation == 0 {
 		t.Skipf("libvips drops EXIF when saving; stripMetadata cannot be observed here (orientation=%d err=%v)", keptMetadata.Orientation, keptErr)
 	}
@@ -376,7 +376,7 @@ func TestConvertStripMetadataRemovesEXIFOrientation(t *testing.T) {
 		t.Fatalf("convert stripping metadata: %v", err)
 	}
 
-	strippedMetadata, strippedErr := bimg.Metadata(stripped)
+	strippedMetadata, strippedErr := vips.ReadMetadata(stripped)
 	if strippedErr != nil {
 		t.Fatalf("read stripped metadata: %v", strippedErr)
 	}
@@ -423,10 +423,10 @@ func TestConvertExplicitTIFFAndAVIFFormats(t *testing.T) {
 
 	cases := []struct {
 		format    string
-		imageType bimg.ImageType
+		imageType vips.Format
 	}{
-		{format: "tiff", imageType: bimg.TIFF},
-		{format: "avif", imageType: bimg.AVIF},
+		{format: "tiff", imageType: vips.FormatTIFF},
+		{format: "avif", imageType: vips.FormatAVIF},
 	}
 
 	for _, testCase := range cases {
@@ -436,7 +436,7 @@ func TestConvertExplicitTIFFAndAVIFFormats(t *testing.T) {
 				if testCase.format == "avif" && !CanWriteAVIF() {
 					t.Skipf("this libvips build cannot save %s: %v", testCase.format, err)
 				}
-				if !bimg.IsTypeSupportedSave(testCase.imageType) {
+				if !vips.IsSaveSupported(testCase.imageType) {
 					t.Skipf("this libvips build cannot save %s: %v", testCase.format, err)
 				}
 				t.Fatalf("convert to %s: %v", testCase.format, err)

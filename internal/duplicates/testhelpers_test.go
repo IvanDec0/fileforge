@@ -13,7 +13,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/testutil"
@@ -54,7 +54,7 @@ func writePatternPNG(t *testing.T, path string, width, height, variant int) {
 	testutil.WriteFile(t, path, buffer.Bytes())
 }
 
-// reencodeImage resizes and recompresses a PNG through bimg, producing the
+// reencodeImage resizes and recompresses a PNG through vips, producing the
 // "same picture, different bytes" fixture a similarity scan must group.
 func reencodeImage(t *testing.T, source, target string, width, height, quality int) {
 	t.Helper()
@@ -64,11 +64,11 @@ func reencodeImage(t *testing.T, source, target string, width, height, quality i
 		t.Fatalf("read source image: %v", err)
 	}
 
-	processed, err := bimg.NewImage(data).Process(bimg.Options{
+	processed, err := vips.Transform(data, vips.Options{
 		Width:   width,
 		Height:  height,
 		Force:   true,
-		Type:    bimg.JPEG,
+		Type:    vips.FormatJPEG,
 		Quality: quality,
 	})
 	if err != nil {

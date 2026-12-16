@@ -12,7 +12,7 @@ import (
 
 	"fileforge-desktop/internal/platform/fsx"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 	"github.com/jung-kurt/gofpdf"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
@@ -758,7 +758,7 @@ func drawImagesPDFCell(pdf *gofpdf.Fpdf, resource imagesPDFResource, fit string,
 	}
 }
 
-// normalizeImagesPDFImage decodes one input with bimg, applies the EXIF
+// normalizeImagesPDFImage decodes one input with the shared vips package, applies the EXIF
 // orientation and caps the longest edge. PNG sources and images with an alpha
 // channel stay PNG; everything else becomes a quality-92 JPEG with the metadata
 // stripped. It returns the normalized bytes, the gofpdf image type and the
@@ -776,15 +776,15 @@ func normalizeImagesPDFImage(inputPath string) ([]byte, string, int, int, *Image
 		}
 	}
 
-	metadata, metadataErr := bimg.NewImage(source).Metadata()
+	metadata, metadataErr := vips.ReadMetadata(source)
 	if metadataErr != nil || metadata.Size.Width <= 0 || metadata.Size.Height <= 0 {
 		return nil, "", 0, 0, imagesDecodeError(inputPath, metadataErr)
 	}
 
-	sourceType := strings.ToLower(strings.TrimSpace(bimg.DetermineImageTypeName(source)))
-	outputType := bimg.JPEG
+	sourceType := strings.ToLower(strings.TrimSpace(vips.DetectFormatName(source)))
+	outputType := vips.FormatJPEG
 	if metadata.Alpha || sourceType == "png" {
-		outputType = bimg.PNG
+		outputType = vips.FormatPNG
 	}
 
 	// A JPEG is auto-rotated by Process itself; every other format with an
@@ -792,12 +792,12 @@ func normalizeImagesPDFImage(inputPath string) ([]byte, string, int, int, *Image
 	working := source
 	rotatedWidth, rotatedHeight := metadata.Size.Width, metadata.Size.Height
 	if sourceType != "jpeg" && metadata.Orientation > 1 {
-		rotated, rotateErr := bimg.NewImage(source).AutoRotate()
+		rotated, rotateErr := vips.AutoOrient(source)
 		if rotateErr != nil {
 			return nil, "", 0, 0, imagesDecodeError(inputPath, rotateErr)
 		}
 
-		rotatedSize, sizeErr := bimg.NewImage(rotated).Size()
+		rotatedSize, sizeErr := vips.ReadSize(rotated)
 		if sizeErr != nil || rotatedSize.Width <= 0 || rotatedSize.Height <= 0 {
 			return nil, "", 0, 0, imagesDecodeError(inputPath, sizeErr)
 		}
@@ -809,7 +809,7 @@ func normalizeImagesPDFImage(inputPath string) ([]byte, string, int, int, *Image
 		rotatedWidth, rotatedHeight = rotatedHeight, rotatedWidth
 	}
 
-	options := bimg.Options{
+	options := vips.Options{
 		Type:          outputType,
 		Quality:       imagesJPEGQuality,
 		StripMetadata: true,
@@ -821,18 +821,18 @@ func normalizeImagesPDFImage(inputPath string) ([]byte, string, int, int, *Image
 		options.Height = imagesMaxEdgePixels
 	}
 
-	normalized, processErr := bimg.NewImage(working).Process(options)
+	normalized, processErr := vips.Transform(working, options)
 	if processErr != nil {
 		return nil, "", 0, 0, imagesDecodeError(inputPath, processErr)
 	}
 
-	normalizedSize, sizeErr := bimg.NewImage(normalized).Size()
+	normalizedSize, sizeErr := vips.ReadSize(normalized)
 	if sizeErr != nil || normalizedSize.Width <= 0 || normalizedSize.Height <= 0 {
 		return nil, "", 0, 0, imagesDecodeError(inputPath, sizeErr)
 	}
 
 	imageType := "jpeg"
-	if outputType == bimg.PNG {
+	if outputType == vips.FormatPNG {
 		imageType = "png"
 	}
 

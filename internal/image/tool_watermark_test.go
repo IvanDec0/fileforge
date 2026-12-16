@@ -14,7 +14,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 func watermarkTestRequest(mode string, inputPaths []string, options map[string]any) models.JobRequest {
@@ -34,7 +34,7 @@ func writeWatermarkWebP(t *testing.T, path string, width, height int) {
 	t.Helper()
 
 	source := encodeWatermarkSolidPNG(t, width, height, color.NRGBA{R: 80, G: 140, B: 200, A: 255})
-	encoded, err := bimg.NewImage(source).Process(bimg.Options{Type: bimg.WEBP, Quality: 90})
+	encoded, err := vips.Transform(source, vips.Options{Type: vips.FormatWebP, Quality: 90})
 	if err != nil {
 		t.Fatalf("encode webp fixture: %v", err)
 	}
@@ -895,7 +895,7 @@ func TestWatermarkExecutionBatchMixedExtensions(t *testing.T) {
 		if item.OutputPath != expectedPaths[index] {
 			t.Fatalf("expected item %d at %q, got %q", index, expectedPaths[index], item.OutputPath)
 		}
-		if got := bimg.DetermineImageTypeName(readFixtureBytes(t, item.OutputPath)); got != wantFormats[index] {
+		if got := vips.DetectFormatName(readFixtureBytes(t, item.OutputPath)); got != wantFormats[index] {
 			t.Fatalf("expected item %d to be %s, got %s", index, wantFormats[index], got)
 		}
 	}
@@ -1189,7 +1189,7 @@ func TestWatermarkExecutionJPEGFlattensAlphaOnWhite(t *testing.T) {
 	if execErr != nil {
 		t.Fatalf("expected the jpeg watermark to succeed, got %v", execErr)
 	}
-	if got := bimg.DetermineImageTypeName(readFixtureBytes(t, item.OutputPath)); got != "jpeg" {
+	if got := vips.DetectFormatName(readFixtureBytes(t, item.OutputPath)); got != "jpeg" {
 		t.Fatalf("expected jpeg output, got %s", got)
 	}
 

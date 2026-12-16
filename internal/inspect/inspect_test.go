@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
@@ -52,9 +52,9 @@ func writeTestWebP(t *testing.T, path string, width, height int) {
 		t.Fatalf("read webp source png: %v", err)
 	}
 
-	converted, err := bimg.NewImage(content).Convert(bimg.WEBP)
+	converted, err := vips.Convert(content, vips.FormatWebP)
 	if err != nil {
-		if !bimg.IsTypeSupportedSave(bimg.WEBP) {
+		if !vips.IsSaveSupported(vips.FormatWebP) {
 			t.Skipf("this libvips build cannot save WebP: %v", err)
 		}
 		t.Fatalf("convert webp fixture: %v", err)
@@ -632,7 +632,7 @@ func TestInspectAVIFDimensions(t *testing.T) {
 	if err := png.Encode(&buffer, source); err != nil {
 		t.Fatalf("encode source: %v", err)
 	}
-	encoded, err := bimg.NewImage(buffer.Bytes()).Process(bimg.Options{Type: bimg.AVIF, Quality: 50, Speed: 8})
+	encoded, err := vips.Transform(buffer.Bytes(), vips.Options{Type: vips.FormatAVIF, Quality: 50, Speed: 8})
 	if err != nil {
 		t.Skipf("this libvips build cannot write AVIF: %v", err)
 	}

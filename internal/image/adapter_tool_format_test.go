@@ -10,7 +10,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 func TestPlanAutoFormatSingleKeepsSourceExtension(t *testing.T) {
@@ -296,10 +296,10 @@ func TestExecuteExplicitTIFFAndAVIFFormats(t *testing.T) {
 	adapter := NewImageToolAdapter(nil)
 	cases := []struct {
 		format    string
-		imageType bimg.ImageType
+		imageType vips.Format
 	}{
-		{format: "tiff", imageType: bimg.TIFF},
-		{format: "avif", imageType: bimg.AVIF},
+		{format: "tiff", imageType: vips.FormatTIFF},
+		{format: "avif", imageType: vips.FormatAVIF},
 	}
 
 	for _, testCase := range cases {
@@ -310,7 +310,7 @@ func TestExecuteExplicitTIFFAndAVIFFormats(t *testing.T) {
 				if testCase.format == "avif" && !CanWriteAVIF() {
 					t.Skipf("this libvips build cannot save %s: %v", testCase.format, execErr.Message)
 				}
-				if !bimg.IsTypeSupportedSave(testCase.imageType) {
+				if !vips.IsSaveSupported(testCase.imageType) {
 					t.Skipf("this libvips build cannot save %s: %v", testCase.format, execErr.Message)
 				}
 				t.Fatalf("convert to %s: %v", testCase.format, execErr.Message)
@@ -320,7 +320,7 @@ func TestExecuteExplicitTIFFAndAVIFFormats(t *testing.T) {
 			if readErr != nil {
 				t.Fatalf("read %s output: %v", testCase.format, readErr)
 			}
-			size, sizeErr := bimg.NewImage(output).Size()
+			size, sizeErr := vips.ReadSize(output)
 			if sizeErr != nil {
 				t.Fatalf("read %s size: %v", testCase.format, sizeErr)
 			}

@@ -15,7 +15,7 @@ import (
 	"image/png"
 	"math/bits"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 const (
@@ -37,22 +37,24 @@ const (
 // errEmptyImage is returned when a candidate has no bytes to decode.
 var errEmptyImage = errors.New("image is empty")
 
-// dHashImage decodes an image through bimg, so HEIC and AVIF work exactly like
-// PNG and JPEG, then computes the 64-bit difference hash.
+// dHashImage decodes an image through the shared vips package, so HEIC and
+// AVIF work exactly like PNG and JPEG, then computes the 64-bit difference
+// hash.
 func dHashImage(data []byte) (uint64, error) {
 	if len(data) == 0 {
 		return 0, errEmptyImage
 	}
 
-	// bimg applies EXIF orientation and does the heavy decode. Force keeps the
-	// 9x8 target even when the source is not 9:8; the grayscale interpretation
-	// removes any colour-space surprise before the pixels are read back.
-	normalized, err := bimg.NewImage(data).Process(bimg.Options{
+	// The pipeline applies EXIF orientation and does the heavy decode. Force
+	// keeps the 9x8 target even when the source is not 9:8; the grayscale
+	// interpretation removes any colour-space surprise before the pixels are
+	// read back.
+	normalized, err := vips.Transform(data, vips.Options{
 		Width:          dHashWidth,
 		Height:         dHashHeight,
 		Force:          true,
-		Type:           bimg.PNG,
-		Interpretation: bimg.InterpretationBW,
+		Type:           vips.FormatPNG,
+		Interpretation: vips.InterpretationBW,
 	})
 	if err != nil {
 		return 0, fmt.Errorf("decode image: %w", err)

@@ -18,7 +18,7 @@ import (
 	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/utils"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 const ToolIDImageWatermark = "tool.image.watermark"
@@ -867,8 +867,8 @@ func watermarkFormatsUsePNG(formats []string) bool {
 }
 
 // watermarkEngineOptions turns the parsed request into engine input for one
-// output. JPEG output with an alpha source is flattened on white because bimg
-// skips flattening when Background is its zero value (black).
+// output. JPEG output with an alpha source is flattened on white because the
+// pipeline skips flattening for a zero-value (black) background.
 func watermarkEngineOptions(parsed watermarkRequest, outputFmt string, sourceHasAlpha bool) WatermarkOptions {
 	options := WatermarkOptions{
 		Kind:            parsed.kind,
@@ -887,7 +887,7 @@ func watermarkEngineOptions(parsed watermarkRequest, outputFmt string, sourceHas
 	}
 
 	if outputFmt == "jpeg" && sourceHasAlpha {
-		white := bimg.Color{R: 255, G: 255, B: 255}
+		white := vips.Color{R: 255, G: 255, B: 255}
 		options.Background = &white
 	}
 

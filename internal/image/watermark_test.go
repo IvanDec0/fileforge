@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 // watermarkTextOptions is the shared valid text baseline for engine tests.
@@ -583,14 +583,14 @@ func TestWatermarkEncodesRequestedFormats(t *testing.T) {
 			if err != nil {
 				t.Fatalf("apply %s watermark: %v", testCase.format, err)
 			}
-			if got := bimg.DetermineImageTypeName(output); got != testCase.format {
+			if got := vips.DetectFormatName(output); got != testCase.format {
 				t.Fatalf("expected %s output, got %s", testCase.format, got)
 			}
 			if outcome.Width != width || outcome.Height != height {
 				t.Fatalf("expected %dx%d output, got %dx%d", width, height, outcome.Width, outcome.Height)
 			}
 
-			size, sizeErr := bimg.NewImage(output).Size()
+			size, sizeErr := vips.ReadSize(output)
 			if sizeErr != nil {
 				t.Fatalf("read %s output size: %v", testCase.format, sizeErr)
 			}
@@ -933,7 +933,7 @@ func TestWatermarkNormalizesEXIFOrientation(t *testing.T) {
 		t.Run(fmt.Sprintf("orientation-%d", testCase.orientation), func(t *testing.T) {
 			input := injectWatermarkEXIFOrientation(t, stored, byte(testCase.orientation))
 
-			metadata, metaErr := bimg.NewImage(input).Metadata()
+			metadata, metaErr := vips.ReadMetadata(input)
 			if metaErr != nil || metadata.Orientation != testCase.orientation {
 				t.Skipf("libvips build does not read the injected EXIF orientation (orientation=%d err=%v)", metadata.Orientation, metaErr)
 			}
@@ -947,7 +947,7 @@ func TestWatermarkNormalizesEXIFOrientation(t *testing.T) {
 			}
 
 			// The reference mapping is hard-coded from the EXIF specification; it
-			// never goes through bimg's normalization path.
+			// never goes through vips normalization.
 			wantWidth, wantHeight := storedWidth, storedHeight
 			if testCase.swapped {
 				wantWidth, wantHeight = storedHeight, storedWidth
@@ -956,7 +956,7 @@ func TestWatermarkNormalizesEXIFOrientation(t *testing.T) {
 				t.Fatalf("expected the visual axes %dx%d, got %dx%d", wantWidth, wantHeight, outcome.Width, outcome.Height)
 			}
 
-			outputMetadata, outputMetaErr := bimg.NewImage(output).Metadata()
+			outputMetadata, outputMetaErr := vips.ReadMetadata(output)
 			if outputMetaErr == nil && outputMetadata.Orientation == testCase.orientation {
 				t.Fatal("expected the stale orientation tag to be stripped")
 			}
@@ -987,7 +987,7 @@ func TestWatermarkNormalizesLogoOrientation(t *testing.T) {
 		t.Run(fmt.Sprintf("orientation-%d", orientation), func(t *testing.T) {
 			logo := injectWatermarkEXIFOrientation(t, stored, byte(orientation))
 
-			metadata, metaErr := bimg.NewImage(logo).Metadata()
+			metadata, metaErr := vips.ReadMetadata(logo)
 			if metaErr != nil || metadata.Orientation != orientation {
 				t.Skipf("libvips build does not read the injected logo orientation (orientation=%d err=%v)", metadata.Orientation, metaErr)
 			}
@@ -1012,7 +1012,7 @@ func TestWatermarkNormalizesLogoOrientation(t *testing.T) {
 			}
 
 			// The expected mapping is hard-coded from the EXIF specification, so
-			// this does not reuse bimg's normalization path.
+			// this does not reuse vips normalization.
 			decoded := watermarkDecodedImage(t, output)
 			margin := outcome.MarginPixels
 			centers := [4]image.Point{

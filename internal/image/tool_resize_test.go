@@ -12,7 +12,7 @@ import (
 	"fileforge-desktop/internal/testutil"
 	"fileforge-desktop/internal/verify"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 // Batch resize fixtures are generated per test: small images keep the suite
@@ -54,7 +54,7 @@ func resizeImageSize(t *testing.T, path string) (int, int) {
 	if err != nil {
 		t.Fatalf("read %s: %v", filepath.Base(path), err)
 	}
-	metadata, metaErr := bimg.Metadata(data)
+	metadata, metaErr := vips.ReadMetadata(data)
 	if metaErr != nil {
 		t.Fatalf("read metadata of %s: %v", filepath.Base(path), metaErr)
 	}
@@ -404,7 +404,7 @@ func TestResizeToolPassthroughConvertsFormatWithoutResampling(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read output: %v", err)
 	}
-	if format := normalizeFormatName(bimg.DetermineImageTypeName(data)); format != "jpeg" {
+	if format := normalizeFormatName(vips.DetectFormatName(data)); format != "jpeg" {
 		t.Fatalf("output format = %q, want jpeg", format)
 	}
 }
@@ -505,7 +505,7 @@ func TestResizeToolFormatConversion(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read output: %v", err)
 	}
-	if format := normalizeFormatName(bimg.DetermineImageTypeName(data)); format != "jpeg" {
+	if format := normalizeFormatName(vips.DetectFormatName(data)); format != "jpeg" {
 		t.Fatalf("output format = %q, want jpeg", format)
 	}
 }
@@ -523,7 +523,7 @@ func TestResizeToolMetadataModes(t *testing.T) {
 		t.Fatalf("write tagged input: %v", err)
 	}
 
-	meta, metaErr := bimg.NewImage(tagged).Metadata()
+	meta, metaErr := vips.ReadMetadata(tagged)
 	if metaErr != nil || meta.Orientation != 1 {
 		t.Skipf("libvips build does not report the injected EXIF orientation (orientation=%d err=%v)", meta.Orientation, metaErr)
 	}
@@ -553,7 +553,7 @@ func TestResizeToolMetadataModes(t *testing.T) {
 			if readErr != nil {
 				t.Fatalf("read output: %v", readErr)
 			}
-			outputMeta, outputErr := bimg.NewImage(output).Metadata()
+			outputMeta, outputErr := vips.ReadMetadata(output)
 			if outputErr != nil {
 				t.Fatalf("read output metadata: %v", outputErr)
 			}

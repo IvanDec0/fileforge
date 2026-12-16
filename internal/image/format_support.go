@@ -12,22 +12,23 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 // FormatSupport is the runtime answer for the formats that depend on how
 // libvips was compiled. The manifest always declares the full static set; this
 // probe drives RuntimeState, the plan error and the UI, never Manifest().
 //
-// bimg v1.1.9 aliases the AVIF probe to the HEIF loader/saver:
-//   - IsTypeSupported(AVIF) returns the HEIF load support.
-//   - VipsIsTypeSupportedSave(AVIF) returns the HEIF save support, which can be
-//     true even when libheif was built without an AV1 encoder.
+// libvips exposes AVIF through the same HEIF loader/saver as HEIC:
+//   - IsLoadSupported(AVIF) reports the HEIF load operation, not the AV1
+//     decoder itself.
+//   - IsSaveSupported(AVIF) reports the HEIF save operation, which can be true
+//     even when libheif was built without an AV1 encoder.
 //
-// The save probe is therefore only a gate: a tiny in-memory AVIF encode
-// confirms that an AV1 encoder really exists. Without that confirmation a
-// HEIF-only build would be advertised as AVIF-capable and fail at run time,
-// which R13/R14 forbid.
+// The probes therefore use real work: a tiny embedded AVIF proves decoding,
+// and a tiny in-memory AVIF encode confirms an AV1 encoder exists. Without
+// that confirmation a HEIF-only build would be advertised as AVIF-capable and
+// fail at run time, which R13/R14 forbid.
 type FormatSupport struct {
 	ReadHEIF  bool
 	ReadAVIF  bool
@@ -43,8 +44,8 @@ var (
 )
 
 // ImageFormatSupport reports the cached runtime support. The first call is
-// lazy; a panic inside bimg is contained and reported as "not supported"
-// instead of taking the process down.
+// lazy; a panic inside the native library is contained and reported as "not
+// supported" instead of taking the process down.
 func ImageFormatSupport() FormatSupport {
 	formatSupportOnce.Do(func() {
 		defer func() {
@@ -70,31 +71,20 @@ func CanWriteAVIF() bool { return ImageFormatSupport().WriteAVIF }
 
 func defaultFormatSupport() FormatSupport {
 	support := FormatSupport{
-		ReadHEIF: bimg.IsTypeSupported(bimg.HEIF),
-		// IsTypeSupported(AVIF) answers with the HEIF loader, so the embedded
-		// AV1 sample is the only honest proof of an AVIF decoder.
-		ReadAVIF:  canDecodeTinyAVIF(),
-		WriteAVIF: bimg.VipsIsTypeSupportedSave(bimg.AVIF),
+		ReadHEIF: vips.IsLoadSupported(vips.FormatHEIF),
+		// The HEIF loader is shared with AVIF, so the embedded AV1 sample is
+		// the only honest proof of an AVIF decoder.
+		ReadAVIF: canDecodeTinyAVIF(),
+		// TrySaveSupport performs a real encode so an AV1-less libheif build
+		// is not advertised as writable.
+		WriteAVIF: vips.TrySaveSupport(vips.FormatAVIF),
 	}
-	if !support.WriteAVIF {
-		return support
-	}
-
-	encoded, err := bimg.NewImage(tinyPNG()).Process(bimg.Options{
-		Type:    bimg.AVIF,
-		Quality: 50,
-		Speed:   8,
-	})
-	if err != nil || len(encoded) == 0 {
-		support.WriteAVIF = false
-	}
-
 	return support
 }
 
 // tinyAVIF is a 2x2 AVIF written by libvips heifsave (AV1, Q 30, stripped).
-// Decoding it is the only way to prove an AV1 decoder exists: bimg v1.1.9's
-// IsTypeSupported(AVIF) returns the HEIF loader answer.
+// Decoding it is the only way to prove an AV1 decoder exists because the
+// format probe reports the shared HEIF loader operation.
 const tinyAVIFBase64 = "AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAANZtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAACJpbG9jAAAAAERAAAEAAQAAAAAA+gABAAAAAAAAAB8AAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABhdjAxAAAAAA5waXRtAAAAAAABAAAAVmlwcnAAAAA4aXBjbwAAAAxhdjFDgQAMAAAAABRpc3BlAAAAAAAAAAIAAAACAAAAEHBpeGkAAAAAAwgICAAAABZpcG1hAAAAAAAAAAEAAQOBAgMAAAAnbWRhdBIACggYADaICGg0IDIRHEeHhd3AACwAAJA1jjx+iFA="
 
 // canDecodeTinyAVIF reports whether this libvips build can decode the AV1
@@ -110,7 +100,7 @@ func canDecodeTinyAVIF() (decodable bool) {
 	if err != nil {
 		return false
 	}
-	metadata, metaErr := bimg.Metadata(data)
+	metadata, metaErr := vips.ReadMetadata(data)
 	if metaErr != nil {
 		return false
 	}

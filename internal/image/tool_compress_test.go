@@ -18,7 +18,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
 )
@@ -704,7 +704,7 @@ func TestCompressExecutionSingleWritesPlannedOutput(t *testing.T) {
 		t.Fatalf("expected real sizes in the message, got %q", item.Message)
 	}
 
-	size, sizeErr := bimg.NewImage(readCompressFile(t, plannedPath)).Size()
+	size, sizeErr := vips.ReadSize(readCompressFile(t, plannedPath))
 	if sizeErr != nil {
 		t.Fatalf("read output size: %v", sizeErr)
 	}
@@ -1506,8 +1506,8 @@ func TestCompressExecutionErrorClassification(t *testing.T) {
 func compressControlJPEG(t *testing.T, input []byte, quality int) []byte {
 	t.Helper()
 
-	output, err := bimg.NewImage(input).Process(bimg.Options{
-		Type:          bimg.JPEG,
+	output, err := vips.Transform(input, vips.Options{
+		Type:          vips.FormatJPEG,
 		Quality:       quality,
 		StripMetadata: true,
 		Interlace:     true,

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 // planImageMeta is the header-only description of an image used while
@@ -31,7 +31,7 @@ func readPlanImageMeta(inputPath string) (planImageMeta, error) {
 		return planImageMeta{}, fmt.Errorf("read input file: %w", err)
 	}
 
-	metadata, err := bimg.Metadata(data)
+	metadata, err := vips.ReadMetadata(data)
 	if err != nil {
 		return planImageMeta{}, fmt.Errorf("read image metadata: %w", err)
 	}

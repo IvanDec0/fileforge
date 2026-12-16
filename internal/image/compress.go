@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 const (
@@ -34,7 +34,7 @@ type CompressOptions struct {
 	Quality         int
 	AVIFSpeed       int
 	StripMetadata   bool
-	Background      *bimg.Color
+	Background      *vips.Color
 }
 
 // CompressOutcome describes the image the engine selected.
@@ -99,7 +99,7 @@ func CompressToTargetContext(ctx context.Context, input []byte, opts CompressOpt
 		return nil, outcome, formatErr
 	}
 
-	metadata, metaErr := bimg.NewImage(input).Metadata()
+	metadata, metaErr := vips.ReadMetadata(input)
 	if metaErr != nil {
 		return nil, outcome, fmt.Errorf("decode image: %w", metaErr)
 	}
@@ -107,23 +107,23 @@ func CompressToTargetContext(ctx context.Context, input []byte, opts CompressOpt
 		return nil, outcome, fmt.Errorf("decode image: invalid dimensions %dx%d", metadata.Size.Width, metadata.Size.Height)
 	}
 
-	// Metadata reports the stored axes; bimg follows the EXIF orientation when
-	// processing, so the resize search must use the visual axes.
+	// Metadata reports the stored axes; the transform pipeline follows the EXIF
+	// orientation when processing, so the resize search must use visual axes.
 	storedWidth, storedHeight := metadata.Size.Width, metadata.Size.Height
 	sourceWidth, sourceHeight := storedWidth, storedHeight
 	if metadata.Orientation >= 5 && metadata.Orientation <= 8 {
 		sourceWidth, sourceHeight = sourceHeight, sourceWidth
 	}
 
-	inputFormat := normalizeFormatName(bimg.DetermineImageTypeName(input))
+	inputFormat := normalizeFormatName(vips.DetectFormatName(input))
 	inputSize := int64(len(input))
 	copyEligible := inputFormat == format && inputSize <= opts.TargetSizeBytes
 
 	// Quality is a ceiling, never a floor: the search stops at or below it.
-	// AVIF accepts 0-100 (bimg reserves 0 for "unset", so the encode floor is
-	// 1); the other formats keep the JPEG-style 1-95 ceiling.
+	// AVIF accepts 0-100 (Quality 0 is reserved for "unset", so the encode floor
+	// is 1); the other formats keep the JPEG-style 1-95 ceiling.
 	ceiling := opts.Quality
-	if imageType == bimg.AVIF {
+	if imageType == vips.FormatAVIF {
 		if ceiling < AVIFMinEncodeQuality {
 			ceiling = AVIFMinEncodeQuality
 		}
@@ -159,7 +159,7 @@ func CompressToTargetContext(ctx context.Context, input []byte, opts CompressOpt
 		}
 
 		if attempt.targetMet && attempt.size < inputSize {
-			size, sizeErr := bimg.NewImage(attempt.bytes).Size()
+			size, sizeErr := vips.ReadSize(attempt.bytes)
 			if sizeErr != nil {
 				return nil, outcome, fmt.Errorf("read compressed image size: %w", sizeErr)
 			}
@@ -218,7 +218,7 @@ func CompressToTargetContext(ctx context.Context, input []byte, opts CompressOpt
 		resized = true
 	}
 
-	size, sizeErr := bimg.NewImage(best.bytes).Size()
+	size, sizeErr := vips.ReadSize(best.bytes)
 	if sizeErr != nil {
 		return nil, outcome, fmt.Errorf("read compressed image size: %w", sizeErr)
 	}
@@ -253,24 +253,24 @@ func compressCheckContext(ctx context.Context) error {
 // compressImageType resolves the requested encoder format. Only the three
 // formats the tool advertises are accepted; animated and metadata-heavy
 // containers are never produced.
-func compressImageType(format string) (string, bimg.ImageType, error) {
+func compressImageType(format string) (string, vips.Format, error) {
 	normalized := normalizeFormatName(format)
 	if normalized == "" {
-		return "", bimg.UNKNOWN, fmt.Errorf("output format is required: use jpeg, png, webp or avif")
+		return "", vips.FormatUnknown, fmt.Errorf("output format is required: use jpeg, png, webp or avif")
 	}
 
 	switch normalized {
 	case "jpeg", "png", "webp", "avif":
 	default:
-		return "", bimg.UNKNOWN, fmt.Errorf("unsupported image format: %s (use jpeg, png, webp or avif)", normalized)
+		return "", vips.FormatUnknown, fmt.Errorf("unsupported image format: %s (use jpeg, png, webp or avif)", normalized)
 	}
 	if supportErr := CheckOutputFormatSupport(normalized); supportErr != nil {
-		return "", bimg.UNKNOWN, fmt.Errorf("%s", supportErr.Message)
+		return "", vips.FormatUnknown, fmt.Errorf("%s", supportErr.Message)
 	}
 
 	imageType := mapFormatToImageType(normalized)
-	if !bimg.IsTypeSupportedSave(imageType) {
-		return "", bimg.UNKNOWN, fmt.Errorf("output format %s is not supported by this libvips build", normalized)
+	if !vips.IsSaveSupported(imageType) {
+		return "", vips.FormatUnknown, fmt.Errorf("output format %s is not supported by this libvips build", normalized)
 	}
 
 	return normalized, imageType, nil
@@ -279,8 +279,8 @@ func compressImageType(format string) (string, bimg.ImageType, error) {
 // compressSearch runs the format-specific quality search at one pixel size.
 // Dimensions are only applied when resize is true, so a same-size re-encode
 // never triggers a scale-1 resample.
-func compressSearch(ctx context.Context, input []byte, imageType bimg.ImageType, width, height, ceiling int, opts CompressOptions, resize bool) (compressAttempt, error) {
-	if imageType == bimg.PNG {
+func compressSearch(ctx context.Context, input []byte, imageType vips.Format, width, height, ceiling int, opts CompressOptions, resize bool) (compressAttempt, error) {
+	if imageType == vips.FormatPNG {
 		return compressSearchPNG(ctx, input, width, height, opts, resize)
 	}
 
@@ -290,12 +290,12 @@ func compressSearch(ctx context.Context, input []byte, imageType bimg.ImageType,
 // compressSearchQuality bisects the quality range and keeps the highest quality
 // whose output fits the target. The step cap guarantees a bounded amount of
 // encoding even for an unreachable target.
-func compressSearchQuality(ctx context.Context, input []byte, imageType bimg.ImageType, width, height, ceiling int, opts CompressOptions, resize bool) (compressAttempt, error) {
+func compressSearchQuality(ctx context.Context, input []byte, imageType vips.Format, width, height, ceiling int, opts CompressOptions, resize bool) (compressAttempt, error) {
 	low := compressJPEGMinQuality
-	if imageType == bimg.WEBP {
+	if imageType == vips.FormatWebP {
 		low = compressWebPMinQuality
 	}
-	if imageType == bimg.AVIF {
+	if imageType == vips.FormatAVIF {
 		// AVIF's quality scale is not JPEG's: 30 already looks good, and the
 		// target search needs room below it.
 		low = 20
@@ -328,7 +328,7 @@ func compressSearchQuality(ctx context.Context, input []byte, imageType bimg.Ima
 			background:    opts.Background,
 		})
 		if err != nil {
-			return compressAttempt{}, fmt.Errorf("encode %s at quality %d: %w", bimg.ImageTypeName(imageType), quality, err)
+			return compressAttempt{}, fmt.Errorf("encode %s at quality %d: %w", imageType.String(), quality, err)
 		}
 
 		attempt := compressAttempt{bytes: encoded, quality: quality, size: int64(len(encoded))}
@@ -373,7 +373,7 @@ func compressSearchPNG(ctx context.Context, input []byte, width, height int, opt
 		}
 
 		encoded, err := compressEncode(input, compressEncodeOptions{
-			imageType:     bimg.PNG,
+			imageType:     vips.FormatPNG,
 			width:         width,
 			height:        height,
 			resize:        resize,
@@ -401,7 +401,7 @@ func compressSearchPNG(ctx context.Context, input []byte, width, height int, opt
 }
 
 type compressEncodeOptions struct {
-	imageType     bimg.ImageType
+	imageType     vips.Format
 	width         int
 	height        int
 	resize        bool
@@ -409,14 +409,14 @@ type compressEncodeOptions struct {
 	avifSpeed     int
 	palette       bool
 	stripMetadata bool
-	background    *bimg.Color
+	background    *vips.Color
 }
 
 // compressEncode performs one bounded encode. Dimensions are only set when a
 // real resize is requested; Enlarge stays false so nothing is ever upscaled, and
 // the background is only used for JPEG alpha flattening.
 func compressEncode(input []byte, opts compressEncodeOptions) ([]byte, error) {
-	bimgOptions := bimg.Options{
+	vipsOptions := vips.Options{
 		Type:          opts.imageType,
 		Quality:       opts.quality,
 		StripMetadata: opts.stripMetadata,
@@ -424,34 +424,34 @@ func compressEncode(input []byte, opts compressEncodeOptions) ([]byte, error) {
 	}
 
 	if opts.resize && opts.width > 0 && opts.height > 0 {
-		bimgOptions.Width = opts.width
-		bimgOptions.Height = opts.height
+		vipsOptions.Width = opts.width
+		vipsOptions.Height = opts.height
 	}
 
 	switch opts.imageType {
-	case bimg.JPEG:
-		bimgOptions.Interlace = true
+	case vips.FormatJPEG:
+		vipsOptions.Interlace = true
 		if opts.background != nil {
-			bimgOptions.Background = *opts.background
+			vipsOptions.Background = opts.background
 		}
-	case bimg.PNG:
-		bimgOptions.Compression = 9
+	case vips.FormatPNG:
+		vipsOptions.Compression = 9
 		if opts.palette {
-			bimgOptions.Palette = true
-			// bimg maps Speed to the libvips effort (10 - speed).
-			bimgOptions.Speed = 3
+			vipsOptions.Palette = true
+			// Speed maps to the encoder effort (10 - speed).
+			vipsOptions.Speed = 3
 		}
-	case bimg.AVIF:
-		bimgOptions.Speed = opts.avifSpeed
-		if bimgOptions.Speed < AVIFMinSpeed || bimgOptions.Speed > AVIFMaxSpeed {
-			bimgOptions.Speed = AVIFDefaultSpeed
+	case vips.FormatAVIF:
+		vipsOptions.Speed = opts.avifSpeed
+		if vipsOptions.Speed < AVIFMinSpeed || vipsOptions.Speed > AVIFMaxSpeed {
+			vipsOptions.Speed = AVIFDefaultSpeed
 		}
 		if opts.background != nil {
-			bimgOptions.Background = *opts.background
+			vipsOptions.Background = opts.background
 		}
 	}
 
-	return bimg.NewImage(input).Process(bimgOptions)
+	return vips.Transform(input, vipsOptions)
 }
 
 // compressDownscaleDimensions computes the next longest edge from the ratio of

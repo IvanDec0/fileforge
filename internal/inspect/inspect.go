@@ -19,7 +19,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	_ "golang.org/x/image/webp"
 )
@@ -317,8 +317,9 @@ func decodeImageConfig(path string) (int, int, error) {
 }
 
 // decodeImageConfigWithVips reads the dimensions of formats the Go standard
-// library cannot decode (HEIC/HEIF/AVIF). bimg is already the image pipeline;
-// a libvips panic or failure keeps the original decode error.
+// library cannot decode (HEIC/HEIF/AVIF). The shared vips package is already
+// the image pipeline; a libvips panic or failure keeps the original decode
+// error.
 func decodeImageConfigWithVips(path string, original error) (width, height int, err error) {
 	defer func() {
 		if recover() != nil {
@@ -330,7 +331,7 @@ func decodeImageConfigWithVips(path string, original error) (width, height int, 
 	if readErr != nil {
 		return 0, 0, original
 	}
-	metadata, metaErr := bimg.Metadata(data)
+	metadata, metaErr := vips.ReadMetadata(data)
 	if metaErr != nil || metadata.Size.Width < 1 || metadata.Size.Height < 1 {
 		return 0, 0, original
 	}

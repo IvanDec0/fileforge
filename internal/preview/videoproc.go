@@ -22,7 +22,7 @@ func isVideoPreviewExtension(ext string) bool {
 }
 
 // VideoProcessor extracts the first frame of a video with ffmpeg and encodes
-// it into a preview image using bimg. External tools are injected through
+// it into a preview image using the shared vips package. External tools are injected through
 // ExecRunner so the processor stays testable.
 type VideoProcessor struct {
 	runner ExecRunner
@@ -37,7 +37,7 @@ func (p *VideoProcessor) Process(ctx context.Context, req PreviewRequest) ([]byt
 	width := clampPreviewDimension(req.Width)
 	height := clampPreviewDimension(req.Height)
 
-	// Scale the extracted frame inside the requested box; bimg then applies the
+	// Scale the extracted frame inside the requested box; the image processor applies the
 	// exact fit and encodes the requested output format.
 	args := []string{
 		"-v", "error",

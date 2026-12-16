@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/fogleman/gg"
 	"github.com/jung-kurt/gofpdf"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
@@ -24,6 +23,7 @@ import (
 	"fileforge-desktop/internal/document"
 	"fileforge-desktop/internal/document/fonts"
 	pdfengine "fileforge-desktop/internal/pdf/engine"
+	"fileforge-desktop/internal/raster"
 )
 
 func requireBinary(t *testing.T, name string) {
@@ -756,7 +756,7 @@ func textImagePNG(t *testing.T, text string) []byte {
 		t.Fatalf("new face: %v", err)
 	}
 
-	context := gg.NewContext(1400, 400)
+	context := raster.NewContext(1400, 400)
 	context.SetRGB(1, 1, 1)
 	context.Clear()
 	context.SetRGB(0, 0, 0)

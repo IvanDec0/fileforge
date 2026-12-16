@@ -16,8 +16,8 @@ import (
 	"testing"
 
 	"fileforge-desktop/internal/pdf/engine"
+	"fileforge-desktop/internal/raster"
 
-	"github.com/fogleman/gg"
 	"github.com/h2non/bimg"
 )
 
@@ -839,7 +839,7 @@ func writeImageOCRTextFixture(t *testing.T, path string) {
 		height = 300
 	)
 
-	canvas := gg.NewContext(width, height)
+	canvas := raster.NewContext(width, height)
 	canvas.SetRGB(1, 1, 1)
 	canvas.Clear()
 

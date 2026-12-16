@@ -22,9 +22,9 @@ import (
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/outputplan"
 	"fileforge-desktop/internal/platform/fsx"
+	"fileforge-desktop/internal/raster"
 	"fileforge-desktop/internal/utils"
 
-	"github.com/fogleman/gg"
 	"github.com/h2non/bimg"
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
@@ -783,7 +783,7 @@ func applyOperations(input []byte, outputFmt string, operations []models.ImageAn
 	}
 
 	canvas := imaging.Clone(decoded)
-	gc := gg.NewContextForImage(canvas)
+	gc := raster.NewContextForImage(canvas)
 
 	for _, op := range operations {
 		switch op.Type {
@@ -835,7 +835,7 @@ func applyOperations(input []byte, outputFmt string, operations []models.ImageAn
 			region := imaging.Crop(canvas, image.Rect(op.X, op.Y, op.X+op.Width, op.Y+op.Height))
 			blurred := imaging.Blur(region, float64(blurIntensityToSigma(op.BlurIntensity)))
 			draw.Draw(canvas, image.Rect(op.X, op.Y, op.X+op.Width, op.Y+op.Height), blurred, image.Point{}, draw.Over)
-			gc = gg.NewContextForImage(canvas)
+			gc = raster.NewContextForImage(canvas)
 		case annotateTypeRedact:
 			col, err := parseColorWithOpacity(op.Color, 1)
 			if err != nil {

@@ -1369,7 +1369,10 @@ func TestMissingWhisperSharedLibraryIsNotReadyAndRepairs(t *testing.T) {
 	}
 
 	service.StartIfNeeded(context.Background())
-	if !service.Status().Installing {
+	// Installing is transient: with an instant fake downloader the repair can
+	// already be finished before the assertion reads Status. Accept either
+	// "started" or "already repaired"; the terminal assertions below prove it.
+	if status := service.Status(); !status.Installing && !status.Ready {
 		t.Fatal("expected StartIfNeeded to repair the broken runtime")
 	}
 	waitForTerminalEvent(t, events)

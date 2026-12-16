@@ -171,7 +171,7 @@ func (e *pdfExporter) renderTableOfContents() {
 
 	e.ensureSpace(titleHeight + pdfTOCIntroAfter)
 	e.applyFont(titleStyle, titleSize)
-	e.pdf.SetTextColor(pdfBlack.r, pdfBlack.g, pdfBlack.b)
+	e.pdf.SetTextColor(pdfRGB(pdfBlack.r, pdfBlack.g, pdfBlack.b))
 	e.pdf.Text(e.left, e.baselineFor(e.y, titleHeight, titleStyle, titleSize), title)
 	e.y += titleHeight + pdfTOCIntroAfter
 
@@ -211,7 +211,7 @@ func (e *pdfExporter) drawTOCEntry(entry pdfTOCEntry, page int, size, lineHeight
 	baseline := e.baselineFor(e.y, lineHeight, style, size)
 
 	e.applyFont(style, size)
-	e.pdf.SetTextColor(pdfBlack.r, pdfBlack.g, pdfBlack.b)
+	e.pdf.SetTextColor(pdfRGB(pdfBlack.r, pdfBlack.g, pdfBlack.b))
 	e.pdf.Text(x, baseline, label)
 
 	labelWidth = e.measure(label, style, size)
@@ -220,12 +220,12 @@ func (e *pdfExporter) drawTOCEntry(entry pdfTOCEntry, page int, size, lineHeight
 	dotWidth := e.measure(".", style, size)
 	if dotWidth > 0 && dotEnd > dotStart {
 		if count := int((dotEnd - dotStart) / dotWidth); count > 0 {
-			e.pdf.SetTextColor(pdfMuted.r, pdfMuted.g, pdfMuted.b)
+			e.pdf.SetTextColor(pdfRGB(pdfMuted.r, pdfMuted.g, pdfMuted.b))
 			e.pdf.Text(dotStart, baseline, strings.Repeat(".", count))
 		}
 	}
 
-	e.pdf.SetTextColor(pdfBlack.r, pdfBlack.g, pdfBlack.b)
+	e.pdf.SetTextColor(pdfRGB(pdfBlack.r, pdfBlack.g, pdfBlack.b))
 	e.pdf.Text(e.left+e.contentWidth-pageWidth, baseline, number)
 }
 
@@ -361,7 +361,7 @@ func (e *pdfExporter) paintFootnoteLines(lines []footnoteLine, page int) float64
 
 	if !e.footnoteSeparator[page] {
 		e.footnoteSeparator[page] = true
-		e.pdf.SetDrawColor(pdfHeaderRule.r, pdfHeaderRule.g, pdfHeaderRule.b)
+		e.pdf.SetDrawColor(pdfRGB(pdfHeaderRule.r, pdfHeaderRule.g, pdfHeaderRule.b))
 		e.pdf.SetLineWidth(0.2)
 		y := e.footnoteBandTop + pdfFootnoteSeparator
 		e.pdf.Line(e.left, y, e.left+e.contentWidth*0.35, y)

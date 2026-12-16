@@ -1,6 +1,7 @@
 package document
 
 import (
+	"fileforge-desktop/pdfgen"
 	"strconv"
 	"strings"
 	"unicode"
@@ -492,7 +493,7 @@ func (e *pdfExporter) drawFlowLine(line flowLine, x, avail, lineTop, lineHeight 
 	}
 
 	if quoteRuleX > 0 {
-		e.pdf.SetDrawColor(pdfBorder.r, pdfBorder.g, pdfBorder.b)
+		e.pdf.SetDrawColor(pdfRGB(pdfBorder.r, pdfBorder.g, pdfBorder.b))
 		e.pdf.SetLineWidth(0.6)
 		e.pdf.Line(quoteRuleX, lineTop, quoteRuleX, lineTop+lineHeight)
 	}
@@ -519,18 +520,18 @@ func (e *pdfExporter) drawFlowLine(line flowLine, x, avail, lineTop, lineHeight 
 
 		if f.style.highlight != nil {
 			color := *f.style.highlight
-			e.pdf.SetFillColor(color.r, color.g, color.b)
-			e.pdf.Rect(cursor, baseline-ascent-0.4, f.width, ascent-descent+0.8, "F")
+			e.pdf.SetFillColor(pdfRGB(color.r, color.g, color.b))
+			e.pdf.Rect(cursor, baseline-ascent-0.4, f.width, ascent-descent+0.8, pdfgen.PaintFill)
 		}
 
 		textColor := pdfBlack
 		if f.style.color != nil {
 			textColor = *f.style.color
 		}
-		e.pdf.SetTextColor(textColor.r, textColor.g, textColor.b)
+		e.pdf.SetTextColor(pdfRGB(textColor.r, textColor.g, textColor.b))
 		e.pdf.Text(cursor, baseline, f.text)
 
-		e.pdf.SetDrawColor(textColor.r, textColor.g, textColor.b)
+		e.pdf.SetDrawColor(pdfRGB(textColor.r, textColor.g, textColor.b))
 		e.pdf.SetLineWidth(0.25)
 		if f.style.strike {
 			strikeY := baseline - f.size*ptToMM*0.30

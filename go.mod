@@ -7,7 +7,6 @@ require (
 	github.com/dgraph-io/ristretto/v2 v2.4.2
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/godbus/dbus/v5 v5.2.4
-	github.com/jung-kurt/gofpdf v1.16.2
 	github.com/mmonterroca/docxgo/v2 v2.18.0
 	github.com/pdfcpu/pdfcpu v0.16.4
 	github.com/wailsapp/wails/v3 v3.1.0

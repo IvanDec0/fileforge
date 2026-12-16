@@ -6,17 +6,17 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/jung-kurt/gofpdf"
+	"fileforge-desktop/internal/testutil"
 )
 
 func writeTitledPDF(t *testing.T, path, title string) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.AddPage()
 	document.SetFont("Helvetica", "", 12)
 	document.Cell(40, 10, "Body text")
-	document.SetTitle(title, true)
+	document.SetTitle(title)
 	if err := document.OutputFileAndClose(path); err != nil {
 		t.Fatalf("write pdf: %v", err)
 	}

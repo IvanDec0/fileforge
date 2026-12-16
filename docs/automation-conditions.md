@@ -85,7 +85,7 @@ whether a file's text matches.
   OCR opt-in, the 20-page raster window, typed dependency errors, the watcher
   integration, the run-log error code, preview without content reads, caps, and
   migration of a rule with the fields absent.
-- Real fixtures: a text PDF through `gofpdf`, a scanned-style PDF with no text
+- Real fixtures: a text PDF through `pdfgen`, a scanned-style PDF with no text
   layer made from a rasterized page, a PNG with text, and a large file. OCR
   assertions run the real binary and skip with a clear reason when `tesseract`
   or its language data is unavailable.

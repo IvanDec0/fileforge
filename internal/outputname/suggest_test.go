@@ -7,9 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jung-kurt/gofpdf"
-
 	"fileforge-desktop/internal/platform/fsx"
+	"fileforge-desktop/internal/testutil"
 )
 
 const toolID = "tool.pdf.merge"
@@ -17,12 +16,12 @@ const toolID = "tool.pdf.merge"
 func writePDF(t *testing.T, path, title string) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.AddPage()
 	document.SetFont("Helvetica", "", 12)
 	document.Cell(40, 10, "Body text")
 	if title != "" {
-		document.SetTitle(title, true)
+		document.SetTitle(title)
 	}
 	if err := document.OutputFileAndClose(path); err != nil {
 		t.Fatalf("write pdf: %v", err)

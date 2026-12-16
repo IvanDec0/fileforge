@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jung-kurt/gofpdf"
+	"fileforge-desktop/pdfgen"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	ghtml "github.com/yuin/goldmark/renderer/html"
@@ -151,9 +151,24 @@ func RenderMarkdownToPDF(ctx context.Context, cfg RenderConfig) error {
 		return setupErr
 	}
 
-	pdf := gofpdf.New(setup.Orientation, "mm", setup.PageSize, "")
-	pdf.SetCreator("FileForge", true)
-	pdf.SetTitle(filepath.Base(cfg.InputPath), true)
+	orientation := pdfgen.Portrait
+	if setup.Orientation == "L" {
+		orientation = pdfgen.Landscape
+	}
+	pageFormat, formatOK := pdfgen.ParsePageFormat(setup.PageSize)
+	if !formatOK {
+		return fmt.Errorf("unsupported page size %q", setup.PageSize)
+	}
+	pdf, newErr := pdfgen.New(
+		pdfgen.WithUnit(pdfgen.UnitMillimeter),
+		pdfgen.WithOrientation(orientation),
+		pdfgen.WithPageFormat(pageFormat),
+	)
+	if newErr != nil {
+		return fmt.Errorf("create pdf: %w", newErr)
+	}
+	pdf.SetCreator("FileForge")
+	pdf.SetTitle(filepath.Base(cfg.InputPath))
 
 	plan := buildRenderPlan(cfg, setup)
 	pdf.SetMargins(plan.LeftMargin, plan.TopMargin, plan.RightMargin)
@@ -237,7 +252,7 @@ func markdownToHTML(markdown []byte) (string, error) {
 	return builder.String(), nil
 }
 
-func installHeaderFooter(pdf *gofpdf.Fpdf, cfg RenderConfig, plan renderPlan) {
+func installHeaderFooter(pdf *pdfgen.Document, cfg RenderConfig, plan renderPlan) {
 	fileName := filepath.Base(cfg.InputPath)
 	dateText := time.Now().Format("2006-01-02")
 
@@ -248,10 +263,10 @@ func installHeaderFooter(pdf *gofpdf.Fpdf, cfg RenderConfig, plan renderPlan) {
 
 		pdf.SetY(plan.Header.Y)
 		pdf.SetFont(plan.Header.Font, "", headerFooterFontSize)
-		pdf.SetTextColor(plan.Header.R, plan.Header.G, plan.Header.B)
+		pdf.SetTextColor(pdfgen.RGB(uint8(plan.Header.R), uint8(plan.Header.G), uint8(plan.Header.B)))
 		text := expandPlaceholders(plan.Header.TextTemplate, pdf.PageNo(), "{nb}", dateText, fileName)
-		pdf.CellFormat(0, headerFooterLineMM, text, "", 0, plan.Header.Align, false, 0, "")
-		pdf.SetTextColor(0, 0, 0)
+		pdf.CellFormat(0, headerFooterLineMM, text, pdfgen.CellOptions{Align: pdfgen.Align(plan.Header.Align)})
+		pdf.SetTextColor(pdfgen.Black)
 	}, true)
 
 	pdf.AliasNbPages("{nb}")
@@ -262,10 +277,10 @@ func installHeaderFooter(pdf *gofpdf.Fpdf, cfg RenderConfig, plan renderPlan) {
 
 		pdf.SetY(plan.Footer.Y)
 		pdf.SetFont(plan.Footer.Font, "", headerFooterFontSize)
-		pdf.SetTextColor(plan.Footer.R, plan.Footer.G, plan.Footer.B)
+		pdf.SetTextColor(pdfgen.RGB(uint8(plan.Footer.R), uint8(plan.Footer.G), uint8(plan.Footer.B)))
 		text := expandPlaceholders(plan.Footer.TextTemplate, pdf.PageNo(), "{nb}", dateText, fileName)
-		pdf.CellFormat(0, headerFooterLineMM, text, "", 0, plan.Footer.Align, false, 0, "")
-		pdf.SetTextColor(0, 0, 0)
+		pdf.CellFormat(0, headerFooterLineMM, text, pdfgen.CellOptions{Align: pdfgen.Align(plan.Footer.Align)})
+		pdf.SetTextColor(pdfgen.Black)
 	})
 }
 
@@ -304,7 +319,7 @@ func buildHeaderPlan(cfg HeaderFooterConfig) headerFooterPlan {
 	return headerFooterPlan{
 		Enabled:      cfg.Enabled,
 		Y:            nonNegative(cfg.MarginTop),
-		Align:        toFPDFAlign(cfg.Align),
+		Align:        toPDFAlign(cfg.Align),
 		Font:         normalizeFont(cfg.Font),
 		R:            r,
 		G:            g,
@@ -318,7 +333,7 @@ func buildFooterPlan(cfg HeaderFooterConfig) headerFooterPlan {
 	return headerFooterPlan{
 		Enabled:      cfg.Enabled,
 		Y:            -(nonNegative(cfg.MarginBottom) + headerFooterLineMM),
-		Align:        toFPDFAlign(cfg.Align),
+		Align:        toPDFAlign(cfg.Align),
 		Font:         normalizeFont(cfg.Font),
 		R:            r,
 		G:            g,
@@ -417,7 +432,7 @@ func NormalizeOrientation(value string) (string, bool) {
 	}
 }
 
-func drawHTMLApprox(ctx context.Context, pdf *gofpdf.Fpdf, htmlSource, baseDir string, layout renderPlan) error {
+func drawHTMLApprox(ctx context.Context, pdf *pdfgen.Document, htmlSource, baseDir string, layout renderPlan) error {
 	lines := strings.Split(htmlSource, "\n")
 	for _, line := range lines {
 		select {
@@ -448,33 +463,33 @@ func drawHTMLApprox(ctx context.Context, pdf *gofpdf.Fpdf, htmlSource, baseDir s
 		case listItemRegexp.MatchString(trimmed):
 			content := normalizeText(listItemRegexp.ReplaceAllString(trimmed, "$1"))
 			pdf.SetFont("Helvetica", "", defaultBodyFontSize)
-			pdf.MultiCell(0, 5.5, "• "+content, "", "L", false)
+			pdf.MultiCell(0, 5.5, "• "+content, pdfgen.MultiCellOptions{Align: pdfgen.AlignLeft})
 		case pTagRegexp.MatchString(trimmed):
 			content := normalizeText(pTagRegexp.ReplaceAllString(trimmed, "$1"))
 			pdf.SetFont("Helvetica", "", defaultBodyFontSize)
-			pdf.MultiCell(0, 5.5, content, "", "L", false)
+			pdf.MultiCell(0, 5.5, content, pdfgen.MultiCellOptions{Align: pdfgen.AlignLeft})
 		case strings.HasPrefix(trimmed, "<"):
 			content := normalizeText(trimmed)
 			if content != "" {
 				pdf.SetFont("Helvetica", "", defaultBodyFontSize)
-				pdf.MultiCell(0, 5.5, content, "", "L", false)
+				pdf.MultiCell(0, 5.5, content, pdfgen.MultiCellOptions{Align: pdfgen.AlignLeft})
 			}
 		default:
 			pdf.SetFont("Helvetica", "", defaultBodyFontSize)
-			pdf.MultiCell(0, 5.5, html.UnescapeString(trimmed), "", "L", false)
+			pdf.MultiCell(0, 5.5, html.UnescapeString(trimmed), pdfgen.MultiCellOptions{Align: pdfgen.AlignLeft})
 		}
 	}
 
 	return nil
 }
 
-func writeHeading(pdf *gofpdf.Fpdf, text string, size float64) {
+func writeHeading(pdf *pdfgen.Document, text string, size float64) {
 	pdf.SetFont("Helvetica", "B", size)
-	pdf.MultiCell(0, 7, normalizeText(text), "", "L", false)
+	pdf.MultiCell(0, 7, normalizeText(text), pdfgen.MultiCellOptions{Align: pdfgen.AlignLeft})
 	pdf.Ln(1)
 }
 
-func drawImage(ctx context.Context, pdf *gofpdf.Fpdf, src, baseDir string, layout renderPlan) error {
+func drawImage(ctx context.Context, pdf *pdfgen.Document, src, baseDir string, layout renderPlan) error {
 	select {
 	case <-ctx.Done():
 		return fmt.Errorf("render cancelled: %w", ctx.Err())
@@ -496,8 +511,10 @@ func drawImage(ctx context.Context, pdf *gofpdf.Fpdf, src, baseDir string, layou
 	}
 
 	currentY := pdf.GetY()
-	imageOpts := gofpdf.ImageOptions{ImageType: "", ReadDpi: true}
-	pdf.ImageOptions(imagePath, layout.LeftMargin, currentY+2, layout.contentWidth(), 0, false, imageOpts, 0, "")
+	imageOpts := pdfgen.ImageOptions{ImageType: pdfgen.ImageTypeAuto, ReadDPI: true}
+	if imageErr := pdf.ImageOptions(imagePath, layout.LeftMargin, currentY+2, layout.contentWidth(), 0, false, imageOpts); imageErr != nil {
+		return fmt.Errorf("draw image: %w", imageErr)
+	}
 	pdf.Ln(65)
 	return nil
 }
@@ -507,7 +524,7 @@ func isRemoteImageSource(src string) bool {
 	return strings.HasPrefix(source, "http://") || strings.HasPrefix(source, "https://")
 }
 
-func drawRemoteImage(ctx context.Context, pdf *gofpdf.Fpdf, src string, layout renderPlan) error {
+func drawRemoteImage(ctx context.Context, pdf *pdfgen.Document, src string, layout renderPlan) error {
 	// Every FileForge request goes through netguard so it is recorded, and so
 	// Offline mode blocks it before the dial.
 	body, err := netguard.GetBytesWithClient(ctx, remoteImageHTTPClient, src, maxRemoteImageBytes)
@@ -528,11 +545,15 @@ func drawRemoteImage(ctx context.Context, pdf *gofpdf.Fpdf, src string, layout r
 	}
 
 	resourceName := remoteImageResourceName(src, body)
-	imageOpts := gofpdf.ImageOptions{ImageType: imageType, ReadDpi: true}
-	pdf.RegisterImageOptionsReader(resourceName, imageOpts, bytes.NewReader(body))
+	imageOpts := pdfgen.ImageOptions{ImageType: pdfgen.ImageType(imageType), ReadDPI: true}
+	if registerErr := pdf.RegisterImageOptionsReader(resourceName, imageOpts, bytes.NewReader(body)); registerErr != nil {
+		return fmt.Errorf("register remote image: %w", registerErr)
+	}
 
 	currentY := pdf.GetY()
-	pdf.ImageOptions(resourceName, layout.LeftMargin, currentY+2, layout.contentWidth(), 0, false, imageOpts, 0, "")
+	if imageErr := pdf.ImageOptions(resourceName, layout.LeftMargin, currentY+2, layout.contentWidth(), 0, false, imageOpts); imageErr != nil {
+		return fmt.Errorf("draw remote image: %w", imageErr)
+	}
 	pdf.Ln(65)
 
 	return nil
@@ -625,7 +646,7 @@ func normalizeFont(font string) string {
 	}
 }
 
-func toFPDFAlign(align string) string {
+func toPDFAlign(align string) string {
 	switch strings.ToLower(strings.TrimSpace(align)) {
 	case "center":
 		return "C"

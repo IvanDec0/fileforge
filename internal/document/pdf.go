@@ -1,6 +1,6 @@
 // PDF export for the canonical document model.
 //
-// The exporter is a small run-based layout engine on top of gofpdf: every
+// The exporter is a small run-based layout engine on top of pdfgen: every
 // block is flattened into styled runs, measured with the same fonts it draws
 // with, wrapped on spaces (and by character for overlong words) and painted
 // line by line. Page breaks, keep-with-next headings, repeated table headers
@@ -64,7 +64,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jung-kurt/gofpdf"
+	"fileforge-desktop/pdfgen"
 	"golang.org/x/image/webp"
 
 	docfonts "fileforge-desktop/internal/document/fonts"
@@ -133,7 +133,7 @@ var standardPDFPageSizesMM = map[string][2]float64{
 }
 
 type pdfExporter struct {
-	pdf      *gofpdf.Fpdf
+	pdf      *pdfgen.Document
 	settings Settings
 
 	baseFamily string
@@ -230,18 +230,28 @@ func newPDFExporter(settings Settings, footnoteCount int) (*pdfExporter, error) 
 		dims = standardPDFPageSizesMM[DefaultPageSize]
 	}
 	width, height := dims[0], dims[1]
-	orientation := "P"
+	orientation := pdfgen.Portrait
 	if settings.Orientation == "landscape" {
 		width, height = height, width
-		orientation = "L"
+		orientation = pdfgen.Landscape
 	}
-
-	pdf := gofpdf.New(orientation, "mm", settings.PageSize, "")
+	pageFormat, formatOK := pdfgen.ParsePageFormat(settings.PageSize)
+	if !formatOK {
+		pageFormat = pdfgen.PageA4
+	}
+	pdf, newErr := pdfgen.New(
+		pdfgen.WithUnit(pdfgen.UnitMillimeter),
+		pdfgen.WithOrientation(orientation),
+		pdfgen.WithPageFormat(pageFormat),
+	)
+	if newErr != nil {
+		return nil, fmt.Errorf("document: pdf export: %w", newErr)
+	}
 	pdf.SetAutoPageBreak(false, 0)
 	pdf.AliasNbPages("{nb}")
-	pdf.SetCreator("FileForge", true)
+	pdf.SetCreator("FileForge")
 	if settings.Title != "" {
-		pdf.SetTitle(settings.Title, true)
+		pdf.SetTitle(settings.Title)
 	}
 
 	exporter := &pdfExporter{
@@ -355,8 +365,7 @@ func (e *pdfExporter) registerFonts() error {
 			if err != nil {
 				return err
 			}
-			e.pdf.AddUTF8FontFromBytes(family, spec.style, data)
-			if err := e.pdf.Error(); err != nil {
+			if err := e.pdf.AddUTF8FontFromBytes(family, spec.style, data); err != nil {
 				return fmt.Errorf("document: pdf export: register font %s: %w", spec.file, err)
 			}
 		}
@@ -400,15 +409,15 @@ func (e *pdfExporter) drawHeader() {
 	}
 
 	e.pdf.SetFont(e.baseFamily, "", 9)
-	e.pdf.SetTextColor(pdfMuted.r, pdfMuted.g, pdfMuted.b)
+	e.pdf.SetTextColor(pdfRGB(pdfMuted.r, pdfMuted.g, pdfMuted.b))
 	e.pdf.SetXY(e.left, pdfHeaderY)
-	e.pdf.CellFormat(e.contentWidth, pdfFrameLine, e.expandTemplate(e.settings.HeaderText), "", 0, "L", false, 0, "")
+	e.pdf.CellFormat(e.contentWidth, pdfFrameLine, e.expandTemplate(e.settings.HeaderText), pdfgen.CellOptions{Align: pdfgen.AlignLeft})
 
-	e.pdf.SetDrawColor(pdfHeaderRule.r, pdfHeaderRule.g, pdfHeaderRule.b)
+	e.pdf.SetDrawColor(pdfRGB(pdfHeaderRule.r, pdfHeaderRule.g, pdfHeaderRule.b))
 	e.pdf.SetLineWidth(0.2)
 	e.pdf.Line(e.left, pdfHeaderY+pdfFrameLine+0.5, e.left+e.contentWidth, pdfHeaderY+pdfFrameLine+0.5)
 
-	e.pdf.SetTextColor(pdfBlack.r, pdfBlack.g, pdfBlack.b)
+	e.pdf.SetTextColor(pdfRGB(pdfBlack.r, pdfBlack.g, pdfBlack.b))
 }
 
 func (e *pdfExporter) drawFooter() {
@@ -420,16 +429,16 @@ func (e *pdfExporter) drawFooter() {
 	}
 
 	y := e.pageHeight - pdfHeaderY - pdfFrameLine
-	e.pdf.SetDrawColor(pdfHeaderRule.r, pdfHeaderRule.g, pdfHeaderRule.b)
+	e.pdf.SetDrawColor(pdfRGB(pdfHeaderRule.r, pdfHeaderRule.g, pdfHeaderRule.b))
 	e.pdf.SetLineWidth(0.2)
 	e.pdf.Line(e.left, y-0.5, e.left+e.contentWidth, y-0.5)
 
 	e.pdf.SetFont(e.baseFamily, "", 9)
-	e.pdf.SetTextColor(pdfMuted.r, pdfMuted.g, pdfMuted.b)
+	e.pdf.SetTextColor(pdfRGB(pdfMuted.r, pdfMuted.g, pdfMuted.b))
 	e.pdf.SetXY(e.left, y)
-	e.pdf.CellFormat(e.contentWidth, pdfFrameLine, e.expandTemplate(e.settings.FooterText), "", 0, "L", false, 0, "")
+	e.pdf.CellFormat(e.contentWidth, pdfFrameLine, e.expandTemplate(e.settings.FooterText), pdfgen.CellOptions{Align: pdfgen.AlignLeft})
 
-	e.pdf.SetTextColor(pdfBlack.r, pdfBlack.g, pdfBlack.b)
+	e.pdf.SetTextColor(pdfRGB(pdfBlack.r, pdfBlack.g, pdfBlack.b))
 }
 
 // pdfBlockContext carries the inherited layout of the block being rendered.
@@ -709,7 +718,7 @@ func (e *pdfExporter) drawMarker(marker string, ctx pdfBlockContext, style runSt
 	if style.color != nil {
 		color = *style.color
 	}
-	e.pdf.SetTextColor(color.r, color.g, color.b)
+	e.pdf.SetTextColor(pdfRGB(color.r, color.g, color.b))
 	baseline := e.baselineFor(lineTop, e.lineHeightFor(e.baseSize), style, e.baseSize)
 	e.pdf.Text(e.left+ctx.indent, baseline, marker)
 }
@@ -736,7 +745,7 @@ func (e *pdfExporter) renderBlockquote(node Node, ctx pdfBlockContext) error {
 		}
 
 		if e.pdf.PageNo() == startPage && e.y > startY {
-			e.pdf.SetDrawColor(pdfBorder.r, pdfBorder.g, pdfBorder.b)
+			e.pdf.SetDrawColor(pdfRGB(pdfBorder.r, pdfBorder.g, pdfBorder.b))
 			e.pdf.SetLineWidth(0.8)
 			e.pdf.Line(ruleX, startY, ruleX, e.y)
 		}
@@ -782,16 +791,16 @@ func (e *pdfExporter) renderCodeBlock(node Node, ctx pdfBlockContext) error {
 
 			if ctx.quoteDepth > 0 {
 				ruleX := e.left + indent - pdfQuoteStep + 2.0
-				e.pdf.SetDrawColor(pdfBorder.r, pdfBorder.g, pdfBorder.b)
+				e.pdf.SetDrawColor(pdfRGB(pdfBorder.r, pdfBorder.g, pdfBorder.b))
 				e.pdf.SetLineWidth(0.6)
 				e.pdf.Line(ruleX, e.y, ruleX, e.y+boxHeight)
 			}
 
-			e.pdf.SetFillColor(pdfCodeFill.r, pdfCodeFill.g, pdfCodeFill.b)
-			e.pdf.Rect(e.left+indent, e.y, boxWidth, boxHeight, "F")
+			e.pdf.SetFillColor(pdfRGB(pdfCodeFill.r, pdfCodeFill.g, pdfCodeFill.b))
+			e.pdf.Rect(e.left+indent, e.y, boxWidth, boxHeight, pdfgen.PaintFill)
 
 			e.applyFont(style, size)
-			e.pdf.SetTextColor(pdfBlack.r, pdfBlack.g, pdfBlack.b)
+			e.pdf.SetTextColor(pdfRGB(pdfBlack.r, pdfBlack.g, pdfBlack.b))
 			baseline := e.baselineFor(e.y+0.8, lineHeight, style, size)
 			e.pdf.Text(e.left+indent+pdfCodePadding, baseline, chunk)
 
@@ -837,7 +846,7 @@ func (e *pdfExporter) codeChunks(line string, style runStyle, size, avail float6
 func (e *pdfExporter) renderHorizontalRule(ctx pdfBlockContext) {
 	e.ensureSpace(5)
 	y := e.y + 2
-	e.pdf.SetDrawColor(pdfBorder.r, pdfBorder.g, pdfBorder.b)
+	e.pdf.SetDrawColor(pdfRGB(pdfBorder.r, pdfBorder.g, pdfBorder.b))
 	e.pdf.SetLineWidth(0.3)
 	e.pdf.Line(e.left+ctx.indent, y, e.left+e.contentWidth, y)
 	e.y += 5
@@ -850,9 +859,8 @@ func (e *pdfExporter) renderImage(node Node, ctx pdfBlockContext) error {
 	}
 
 	name := fmt.Sprintf("image-%x", sha1.Sum(data))
-	options := gofpdf.ImageOptions{ImageType: imageType, ReadDpi: true}
-	e.pdf.RegisterImageOptionsReader(name, options, bytes.NewReader(data))
-	if err := e.pdf.Error(); err != nil {
+	options := pdfgen.ImageOptions{ImageType: pdfgen.ImageType(imageType), ReadDPI: true}
+	if err := e.pdf.RegisterImageOptionsReader(name, options, bytes.NewReader(data)); err != nil {
 		return fmt.Errorf("document: pdf export: register image: %w", err)
 	}
 
@@ -881,8 +889,7 @@ func (e *pdfExporter) renderImage(node Node, ctx pdfBlockContext) error {
 	}
 
 	e.ensureSpace(height)
-	e.pdf.ImageOptions(name, e.left+ctx.indent, e.y, width, height, false, options, 0, "")
-	if err := e.pdf.Error(); err != nil {
+	if err := e.pdf.ImageOptions(name, e.left+ctx.indent, e.y, width, height, false, options); err != nil {
 		return fmt.Errorf("document: pdf export: draw image: %w", err)
 	}
 
@@ -908,7 +915,7 @@ func decodePDFImage(node Node) ([]byte, string, int, int, error) {
 		if err != nil {
 			return nil, "", 0, 0, fmt.Errorf("document: pdf export: decode webp image: %w", err)
 		}
-		// gofpdf only accepts 8-bit PNG, and the WebP decoder may return a
+		// pdfgen embeds 8-bit PNG streams and the WebP decoder may return a
 		// 16-bit image, so normalise to RGBA before encoding.
 		bounds := decoded.Bounds()
 		canvas := image.NewRGBA(bounds)
@@ -979,4 +986,17 @@ func pdfCellAlignment(attrs map[string]any) (string, bool) {
 	default:
 		return "", false
 	}
+}
+
+func pdfRGB(r, g, b int) pdfgen.Color {
+	clamp := func(v int) uint8 {
+		if v < 0 {
+			return 0
+		}
+		if v > 255 {
+			return 255
+		}
+		return uint8(v)
+	}
+	return pdfgen.RGB(clamp(r), clamp(g), clamp(b))
 }

@@ -13,11 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jung-kurt/gofpdf"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 
 	"fileforge-desktop/internal/doc/engine"
 	"fileforge-desktop/internal/models"
+	"fileforge-desktop/internal/testutil"
 	"fileforge-desktop/internal/toolchain"
 )
 
@@ -52,7 +52,7 @@ func writeDOCXPDFFixture(t *testing.T, path string, pages int) {
 		t.Fatalf("create pdf fixture dir: %v", err)
 	}
 
-	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf := testutil.NewPDFDocument(t)
 	pdf.SetFont("Helvetica", "", 12)
 	for i := 1; i <= pages; i++ {
 		pdf.AddPage()

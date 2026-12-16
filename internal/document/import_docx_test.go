@@ -1,14 +1,12 @@
 package document
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	docx "github.com/mmonterroca/docxgo/v2"
-	"github.com/mmonterroca/docxgo/v2/domain"
+	docx "fileforge-desktop/docx"
 )
 
 func TestImportDOCXReimportsExportedDocument(t *testing.T) {
@@ -110,55 +108,57 @@ func TestImportDOCXReimportsExportedDocument(t *testing.T) {
 		t.Errorf("image width = %d, want 120", width)
 	}
 
-	if !hasWarning(warnings, "Lists and numbering") {
-		t.Errorf("warnings = %v, want a list warning", warnings)
+	if hasWarning(warnings, "Lists and numbering") {
+		t.Errorf("warnings = %v, lists should import with real numbering", warnings)
 	}
-	if !hasWarning(warnings, "Headers") || !hasWarning(warnings, "Footers") {
-		t.Errorf("warnings = %v, want header and footer warnings", warnings)
+	if hasWarning(warnings, "Headers") || hasWarning(warnings, "Footers") {
+		t.Errorf("warnings = %v, headers and footers should import as templates", warnings)
+	}
+	if imported.Settings.HeaderText != original.Settings.HeaderText {
+		t.Errorf("headerText = %q, want %q", imported.Settings.HeaderText, original.Settings.HeaderText)
+	}
+	if imported.Settings.FooterText != original.Settings.FooterText {
+		t.Errorf("footerText = %q, want %q", imported.Settings.FooterText, original.Settings.FooterText)
+	}
+	footnoteMarks := 0
+	for _, node := range findNodes(imported.Content, "text") {
+		for _, mark := range node.Marks {
+			if mark.Type == "footnote" {
+				footnoteMarks++
+			}
+		}
+	}
+	if footnoteMarks == 0 {
+		t.Error("footnote mark did not survive the round trip")
 	}
 }
 
 func TestImportDOCXMinimalDocument(t *testing.T) {
-	source := docx.NewDocument()
+	source, err := docx.New()
+	if err != nil {
+		t.Fatalf("new document: %v", err)
+	}
 
-	title, err := source.AddParagraph()
-	if err != nil {
-		t.Fatalf("add title: %v", err)
+	title := source.AddParagraph("Title")
+	if title == nil {
+		t.Fatal("add title")
 	}
-	if err := title.SetStyle(domain.StyleIDTitle); err != nil {
-		t.Fatalf("title style: %v", err)
-	}
-	titleRun, err := title.AddRun()
-	if err != nil {
-		t.Fatalf("title run: %v", err)
-	}
-	if err := titleRun.SetText("My Report"); err != nil {
-		t.Fatalf("title text: %v", err)
-	}
+	title.AddText("My Report")
 
 	for _, text := range []string{"First paragraph.", "Second paragraph."} {
-		paragraph, err := source.AddParagraph()
-		if err != nil {
-			t.Fatalf("add paragraph: %v", err)
+		paragraph := source.AddParagraph("FancyStyle")
+		if paragraph == nil {
+			t.Fatal("add paragraph")
 		}
-		if err := paragraph.SetStyle("FancyStyle"); err != nil {
-			t.Fatalf("custom style: %v", err)
-		}
-		run, err := paragraph.AddRun()
-		if err != nil {
-			t.Fatalf("add run: %v", err)
-		}
-		if err := run.SetText(text); err != nil {
-			t.Fatalf("run text: %v", err)
-		}
+		paragraph.AddText(text)
 	}
 
-	var buffer bytes.Buffer
-	if _, err := source.WriteTo(&buffer); err != nil {
+	data, err := source.Bytes()
+	if err != nil {
 		t.Fatalf("write docx: %v", err)
 	}
 
-	imported, warnings, err := ImportDOCX(buffer.Bytes())
+	imported, warnings, err := ImportDOCX(data)
 	if err != nil {
 		t.Fatalf("import docx: %v", err)
 	}
@@ -226,23 +226,8 @@ func containsString(values []string, want string) bool {
 	return false
 }
 
-// docxNumberingPartXML is a minimal numbering.xml with one bullet format and
-// one decimal format, enough to prove numId -> format resolution.
-const docxNumberingPartXML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-  <w:abstractNum w:abstractNumId="0">
-    <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/></w:lvl>
-  </w:abstractNum>
-  <w:abstractNum w:abstractNumId="1">
-    <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>
-    <w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1.%2."/></w:lvl>
-  </w:abstractNum>
-  <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
-  <w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>
-</w:numbering>`
-
-// buildNumberedDOCX writes a DOCX that uses real Word numbering instead of
-// list styles, which is what a document authored in Word looks like.
+// buildNumberedDOCX writes a DOCX that uses real Word numbering definitions,
+// which is what a document authored in Word looks like.
 func buildNumberedDOCX(t *testing.T, items []struct {
 	text  string
 	numID int
@@ -250,47 +235,42 @@ func buildNumberedDOCX(t *testing.T, items []struct {
 }) []byte {
 	t.Helper()
 
-	source := docx.NewDocument()
-	config, ok := source.(interface {
-		SetNumberingPart([]byte, string)
-		RegisterExistingRelationship(string, string, string, string) error
-	})
-	if !ok {
-		t.Fatal("docx document does not expose numbering hooks")
+	source, err := docx.New()
+	if err != nil {
+		t.Fatalf("new document: %v", err)
 	}
-	if err := config.RegisterExistingRelationship(
-		"rId50",
-		"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering",
-		"numbering.xml",
-		"Internal",
-	); err != nil {
-		t.Fatalf("register numbering relationship: %v", err)
+	bulletAbs := source.CreateAbstractNumbering()
+	bulletAbs.NSID = "test-bullet"
+	bulletAbs.Levels = []docx.NumberingLevel{{Level: 0, Start: 1, HasStart: true, Format: "bullet", Text: "•", Suffix: "tab"}}
+	decimalAbs := source.CreateAbstractNumbering()
+	decimalAbs.NSID = "test-decimal"
+	decimalAbs.Levels = []docx.NumberingLevel{
+		{Level: 0, Start: 1, HasStart: true, Format: "decimal", Text: "%1.", Suffix: "tab"},
+		{Level: 1, Start: 1, HasStart: true, Format: "decimal", Text: "%1.%2.", Suffix: "tab"},
 	}
-	config.SetNumberingPart([]byte(docxNumberingPartXML), "numbering.xml")
-
+	bulletNum := source.CreateNumberingInstance(bulletAbs.ID)
+	decimalNum := source.CreateNumberingInstance(decimalAbs.ID)
+	// Zip the test-facing IDs to the instances this builder created; the
+	// existing numbered test uses IDs 1 (bullet) and 2 (decimal). Build explicitly
+	// using the instances so the test contract does not depend on IDs.
+	byID := map[int]*docx.Num{1: bulletNum, 2: decimalNum}
 	for _, item := range items {
-		paragraph, err := source.AddParagraph()
-		if err != nil {
-			t.Fatalf("add paragraph: %v", err)
+		paragraph := source.AddParagraph("")
+		if paragraph == nil {
+			t.Fatal("add paragraph")
 		}
-		if err := paragraph.SetNumbering(domain.NumberingReference{ID: item.numID, Level: item.level}); err != nil {
-			t.Fatalf("set numbering: %v", err)
+		if num := byID[item.numID]; num != nil {
+			paragraph.Properties.Numbering = &docx.NumberingRef{NumID: num.ID, Level: item.level}
+		} else {
+			paragraph.Properties.Numbering = &docx.NumberingRef{NumID: item.numID, Level: item.level}
 		}
-		run, err := paragraph.AddRun()
-		if err != nil {
-			t.Fatalf("add run: %v", err)
-		}
-		if err := run.SetText(item.text); err != nil {
-			t.Fatalf("set text: %v", err)
-		}
+		paragraph.AddText(item.text)
 	}
-
-	var buffer bytes.Buffer
-	if _, err := source.WriteTo(&buffer); err != nil {
+	data, err := source.Bytes()
+	if err != nil {
 		t.Fatalf("write docx: %v", err)
 	}
-
-	return buffer.Bytes()
+	return data
 }
 
 func TestImportDOCXPreservesNumberedLists(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	docx "github.com/mmonterroca/docxgo/v2"
+	docx "fileforge-desktop/docx"
 )
 
 func phase2Doc() *Document {
@@ -156,17 +156,23 @@ func TestDOCXPhase2Export(t *testing.T) {
 		}
 	})
 
-	t.Run("endnotes", func(t *testing.T) {
-		if got := docxStyleBefore(documentXML, ">Notes<"); got != "Heading1" {
-			t.Errorf("endnotes heading style = %q, want Heading1", got)
-		}
-		for _, want := range []string{"[1]", "[2]", "1. First note.", "2. Second note."} {
+	t.Run("footnotes", func(t *testing.T) {
+		footnotesXML := docxPart(t, parts, "word/footnotes.xml")
+		for _, want := range []string{`<w:footnoteReference w:id="1">`, `<w:footnoteReference w:id="2">`} {
 			if !strings.Contains(documentXML, want) {
-				t.Errorf("word/document.xml is missing the note text %q", want)
+				t.Errorf("word/document.xml is missing %q", want)
 			}
 		}
-		if first, second := strings.Index(documentXML, "1. First note."), strings.Index(documentXML, "2. Second note."); first < 0 || second < 0 || first > second {
-			t.Error("endnotes are not listed in reference order")
+		for _, want := range []string{"First note.", "Second note."} {
+			if !strings.Contains(footnotesXML, want) {
+				t.Errorf("word/footnotes.xml is missing the note text %q", want)
+			}
+		}
+		if first, second := strings.Index(footnotesXML, "First note."), strings.Index(footnotesXML, "Second note."); first < 0 || second < 0 || first > second {
+			t.Error("footnotes are not listed in reference order")
+		}
+		if strings.Contains(documentXML, ">Notes<") {
+			t.Error("document.xml should not append a literal Notes section")
 		}
 	})
 
@@ -194,7 +200,7 @@ func TestDOCXPhase2Export(t *testing.T) {
 	})
 
 	t.Run("reopens_and_validates", func(t *testing.T) {
-		reopened, err := docx.OpenDocumentFromBytes(output)
+		reopened, err := docx.Open(output)
 		if err != nil {
 			t.Fatalf("reopen docx: %v", err)
 		}

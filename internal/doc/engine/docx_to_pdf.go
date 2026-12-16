@@ -11,8 +11,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/bobyeoh/docx2pdf-go"
-
 	"fileforge-desktop/internal/platform/execx"
 	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/toolchain"
@@ -63,20 +61,19 @@ var resolveGhostscriptBinary = func() (toolchain.GhostscriptBinary, bool) {
 }
 
 // DOCXRenderer renders one DOCX file to a PDF at outputPath. The production
-// implementation wraps the pure-Go docx2pdf library; tests inject a stub and a
-// future engine swap stays local to this package.
+// implementation uses the standalone docx parser and the FileForge pdfgen
+// library; tests inject a stub and keep engine swaps local to this package.
 type DOCXRenderer interface {
 	Render(ctx context.Context, inputPath, outputPath string) error
 }
 
-// LibraryRenderer renders through github.com/bobyeoh/docx2pdf-go. Empty
-// Options let the library resolve a system font (Arial/Helvetica on
-// Windows/macOS, DejaVu/Liberation/Noto on Linux) with an embedded Latin
-// fallback.
+// LibraryRenderer renders DOCX through the standalone docx library and
+// pdfgen with bundled Noto font families. Font failures are returned with a
+// "font" error so the UI can show the font guidance path.
 type LibraryRenderer struct{}
 
 func (r *LibraryRenderer) Render(ctx context.Context, inputPath, outputPath string) error {
-	return docx2pdf.ConvertContext(ctx, inputPath, outputPath, docx2pdf.Options{})
+	return renderDOCXToPDF(ctx, inputPath, outputPath)
 }
 
 // ExecCommandRunner runs a command through execx so cancellation kills the

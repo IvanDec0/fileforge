@@ -189,8 +189,8 @@ func TestConvertDOCXPreservesStructure(t *testing.T) {
 			t.Errorf("markdown is missing %q:\n%s", want, markdown)
 		}
 	}
-	if !strings.Contains(strings.Join(result.Report.Warnings, " "), "Lists and numbering") {
-		t.Errorf("warnings = %v, want the lost-list warning", result.Report.Warnings)
+	if strings.Contains(strings.Join(result.Report.Warnings, " "), "Lists and numbering") {
+		t.Errorf("warnings = %v, want lists round-tripped with real numbering", result.Report.Warnings)
 	}
 
 	entries, err := os.ReadDir(assetsDir)

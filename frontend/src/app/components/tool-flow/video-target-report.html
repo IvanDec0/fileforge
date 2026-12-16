@@ -24,12 +24,12 @@
               [class.is-met]="row.met"
               [class.is-miss]="!row.met"
             >
-              <lucide-icon
-                [img]="row.met ? checkIcon : alertIcon"
+              <svg
+                [lucideIcon]="row.met ? checkIcon : alertIcon"
                 [size]="13"
                 [strokeWidth]="2"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               {{ row.met ? i18n.t('videoTarget.result.met') : i18n.t('videoTarget.result.miss') }}
             </span>
           </li>

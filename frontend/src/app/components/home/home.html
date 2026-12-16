@@ -10,13 +10,13 @@
       </p>
 
       <div class="home-search">
-        <lucide-icon
+        <svg
           class="home-search-icon"
-          [img]="searchIcon"
+          [lucideIcon]="searchIcon"
           [size]="18"
           [strokeWidth]="1.75"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <label class="sr-only" for="home-tool-search">{{ i18n.t('home.search.label') }}</label>
         <input
           #searchInput
@@ -38,7 +38,7 @@
             [attr.aria-label]="i18n.t('home.search.clear')"
             (click)="clearSearch()"
           >
-            <lucide-icon [img]="clearIcon" [size]="14" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="clearIcon" [size]="14" [strokeWidth]="2" aria-hidden="true"></svg>
           </button>
         }
         <kbd class="kbd home-search-kbd" aria-hidden="true">Enter</kbd>
@@ -119,7 +119,7 @@
         [attr.aria-label]="i18n.t('home.onboarding.dismiss')"
         (click)="dismissOnboarding()"
       >
-        <lucide-icon [img]="clearIcon" [size]="14" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="clearIcon" [size]="14" [strokeWidth]="2" aria-hidden="true"></svg>
       </button>
     </aside>
   }
@@ -139,7 +139,7 @@
             <a class="home-recipe-main" [routerLink]="recipe.route">
               <span class="home-recipe-top">
                 <span class="tool-icon" [attr.data-tone]="recipeTone(recipe)" aria-hidden="true">
-                  <lucide-icon [img]="recipe.icon" [size]="18" [strokeWidth]="1.75"></lucide-icon>
+                  <svg [lucideIcon]="recipe.icon" [size]="18" [strokeWidth]="1.75"></svg>
                 </span>
                 <span class="badge badge-neutral">{{ registry.recipeInputLabel(recipe) }}</span>
               </span>
@@ -154,12 +154,12 @@
                 </span>
                 <span class="home-recipe-cta">
                   {{ i18n.t('home.recipes.use') }}
-                  <lucide-icon
-                    [img]="arrowIcon"
+                  <svg
+                    [lucideIcon]="arrowIcon"
                     [size]="13"
                     [strokeWidth]="2"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                 </span>
               </span>
             </a>
@@ -171,7 +171,7 @@
                   class="btn btn-ghost btn-sm recipe-duplicate"
                   (click)="openDuplicate(baseRecipe)"
                 >
-                  <lucide-icon [img]="copyIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                  <svg [lucideIcon]="copyIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></svg>
                   {{ i18n.t('home.recipes.duplicate') }}
                 </button>
               </div>
@@ -205,7 +205,7 @@
             [disabled]="recipeTransferBusy()"
             (click)="exportUserRecipes()"
           >
-            <lucide-icon [img]="exportIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="exportIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></svg>
             {{ i18n.t('home.myRecipes.export') }}
           </button>
           <button
@@ -214,7 +214,7 @@
             [disabled]="recipeTransferBusy()"
             (click)="importUserRecipes()"
           >
-            <lucide-icon [img]="importIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="importIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></svg>
             {{ i18n.t('home.myRecipes.import') }}
           </button>
         </div>
@@ -250,7 +250,7 @@
             <a class="home-recipe-main" [routerLink]="['/recipe/user', recipe.id]">
               <span class="home-recipe-top">
                 <span class="tool-icon" [attr.data-tone]="userRecipeTone(recipe)" aria-hidden="true">
-                  <lucide-icon [img]="automationIcon" [size]="18" [strokeWidth]="1.75"></lucide-icon>
+                  <svg [lucideIcon]="automationIcon" [size]="18" [strokeWidth]="1.75"></svg>
                 </span>
                 <span class="badge badge-neutral">{{ userRecipeInputLabel(recipe) }}</span>
               </span>
@@ -267,14 +267,14 @@
                 </span>
                 <span class="home-recipe-cta">
                   {{ i18n.t('home.myRecipes.run') }}
-                  <lucide-icon [img]="runIcon" [size]="13" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+                  <svg [lucideIcon]="runIcon" [size]="13" [strokeWidth]="2" aria-hidden="true"></svg>
                 </span>
               </span>
             </a>
 
             <div class="home-recipe-actions">
               <a class="btn btn-secondary btn-sm recipe-run" [routerLink]="['/recipe/user', recipe.id]">
-                <lucide-icon [img]="runIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="runIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 {{ i18n.t('home.myRecipes.run') }}
               </a>
               <button
@@ -282,7 +282,7 @@
                 class="btn btn-ghost btn-sm recipe-edit"
                 (click)="openEdit(recipe)"
               >
-                <lucide-icon [img]="editIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="editIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 {{ i18n.t('home.myRecipes.edit') }}
               </button>
               <button
@@ -298,7 +298,7 @@
                   class="btn btn-ghost btn-sm recipe-duplicate"
                   (click)="openDuplicate(recipe)"
                 >
-                  <lucide-icon [img]="copyIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                  <svg [lucideIcon]="copyIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></svg>
                   {{ i18n.t('home.myRecipes.duplicate') }}
                 </button>
               }
@@ -307,7 +307,7 @@
                 class="btn btn-ghost btn-sm recipe-delete"
                 (click)="requestDeleteUserRecipe(recipe)"
               >
-                <lucide-icon [img]="deleteIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="deleteIcon" [size]="13" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 {{ i18n.t('home.myRecipes.delete') }}
               </button>
             </div>
@@ -324,11 +324,11 @@
     >
       <div class="home-automation-body">
         <span class="tool-icon" data-tone="system" aria-hidden="true">
-          <lucide-icon
-            [img]="automationIcon"
+          <svg
+            [lucideIcon]="automationIcon"
             [size]="16"
             [strokeWidth]="1.75"
-          ></lucide-icon>
+          ></svg>
         </span>
 
         <div class="home-automation-copy">
@@ -358,12 +358,12 @@
 
         <a class="home-automation-link" routerLink="/automations">
           {{ i18n.t('home.automation.manage') }}
-          <lucide-icon
-            [img]="arrowIcon"
+          <svg
+            [lucideIcon]="arrowIcon"
             [size]="13"
             [strokeWidth]="2"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
         </a>
       </div>
     </section>
@@ -384,16 +384,16 @@
         @for (tool of recent(); track tool.id) {
           <a class="home-recent-link" [routerLink]="tool.route">
             <span class="tool-icon" [attr.data-tone]="tool.category" aria-hidden="true">
-              <lucide-icon [img]="tool.icon" [size]="14" [strokeWidth]="1.75"></lucide-icon>
+              <svg [lucideIcon]="tool.icon" [size]="14" [strokeWidth]="1.75"></svg>
             </span>
             <span class="home-recent-name">{{ registry.toolName(tool) }}</span>
-            <lucide-icon
+            <svg
               class="home-recent-arrow"
-              [img]="arrowIcon"
+              [lucideIcon]="arrowIcon"
               [size]="13"
               [strokeWidth]="2"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
           </a>
         }
       </div>
@@ -442,15 +442,15 @@
             <a class="tool-card home-tool-card" [routerLink]="tool.route">
               <span class="home-tool-top">
                 <span class="tool-icon" [attr.data-tone]="tool.category" aria-hidden="true">
-                  <lucide-icon [img]="tool.icon" [size]="18" [strokeWidth]="1.75"></lucide-icon>
+                  <svg [lucideIcon]="tool.icon" [size]="18" [strokeWidth]="1.75"></svg>
                 </span>
-                <lucide-icon
+                <svg
                   class="tool-card-arrow"
-                  [img]="arrowIcon"
+                  [lucideIcon]="arrowIcon"
                   [size]="15"
                   [strokeWidth]="2"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
               </span>
               <span class="tool-card-title">{{ registry.toolName(tool) }}</span>
               <span class="tool-card-desc">{{ registry.toolDescription(tool) }}</span>
@@ -464,7 +464,7 @@
         </div>
       } @else {
         <div class="empty-state" role="status">
-          <lucide-icon [img]="emptyIcon" [size]="22" [strokeWidth]="1.5" aria-hidden="true"></lucide-icon>
+          <svg [lucideIcon]="emptyIcon" [size]="22" [strokeWidth]="1.5" aria-hidden="true"></svg>
           @if (query().trim()) {
             <strong>{{ i18n.t('home.tools.emptyQuery', { query: query().trim() }) }}</strong>
           } @else {
@@ -504,7 +504,7 @@
           <li class="home-conversion">
             @if (toolFor(entry); as tool) {
               <span class="tool-icon" [attr.data-tone]="tool.category" aria-hidden="true">
-                <lucide-icon [img]="tool.icon" [size]="14" [strokeWidth]="1.75"></lucide-icon>
+                <svg [lucideIcon]="tool.icon" [size]="14" [strokeWidth]="1.75"></svg>
               </span>
             }
 
@@ -537,12 +537,12 @@
                   "
                   (click)="openRecent(entry)"
                 >
-                  <lucide-icon
-                    [img]="openIcon"
+                  <svg
+                    [lucideIcon]="openIcon"
                     [size]="15"
                     [strokeWidth]="1.75"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                 </button>
               }
               @if (firstOutput(entry)) {
@@ -554,12 +554,12 @@
                   "
                   (click)="revealRecent(entry)"
                 >
-                  <lucide-icon
-                    [img]="folderIcon"
+                  <svg
+                    [lucideIcon]="folderIcon"
                     [size]="15"
                     [strokeWidth]="1.75"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                 </button>
               }
             </span>
@@ -575,7 +575,7 @@
 
   <footer class="home-local">
     <p class="home-local-main">
-      <lucide-icon [img]="shieldIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="shieldIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
       {{ i18n.t('home.footer.stay') }}
     </p>
     <p class="home-local-meta">{{ i18n.t('home.footer.meta') }}</p>
@@ -598,7 +598,7 @@
           [attr.aria-label]="i18n.t('home.recipeDialog.close')"
           (click)="closeRecipeDialog()"
         >
-          <lucide-icon [img]="clearIcon" [size]="14" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+          <svg [lucideIcon]="clearIcon" [size]="14" [strokeWidth]="2" aria-hidden="true"></svg>
         </button>
       </div>
 

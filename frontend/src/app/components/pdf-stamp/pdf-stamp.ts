@@ -1,12 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import {
-  FolderOpen,
-  ImagePlus,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideImagePlus as ImagePlus,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -226,7 +226,7 @@ export function normalizeStampOptions(
   selector: 'app-pdf-stamp',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

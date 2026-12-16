@@ -10,15 +10,15 @@ import {
   signal,
 } from '@angular/core';
 import {
-  Crop,
-  FolderOpen,
-  LucideAngularModule,
-  RotateCcw,
-  ScanLine,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideCrop as Crop,
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideRotateCcw as RotateCcw,
+  LucideScanLine as ScanLine,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -219,7 +219,7 @@ function readInteger(raw: string): number | null {
   selector: 'app-image-crop',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

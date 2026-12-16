@@ -7,12 +7,12 @@ import {
   signal,
 } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';
@@ -139,7 +139,7 @@ function parseTime(value: string): number | null {
   selector: 'app-video-gif',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

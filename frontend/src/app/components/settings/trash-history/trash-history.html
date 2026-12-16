@@ -19,13 +19,13 @@
       [attr.aria-busy]="loading()"
       (click)="refresh()"
     >
-      <lucide-icon
-        [img]="refreshIcon"
+      <svg
+        [lucideIcon]="refreshIcon"
         [size]="15"
         [strokeWidth]="1.75"
         [class.is-spinning]="loading()"
         aria-hidden="true"
-      ></lucide-icon>
+      ></svg>
     </button>
   </div>
 
@@ -37,12 +37,12 @@
     >
       <div class="trash-block-head">
         <h3 id="trash-block-title" class="trash-block-title">
-          <lucide-icon
-            [img]="trashIcon"
+          <svg
+            [lucideIcon]="trashIcon"
             [size]="15"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           {{ i18n.t('settings.trash.title') }}
         </h3>
         @if (trashFiles() > 0) {
@@ -56,12 +56,12 @@
         </p>
       } @else if (trashError(); as message) {
         <div class="banner banner-warning trash-error" role="alert">
-          <lucide-icon
-            [img]="alertIcon"
+          <svg
+            [lucideIcon]="alertIcon"
             [size]="16"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           <span class="trash-error-text">{{ message }}</span>
           <button
             type="button"
@@ -74,12 +74,12 @@
         </div>
       } @else if (trashFiles() === 0) {
         <div class="empty-state trash-empty">
-          <lucide-icon
-            [img]="trashIcon"
+          <svg
+            [lucideIcon]="trashIcon"
             [size]="22"
             [strokeWidth]="1.5"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           <span>{{ i18n.t('settings.trash.empty') }}</span>
         </div>
       } @else {
@@ -93,12 +93,12 @@
             class="btn btn-danger btn-sm trash-empty-action"
             (click)="requestEmptyTrash()"
           >
-            <lucide-icon
-              [img]="trashIcon"
+            <svg
+              [lucideIcon]="trashIcon"
               [size]="14"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             {{ i18n.t('settings.trash.emptyAction') }}
           </button>
         </div>
@@ -112,12 +112,12 @@
     >
       <div class="job-history-head">
         <h3 id="job-history-title" class="trash-block-title">
-          <lucide-icon
-            [img]="historyIcon"
+          <svg
+            [lucideIcon]="historyIcon"
             [size]="15"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           {{ i18n.t('settings.jobHistory.title') }}
         </h3>
         @if (rows().length > 0) {
@@ -131,12 +131,12 @@
         </p>
       } @else if (loadError(); as message) {
         <div class="banner banner-warning job-history-error" role="alert">
-          <lucide-icon
-            [img]="alertIcon"
+          <svg
+            [lucideIcon]="alertIcon"
             [size]="16"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           <span class="job-history-error-text">{{ message }}</span>
           <button
             type="button"
@@ -149,12 +149,12 @@
         </div>
       } @else if (rows().length === 0) {
         <div class="empty-state job-history-empty">
-          <lucide-icon
-            [img]="historyIcon"
+          <svg
+            [lucideIcon]="historyIcon"
             [size]="22"
             [strokeWidth]="1.5"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           <strong>{{ i18n.t('settings.jobHistory.empty') }}</strong>
           <span>{{ i18n.t('settings.jobHistory.emptyHint') }}</span>
         </div>
@@ -193,12 +193,12 @@
                     "
                     (click)="reveal(row)"
                   >
-                    <lucide-icon
-                      [img]="folderIcon"
+                    <svg
+                      [lucideIcon]="folderIcon"
                       [size]="14"
                       [strokeWidth]="1.75"
                       aria-hidden="true"
-                    ></lucide-icon>
+                    ></svg>
                     {{ i18n.t('settings.jobHistory.reveal') }}
                   </button>
                 }
@@ -214,12 +214,12 @@
                     "
                     (click)="undo(row)"
                   >
-                    <lucide-icon
-                      [img]="undoIcon"
+                    <svg
+                      [lucideIcon]="undoIcon"
                       [size]="14"
                       [strokeWidth]="1.75"
                       aria-hidden="true"
-                    ></lucide-icon>
+                    ></svg>
                     {{ i18n.t('settings.jobHistory.undo') }}
                   </button>
                 }
@@ -235,12 +235,12 @@
                     "
                     (click)="restore(row)"
                   >
-                    <lucide-icon
-                      [img]="restoreIcon"
+                    <svg
+                      [lucideIcon]="restoreIcon"
                       [size]="14"
                       [strokeWidth]="1.75"
                       aria-hidden="true"
-                    ></lucide-icon>
+                    ></svg>
                     {{ i18n.t('settings.jobHistory.restore') }}
                   </button>
                 }

@@ -1,11 +1,11 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import {
   BYTES_PER_MB,
@@ -154,7 +154,7 @@ function characterCount(value: string): number {
   selector: 'app-pdf-optimize',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

@@ -1,11 +1,11 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -36,7 +36,7 @@ const PLAN_DEBOUNCE_MS = 250;
   selector: 'app-pdf-merge',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

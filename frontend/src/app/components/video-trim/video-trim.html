@@ -13,7 +13,7 @@
       </div>
 
       <span class="badge badge-neutral page-local">
-        <lucide-icon [img]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
         {{ i18n.t('videoTrim.page.localBadge') }}
       </span>
       <app-open-window-action />
@@ -45,7 +45,7 @@
 
             <div class="toolbar" role="group" [attr.aria-label]="i18n.t('videoTrim.intake.actionsAria')">
               <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
-                <lucide-icon [img]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 {{ i18n.t('videoTrim.intake.choose') }}
               </button>
               <button
@@ -54,7 +54,7 @@
                 [disabled]="selectedPaths().length === 0"
                 (click)="clear()"
               >
-                <lucide-icon [img]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 {{ i18n.t('videoTrim.intake.clear') }}
               </button>
             </div>
@@ -66,7 +66,7 @@
                 [class.banner-danger]="note.tone === 'danger'"
                 role="alert"
               >
-                <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 <span>{{ note.text }}</span>
               </div>
             }
@@ -122,12 +122,12 @@
 
                   @if (!mediaUrl() || videoError()) {
                     <div class="video-fallback">
-                      <lucide-icon
-                        [img]="videoOffIcon"
+                      <svg
+                        [lucideIcon]="videoOffIcon"
                         [size]="20"
                         [strokeWidth]="1.5"
                         aria-hidden="true"
-                      ></lucide-icon>
+                      ></svg>
                       <span>{{ i18n.t('videoTrim.preview.unavailable') }}</span>
                     </div>
                   }
@@ -141,12 +141,12 @@
                     [disabled]="!mediaUrl() || !!videoError()"
                     (click)="togglePlay()"
                   >
-                    <lucide-icon
-                      [img]="isPlaying() ? pauseIcon : playIcon"
+                    <svg
+                      [lucideIcon]="isPlaying() ? pauseIcon : playIcon"
                       [size]="15"
                       [strokeWidth]="2"
                       aria-hidden="true"
-                    ></lucide-icon>
+                    ></svg>
                   </button>
 
                   <span class="time-readout mono">
@@ -234,12 +234,12 @@
 
               @if (batchDurationWarning(); as warning) {
                 <div class="banner banner-warning trim-warning" role="status">
-                  <lucide-icon
-                    [img]="alertIcon"
+                  <svg
+                    [lucideIcon]="alertIcon"
                     [size]="16"
                     [strokeWidth]="1.75"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                   <span>{{ warning }}</span>
                 </div>
               }
@@ -299,7 +299,7 @@
 
             @if (timeError(); as error) {
               <div class="banner banner-warning error-banner" role="alert">
-                <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 <span>{{ error }}</span>
               </div>
             }
@@ -398,7 +398,7 @@
 
           @if (target.hasTarget()) {
             <div class="banner banner-info target-note">
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <div class="banner-copy">
                 <strong>{{ i18n.t('videoTarget.note.title') }}</strong>
                 <span>{{ i18n.t('videoTarget.note.body') }}</span>
@@ -451,7 +451,7 @@
 
           @if (jobErrorCopy(); as error) {
             <div class="banner banner-danger error-banner" role="alert">
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <div class="banner-copy">
                 <strong>{{ error.title }}</strong>
                 <span>{{ error.description }}</span>
@@ -461,7 +461,7 @@
 
           @if (actionMessage(); as message) {
             <div class="banner banner-warning error-banner" role="alert">
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <span>{{ message }}</span>
             </div>
           }

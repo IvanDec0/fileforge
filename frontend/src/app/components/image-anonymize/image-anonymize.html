@@ -11,12 +11,12 @@
       </div>
 
       <span class="badge badge-neutral page-local">
-        <lucide-icon
-          [img]="shieldIcon"
+        <svg
+          [lucideIcon]="shieldIcon"
           [size]="12"
           [strokeWidth]="2"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         {{ i18n.t('imageAnonymize.page.localBadge') }}
       </span>
       <app-open-window-action />
@@ -30,12 +30,12 @@
         role="alert"
         aria-labelledby="anonymize-pack-title"
       >
-        <lucide-icon
-          [img]="alertIcon"
+        <svg
+          [lucideIcon]="alertIcon"
           [size]="16"
           [strokeWidth]="1.75"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <div class="pack-banner-copy">
           <strong id="anonymize-pack-title">{{ banner.title }}</strong>
           <span>{{ banner.detail }}</span>
@@ -90,12 +90,12 @@
               [disabled]="toolchainChecking() || packInstalling()"
               (click)="refreshToolchain()"
             >
-              <lucide-icon
-                [img]="recheckIcon"
+              <svg
+                [lucideIcon]="recheckIcon"
                 [size]="14"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               {{
                 toolchainChecking()
                   ? i18n.t('imageAnonymize.pack.rechecking')
@@ -136,12 +136,12 @@
             [attr.aria-label]="i18n.t('imageAnonymize.intake.actionsAria')"
           >
             <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
-              <lucide-icon
-                [img]="folderIcon"
+              <svg
+                [lucideIcon]="folderIcon"
                 [size]="14"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               {{ i18n.t('imageAnonymize.intake.choose') }}
             </button>
             <button
@@ -150,12 +150,12 @@
               [disabled]="selectedPaths().length === 0"
               (click)="clear()"
             >
-              <lucide-icon
-                [img]="closeIcon"
+              <svg
+                [lucideIcon]="closeIcon"
                 [size]="14"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               {{ i18n.t('imageAnonymize.intake.clear') }}
             </button>
           </div>
@@ -167,12 +167,12 @@
               [class.banner-danger]="note.tone === 'danger'"
               role="alert"
             >
-              <lucide-icon
-                [img]="alertIcon"
+              <svg
+                [lucideIcon]="alertIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <span>{{ note.text }}</span>
             </div>
           }
@@ -185,12 +185,12 @@
           }
 
           <div class="banner banner-warning threat-banner" role="note">
-            <lucide-icon
-              [img]="alertIcon"
+            <svg
+              [lucideIcon]="alertIcon"
               [size]="16"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             <div class="banner-copy">
               <strong>{{ i18n.t('imageAnonymize.threat.title') }}</strong>
               <span>{{ i18n.t('imageAnonymize.threat.body') }}</span>
@@ -319,12 +319,12 @@
 
           @if (jobErrorCopy(); as error) {
             <div class="banner banner-danger error-banner" role="alert">
-              <lucide-icon
-                [img]="alertIcon"
+              <svg
+                [lucideIcon]="alertIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <div class="banner-copy">
                 <strong>{{ error.title }}</strong>
                 <span>{{ error.description }}</span>
@@ -334,12 +334,12 @@
 
           @if (actionMessage(); as message) {
             <div class="banner banner-warning error-banner" role="alert">
-              <lucide-icon
-                [img]="alertIcon"
+              <svg
+                [lucideIcon]="alertIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <span>{{ message }}</span>
             </div>
           }

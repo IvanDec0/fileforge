@@ -1,13 +1,13 @@
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
-  ArchiveRestore,
-  FolderOpen,
-  LockKeyhole,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideArchiveRestore as ArchiveRestore,
+  LucideFolderOpen as FolderOpen,
+  LucideLockKeyhole as LockKeyhole,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';
@@ -60,7 +60,7 @@ function numberOption(
   selector: 'app-archive-extract',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

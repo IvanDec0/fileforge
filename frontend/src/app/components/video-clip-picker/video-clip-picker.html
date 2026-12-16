@@ -22,12 +22,12 @@
 
     @if (!mediaUrl() || videoError()) {
       <div class="video-fallback">
-        <lucide-icon
-          [img]="videoOffIcon"
+        <svg
+          [lucideIcon]="videoOffIcon"
           [size]="20"
           [strokeWidth]="1.5"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         <span>{{ videoError() || text('videoClip.unavailable') }}</span>
       </div>
     }
@@ -41,12 +41,12 @@
       [disabled]="!mediaUrl() || !!videoError()"
       (click)="togglePlay()"
     >
-      <lucide-icon
-        [img]="isPlaying() ? pauseIcon : playIcon"
+      <svg
+        [lucideIcon]="isPlaying() ? pauseIcon : playIcon"
         [size]="15"
         [strokeWidth]="2"
         aria-hidden="true"
-      ></lucide-icon>
+      ></svg>
     </button>
 
     <span class="time-readout mono">

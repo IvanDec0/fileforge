@@ -9,7 +9,7 @@
       class="btn btn-ghost btn-sm output-plan-change"
       (click)="changeDestination.emit()"
     >
-      <lucide-icon [img]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
       {{ i18n.t('outputPlan.change') }}
     </button>
   </div>
@@ -37,7 +37,7 @@
 
     @if (errorCopy(); as error) {
       <div class="banner banner-danger output-plan-error" role="alert">
-        <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
         <div class="output-plan-error-text">
           <strong>{{ error.title }}</strong>
           <span>{{ error.description }}</span>
@@ -50,7 +50,7 @@
     } @else if (primaryDirectory(); as output) {
       <div class="output-plan-primary">
         <span class="output-plan-primary-icon" aria-hidden="true">
-          <lucide-icon [img]="outputFolderIcon" [size]="18" [strokeWidth]="1.6"></lucide-icon>
+          <svg [lucideIcon]="outputFolderIcon" [size]="18" [strokeWidth]="1.6"></svg>
         </span>
         <span class="output-plan-file">
           <span class="output-plan-name" [title]="output.outputPath">{{ outputName(output) }}</span>
@@ -73,13 +73,13 @@
             <span class="output-plan-file">
               <span class="output-plan-name-line">
                 @if (isDirectory(output)) {
-                  <lucide-icon
+                  <svg
                     class="output-plan-folder-icon"
-                    [img]="outputFolderIcon"
+                    [lucideIcon]="outputFolderIcon"
                     [size]="13"
                     [strokeWidth]="1.75"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                 }
                 <span class="output-plan-name" [title]="output.outputPath">{{ outputName(output) }}</span>
               </span>

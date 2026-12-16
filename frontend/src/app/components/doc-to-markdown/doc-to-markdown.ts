@@ -7,13 +7,13 @@ import {
   signal,
 } from '@angular/core';
 import {
-  FileText,
-  FolderOpen,
-  LucideAngularModule,
-  ScanText,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFileText as FileText,
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideScanText as ScanText,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';
@@ -213,7 +213,7 @@ export function fidelityRowFromItem(
   selector: 'app-doc-to-markdown',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

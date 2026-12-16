@@ -14,7 +14,7 @@
   margin-top: 3px;
 }
 
-.page-local lucide-icon {
+.page-local svg.lucide {
   color: var(--success);
   opacity: 0.85;
 }
@@ -170,7 +170,7 @@
   color: var(--text-soft);
 }
 
-.folder-note lucide-icon {
+.folder-note svg.lucide {
   flex: none;
   margin-top: 1px;
   color: var(--muted);

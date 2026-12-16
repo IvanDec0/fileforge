@@ -7,13 +7,13 @@ import {
   signal,
 } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  Scaling,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideScaling as Scaling,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -192,7 +192,7 @@ function entryNumber(entry: Record<string, unknown>, key: string): number {
   selector: 'app-image-resize',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

@@ -12,11 +12,11 @@ import {
   viewChild,
 } from '@angular/core';
 import {
-  LucideAngularModule,
-  Pause,
-  Play,
-  VideoOff,
-} from 'lucide-angular';
+  LucideDynamicIcon,
+  LucidePause as Pause,
+  LucidePlay as Play,
+  LucideVideoOff as VideoOff,
+} from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';
@@ -42,7 +42,7 @@ export interface ClipSelection {
 @Component({
   selector: 'app-video-clip-picker',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './video-clip-picker.html',
   styleUrl: './video-clip-picker.css',
 })

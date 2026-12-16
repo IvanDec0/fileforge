@@ -1,11 +1,11 @@
 import { Component, effect, signal } from '@angular/core';
 import {
-  FileText,
-  FolderOpen,
-  LucideAngularModule,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFileText as FileText,
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -117,7 +117,7 @@ type DetailsRecord = Record<string, unknown>;
   selector: 'app-pdf-einvoice',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

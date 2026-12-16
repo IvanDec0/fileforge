@@ -1,13 +1,13 @@
 import {
-  Archive,
-  Captions,
-  Clapperboard,
-  IdCard,
-  Images,
-  Mail,
-  ScanText,
-  type LucideIconData,
-} from 'lucide-angular';
+  LucideArchive as Archive,
+  LucideCaptions as Captions,
+  LucideClapperboard as Clapperboard,
+  LucideIdCard as IdCard,
+  LucideImages as Images,
+  LucideMail as Mail,
+  LucideScanText as ScanText,
+  type LucideIconInput,
+} from '@lucide/angular';
 
 import { RecipeOptionKind } from '../../../bindings/fileforge-desktop/internal/models/models';
 import { Recipe } from '../services/wails';
@@ -28,7 +28,7 @@ export interface RecipeDefinition {
   inputLabel: string;
   /** Final output formats. */
   formats: string[];
-  icon: LucideIconData;
+  icon: LucideIconInput;
   /** Full recipe definition used in preview mode before (or without) IPC. */
   fallback: Recipe;
 }

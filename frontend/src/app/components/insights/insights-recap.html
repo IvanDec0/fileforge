@@ -29,12 +29,12 @@
       [attr.aria-label]="i18n.t('insights.recap.close')"
       (click)="close()"
     >
-      <lucide-icon
-        [img]="closeIcon"
+      <svg
+        [lucideIcon]="closeIcon"
         [size]="15"
         [strokeWidth]="2"
         aria-hidden="true"
-      ></lucide-icon>
+      ></svg>
     </button>
   </header>
 
@@ -166,12 +166,12 @@
           [attr.aria-busy]="saving()"
           (click)="savePng()"
         >
-          <lucide-icon
-            [img]="downloadIcon"
+          <svg
+            [lucideIcon]="downloadIcon"
             [size]="14"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
           {{ saving() ? i18n.t('insights.recap.saving') : i18n.t('insights.recap.save') }}
         </button>
       </div>

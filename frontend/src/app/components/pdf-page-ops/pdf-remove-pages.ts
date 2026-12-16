@@ -1,12 +1,12 @@
 import { Component, computed, signal } from '@angular/core';
 import {
-  FileMinus,
-  FolderOpen,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFileMinus as FileMinus,
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -35,7 +35,7 @@ const PDF_REMOVE_PAGES_TOOL_ID = 'tool.pdf.remove_pages';
   selector: 'app-pdf-remove-pages',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

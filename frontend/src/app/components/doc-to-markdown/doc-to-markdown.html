@@ -11,7 +11,7 @@
       </div>
 
       <span class="badge badge-neutral page-local">
-        <lucide-icon [img]="documentIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="documentIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
         {{ i18n.t('docToMarkdown.page.localBadge') }}
       </span>
       <app-open-window-action />
@@ -53,7 +53,7 @@
 
           <div class="toolbar" role="group" [attr.aria-label]="i18n.t('docToMarkdown.intake.title')">
             <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
-              <lucide-icon [img]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
               {{ i18n.t('docToMarkdown.intake.choose') }}
             </button>
             <button
@@ -62,7 +62,7 @@
               [disabled]="selectedPaths().length === 0"
               (click)="clear()"
             >
-              <lucide-icon [img]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
               {{ i18n.t('docToMarkdown.intake.clear') }}
             </button>
           </div>
@@ -71,7 +71,7 @@
 
           @if (unsupportedCount() > 0) {
             <div class="banner banner-warning error-banner" role="alert" data-unsupported-banner>
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <span>{{ i18n.t('docToMarkdown.intake.unsupported', { count: unsupportedCount() }) }}</span>
             </div>
           }
@@ -83,7 +83,7 @@
               [class.banner-danger]="note.tone === 'danger'"
               role="alert"
             >
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <span>{{ note.text }}</span>
             </div>
           }
@@ -193,7 +193,7 @@
 
           <fieldset class="ocr-block">
             <legend class="ocr-title">
-              <lucide-icon [img]="scanIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="scanIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
               {{ i18n.t('docToMarkdown.options.ocrTitle') }}
             </legend>
 
@@ -210,7 +210,7 @@
 
             @if (ocrScannedPdf()) {
               <div class="banner banner-warning ocr-warning" role="note" data-ocr-warning>
-                <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 <span>{{ i18n.t('docToMarkdown.options.ocrWarning') }}</span>
               </div>
             }
@@ -250,7 +250,7 @@
 
           @if (jobErrorCopy(); as error) {
             <div class="banner banner-danger error-banner" role="alert">
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <div class="banner-copy">
                 <strong>{{ error.title }}</strong>
                 <span>{{ error.description }}</span>
@@ -260,7 +260,7 @@
 
           @if (actionMessage(); as message) {
             <div class="banner banner-warning error-banner" role="alert">
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <span>{{ message }}</span>
             </div>
           }

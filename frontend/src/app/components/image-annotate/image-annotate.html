@@ -13,7 +13,7 @@
       </div>
 
       <span class="badge badge-neutral page-local">
-        <lucide-icon [img]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
         {{ i18n.t('imageAnnotate.page.localBadge') }}
       </span>
       <app-open-window-action />
@@ -45,7 +45,7 @@
 
             <div class="toolbar" role="group" [attr.aria-label]="i18n.t('imageAnnotate.intake.actionsAria')">
               <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
-                <lucide-icon [img]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 {{ i18n.t('imageAnnotate.intake.choose') }}
               </button>
               <button
@@ -54,7 +54,7 @@
                 [disabled]="selectedPaths().length === 0"
                 (click)="clear()"
               >
-                <lucide-icon [img]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 {{ i18n.t('imageAnnotate.intake.clear') }}
               </button>
             </div>
@@ -66,7 +66,7 @@
                 [class.banner-danger]="note.tone === 'danger'"
                 role="alert"
               >
-                <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 <span>{{ note.text }}</span>
               </div>
             }
@@ -236,7 +236,7 @@
               </div>
             } @else {
               <div class="empty-state editor-empty">
-                <lucide-icon [img]="penIcon" [size]="22" [strokeWidth]="1.5" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="penIcon" [size]="22" [strokeWidth]="1.5" aria-hidden="true"></svg>
                 <strong>
                   {{ previewLoading() ? i18n.t('imageAnnotate.canvas.loadingTitle') : (hasSelection() ? i18n.t('imageAnnotate.canvas.unavailableTitle') : i18n.t('imageAnnotate.canvas.emptyTitle')) }}
                 </strong>
@@ -265,7 +265,7 @@
                 [disabled]="!canUndo()"
                 (click)="undo()"
               >
-                <lucide-icon [img]="undoIcon" [size]="15" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="undoIcon" [size]="15" [strokeWidth]="1.75" aria-hidden="true"></svg>
               </button>
               <button
                 type="button"
@@ -275,7 +275,7 @@
                 [disabled]="!canRedo()"
                 (click)="redo()"
               >
-                <lucide-icon [img]="redoIcon" [size]="15" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="redoIcon" [size]="15" [strokeWidth]="1.75" aria-hidden="true"></svg>
               </button>
               <span class="badge badge-neutral">{{ operations().length }}</span>
             </div>
@@ -316,7 +316,7 @@
                         [disabled]="i === 0"
                         (click)="moveOperationUp(i)"
                       >
-                        <lucide-icon [img]="arrowUpIcon" [size]="15" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                        <svg [lucideIcon]="arrowUpIcon" [size]="15" [strokeWidth]="1.75" aria-hidden="true"></svg>
                       </button>
                       <button
                         type="button"
@@ -325,7 +325,7 @@
                         [disabled]="i === operations().length - 1"
                         (click)="moveOperationDown(i)"
                       >
-                        <lucide-icon [img]="arrowDownIcon" [size]="15" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                        <svg [lucideIcon]="arrowDownIcon" [size]="15" [strokeWidth]="1.75" aria-hidden="true"></svg>
                       </button>
                       <button
                         type="button"
@@ -333,7 +333,7 @@
                         [attr.aria-label]="i18n.t('imageAnnotate.operations.remove', { index: i + 1 })"
                         (click)="removeOperation(i)"
                       >
-                        <lucide-icon [img]="trashIcon" [size]="15" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                        <svg [lucideIcon]="trashIcon" [size]="15" [strokeWidth]="1.75" aria-hidden="true"></svg>
                       </button>
                     </span>
                   </li>
@@ -341,7 +341,7 @@
               </ul>
             } @else {
               <div class="empty-state operations-empty">
-                <lucide-icon [img]="layersIcon" [size]="22" [strokeWidth]="1.5" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="layersIcon" [size]="22" [strokeWidth]="1.5" aria-hidden="true"></svg>
                 <strong>{{ i18n.t('imageAnnotate.operations.emptyTitle') }}</strong>
                 <span>{{ i18n.t('imageAnnotate.operations.emptyBody') }}</span>
               </div>
@@ -572,7 +572,7 @@
                     [attr.title]="i18n.t('imageAnnotate.action.duplicateTitle')"
                     (click)="duplicateOperation()"
                   >
-                    <lucide-icon [img]="duplicateIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                    <svg [lucideIcon]="duplicateIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
                     {{ i18n.t('imageAnnotate.action.duplicate') }}
                   </button>
                 }
@@ -637,7 +637,7 @@
 
             @if (jobErrorCopy(); as error) {
               <div class="banner banner-danger error-banner" role="alert">
-                <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 <div class="banner-copy">
                   <strong>{{ error.title }}</strong>
                   <span>{{ error.description }}</span>
@@ -647,7 +647,7 @@
 
             @if (actionMessage(); as message) {
               <div class="banner banner-warning error-banner" role="alert">
-                <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+                <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
                 <span>{{ message }}</span>
               </div>
             }

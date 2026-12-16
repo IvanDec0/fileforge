@@ -14,7 +14,7 @@
   margin-top: 3px;
 }
 
-.page-readonly lucide-icon {
+.page-readonly svg.lucide {
   color: var(--success);
   opacity: 0.85;
 }
@@ -649,7 +649,7 @@
   gap: 8px;
 }
 
-.duplicates-warnings-heading lucide-icon {
+.duplicates-warnings-heading svg.lucide {
   margin-top: 2px;
   color: var(--warning);
 }

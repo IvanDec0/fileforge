@@ -1,10 +1,10 @@
 import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 import {
-  Folder,
-  FolderOpen,
-  LucideAngularModule,
-  TriangleAlert,
-} from 'lucide-angular';
+  LucideFolder as Folder,
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideTriangleAlert as TriangleAlert,
+} from '@lucide/angular';
 import {
   PlannedOutput,
   PlanJobResponse,
@@ -18,7 +18,7 @@ const VISIBLE_OUTPUT_LIMIT = 4;
 @Component({
   selector: 'app-output-plan-card',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './output-plan-card.html',
   styleUrl: './output-plan-card.css',
 })

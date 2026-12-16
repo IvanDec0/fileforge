@@ -7,19 +7,19 @@ import {
   signal,
 } from '@angular/core';
 import {
-  ArrowRight,
-  FolderOpen,
-  ListChecks,
-  LucideAngularModule,
-  Pencil,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  TriangleAlert,
-  Workflow,
-  X,
-} from 'lucide-angular';
+  LucideArrowRight as ArrowRight,
+  LucideFolderOpen as FolderOpen,
+  LucideListChecks as ListChecks,
+  LucideDynamicIcon,
+  LucidePencil as Pencil,
+  LucidePlus as Plus,
+  LucideShieldCheck as ShieldCheck,
+  LucideSparkles as Sparkles,
+  LucideTrash2 as Trash2,
+  LucideTriangleAlert as TriangleAlert,
+  LucideWorkflow as Workflow,
+  LucideX as X,
+} from '@lucide/angular';
 import { Subject, takeUntil } from 'rxjs';
 
 import type { TranslationKey, TranslationParams } from '../../i18n';
@@ -139,7 +139,7 @@ const TERMINAL_RUN_STATUSES = new Set([
 @Component({
   selector: 'app-automations',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './automations.html',
   styleUrl: './automations.css',
 })

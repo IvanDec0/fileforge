@@ -7,13 +7,13 @@ import {
   signal,
 } from '@angular/core';
 import {
-  FolderOpen,
-  LayoutGrid,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideLayoutGrid as LayoutGrid,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { ActivityService } from '../../services/activity.service';
 import { DropIntakeService } from '../../services/drop-intake.service';
@@ -89,7 +89,7 @@ function normalizeOptions(
   selector: 'app-video-contact-sheet',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

@@ -7,7 +7,7 @@
     [attr.aria-label]="i18n.t('window.open.action')"
     (click)="open()"
   >
-    <lucide-icon [img]="windowIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+    <svg [lucideIcon]="windowIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
     <span class="open-window-label">{{ i18n.t('window.open.action') }}</span>
   </button>
 }

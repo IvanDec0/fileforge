@@ -7,14 +7,14 @@ import {
   signal,
 } from '@angular/core';
 import {
-  FolderOpen,
-  Image as ImageIcon,
-  LucideAngularModule,
-  ShieldCheck,
-  TriangleAlert,
-  Upload,
-  X,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideImage as ImageIcon,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideUpload as Upload,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -282,7 +282,7 @@ function normalizeOptions(
   selector: 'app-image-watermark',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

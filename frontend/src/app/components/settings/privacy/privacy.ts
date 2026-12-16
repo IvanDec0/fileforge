@@ -7,7 +7,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { LucideAngularModule, ShieldCheck, TriangleAlert } from 'lucide-angular';
+import { LucideDynamicIcon, LucideShieldCheck as ShieldCheck, LucideTriangleAlert as TriangleAlert } from '@lucide/angular';
 
 import type { TranslationKey } from '../../../i18n';
 import { I18nService } from '../../../services/i18n.service';
@@ -29,7 +29,7 @@ const PURPOSE_KEYS: Readonly<Record<string, TranslationKey>> = {
 @Component({
   selector: 'app-settings-privacy',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './privacy.html',
   styleUrl: './privacy.css',
 })

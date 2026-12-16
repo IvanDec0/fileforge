@@ -13,12 +13,12 @@
       </div>
 
       <span class="badge badge-neutral page-local">
-        <lucide-icon
-          [img]="shieldIcon"
+        <svg
+          [lucideIcon]="shieldIcon"
           [size]="12"
           [strokeWidth]="2"
           aria-hidden="true"
-        ></lucide-icon>
+        ></svg>
         {{ i18n.t('imageWatermark.page.localBadge') }}
       </span>
       <app-open-window-action />
@@ -60,12 +60,12 @@
                 class="btn btn-secondary btn-sm"
                 (click)="chooseFiles()"
               >
-                <lucide-icon
-                  [img]="folderIcon"
+                <svg
+                  [lucideIcon]="folderIcon"
                   [size]="14"
                   [strokeWidth]="1.75"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 {{ i18n.t('imageWatermark.intake.choose') }}
               </button>
               <button
@@ -74,12 +74,12 @@
                 [disabled]="selectedPaths().length === 0"
                 (click)="clear()"
               >
-                <lucide-icon
-                  [img]="closeIcon"
+                <svg
+                  [lucideIcon]="closeIcon"
                   [size]="14"
                   [strokeWidth]="1.75"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 {{ i18n.t('imageWatermark.intake.clear') }}
               </button>
             </div>
@@ -91,12 +91,12 @@
                 [class.banner-danger]="note.tone === 'danger'"
                 role="alert"
               >
-                <lucide-icon
-                  [img]="alertIcon"
+                <svg
+                  [lucideIcon]="alertIcon"
                   [size]="16"
                   [strokeWidth]="1.75"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 <span>{{ note.text }}</span>
               </div>
             }
@@ -232,12 +232,12 @@
               </figure>
             } @else {
               <div class="empty-state preview-empty">
-                <lucide-icon
-                  [img]="imageIcon"
+                <svg
+                  [lucideIcon]="imageIcon"
                   [size]="22"
                   [strokeWidth]="1.5"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 <strong>
                   {{
                     previewLoading()
@@ -358,11 +358,11 @@
                     @if (logoThumbnailUrl()) {
                       <img [src]="logoThumbnailUrl()" alt="" />
                     } @else {
-                      <lucide-icon
-                        [img]="uploadIcon"
+                      <svg
+                        [lucideIcon]="uploadIcon"
                         [size]="18"
                         [strokeWidth]="1.6"
-                      ></lucide-icon>
+                      ></svg>
                     }
                   </span>
                   <span class="logo-copy">
@@ -401,12 +401,12 @@
                         [attr.title]="i18n.t('imageWatermark.logo.removeTitle')"
                         (click)="removeLogo()"
                       >
-                        <lucide-icon
-                          [img]="closeIcon"
+                        <svg
+                          [lucideIcon]="closeIcon"
                           [size]="15"
                           [strokeWidth]="1.75"
                           aria-hidden="true"
-                        ></lucide-icon>
+                        ></svg>
                       </button>
                     }
                   </span>
@@ -679,12 +679,12 @@
 
             @if (jobErrorCopy(); as error) {
               <div class="banner banner-danger error-banner" role="alert">
-                <lucide-icon
-                  [img]="alertIcon"
+                <svg
+                  [lucideIcon]="alertIcon"
                   [size]="16"
                   [strokeWidth]="1.75"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 <div class="banner-copy">
                   <strong>{{ error.title }}</strong>
                   <span>{{ error.description }}</span>
@@ -694,12 +694,12 @@
 
             @if (actionMessage(); as message) {
               <div class="banner banner-warning error-banner" role="alert">
-                <lucide-icon
-                  [img]="alertIcon"
+                <svg
+                  [lucideIcon]="alertIcon"
                   [size]="16"
                   [strokeWidth]="1.75"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
                 <span>{{ message }}</span>
               </div>
             }

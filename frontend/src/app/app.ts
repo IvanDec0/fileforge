@@ -16,15 +16,15 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { Events } from '@wailsio/runtime';
 import { filter } from 'rxjs';
 import {
-  Activity,
-  ChevronDown,
-  LucideAngularModule,
-  Menu,
-  Moon,
-  Search,
-  Sun,
-  X,
-} from 'lucide-angular';
+  LucideActivity as Activity,
+  LucideChevronDown as ChevronDown,
+  LucideDynamicIcon,
+  LucideMenu as Menu,
+  LucideMoon as Moon,
+  LucideSearch as Search,
+  LucideSun as Sun,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { RecipeDefinition } from './config/recipes';
 import {
@@ -109,7 +109,7 @@ function writeRailGroupPreference(preference: RailGroupPreference): void {
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
-    LucideAngularModule,
+    LucideDynamicIcon,
     CommandPalette,
     GlobalDrop,
     ToolchainSetup,

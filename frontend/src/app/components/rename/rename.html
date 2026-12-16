@@ -11,7 +11,7 @@
       </div>
 
       <span class="badge badge-neutral page-local">
-        <lucide-icon [img]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+        <svg [lucideIcon]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
         {{ i18n.t('rename.localBadge') }}
       </span>
       <app-open-window-action />
@@ -42,7 +42,7 @@
 
           <div class="toolbar" role="group" [attr.aria-label]="i18n.t('rename.intake.actionsAria')">
             <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
-              <lucide-icon [img]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
               {{ i18n.t('rename.intake.choose') }}
             </button>
             <button
@@ -51,7 +51,7 @@
               [disabled]="selectedPaths().length === 0"
               (click)="clear()"
             >
-              <lucide-icon [img]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
               {{ i18n.t('rename.intake.clear') }}
             </button>
           </div>
@@ -63,7 +63,7 @@
               [class.banner-danger]="note.tone === 'danger'"
               role="alert"
             >
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <span>{{ note.text }}</span>
             </div>
           }
@@ -81,7 +81,7 @@
             <p class="panel-sub">{{ i18n.t('rename.options.sub') }}</p>
           </div>
           <span class="badge badge-neutral">
-            <lucide-icon [img]="typeIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+            <svg [lucideIcon]="typeIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
             {{ i18n.t('rename.options.badge') }}
           </span>
         </div>
@@ -196,7 +196,7 @@
 
           @if (planErrorCopy(); as error) {
             <div class="banner banner-danger error-banner" role="alert">
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <div class="banner-copy">
                 <strong>{{ error.title }}</strong>
                 <span>{{ error.description }}</span>
@@ -206,7 +206,7 @@
 
           @if (jobErrorCopy(); as error) {
             <div class="banner banner-danger error-banner" role="alert">
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <div class="banner-copy">
                 <strong>{{ error.title }}</strong>
                 <span>{{ error.description }}</span>
@@ -216,7 +216,7 @@
 
           @if (actionMessage(); as message) {
             <div class="banner banner-warning error-banner" role="alert">
-              <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
               <span>{{ message }}</span>
             </div>
           }
@@ -254,7 +254,7 @@
         <div class="preview-badges">
           @if (collisions() > 0) {
             <span class="badge badge-danger">
-              <lucide-icon [img]="alertIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></lucide-icon>
+              <svg [lucideIcon]="alertIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
               {{ collisionLabel() }}
             </span>
           } @else if (changedCount() > 0) {
@@ -277,13 +277,13 @@
               >
                 <div class="rename-names">
                   <span class="rename-old mono" [title]="row.source">{{ row.sourceName }}</span>
-                  <lucide-icon
+                  <svg
                     class="rename-arrow"
-                    [img]="arrowIcon"
+                    [lucideIcon]="arrowIcon"
                     [size]="14"
                     [strokeWidth]="1.75"
                     aria-hidden="true"
-                  ></lucide-icon>
+                  ></svg>
                   <span class="rename-new mono" [title]="row.target">{{ row.targetName }}</span>
                 </div>
                 <div class="rename-meta">
@@ -354,7 +354,7 @@
       {{ confirmBody() }}
     </p>
     <div class="banner banner-warning confirm-warning" role="note">
-      <lucide-icon [img]="infoIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="infoIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
       <span>{{ i18n.t('rename.confirm.inPlace') }}</span>
     </div>
     <div class="confirm-actions">

@@ -11,7 +11,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { Events } from '@wailsio/runtime';
-import { CloudUpload, LucideAngularModule } from 'lucide-angular';
+import { LucideCloudUpload as CloudUpload, LucideDynamicIcon } from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';
@@ -44,7 +44,7 @@ interface NativeDropPayload {
 @Component({
   selector: 'app-file-drop',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './file-drop.html',
   styleUrl: './file-drop.css',
   host: {

@@ -40,12 +40,12 @@
             [attr.aria-label]="registry.navName(item)"
             (click)="onRailNavigate()"
           >
-            <lucide-icon
+            <svg
               class="nav-item-icon"
-              [img]="item.icon"
+              [lucideIcon]="item.icon"
               [size]="17"
               [strokeWidth]="1.75"
-            ></lucide-icon>
+            ></svg>
             <span class="nav-item-label">{{ registry.navName(item) }}</span>
           </a>
         }
@@ -63,13 +63,13 @@
           >
             <span class="rail-group-label">{{ registry.groupLabel(group) }}</span>
             <span class="rail-group-count" aria-hidden="true">{{ group.items.length }}</span>
-            <lucide-icon
+            <svg
               class="rail-group-chevron"
-              [img]="chevronIcon"
+              [lucideIcon]="chevronIcon"
               [size]="14"
               [strokeWidth]="2"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
           </button>
 
           <div
@@ -89,12 +89,12 @@
                 [attr.aria-label]="registry.groupLabel(group) + ': ' + registry.navName(item)"
                 (click)="onRailNavigate()"
               >
-                <lucide-icon
+                <svg
                   class="nav-item-icon"
-                  [img]="item.icon"
+                  [lucideIcon]="item.icon"
                   [size]="17"
                   [strokeWidth]="1.75"
-                ></lucide-icon>
+                ></svg>
                 <span class="nav-item-label">{{ registry.navName(item) }}</span>
               </a>
             }
@@ -131,7 +131,7 @@
         [title]="themeActionLabel()"
         (click)="toggleTheme()"
       >
-        <lucide-icon [img]="themeIcon()" [size]="16" [strokeWidth]="1.75"></lucide-icon>
+        <svg [lucideIcon]="themeIcon()" [size]="16" [strokeWidth]="1.75"></svg>
       </button>
     </div>
   </aside>
@@ -148,7 +148,7 @@
           [attr.aria-label]="i18n.t(mobileNavOpen() ? 'shell.nav.close' : 'shell.nav.open')"
           (click)="toggleMobileNav()"
         >
-          <lucide-icon [img]="mobileNavOpen() ? closeIcon : menuIcon" [size]="18" [strokeWidth]="1.75"></lucide-icon>
+          <svg [lucideIcon]="mobileNavOpen() ? closeIcon : menuIcon" [size]="18" [strokeWidth]="1.75"></svg>
         </button>
 
         <div class="topbar-context">
@@ -180,7 +180,7 @@
           [attr.aria-label]="i18n.t('shell.search.aria', { shortcut: shortcutLabel })"
           (click)="openPalette()"
         >
-          <lucide-icon [img]="searchIcon" [size]="15" [strokeWidth]="1.75"></lucide-icon>
+          <svg [lucideIcon]="searchIcon" [size]="15" [strokeWidth]="1.75"></svg>
           <span class="palette-trigger-label">{{ i18n.t('shell.search.trigger') }}</span>
           <kbd class="kbd palette-trigger-kbd">{{ shortcutLabel }}</kbd>
         </button>
@@ -200,7 +200,7 @@
           [class.is-active]="activity.panelOpen()"
           (click)="toggleActivity()"
         >
-          <lucide-icon [img]="activityIcon" [size]="15" [strokeWidth]="1.75"></lucide-icon>
+          <svg [lucideIcon]="activityIcon" [size]="15" [strokeWidth]="1.75"></svg>
           <span class="palette-trigger-label">{{ i18n.t('shell.activity.trigger') }}</span>
           @if (activity.runningCount() > 0) {
             <span class="activity-badge">{{ activity.runningCount() }}</span>

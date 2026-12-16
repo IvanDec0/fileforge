@@ -11,19 +11,19 @@ import {
   viewChild,
 } from '@angular/core';
 import {
-  Check,
-  FolderOpen,
-  LucideAngularModule,
-  Music,
-  Play,
-  Plus,
-  ShieldCheck,
-  Square,
-  Trash2,
-  TriangleAlert,
-  Wand2,
-  X,
-} from 'lucide-angular';
+  LucideCheck as Check,
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideMusic as Music,
+  LucidePlay as Play,
+  LucidePlus as Plus,
+  LucideShieldCheck as ShieldCheck,
+  LucideSquare as Square,
+  LucideTrash2 as Trash2,
+  LucideTriangleAlert as TriangleAlert,
+  LucideWand2 as Wand2,
+  LucideX as X,
+} from '@lucide/angular';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -249,7 +249,7 @@ function numberLabel(value: number, decimals = 3): string {
   selector: 'app-video-audio-sync',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

@@ -1,17 +1,17 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
-  ArrowDownRight,
-  ArrowUpRight,
-  ChartNoAxesColumn,
-  LucideAngularModule,
-  Minus,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  TriangleAlert,
-  type LucideIconData,
-} from 'lucide-angular';
+  LucideArrowDownRight as ArrowDownRight,
+  LucideArrowUpRight as ArrowUpRight,
+  LucideChartNoAxesColumn as ChartNoAxesColumn,
+  LucideDynamicIcon,
+  LucideMinus as Minus,
+  LucideRefreshCw as RefreshCw,
+  LucideShieldCheck as ShieldCheck,
+  LucideSparkles as Sparkles,
+  LucideTriangleAlert as TriangleAlert,
+  type LucideIconInput,
+} from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';
@@ -64,7 +64,7 @@ interface CardDelta {
   direction: FormattedDelta['direction'];
   signed: string;
   aria: string;
-  icon: LucideIconData;
+  icon: LucideIconInput;
 }
 
 interface KpiCard {
@@ -108,7 +108,7 @@ function lastWeeks(days: readonly InsightsDay[], weeks: number): InsightsDay[] {
   standalone: true,
   imports: [
     RouterLink,
-    LucideAngularModule,
+    LucideDynamicIcon,
     InsightsBreakdown,
     InsightsHeatmap,
     InsightsRecap,

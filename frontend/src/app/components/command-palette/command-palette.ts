@@ -14,13 +14,13 @@ import {
   signal,
 } from '@angular/core';
 import {
-  ArrowDown,
-  ArrowUp,
-  CornerDownLeft,
-  LucideAngularModule,
-  Search,
-  SearchX,
-} from 'lucide-angular';
+  LucideArrowDown as ArrowDown,
+  LucideArrowUp as ArrowUp,
+  LucideCornerDownLeft as CornerDownLeft,
+  LucideDynamicIcon,
+  LucideSearch as Search,
+  LucideSearchX as SearchX,
+} from '@lucide/angular';
 
 import { ToolDefinition } from '../../config/tools';
 import { I18nService } from '../../services/i18n.service';
@@ -66,7 +66,7 @@ function normalize(value: string): string {
 @Component({
   selector: 'app-command-palette',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './command-palette.html',
   styleUrl: './command-palette.css',
 })

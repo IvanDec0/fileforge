@@ -3,12 +3,12 @@
     <div class="panel-head result-head">
       <div class="result-summary" role="status" aria-live="polite">
         <span class="result-icon" [attr.data-state]="summaryTone(currentJob)" aria-hidden="true">
-          <lucide-icon
-            [img]="summaryIcon(currentJob)"
+          <svg
+            [lucideIcon]="summaryIcon(currentJob)"
             [size]="16"
             [strokeWidth]="1.75"
             aria-hidden="true"
-          ></lucide-icon>
+          ></svg>
         </span>
         <div class="result-summary-text">
           <h2 class="panel-title">{{ summaryTitle(currentJob) }}</h2>
@@ -58,12 +58,12 @@
                     [attr.aria-label]="i18n.t('resultCard.showAria', { name: row.name })"
                     (click)="reveal.emit(row.path)"
                   >
-                    <lucide-icon
-                      [img]="folderIcon"
+                    <svg
+                      [lucideIcon]="folderIcon"
                       [size]="14"
                       [strokeWidth]="1.75"
                       aria-hidden="true"
-                    ></lucide-icon>
+                    ></svg>
                     {{ i18n.t('resultCard.showInFolder') }}
                   </button>
                 } @else {
@@ -73,12 +73,12 @@
                     [attr.aria-label]="i18n.t('resultCard.openAria', { name: row.name })"
                     (click)="open.emit(row.path)"
                   >
-                    <lucide-icon
-                      [img]="externalIcon"
+                    <svg
+                      [lucideIcon]="externalIcon"
                       [size]="16"
                       [strokeWidth]="1.75"
                       aria-hidden="true"
-                    ></lucide-icon>
+                    ></svg>
                   </button>
                   <button
                     type="button"
@@ -86,12 +86,12 @@
                     [attr.aria-label]="i18n.t('resultCard.showAria', { name: row.name })"
                     (click)="reveal.emit(row.path)"
                   >
-                    <lucide-icon
-                      [img]="folderIcon"
+                    <svg
+                      [lucideIcon]="folderIcon"
                       [size]="16"
                       [strokeWidth]="1.75"
                       aria-hidden="true"
-                    ></lucide-icon>
+                    ></svg>
                   </button>
                 }
               </span>
@@ -127,12 +127,12 @@
               (contextmenu)="onFailedRowContextMenu($event, row)"
               (keydown)="onFailedRowKeydown($event, row)"
             >
-              <lucide-icon
-                [img]="alertIcon"
+              <svg
+                [lucideIcon]="alertIcon"
                 [size]="16"
                 [strokeWidth]="1.75"
                 aria-hidden="true"
-              ></lucide-icon>
+              ></svg>
               <span class="result-file">
                 <span class="result-name" [title]="row.path">{{ row.name }}</span>
                 <span class="result-error">{{ row.description }}</span>
@@ -169,12 +169,12 @@
                 [attr.data-tone]="verifyTone()"
                 aria-hidden="true"
               >
-                <lucide-icon
-                  [img]="verifyIcon()"
+                <svg
+                  [lucideIcon]="verifyIcon()"
                   [size]="14"
                   [strokeWidth]="1.75"
                   aria-hidden="true"
-                ></lucide-icon>
+                ></svg>
               </span>
               <div class="verify-copy">
                 <p class="verify-title">{{ verifyTitle() }}</p>
@@ -191,13 +191,13 @@
                     class="verify-output"
                     [class.verify-output-failed]="!output.passed"
                   >
-                    <lucide-icon
+                    <svg
                       class="verify-output-icon"
-                      [img]="output.passed ? checkIcon : cancelIcon"
+                      [lucideIcon]="output.passed ? checkIcon : cancelIcon"
                       [size]="13"
                       [strokeWidth]="1.75"
                       aria-hidden="true"
-                    ></lucide-icon>
+                    ></svg>
                     <span class="verify-output-copy">
                       <span class="verify-output-name" [title]="output.path">{{
                         output.name
@@ -232,13 +232,13 @@
                     class="verify-check"
                     [class.verify-check-failed]="!check.passed"
                   >
-                    <lucide-icon
+                    <svg
                       class="verify-check-icon"
-                      [img]="check.passed ? checkIcon : cancelIcon"
+                      [lucideIcon]="check.passed ? checkIcon : cancelIcon"
                       [size]="12"
                       [strokeWidth]="2"
                       aria-hidden="true"
-                    ></lucide-icon>
+                    ></svg>
                     <span class="verify-check-label">{{
                       verifyCheckText(check)
                     }}</span>
@@ -309,12 +309,12 @@
           [attr.aria-label]="i18n.t('resultCard.runAgain.aria')"
         >
           <div class="banner banner-danger run-again-error" role="alert">
-            <lucide-icon
-              [img]="alertIcon"
+            <svg
+              [lucideIcon]="alertIcon"
               [size]="16"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             <div class="banner-copy">
               <strong>{{ error.title }}</strong>
               <span>{{ error.description }}</span>
@@ -337,12 +337,12 @@
             class="btn btn-secondary btn-sm result-retry"
             (click)="retryFailed.emit()"
           >
-            <lucide-icon
-              [img]="retryIcon"
+            <svg
+              [lucideIcon]="retryIcon"
               [size]="14"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             {{ i18n.t('resultCard.retryFailed') }}
           </button>
         }
@@ -353,12 +353,12 @@
             [attr.aria-label]="i18n.t('resultCard.runAgain.aria')"
             (click)="startRunAgain()"
           >
-            <lucide-icon
-              [img]="retryIcon"
+            <svg
+              [lucideIcon]="retryIcon"
               [size]="14"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             {{ i18n.t('resultCard.runAgain') }}
           </button>
         }
@@ -370,12 +370,12 @@
             [attr.aria-busy]="undoBusy"
             (click)="runUndoAction()"
           >
-            <lucide-icon
-              [img]="undoActionIcon()"
+            <svg
+              [lucideIcon]="undoActionIcon()"
               [size]="14"
               [strokeWidth]="1.75"
               aria-hidden="true"
-            ></lucide-icon>
+            ></svg>
             {{ undoLabel() }}
           </button>
         }

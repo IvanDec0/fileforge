@@ -1,5 +1,5 @@
 import { Component, inject, input, output } from '@angular/core';
-import { LucideAngularModule, SlidersHorizontal } from 'lucide-angular';
+import { LucideDynamicIcon, LucideSlidersHorizontal as SlidersHorizontal } from '@lucide/angular';
 
 import { I18nService } from '../../services/i18n.service';
 import {
@@ -45,7 +45,7 @@ const FONT_LABELS: Record<FontFamily, string> = {
 @Component({
   selector: 'app-document-page-setup',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './document-page-setup.html',
   styleUrl: './document-page-setup.css',
 })

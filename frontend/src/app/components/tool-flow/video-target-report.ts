@@ -1,9 +1,9 @@
 import { Component, Input, inject } from '@angular/core';
 import {
-  Check,
-  LucideAngularModule,
-  TriangleAlert,
-} from 'lucide-angular';
+  LucideCheck as Check,
+  LucideDynamicIcon,
+  LucideTriangleAlert as TriangleAlert,
+} from '@lucide/angular';
 
 import { JobResult } from '../../services/wails';
 import { I18nService } from '../../services/i18n.service';
@@ -34,7 +34,7 @@ export interface VideoTargetReportRow {
 @Component({
   selector: 'app-video-target-report',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './video-target-report.html',
   styleUrl: './video-target-report.css',
 })

@@ -9,15 +9,15 @@ import {
   signal,
 } from '@angular/core';
 import {
-  FolderOpen,
-  History,
-  LucideAngularModule,
-  Redo2,
-  RefreshCw,
-  Trash2,
-  TriangleAlert,
-  Undo2,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideHistory as History,
+  LucideDynamicIcon,
+  LucideRedo2 as Redo2,
+  LucideRefreshCw as RefreshCw,
+  LucideTrash2 as Trash2,
+  LucideTriangleAlert as TriangleAlert,
+  LucideUndo2 as Undo2,
+} from '@lucide/angular';
 
 import type { TranslationKey } from '../../../i18n';
 import { I18nService } from '../../../services/i18n.service';
@@ -71,7 +71,7 @@ const STATE_CLASSES: Readonly<Record<HistoryState, string>> = {
 @Component({
   selector: 'app-trash-history',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './trash-history.html',
   styleUrl: './trash-history.css',
 })

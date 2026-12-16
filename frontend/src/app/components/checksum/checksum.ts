@@ -7,16 +7,16 @@ import {
   signal,
 } from '@angular/core';
 import {
-  Check,
-  Copy,
-  FolderOpen,
-  Hash,
-  LucideAngularModule,
-  ShieldAlert,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideCheck as Check,
+  LucideCopy as Copy,
+  LucideFolderOpen as FolderOpen,
+  LucideHash as Hash,
+  LucideDynamicIcon,
+  LucideShieldAlert as ShieldAlert,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';
@@ -144,7 +144,7 @@ function detailText(
   selector: 'app-checksum',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

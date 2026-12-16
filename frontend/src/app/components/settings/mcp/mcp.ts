@@ -8,11 +8,11 @@ import {
   viewChild,
 } from '@angular/core';
 import {
-  FolderOpen,
-  LucideAngularModule,
-  RotateCcw,
-  TriangleAlert,
-} from 'lucide-angular';
+  LucideFolderOpen as FolderOpen,
+  LucideDynamicIcon,
+  LucideRotateCcw as RotateCcw,
+  LucideTriangleAlert as TriangleAlert,
+} from '@lucide/angular';
 
 import { I18nService } from '../../../services/i18n.service';
 import { MCPConfigResult, Wails } from '../../../services/wails';
@@ -27,7 +27,7 @@ type GrantKind = 'allow' | 'deny';
 @Component({
   selector: 'app-settings-mcp',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './mcp.html',
   styleUrl: './mcp.css',
 })

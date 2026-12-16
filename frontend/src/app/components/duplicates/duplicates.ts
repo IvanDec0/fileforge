@@ -7,15 +7,15 @@ import {
   signal,
 } from '@angular/core';
 import {
-  Copy,
-  FolderSearch,
-  LucideAngularModule,
-  Plus,
-  ScanSearch,
-  ShieldCheck,
-  TriangleAlert,
-  X,
-} from 'lucide-angular';
+  LucideCopy as Copy,
+  LucideFolderSearch as FolderSearch,
+  LucideDynamicIcon,
+  LucidePlus as Plus,
+  LucideScanSearch as ScanSearch,
+  LucideShieldCheck as ShieldCheck,
+  LucideTriangleAlert as TriangleAlert,
+  LucideX as X,
+} from '@lucide/angular';
 import { Subject, takeUntil } from 'rxjs';
 
 import {
@@ -99,7 +99,7 @@ export const DUPLICATE_MODE_OPTIONS: readonly ModeOption[] = [
 @Component({
   selector: 'app-duplicates',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './duplicates.html',
   styleUrl: './duplicates.css',
 })

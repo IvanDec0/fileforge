@@ -11,7 +11,7 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { X, Download, LucideAngularModule } from 'lucide-angular';
+import { LucideX as X, LucideDownload as Download, LucideDynamicIcon } from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';
@@ -54,7 +54,7 @@ const CANVAS_HEIGHT = 1350;
 @Component({
   selector: 'app-insights-recap',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './insights-recap.html',
   styleUrl: './insights-recap.css',
 })

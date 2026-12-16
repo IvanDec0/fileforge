@@ -14,7 +14,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { LucideAngularModule } from 'lucide-angular';
+import { LucideDynamicIcon } from '@lucide/angular';
 
 import { ContextMenuItem } from './context-menu.types';
 
@@ -43,7 +43,7 @@ interface MenuPosition {
 @Component({
   selector: 'app-context-menu',
   standalone: true,
-  imports: [LucideAngularModule],
+  imports: [LucideDynamicIcon],
   templateUrl: './context-menu.html',
   styleUrl: './context-menu.css',
 })

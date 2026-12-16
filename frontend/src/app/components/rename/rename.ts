@@ -9,15 +9,15 @@ import {
   viewChild,
 } from '@angular/core';
 import {
-  AlertTriangle,
-  ArrowRight,
-  FolderOpen,
-  Info,
-  LucideAngularModule,
-  ShieldCheck,
-  Type,
-  X,
-} from 'lucide-angular';
+  LucideAlertTriangle as AlertTriangle,
+  LucideArrowRight as ArrowRight,
+  LucideFolderOpen as FolderOpen,
+  LucideInfo as Info,
+  LucideDynamicIcon,
+  LucideShieldCheck as ShieldCheck,
+  LucideType as Type,
+  LucideX as X,
+} from '@lucide/angular';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';
@@ -241,7 +241,7 @@ function renameRowsFromPlan(
   selector: 'app-rename',
   standalone: true,
   imports: [
-    LucideAngularModule,
+    LucideDynamicIcon,
     OpenWindowAction,
     FileDrop,
     FileQueue,

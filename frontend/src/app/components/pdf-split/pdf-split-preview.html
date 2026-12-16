@@ -31,7 +31,7 @@
 
   @if (unavailable()) {
     <div class="banner banner-warning preview-alert" role="alert">
-      <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
       <span>
         {{ i18n.t('pdfSplit.preview.unavailable') }}
         @if (isSelectable()) {
@@ -41,7 +41,7 @@
     </div>
   } @else if (rangeErrorText(); as error) {
     <div class="banner banner-warning preview-alert" role="alert">
-      <lucide-icon [img]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></lucide-icon>
+      <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
       <span>{{ error }}</span>
     </div>
   } @else if (isSelectable() || strategy === 'bookmarks' || groups().length > 0) {
@@ -91,7 +91,7 @@
               }
               @if (isPageSelected(pageNumber)) {
                 <span class="select-check" aria-hidden="true">
-                  <lucide-icon [img]="checkIcon" [size]="12" [strokeWidth]="3"></lucide-icon>
+                  <svg [lucideIcon]="checkIcon" [size]="12" [strokeWidth]="3"></svg>
                 </span>
               }
             </span>

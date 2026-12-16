@@ -7,17 +7,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
-// Batch resize. libvips is reached through bimg, whose Process call already
-// implements shrink-on-load for JPEG and WebP (libjpeg DCT scaling / WebP
-// scaled decode) whenever the reduction factor is at least 2. bimg does not
-// bind vips_thumbnail, so Process with explicit dimensions is the closest call
-// available without a new dependency; the plan computes every target size, so
-// the encoder is only ever asked for a size the plan already promised.
+// Batch resize. libvips is reached through the shared vips package, whose
+// transform pipeline implements shrink-on-load for JPEG and WebP (libjpeg DCT
+// scaling / WebP scaled decode) whenever the reduction factor is at least 2.
+// The plan computes every target size, so the encoder is only ever asked for a
+// size the plan already promised.
 
 const (
 	ResizeModeLongestEdge = "longestEdge"
@@ -80,16 +78,6 @@ const (
 	resizeAxisHeight = "height"
 	resizeAxisBoth   = "both"
 )
-
-// bimg guards vips_extract_area (used by the cover crop) at 16383 px. The
-// contract allows a 20000 px side, so the guard is raised once to that cap.
-var resizeMaxSizeOnce sync.Once
-
-func ensureResizeMaxSize() {
-	resizeMaxSizeOnce.Do(func() {
-		_ = bimg.SetMaxsize(ResizeMaxSide)
-	})
-}
 
 // ResizeOptions is one normalized resize request.
 type ResizeOptions struct {
@@ -452,11 +440,11 @@ func resizeCanSave(format string) bool {
 		return CanWriteAVIF()
 	}
 	imageType := mapFormatToImageType(format)
-	if imageType == bimg.UNKNOWN {
+	if imageType == vips.FormatUnknown {
 		return false
 	}
 
-	return bimg.IsTypeSupportedSave(imageType)
+	return vips.IsSaveSupported(imageType)
 }
 
 // ResizeExtension is the file extension used for an output format.
@@ -496,7 +484,7 @@ func ResizeImageToPath(ctx context.Context, inputPath, outputPath string, plan R
 		}
 	}
 
-	sourceFormat := normalizeFormatName(bimg.DetermineImageTypeName(input))
+	sourceFormat := normalizeFormatName(vips.DetectFormatName(input))
 	copied := false
 	var output []byte
 
@@ -554,51 +542,49 @@ func ResizeImageToPath(ctx context.Context, inputPath, outputPath string, plan R
 // aspect-preserving modes pass one axis so the encoder scales uniformly; cover
 // passes the box and crops, stretch passes the box and forces it.
 func resizeEncode(input []byte, plan ResizePlan, options ResizeOptions, resize bool) ([]byte, *ResizeError) {
-	ensureResizeMaxSize()
-
 	imageType := mapFormatToImageType(plan.OutputFormat)
-	bimgOptions := bimg.Options{
+	vipsOptions := vips.Options{
 		Type:          imageType,
 		Quality:       options.Quality,
 		StripMetadata: options.StripMetadata,
 		Enlarge:       options.AllowUpscale,
 	}
-	if imageType == bimg.JPEG {
-		bimgOptions.Interlace = true
+	if imageType == vips.FormatJPEG {
+		vipsOptions.Interlace = true
 	}
-	if imageType == bimg.PNG {
-		bimgOptions.Compression = 9
+	if imageType == vips.FormatPNG {
+		vipsOptions.Compression = 9
 	}
-	if imageType == bimg.AVIF {
-		bimgOptions.Quality = options.AVIFQuality
-		if bimgOptions.Quality < AVIFMinEncodeQuality {
-			// bimg treats Quality 0 as "unset" and substitutes its default.
-			bimgOptions.Quality = AVIFMinEncodeQuality
+	if imageType == vips.FormatAVIF {
+		vipsOptions.Quality = options.AVIFQuality
+		if vipsOptions.Quality < AVIFMinEncodeQuality {
+			// Quality 0 is reserved for "unset".
+			vipsOptions.Quality = AVIFMinEncodeQuality
 		}
-		bimgOptions.Speed = options.AVIFSpeed
+		vipsOptions.Speed = options.AVIFSpeed
 	}
 
 	if resize {
 		switch plan.Axis {
 		case resizeAxisWidth:
-			bimgOptions.Width = plan.Width
-			bimgOptions.Force = true
+			vipsOptions.Width = plan.Width
+			vipsOptions.Force = true
 		case resizeAxisHeight:
-			bimgOptions.Height = plan.Height
-			bimgOptions.Force = true
+			vipsOptions.Height = plan.Height
+			vipsOptions.Force = true
 		default:
-			bimgOptions.Width = plan.Width
-			bimgOptions.Height = plan.Height
+			vipsOptions.Width = plan.Width
+			vipsOptions.Height = plan.Height
 			if options.Mode == ResizeModeExact && options.Fit == ResizeFitCover {
-				bimgOptions.Crop = true
-				bimgOptions.Gravity = bimg.GravityCentre
+				vipsOptions.Crop = true
+				vipsOptions.Gravity = vips.GravityCenter
 			} else {
-				bimgOptions.Force = true
+				vipsOptions.Force = true
 			}
 		}
 	}
 
-	output, err := bimg.NewImage(input).Process(bimgOptions)
+	output, err := vips.Transform(input, vipsOptions)
 	if err != nil {
 		return nil, &ResizeError{
 			Code:    ErrorCodeResizeExecution,
@@ -625,7 +611,7 @@ func verifyResizeOutput(outputPath string, plan ResizePlan, copied bool) *Resize
 		}
 	}
 
-	metadata, metaErr := bimg.Metadata(data)
+	metadata, metaErr := vips.ReadMetadata(data)
 	if metaErr != nil || metadata.Size.Width < 1 || metadata.Size.Height < 1 {
 		return &ResizeError{
 			Code:    ErrorCodeResizeVerifyFailed,

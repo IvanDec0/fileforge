@@ -14,7 +14,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 func stubFormatSupport(t *testing.T, support FormatSupport) {
@@ -231,7 +231,7 @@ func TestAVIFRoundTripKeepsDimensionsAndAlpha(t *testing.T) {
 		t.Fatalf("convert to avif: %v", err)
 	}
 
-	metadata, metaErr := bimg.Metadata(output)
+	metadata, metaErr := vips.ReadMetadata(output)
 	if metaErr != nil {
 		t.Fatalf("read avif: %v", metaErr)
 	}
@@ -258,7 +258,7 @@ func TestAVIFStripsEXIFByDefault(t *testing.T) {
 		t.Fatalf("convert to avif: %v", err)
 	}
 
-	metadata, metaErr := bimg.Metadata(output)
+	metadata, metaErr := vips.ReadMetadata(output)
 	if metaErr != nil {
 		t.Fatalf("read avif: %v", metaErr)
 	}
@@ -414,7 +414,7 @@ func TestAVIFQualityZeroEncodesAtTheFloor(t *testing.T) {
 	if outcome.Quality < AVIFMinEncodeQuality {
 		t.Fatalf("outcome quality = %d, want at least %d", outcome.Quality, AVIFMinEncodeQuality)
 	}
-	if meta, metaErr := bimg.Metadata(output); metaErr != nil || meta.Size.Width != 64 || meta.Size.Height != 48 {
+	if meta, metaErr := vips.ReadMetadata(output); metaErr != nil || meta.Size.Width != 64 || meta.Size.Height != 48 {
 		t.Fatalf("output meta = %+v, err = %v", meta.Size, metaErr)
 	}
 }

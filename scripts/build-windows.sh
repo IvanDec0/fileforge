@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Cross-build the FileForge Desktop Windows x64 installer from Linux.
 #
-# bimg links libvips through cgo, so the Windows build needs the libvips
-# Windows development package and a MinGW cross compiler. The script downloads
-# the pinned libvips package, builds the frontend, cross-compiles the exe,
-# bundles only the libvips DLLs reachable from the exe and produces the NSIS
-# installer.
+# The local vips package links libvips through cgo, so the Windows build needs
+# the libvips Windows development package and a MinGW cross compiler. The
+# script downloads the pinned libvips package, builds the frontend,
+# cross-compiles the exe, bundles only the libvips DLLs reachable from the exe
+# and produces the NSIS installer.
 #
 # Requirements: go, node, npm, makensis, mingw-w64 (gcc, dlltool and binutils
 # objdump), pkg-config, curl, python3, zip and the Wails v3 CLI (wails3).
@@ -59,32 +59,6 @@ if [ ! -d "$VIPS_DIR" ]; then
   python3 -m zipfile -e "$VIPS_ZIP" "$CACHE_DIR/extract"
   rm -rf "$VIPS_DIR"
   mv "$CACHE_DIR/extract/vips-dev-$VIPS_MAJOR_MINOR" "$VIPS_DIR"
-fi
-
-# The MXE package omits the deprecated vips7 headers that bimg still includes.
-# Prefer the matching system libvips headers; fall back to the libvips source.
-HEADER_SOURCE=""
-if [ -f /usr/include/vips/vips.h ]; then
-  HEADER_SOURCE="/usr/include/vips"
-else
-  SOURCE_TAR="$CACHE_DIR/vips-$VIPS_VERSION.tar.xz"
-  if [ ! -f "$SOURCE_TAR" ]; then
-    curl -L --fail -o "$SOURCE_TAR" \
-      "https://github.com/libvips/libvips/releases/download/v$VIPS_VERSION/vips-$VIPS_VERSION.tar.xz"
-  fi
-  rm -rf "$CACHE_DIR/source"
-  mkdir -p "$CACHE_DIR/source"
-  tar -xf "$SOURCE_TAR" -C "$CACHE_DIR/source" \
-    "vips-$VIPS_VERSION/libvips/include/vips" 2>/dev/null || true
-  HEADER_SOURCE="$CACHE_DIR/source/vips-$VIPS_VERSION/libvips/include/vips"
-fi
-if [ -d "$HEADER_SOURCE" ]; then
-  for header in "$HEADER_SOURCE"/*.h; do
-    name="$(basename "$header")"
-    if [ ! -f "$VIPS_DIR/include/vips/$name" ]; then
-      cp "$header" "$VIPS_DIR/include/vips/$name"
-    fi
-  done
 fi
 
 echo "==> Preparing pkg-config metadata and MinGW import libraries"
@@ -147,7 +121,7 @@ trap 'rm -f "$SYSO"' EXIT
     -o "$STAGE_DIR/fileforge-desktop.exe" .
 )
 
-# The headless CLI links the same bimg/libvips cgo stack, so it builds with the
+# The headless CLI links the same vips/libvips cgo stack, so it builds with the
 # environment exported above. It stays a console binary (no -H windowsgui) and
 # is staged next to the desktop exe so the NSIS file copy and the portable ZIP
 # both pick it up.

@@ -15,7 +15,7 @@ import (
 	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/utils"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 const ToolIDImageCrop = "tool.image.crop"
@@ -404,8 +404,7 @@ func (t *CropTool) GetImageCropPreview(req models.ImageCropPreviewRequest) model
 		return models.ImageCropPreviewResponse{Success: false, Message: "Cannot load image preview source.", Error: jobErr}
 	}
 
-	img := bimg.NewImage(bytes)
-	size, sizeErr := img.Size()
+	size, sizeErr := vips.ReadSize(bytes)
 	if sizeErr != nil {
 		jobErr := models.NewCanonicalJobError("IMAGE_CROP_DIMENSIONS_READ_FAILED", sizeErr.Error(), nil)
 		return models.ImageCropPreviewResponse{Success: false, Message: "Cannot inspect image dimensions.", Error: jobErr}
@@ -777,18 +776,17 @@ func readAndNormalize(inputPath string) ([]byte, string, int, int, error) {
 		return nil, "", 0, 0, fmt.Errorf("read input file: %w", err)
 	}
 
-	img := bimg.NewImage(inputBytes)
-	oriented, rotateErr := img.AutoRotate()
+	oriented, rotateErr := vips.AutoOrient(inputBytes)
 	if rotateErr != nil {
 		return nil, "", 0, 0, fmt.Errorf("normalize exif orientation: %w", rotateErr)
 	}
 
-	fmtName := strings.ToLower(strings.TrimSpace(bimg.DetermineImageTypeName(oriented)))
+	fmtName := strings.ToLower(strings.TrimSpace(vips.DetectFormatName(oriented)))
 	if fmtName == "jpg" {
 		fmtName = "jpeg"
 	}
 
-	size, sizeErr := bimg.NewImage(oriented).Size()
+	size, sizeErr := vips.ReadSize(oriented)
 	if sizeErr != nil {
 		return nil, "", 0, 0, fmt.Errorf("read image size: %w", sizeErr)
 	}
@@ -802,19 +800,27 @@ func readAndNormalize(inputPath string) ([]byte, string, int, int, error) {
 // user asked for that size. A single axis keeps the aspect ratio, both axes
 // scale to the exact box. Without an output size the cropped pixels are kept.
 func cropInMemory(input []byte, x, y, width, height int, outputFmt string, transform cropTransform) ([]byte, error) {
-	extracted, err := bimg.NewImage(input).Extract(y, x, width, height)
-	if err != nil {
-		return nil, err
+	source, openErr := vips.OpenBuffer(input)
+	if openErr != nil {
+		return nil, openErr
 	}
+	defer source.Close()
+
+	extracted, extractErr := source.ExtractArea(x, y, width, height)
+	if extractErr != nil {
+		return nil, extractErr
+	}
+	defer extracted.Close()
 
 	angle, angleErr := rotateAngle(transform.rotate)
 	if angleErr != nil {
 		return nil, angleErr
 	}
 
-	options := bimg.Options{
+	options := vips.Options{
 		Type: mapFormatToImageType(outputFmt),
-		// bimg names the left-right mirror Flip and the top-bottom mirror Flop.
+		// The pipeline names the left-right mirror Flip and the top-bottom
+		// mirror Flop, matching the option names.
 		Flip:   transform.flipH,
 		Flop:   transform.flipV,
 		Rotate: angle,
@@ -825,15 +831,15 @@ func cropInMemory(input []byte, x, y, width, height int, outputFmt string, trans
 	if transform.outputHeight > 0 {
 		options.Height = transform.outputHeight
 	}
-	// bimg skips the exact target size unless Force is set; without it a
-	// request larger than the crop would silently keep the cropped size.
+	// The pipeline skips the exact target size unless Force is set; without it
+	// a request larger than the crop would silently keep the cropped size.
 	options.Force = options.Width > 0 || options.Height > 0
 
-	return bimg.NewImage(extracted).Process(options)
+	return extracted.Encode(options)
 }
 
 func validateCropBoundsFromBytes(input []byte, x, y, width, height int) *models.JobError {
-	size, sizeErr := bimg.NewImage(input).Size()
+	size, sizeErr := vips.ReadSize(input)
 	if sizeErr != nil {
 		return models.NewCanonicalJobError("IMAGE_CROP_DIMENSIONS_READ_FAILED", sizeErr.Error(), nil)
 	}
@@ -938,29 +944,29 @@ func resolveOutputFormat(inputPath, requested string) (string, *models.JobError)
 		format = ext
 	}
 
-	if mapFormatToImageType(format) == bimg.UNKNOWN {
+	if mapFormatToImageType(format) == vips.FormatUnknown {
 		return "", models.NewCanonicalJobError("IMAGE_CROP_FORMAT_UNSUPPORTED", fmt.Sprintf("unsupported output format: %s", format), nil)
 	}
 
 	return format, nil
 }
 
-func mapFormatToImageType(format string) bimg.ImageType {
+func mapFormatToImageType(format string) vips.Format {
 	switch strings.ToLower(strings.TrimSpace(format)) {
 	case "jpeg", "jpg":
-		return bimg.JPEG
+		return vips.FormatJPEG
 	case "png":
-		return bimg.PNG
+		return vips.FormatPNG
 	case "webp":
-		return bimg.WEBP
+		return vips.FormatWebP
 	case "avif":
-		return bimg.AVIF
+		return vips.FormatAVIF
 	case "gif":
-		return bimg.GIF
+		return vips.FormatGIF
 	case "tiff", "tif":
-		return bimg.TIFF
+		return vips.FormatTIFF
 	default:
-		return bimg.UNKNOWN
+		return vips.FormatUnknown
 	}
 }
 

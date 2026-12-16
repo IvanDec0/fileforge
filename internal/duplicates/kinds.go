@@ -17,7 +17,7 @@ const (
 	kindOther = "other"
 )
 
-// imageExtensions are the formats bimg/libvips decodes, including the HEIC and
+// imageExtensions are the formats libvips decodes, including the HEIC and
 // AVIF paths libvips adds on this build. The list mirrors internal/inspect; it
 // is duplicated here to keep the scanner free of UI-oriented packages.
 var imageExtensions = map[string]struct{}{

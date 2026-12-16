@@ -18,7 +18,7 @@ import (
 	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/raster"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 // imageOCRStubRunner records every command and lets each test answer it. The
@@ -759,7 +759,7 @@ func TestImageOCRRecognizeNormalizesEXIFOrientation(t *testing.T) {
 		t.Run(fmt.Sprintf("orientation-%d", testCase.orientation), func(t *testing.T) {
 			oriented := injectWatermarkEXIFOrientation(t, stored, byte(testCase.orientation))
 
-			metadata, metaErr := bimg.NewImage(oriented).Metadata()
+			metadata, metaErr := vips.ReadMetadata(oriented)
 			if metaErr != nil || metadata.Orientation != testCase.orientation {
 				t.Skipf("libvips build does not read the injected EXIF orientation (orientation=%d err=%v)", metadata.Orientation, metaErr)
 			}
@@ -798,7 +798,7 @@ func TestImageOCRRecognizeNormalizesEXIFOrientation(t *testing.T) {
 			if len(normalizedBytes) == 0 {
 				t.Fatal("expected the stub to capture the normalized PNG")
 			}
-			normalizedMetadata, metaErr := bimg.NewImage(normalizedBytes).Metadata()
+			normalizedMetadata, metaErr := vips.ReadMetadata(normalizedBytes)
 			if metaErr != nil {
 				t.Fatalf("read normalized metadata: %v", metaErr)
 			}
@@ -807,7 +807,7 @@ func TestImageOCRRecognizeNormalizesEXIFOrientation(t *testing.T) {
 			}
 
 			// The reference mapping comes from the EXIF specification via the
-			// watermark fixture; it never goes through bimg's normalization.
+			// watermark fixture; it never goes through vips normalization.
 			decoded, decodeErr := png.Decode(bytes.NewReader(normalizedBytes))
 			if decodeErr != nil {
 				t.Fatalf("decode normalized png: %v", decodeErr)

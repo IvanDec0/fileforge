@@ -20,7 +20,7 @@ import (
 	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/verify"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -359,7 +359,7 @@ type renameMeta struct {
 }
 
 // readRenameMeta reads EXIF and dimensions only when the template needs them.
-// EXIF comes from bimg (already the image pipeline); dimensions fall back to the
+// EXIF comes from the shared vips package; dimensions fall back to the
 // header-only inspector so a huge file never has to be loaded.
 func readRenameMeta(path string, needs renameNeeds) renameMeta {
 	meta := renameMeta{}
@@ -378,7 +378,7 @@ func readRenameMeta(path string, needs renameNeeds) renameMeta {
 
 	if info.Size() <= renameMetaReadLimit {
 		if data, readErr := os.ReadFile(path); readErr == nil {
-			if metadata, metaErr := bimg.Metadata(data); metaErr == nil {
+			if metadata, metaErr := vips.ReadMetadata(data); metaErr == nil {
 				width, height := metadata.Size.Width, metadata.Size.Height
 				orientation := metadata.Orientation
 				if orientation == 0 {

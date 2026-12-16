@@ -65,7 +65,7 @@ func NewPreviewService(cfg Config) *PreviewService {
 	// Build the processors once. They are stateless, so sharing them across
 	// workers is safe.
 	runner := NewLocalExecRunner()
-	svc.imageProc = NewBimgProcessor()
+	svc.imageProc = NewVipsProcessor()
 	svc.pdfProc = NewPDFProcessor(runner)
 	svc.videoProc = NewVideoProcessor(runner)
 	svc.docProc = NewDocumentProcessor(runner)

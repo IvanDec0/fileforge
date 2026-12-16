@@ -218,8 +218,9 @@ DeviceCMYK documents are converted by poppler and never come out inverted.
 ## Resize
 
 `tool.image.resize` scales images to a longest-edge preset, a percentage or an
-exact box, in single or batch mode. It uses the same libvips (bimg) pipeline as
-the other image tools, so no new engine or binary is involved.
+exact box, in single or batch mode. It uses the same standalone `vips` package
+(the modern libvips wrapper under `vips/`) as the other image tools, so no new
+engine or binary is involved.
 
 ### Modes
 
@@ -250,15 +251,13 @@ warns that the output is enlarged.
 choices. JPEG stays `.jpg`. `quality` (1–100, default 82) applies to JPEG and
 WebP; PNG ignores it and the plan says so when a non-default quality was sent.
 `metadata` defaults to `strip`, which removes EXIF/GPS/XMP from re-encoded
-files; `preserve` keeps what libvips can carry. Two honest limitations follow
-from the encoder:
+files; `preserve` keeps what libvips can carry. Two honest limitations follow:
 
 - A copied-through image keeps its metadata even when stripping is requested:
   the file is not re-encoded.
-- An EXIF-rotated JPEG is autorotated by libvips before resizing, and that path
-  re-reads the buffer without its orientation tag. Other rotated formats keep
-  the tag, which some viewers then apply again; strip metadata (the default) to
-  avoid it.
+- When an image is physically auto-rotated, the `vips` pipeline removes the
+  stale orientation fields so viewers never rotate it twice; all other EXIF
+  metadata is preserved when `metadata: preserve` is selected.
 
 ### Limits and failures
 
@@ -283,15 +282,16 @@ EXIF orientation). The shared verifier then decodes every output again
 ### Research notes
 
 libvips recommends `vips_thumbnail` for downscaling because it combines load and
-resize and enables shrink-on-load. bimg (the Go bridge already in the project)
-does not bind `vips_thumbnail`; its `Process` call performs the same
-shrink-on-load for JPEG and WebP when the reduction factor is at least two
-(libjpeg DCT scaling and WebP scaled decode), and libvips' bicubic resampler
-handles the residual. The tool therefore computes every target size and calls
-`Process` once per image: no new dependency, shrink-on-load where libvips offers
-it, and an output size the plan already promised. PowerToys' Fill / Fit /
-Stretch vocabulary maps to `cover` / `contain` / `stretch`, and the 500-input,
-20000 px and 100 MP caps bound the worst case.
+resize and enables shrink-on-load. The standalone `vips` package implements
+both paths: `vips.Thumbnail` uses the thumbnail operation for callers that just
+need a fast bounded thumbnail, while the resize tool computes every target size
+and calls `vips.Transform`, whose pipeline performs the same shrink-on-load for
+JPEG and WebP when the reduction factor is at least two (libjpeg DCT scaling
+and WebP scaled decode), leaving the residual to libvips' bicubic resampler.
+The plan therefore promises the exact output size and the pipeline delivers it
+with shrink-on-load where available. PowerToys' Fill / Fit / Stretch vocabulary
+maps to `cover` / `contain` / `stretch`, and the 500-input, 20000 px and 100 MP
+caps bound the worst case.
 
 ## Batch rename
 

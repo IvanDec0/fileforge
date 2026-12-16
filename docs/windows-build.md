@@ -85,9 +85,12 @@ brotli, dicom and libvips-cpp.
 
 ## Why cgo and libvips are required
 
-The image tools and the images-to-PDF renderer use `bimg`, which links libvips
-through cgo. The Windows build therefore cannot use `CGO_ENABLED=0`. The exe
-loads `libvips-42.dll` at startup, so the DLLs must sit next to the executable.
+The image tools and the images-to-PDF renderer use the standalone `vips`
+package under `vips/`, which links libvips through cgo. The Windows package
+ships the modern libvips headers it needs, so no deprecated `vips7compat`
+headers or compatibility shim are required. The Windows build therefore cannot
+use `CGO_ENABLED=0`. The exe loads `libvips-42.dll` at startup, so the DLLs must
+sit next to the executable.
 The in-app toolchain cannot install libvips retroactively because the process
 has already loaded its imports.
 

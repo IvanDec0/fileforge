@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 const (
@@ -20,8 +20,8 @@ const (
 	AVIFDefaultQuality = 60
 	AVIFMinQuality     = 0
 	AVIFMaxQuality     = 100
-	// AVIFMinEncodeQuality is the lowest quality bimg can express; it reserves
-	// Quality 0 for "unset" and substitutes its own default.
+	// AVIFMinEncodeQuality is the lowest quality the encoder pipeline can express;
+	// Quality 0 is reserved for "unset" and selects the package default.
 	AVIFMinEncodeQuality = 1
 	AVIFDefaultSpeed     = 4
 	AVIFMinSpeed         = 0
@@ -29,25 +29,23 @@ const (
 )
 
 type ImageConverter struct {
-	formats map[string]bimg.ImageType
+	formats map[string]vips.Format
 }
 
 func NewImageConverter() *ImageConverter {
 	return &ImageConverter{
-		formats: map[string]bimg.ImageType{
-			"webp": bimg.WEBP,
-			"jpeg": bimg.JPEG,
-			"png":  bimg.PNG,
-			"gif":  bimg.GIF,
-			"tiff": bimg.TIFF,
-			"avif": bimg.AVIF,
+		formats: map[string]vips.Format{
+			"webp": vips.FormatWebP,
+			"jpeg": vips.FormatJPEG,
+			"png":  vips.FormatPNG,
+			"gif":  vips.FormatGIF,
+			"tiff": vips.FormatTIFF,
+			"avif": vips.FormatAVIF,
 		},
 	}
 }
 
 func (c *ImageConverter) Convert(input []byte, opts map[string]any) ([]byte, error) {
-	img := bimg.NewImage(input)
-
 	format, ok := opts["format"].(string)
 	if !ok || strings.TrimSpace(format) == "" {
 		format = "webp"
@@ -62,35 +60,35 @@ func (c *ImageConverter) Convert(input []byte, opts map[string]any) ([]byte, err
 		return nil, fmt.Errorf("unsupported image format: %s", format)
 	}
 
-	bimgOptions := bimg.Options{
+	vipsOptions := vips.Options{
 		Type: imageType,
 	}
 
 	if quality, ok := numericOption(opts, "quality"); ok {
-		bimgOptions.Quality = quality
+		vipsOptions.Quality = quality
 	}
 
 	if format == "avif" {
 		// AVIF uses its own quality/speed surface. The generic quality stays a
 		// JPEG/WebP knob so a request can never silently change both.
-		bimgOptions.Quality = AVIFDefaultQuality
+		vipsOptions.Quality = AVIFDefaultQuality
 		if quality, ok := numericOption(opts, "avifQuality"); ok {
 			if quality < AVIFMinQuality || quality > AVIFMaxQuality {
 				return nil, fmt.Errorf("avifQuality must be between %d and %d", AVIFMinQuality, AVIFMaxQuality)
 			}
-			bimgOptions.Quality = quality
+			vipsOptions.Quality = quality
 		}
-		bimgOptions.Speed = AVIFDefaultSpeed
+		vipsOptions.Speed = AVIFDefaultSpeed
 		if speed, ok := numericOption(opts, "avifSpeed"); ok {
 			if speed < AVIFMinSpeed || speed > AVIFMaxSpeed {
 				return nil, fmt.Errorf("avifSpeed must be between %d and %d", AVIFMinSpeed, AVIFMaxSpeed)
 			}
-			bimgOptions.Speed = speed
+			vipsOptions.Speed = speed
 		}
-		if bimgOptions.Quality < AVIFMinEncodeQuality {
-			// bimg treats Quality 0 as "unset" and substitutes its default, so
-			// the API floor is 1 even though the option range starts at 0.
-			bimgOptions.Quality = AVIFMinEncodeQuality
+		if vipsOptions.Quality < AVIFMinEncodeQuality {
+			// Quality 0 is reserved for "unset", so the API floor is 1 even
+			// though the option range starts at 0.
+			vipsOptions.Quality = AVIFMinEncodeQuality
 		}
 	}
 
@@ -99,19 +97,18 @@ func (c *ImageConverter) Convert(input []byte, opts map[string]any) ([]byte, err
 		if angleErr != nil {
 			return nil, angleErr
 		}
-		bimgOptions.Rotate = angle
+		vipsOptions.Rotate = angle
 	}
 
-	// bimg names the left-right mirror Flip (about the vertical axis) and the
-	// top-bottom mirror Flop, which is the opposite of what the option names
-	// suggest at first glance.
-	bimgOptions.Flip = boolOptionValue(opts, "flipH")
-	bimgOptions.Flop = boolOptionValue(opts, "flipV")
-	bimgOptions.StripMetadata = boolOptionValue(opts, "stripMetadata")
+	// The pipeline names the left-right mirror Flip (about the vertical axis)
+	// and the top-bottom mirror Flop, matching the option names.
+	vipsOptions.Flip = boolOptionValue(opts, "flipH")
+	vipsOptions.Flop = boolOptionValue(opts, "flipV")
+	vipsOptions.StripMetadata = boolOptionValue(opts, "stripMetadata")
 	if format == "avif" && !optionSupplied(opts, "stripMetadata") {
 		// Phase 1 default for AVIF: strip EXIF unless the caller explicitly
 		// asked to preserve it.
-		bimgOptions.StripMetadata = true
+		vipsOptions.StripMetadata = true
 	}
 
 	// Background is only used when the alpha channel is flattened, which
@@ -121,39 +118,39 @@ func (c *ImageConverter) Convert(input []byte, opts map[string]any) ([]byte, err
 		return nil, backgroundErr
 	}
 	if hasBackground {
-		bimgOptions.Background = background
+		vipsOptions.Background = &background
 	}
 
 	// longestEdge wins over width/height: it constrains only the larger side
 	// and keeps the aspect ratio of portrait and landscape images alike.
 	if longestEdge, ok := numericOption(opts, "longestEdge"); ok && longestEdge > 0 {
-		width, height, sizeErr := resizeSize(img, bimgOptions.Rotate)
+		width, height, sizeErr := resizeSize(input, vipsOptions.Rotate)
 		if sizeErr != nil {
 			return nil, fmt.Errorf("read image dimensions: %w", sizeErr)
 		}
 
-		// bimg forces the exact target size when a single axis is set, so an
-		// image that already fits the limit must not be resized at all.
+		// A single axis forces the exact target size, so an image that already
+		// fits the limit must not be resized at all.
 		if height > width {
 			if height > longestEdge {
-				bimgOptions.Height = longestEdge
+				vipsOptions.Height = longestEdge
 			}
 		} else if width > longestEdge {
-			bimgOptions.Width = longestEdge
+			vipsOptions.Width = longestEdge
 		}
 	} else {
 		if width, ok := numericOption(opts, "width"); ok && width > 0 {
-			bimgOptions.Width = width
+			vipsOptions.Width = width
 		}
 
 		if height, ok := numericOption(opts, "height"); ok && height > 0 {
-			bimgOptions.Height = height
+			vipsOptions.Height = height
 		}
 	}
 
 	// Enlarge stays false. Explicit width/height still land on the requested
-	// size (bimg behavior, unchanged); longestEdge guards against upscaling.
-	return img.Process(bimgOptions)
+	// size (existing behavior, unchanged); longestEdge guards against upscaling.
+	return vips.Transform(input, vipsOptions)
 }
 
 // SupportedFormats lists the encodable formats in a deterministic order.
@@ -316,44 +313,44 @@ var errBackgroundInvalid = errors.New("background must be a hex color like #ffff
 
 // backgroundOption reads the optional background color used to flatten
 // transparency. Values are #RRGGBB or RRGGBB, case-insensitive.
-func backgroundOption(options map[string]any) (bimg.Color, bool, error) {
+func backgroundOption(options map[string]any) (vips.Color, bool, error) {
 	if options == nil {
-		return bimg.Color{}, false, nil
+		return vips.Color{}, false, nil
 	}
 
 	raw, exists := options["background"]
 	if !exists || raw == nil {
-		return bimg.Color{}, false, nil
+		return vips.Color{}, false, nil
 	}
 
 	value, ok := raw.(string)
 	if !ok {
-		return bimg.Color{}, false, errBackgroundInvalid
+		return vips.Color{}, false, errBackgroundInvalid
 	}
 	if strings.TrimSpace(value) == "" {
-		return bimg.Color{}, false, nil
+		return vips.Color{}, false, nil
 	}
 
 	color, err := parseBackgroundColor(value)
 	if err != nil {
-		return bimg.Color{}, false, err
+		return vips.Color{}, false, err
 	}
 
 	return color, true, nil
 }
 
-func parseBackgroundColor(value string) (bimg.Color, error) {
+func parseBackgroundColor(value string) (vips.Color, error) {
 	hex := strings.TrimPrefix(strings.TrimSpace(value), "#")
 	if len(hex) != 6 {
-		return bimg.Color{}, errBackgroundInvalid
+		return vips.Color{}, errBackgroundInvalid
 	}
 
 	parsed, err := strconv.ParseUint(hex, 16, 32)
 	if err != nil {
-		return bimg.Color{}, errBackgroundInvalid
+		return vips.Color{}, errBackgroundInvalid
 	}
 
-	return bimg.Color{
+	return vips.Color{
 		R: uint8(parsed >> 16),
 		G: uint8(parsed >> 8),
 		B: uint8(parsed),
@@ -361,27 +358,28 @@ func parseBackgroundColor(value string) (bimg.Color, error) {
 }
 
 // rotateAngle validates a quarter-turn rotation in degrees and maps it to the
-// matching bimg angle.
-func rotateAngle(degrees int) (bimg.Angle, error) {
+// matching rotation angle.
+func rotateAngle(degrees int) (vips.Angle, error) {
 	switch degrees {
 	case 0:
-		return bimg.D0, nil
+		return vips.Angle0, nil
 	case 90:
-		return bimg.D90, nil
+		return vips.Angle90, nil
 	case 180:
-		return bimg.D180, nil
+		return vips.Angle180, nil
 	case 270:
-		return bimg.D270, nil
+		return vips.Angle270, nil
 	default:
-		return bimg.D0, fmt.Errorf("unsupported rotate value %d: use 0, 90, 180 or 270", degrees)
+		return vips.Angle0, fmt.Errorf("unsupported rotate value %d: use 0, 90, 180 or 270", degrees)
 	}
 }
 
-// resizeSize returns the pixel size bimg will resize from. A plain conversion
-// follows the EXIF orientation (5-8 rotate by 90 or 270 degrees), while an
-// explicit rotation disables that auto-rotation and turns the stored axes.
-func resizeSize(img *bimg.Image, rotate bimg.Angle) (int, int, error) {
-	metadata, err := img.Metadata()
+// resizeSize returns the pixel size the pipeline will resize from. A plain
+// conversion follows the EXIF orientation (5-8 rotate by 90 or 270 degrees),
+// while an explicit rotation disables that auto-rotation and turns the stored
+// axes.
+func resizeSize(input []byte, rotate vips.Angle) (int, int, error) {
+	metadata, err := vips.ReadMetadata(input)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -390,9 +388,9 @@ func resizeSize(img *bimg.Image, rotate bimg.Angle) (int, int, error) {
 	height := metadata.Size.Height
 
 	switch {
-	case rotate == bimg.D90 || rotate == bimg.D270:
+	case rotate == vips.Angle90 || rotate == vips.Angle270:
 		width, height = height, width
-	case rotate == bimg.D0 && metadata.Orientation >= 5 && metadata.Orientation <= 8:
+	case rotate == vips.Angle0 && metadata.Orientation >= 5 && metadata.Orientation <= 8:
 		width, height = height, width
 	}
 

@@ -25,7 +25,7 @@ import (
 	"fileforge-desktop/internal/raster"
 	"fileforge-desktop/internal/utils"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
 	_ "golang.org/x/image/tiff"
@@ -855,7 +855,7 @@ func applyOperations(input []byte, outputFmt string, operations []models.ImageAn
 		return nil, fmt.Errorf("encode intermediate png: %w", err)
 	}
 
-	return bimg.NewImage(buf.Bytes()).Convert(mapFormatToImageType(outputFmt))
+	return vips.Convert(buf.Bytes(), mapFormatToImageType(outputFmt))
 }
 
 func blurIntensityToSigma(intensity int) float64 {

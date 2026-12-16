@@ -21,7 +21,7 @@ func newTestService(t *testing.T, cfg Config) *PreviewService {
 		cfg:       cfg,
 		jobs:      make(map[string]*previewJob),
 		wp:        NewWorkerPool(2, cfg.MaxQueue),
-		imageProc: NewBimgProcessor(),
+		imageProc: NewVipsProcessor(),
 		pdfProc:   NewPDFProcessor(runner),
 		videoProc: NewVideoProcessor(runner),
 		docProc:   NewDocumentProcessor(runner),

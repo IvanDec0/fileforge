@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 	xdraw "golang.org/x/image/draw"
 	_ "golang.org/x/image/tiff"
 	_ "golang.org/x/image/webp"
@@ -463,7 +463,7 @@ func validateIDPhotoInputs(rawInputs []string) ([]string, *models.JobError) {
 func idPhotoSourceDimensions(path string) (int, int) {
 	payload, readErr := os.ReadFile(path)
 	if readErr == nil {
-		if metadata, metaErr := bimg.Metadata(payload); metaErr == nil && metadata.Size.Width > 0 && metadata.Size.Height > 0 {
+		if metadata, metaErr := vips.ReadMetadata(payload); metaErr == nil && metadata.Size.Width > 0 && metadata.Size.Height > 0 {
 			width := metadata.Size.Width
 			height := metadata.Size.Height
 			orientation := metadata.Orientation
@@ -1232,13 +1232,13 @@ func decodeIDPhotoSource(path string) (*image.NRGBA, int, int, *models.JobError)
 	}
 
 	oriented := payload
-	if metadata, metaErr := bimg.Metadata(payload); metaErr == nil {
+	if metadata, metaErr := vips.ReadMetadata(payload); metaErr == nil {
 		orientation := metadata.Orientation
 		if orientation == 0 {
 			orientation = metadata.EXIF.Orientation
 		}
 		if orientation > 1 {
-			rotated, rotateErr := bimg.NewImage(payload).AutoRotate()
+			rotated, rotateErr := vips.AutoOrient(payload)
 			if rotateErr != nil {
 				return nil, 0, 0, newRecipeError(
 					"RECIPE_ID_PHOTO_UNSUPPORTED_FORMAT",
@@ -1252,7 +1252,7 @@ func decodeIDPhotoSource(path string) (*image.NRGBA, int, int, *models.JobError)
 
 	decoded, _, decodeErr := image.Decode(bytes.NewReader(oriented))
 	if decodeErr != nil {
-		converted, convertErr := bimg.NewImage(oriented).Convert(bimg.PNG)
+		converted, convertErr := vips.Convert(oriented, vips.FormatPNG)
 		if convertErr != nil {
 			return nil, 0, 0, newRecipeError(
 				"RECIPE_ID_PHOTO_UNSUPPORTED_FORMAT",

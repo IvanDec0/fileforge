@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 type stubExecRunner struct {
@@ -106,7 +106,7 @@ func TestVideoProcessorExtractsFirstFrameAndEncodesPreview(t *testing.T) {
 		t.Fatalf("expected image/webp, got %q", contentType)
 	}
 
-	size, sizeErr := bimg.NewImage(data).Size()
+	size, sizeErr := vips.ReadSize(data)
 	if sizeErr != nil {
 		t.Fatalf("expected a valid encoded image, got %v", sizeErr)
 	}
@@ -127,7 +127,7 @@ func TestVideoProcessorUsesJPEGWhenRequested(t *testing.T) {
 	if contentType != "image/jpeg" {
 		t.Fatalf("expected image/jpeg, got %q", contentType)
 	}
-	if _, sizeErr := bimg.NewImage(data).Size(); sizeErr != nil {
+	if _, sizeErr := vips.ReadSize(data); sizeErr != nil {
 		t.Fatalf("expected a valid encoded image, got %v", sizeErr)
 	}
 }

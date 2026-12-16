@@ -442,7 +442,7 @@ func (t *ImageToolAdapter) resolveRequestedFormat(options map[string]any) (strin
 
 // inputOutputFormat resolves the encoder for one input. Explicit formats pass
 // through untouched; auto keeps the source format when the converter can write
-// it and falls back to PNG otherwise (BMP has no bimg encoder, for example).
+// it and falls back to PNG otherwise (BMP has no encoder in this build, for example).
 func (t *ImageToolAdapter) inputOutputFormat(inputPath, requestedFormat string, autoFormat bool) string {
 	if !autoFormat {
 		return requestedFormat

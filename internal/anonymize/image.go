@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 )
 
 // Supported image inputs. Animated GIF and BMP are deliberately excluded:
@@ -490,7 +490,7 @@ func anonymizeImageItem(item ImageItem, state *imageItemState, opts ImageOptions
 	width := state.width
 	height := state.height
 	if width <= 0 || height <= 0 {
-		if metadata, metaErr := bimg.Metadata(payload); metaErr == nil {
+		if metadata, metaErr := vips.ReadMetadata(payload); metaErr == nil {
 			width = metadata.Size.Width
 			height = metadata.Size.Height
 		}
@@ -684,13 +684,13 @@ func validateOutputDir(dir string) *Error {
 // applied exactly like the bridge applies exif_transpose before detection.
 func decodeImagePixels(payload []byte) (*image.NRGBA, int, int, error) {
 	oriented := payload
-	if metadata, err := bimg.Metadata(payload); err == nil {
+	if metadata, err := vips.ReadMetadata(payload); err == nil {
 		orientation := metadata.Orientation
 		if orientation == 0 {
 			orientation = metadata.EXIF.Orientation
 		}
 		if orientation > 1 {
-			rotated, rotateErr := bimg.NewImage(payload).AutoRotate()
+			rotated, rotateErr := vips.AutoOrient(payload)
 			if rotateErr != nil {
 				return nil, 0, 0, fmt.Errorf("apply EXIF orientation: %w", rotateErr)
 			}
@@ -700,7 +700,7 @@ func decodeImagePixels(payload []byte) (*image.NRGBA, int, int, error) {
 
 	decoded, _, err := image.Decode(bytes.NewReader(oriented))
 	if err != nil {
-		converted, convertErr := bimg.NewImage(oriented).Convert(bimg.PNG)
+		converted, convertErr := vips.Convert(oriented, vips.FormatPNG)
 		if convertErr != nil {
 			return nil, 0, 0, fmt.Errorf("decode image: %w", err)
 		}
@@ -741,12 +741,12 @@ func encodeImagePixels(pixels *image.NRGBA, format string) ([]byte, error) {
 		if err := png.Encode(&pngBuffer, pixels); err != nil {
 			return nil, err
 		}
-		imageType := bimg.WEBP
+		imageFormat := vips.FormatWebP
 		if normalized != "webp" {
-			imageType = bimg.TIFF
+			imageFormat = vips.FormatTIFF
 		}
 
-		return bimg.NewImage(pngBuffer.Bytes()).Convert(imageType)
+		return vips.Convert(pngBuffer.Bytes(), imageFormat)
 	default:
 		return nil, fmt.Errorf("unsupported output format %q", format)
 	}
@@ -754,7 +754,7 @@ func encodeImagePixels(pixels *image.NRGBA, format string) ([]byte, error) {
 
 // imagePixelSize reads the encoded dimensions without decoding pixels.
 func imagePixelSize(payload []byte) (int, int, error) {
-	metadata, err := bimg.Metadata(payload)
+	metadata, err := vips.ReadMetadata(payload)
 	if err != nil {
 		return 0, 0, err
 	}

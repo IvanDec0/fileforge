@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/h2non/bimg"
+	"fileforge-desktop/vips"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
@@ -834,7 +834,7 @@ func TestBuildImagesPDFAppliesEXIFOrientation(t *testing.T) {
 	if readErr != nil {
 		t.Fatalf("read EXIF fixture: %v", readErr)
 	}
-	metadata, metadataErr := bimg.NewImage(source).Metadata()
+	metadata, metadataErr := vips.ReadMetadata(source)
 	if metadataErr != nil || metadata.Orientation != 6 {
 		t.Skipf("libvips cannot read the injected EXIF orientation (orientation=%d err=%v)", metadata.Orientation, metadataErr)
 	}
@@ -874,7 +874,7 @@ func TestBuildImagesPDFAcceptsWebP(t *testing.T) {
 	if readErr != nil {
 		t.Fatalf("read PNG fixture: %v", readErr)
 	}
-	webpData, convertErr := bimg.NewImage(source).Convert(bimg.WEBP)
+	webpData, convertErr := vips.Convert(source, vips.FormatWebP)
 	if convertErr != nil {
 		t.Skipf("libvips cannot encode WebP: %v", convertErr)
 	}

@@ -338,7 +338,7 @@ func probeImage(file fileCandidate, broken func(string, string) *models.Duplicat
 		return broken(reasonUnreadable, err.Error())
 	}
 
-	// bimg/libvips handles every format we ship, including HEIC and AVIF. For
+	// libvips handles every format we ship, including HEIC and AVIF. For
 	// the formats the standard library knows, a strict decode adds the
 	// truncation check libvips is allowed to tolerate.
 	if isStrictImageExtension(file.path) {

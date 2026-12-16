@@ -8,14 +8,14 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/jung-kurt/gofpdf"
+	"fileforge-desktop/internal/testutil"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 func writeMultiPagePDF(t *testing.T, path string, pages int) {
 	t.Helper()
 
-	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf := testutil.NewPDFDocument(t)
 	pdf.SetFont("Helvetica", "", 12)
 	for i := 1; i <= pages; i++ {
 		pdf.AddPage()

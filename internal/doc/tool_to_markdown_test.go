@@ -10,11 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jung-kurt/gofpdf"
-
 	docengine "fileforge-desktop/internal/doc/engine"
 	"fileforge-desktop/internal/models"
 	pdfengine "fileforge-desktop/internal/pdf/engine"
+	"fileforge-desktop/internal/testutil"
 )
 
 const toMarkdownHTMLFixture = `<!doctype html>
@@ -38,7 +37,7 @@ func writeToMarkdownHTML(t *testing.T, dir, name string) string {
 func emptyPDF(t *testing.T, pages int) []byte {
 	t.Helper()
 
-	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf := testutil.NewPDFDocument(t)
 	for page := 0; page < pages; page++ {
 		pdf.AddPage()
 	}

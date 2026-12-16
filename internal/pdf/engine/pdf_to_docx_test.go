@@ -14,9 +14,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jung-kurt/gofpdf"
-
+	"fileforge-desktop/internal/testutil"
 	"fileforge-desktop/internal/toolchain"
+	"fileforge-desktop/pdfgen"
 )
 
 const pdfToDOCXTestDocumentXML = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:b/><w:t>Hello</w:t></w:r></w:p><w:tbl/></w:body></w:document>`
@@ -764,20 +764,20 @@ func writePDFToDOCXTestImage(t *testing.T, path string) {
 func writePDFToDOCXTestPDF(t *testing.T, path, imagePath string) {
 	t.Helper()
 
-	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf := testutil.NewPDFDocument(t)
 	pdf.SetMargins(18, 18, 18)
 	pdf.AddPage()
 
 	pdf.SetFont("Helvetica", "B", 20)
-	pdf.CellFormat(0, 12, "Quarterly report", "", 1, "L", false, 0, "")
+	pdf.CellFormat(0, 12, "Quarterly report", pdfgen.CellOptions{LineBreak: pdfgen.LineBreakNext})
 	pdf.SetFont("Helvetica", "", 11)
-	pdf.MultiCell(0, 6, "This fixture exercises bold text, a paragraph, a bordered table and an inline image.", "", "L", false)
+	pdf.MultiCell(0, 6, "This fixture exercises bold text, a paragraph, a bordered table and an inline image.", pdfgen.MultiCellOptions{Border: "", Align: pdfgen.Align("L"), Fill: false})
 	pdf.Ln(4)
 
 	widths := []float64{70, 40, 40}
 	pdf.SetFont("Helvetica", "B", 11)
 	for index, header := range []string{"Item", "Quantity", "Price"} {
-		pdf.CellFormat(widths[index], 8, header, "1", 0, "L", false, 0, "")
+		pdf.CellFormat(widths[index], 8, header, pdfgen.CellOptions{Border: pdfgen.BorderFull})
 	}
 	pdf.Ln(-1)
 
@@ -788,18 +788,18 @@ func writePDFToDOCXTestPDF(t *testing.T, path, imagePath string) {
 		{"Cable", "4", "3.50"},
 	} {
 		for index, cell := range row {
-			pdf.CellFormat(widths[index], 8, cell, "1", 0, "L", false, 0, "")
+			pdf.CellFormat(widths[index], 8, cell, pdfgen.CellOptions{Border: pdfgen.BorderFull})
 		}
 		pdf.Ln(-1)
 	}
 
 	pdf.Ln(6)
-	pdf.ImageOptions(imagePath, 18, 0, 45, 0, false, gofpdf.ImageOptions{ImageType: "png"}, 0, "")
+	pdf.ImageOptions(imagePath, 18, 0, 45, 0, false, pdfgen.ImageOptions{ImageType: "png"})
 
 	if outputErr := pdf.OutputFileAndClose(path); outputErr != nil {
 		t.Fatalf("write pdf fixture %s: %v", path, outputErr)
 	}
-	if pdfErr := pdf.Error(); pdfErr != nil {
+	if pdfErr := pdf.Err(); pdfErr != nil {
 		t.Fatalf("render pdf fixture %s: %v", path, pdfErr)
 	}
 }

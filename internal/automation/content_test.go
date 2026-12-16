@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jung-kurt/gofpdf"
-
 	"fileforge-desktop/internal/models"
+	"fileforge-desktop/internal/testutil"
+	"fileforge-desktop/pdfgen"
 )
 
 type contentCall struct {
@@ -781,7 +781,7 @@ func requireTesseractLanguage(t *testing.T) {
 func writeContentTextPDF(t *testing.T, path string, lines ...string) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.SetFont("Helvetica", "B", 42)
 	document.AddPage()
 	for _, line := range lines {
@@ -823,9 +823,9 @@ func rasterizeContentPDF(t *testing.T, pdfPath, dir string) string {
 func writeContentScannedPDF(t *testing.T, path, imagePath string) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.AddPage()
-	document.Image(imagePath, 0, 0, 210, 0, false, "PNG", 0, "")
+	document.ImageOptions(imagePath, 0, 0, 210, 0, false, pdfgen.ImageOptions{ImageType: pdfgen.ImageTypePNG})
 	if err := document.OutputFileAndClose(path); err != nil {
 		t.Fatalf("write scanned PDF %s: %v", path, err)
 	}

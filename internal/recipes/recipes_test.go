@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jung-kurt/gofpdf"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 
 	"fileforge-desktop/internal/doc"
@@ -22,6 +21,7 @@ import (
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf"
 	"fileforge-desktop/internal/registry"
+	"fileforge-desktop/internal/testutil"
 	"fileforge-desktop/internal/tools"
 	"fileforge-desktop/internal/video"
 )
@@ -1011,7 +1011,7 @@ func mustRegisterTool(t *testing.T, reg *registry.Registry, tool tools.Tool) {
 func writePDFFixture(t *testing.T, path string, pages int) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.SetFont("Helvetica", "", 12)
 	for page := 0; page < pages; page++ {
 		document.AddPage()

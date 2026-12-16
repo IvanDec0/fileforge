@@ -11,7 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jung-kurt/gofpdf"
+	"fileforge-desktop/internal/testutil"
+	"fileforge-desktop/pdfgen"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
@@ -44,14 +45,14 @@ func describeOCRCapabilities(capabilities OCRCapabilities) string {
 func writeOCRTextPDF(t *testing.T, path string, pages int) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.SetFont("Helvetica", "", 28)
 	for page := 0; page < pages; page++ {
 		document.AddPage()
 		document.SetXY(20, 40)
-		document.MultiCell(0, 16, fmt.Sprintf("Page %d", page+1), "", "L", false)
+		document.MultiCell(0, 16, fmt.Sprintf("Page %d", page+1), pdfgen.MultiCellOptions{Border: "", Align: pdfgen.Align("L"), Fill: false})
 		document.SetXY(20, 80)
-		document.MultiCell(0, 16, "FileForge OCR test document", "", "L", false)
+		document.MultiCell(0, 16, "FileForge OCR test document", pdfgen.MultiCellOptions{Border: "", Align: pdfgen.Align("L"), Fill: false})
 	}
 	if err := document.OutputFileAndClose(path); err != nil {
 		t.Fatalf("write text pdf fixture %s: %v", path, err)

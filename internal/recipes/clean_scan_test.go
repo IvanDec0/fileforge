@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jung-kurt/gofpdf"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 
 	"fileforge-desktop/internal/jobhistory"
@@ -16,6 +15,8 @@ import (
 	"fileforge-desktop/internal/pdf"
 	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/registry"
+	"fileforge-desktop/internal/testutil"
+	"fileforge-desktop/pdfgen"
 )
 
 // requireCleanScanRuntime skips the test when the machine has no usable OCR
@@ -46,14 +47,14 @@ func newCleanScanTestService(t *testing.T) (*Service, *jobhistory.Store, *eventR
 func writeCleanScanTextPDF(t *testing.T, path string, pages int) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.SetFont("Helvetica", "", 28)
 	for page := 0; page < pages; page++ {
 		document.AddPage()
 		document.SetXY(20, 40)
-		document.MultiCell(0, 16, cleanScanPageText(page), "", "L", false)
+		document.MultiCell(0, 16, cleanScanPageText(page), pdfgen.MultiCellOptions{Border: "", Align: pdfgen.Align("L"), Fill: false})
 		document.SetXY(20, 80)
-		document.MultiCell(0, 16, "FileForge Clean scan test", "", "L", false)
+		document.MultiCell(0, 16, "FileForge Clean scan test", pdfgen.MultiCellOptions{Border: "", Align: pdfgen.Align("L"), Fill: false})
 	}
 	if err := document.OutputFileAndClose(path); err != nil {
 		t.Fatalf("write clean scan fixture %s: %v", path, err)
@@ -67,7 +68,7 @@ func cleanScanPageText(page int) string {
 func writeCleanScanBlankPDF(t *testing.T, path string) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.AddPage()
 	if err := document.OutputFileAndClose(path); err != nil {
 		t.Fatalf("write blank pdf fixture %s: %v", path, err)

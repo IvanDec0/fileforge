@@ -14,7 +14,7 @@ import (
 	"fileforge-desktop/internal/recipes"
 	"fileforge-desktop/internal/registry"
 
-	"github.com/jung-kurt/gofpdf"
+	"fileforge-desktop/internal/testutil"
 )
 
 const recipeHistoryToolID = "recipe.email_pdf"
@@ -212,7 +212,7 @@ func TestRecipeRunRecordsFinalOutputsOnce(t *testing.T) {
 func writeServicePDFFixture(t *testing.T, path string, pages int) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.SetFont("Helvetica", "", 12)
 	for page := 0; page < pages; page++ {
 		document.AddPage()

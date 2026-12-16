@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jung-kurt/gofpdf"
-
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
+	"fileforge-desktop/internal/testutil"
+	"fileforge-desktop/pdfgen"
 )
 
 const pdfToDOCXToolDocumentXML = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:b/><w:t>Stub</w:t></w:r></w:p></w:body></w:document>`
@@ -31,12 +31,12 @@ func pdfToDOCXToolRequest(mode string, inputPaths []string, options map[string]a
 func writePDFToDOCXToolFixture(t *testing.T, path string, pages int) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.SetFont("Helvetica", "", 12)
 	for page := 0; page < pages; page++ {
 		document.AddPage()
 		document.SetXY(20, 30)
-		document.MultiCell(0, 8, fmt.Sprintf("Page %d of the PDF to DOCX tool fixture.", page+1), "", "L", false)
+		document.MultiCell(0, 8, fmt.Sprintf("Page %d of the PDF to DOCX tool fixture.", page+1), pdfgen.MultiCellOptions{Border: "", Align: pdfgen.Align("L"), Fill: false})
 	}
 	if err := document.OutputFileAndClose(path); err != nil {
 		t.Fatalf("write pdf fixture %s: %v", path, err)

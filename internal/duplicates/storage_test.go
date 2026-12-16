@@ -12,10 +12,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jung-kurt/gofpdf"
-
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/testutil"
+	"fileforge-desktop/pdfgen"
 )
 
 func TestBigFilesReportsTopNWithFolderRollup(t *testing.T) {
@@ -241,14 +240,11 @@ func writeTruncatedPNG(t *testing.T, path string) {
 func writePDF(t *testing.T, path string) {
 	t.Helper()
 
-	pdf := gofpdf.NewCustom(&gofpdf.InitType{
-		UnitStr: "pt",
-		Size:    gofpdf.SizeType{Wd: 200, Ht: 200},
-	})
+	pdf := testutil.NewPDFDocument(t, pdfgen.WithUnit(pdfgen.UnitPoint), pdfgen.WithCustomSize(200, 200))
 	pdf.SetMargins(0, 0, 0)
 	pdf.AddPage()
-	pdf.SetFillColor(30, 60, 200)
-	pdf.Rect(0, 0, 200, 200, "F")
+	pdf.SetFillColor(pdfgen.RGB(uint8(30), uint8(60), uint8(200)))
+	pdf.Rect(0, 0, 200, 200, pdfgen.PaintFill)
 	if err := pdf.OutputFileAndClose(path); err != nil {
 		t.Fatalf("write PDF fixture: %v", err)
 	}

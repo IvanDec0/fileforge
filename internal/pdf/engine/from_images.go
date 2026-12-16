@@ -12,8 +12,8 @@ import (
 
 	"fileforge-desktop/internal/platform/fsx"
 
+	"fileforge-desktop/pdfgen"
 	"fileforge-desktop/vips"
-	"github.com/jung-kurt/gofpdf"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
@@ -611,14 +611,14 @@ func BuildImagesPDF(ctx context.Context, inputPaths []string, outputPath string,
 	if drawErr := drawImagesPDFPages(ctx, pdf, normalizedLayout, prepared, pageCount, pageWidthMM, pageHeightMM); drawErr != nil {
 		return ImagesResult{}, drawErr
 	}
-	if pdfErr := pdf.Error(); pdfErr != nil {
+	if pdfErr := pdf.Err(); pdfErr != nil {
 		return ImagesResult{}, &ImagesError{Code: ImagesErrorWriteFailed, Message: "failed to render the PDF pages", Cause: pdfErr}
 	}
 
 	return publishImagesPDF(ctx, pdf, trimmedOutput, pageCount, len(normalizedInputs), pageWidthMM, pageHeightMM)
 }
 
-// imagesPDFResource is a normalized input image registered with gofpdf.
+// imagesPDFResource is a normalized input image registered with pdfgen.
 type imagesPDFResource struct {
 	Name        string
 	ImageType   string
@@ -626,22 +626,22 @@ type imagesPDFResource struct {
 	PixelHeight int
 }
 
-// newImagesPDFDocument creates the gofpdf document with the exact millimetre
-// page size. gofpdf's built-in "A5" entry is 148.5 mm wide, which would not
-// match the 148 mm contract, so every page size is passed explicitly.
-func newImagesPDFDocument(layout ImagesLayout) (*gofpdf.Fpdf, *ImagesError) {
-	orientation := "P"
+// newImagesPDFDocument creates the pdfgen document with the exact millimetre
+// page size. Standard page formats use rounded point dimensions, which would
+// not match the millimetre contract, so every page size is passed explicitly.
+func newImagesPDFDocument(layout ImagesLayout) (*pdfgen.Document, *ImagesError) {
+	orientation := pdfgen.Portrait
 	if layout.Orientation == ImagesOrientationLandscape {
-		orientation = "L"
+		orientation = pdfgen.Landscape
 	}
 
 	portraitDimensions := imagesPageSizesMM[layout.PageSize]
-	document := gofpdf.NewCustom(&gofpdf.InitType{
-		OrientationStr: orientation,
-		UnitStr:        "mm",
-		Size:           gofpdf.SizeType{Wd: portraitDimensions[0], Ht: portraitDimensions[1]},
-	})
-	if documentErr := document.Error(); documentErr != nil {
+	document, documentErr := pdfgen.New(
+		pdfgen.WithUnit(pdfgen.UnitMillimeter),
+		pdfgen.WithOrientation(orientation),
+		pdfgen.WithCustomSize(portraitDimensions[0], portraitDimensions[1]),
+	)
+	if documentErr != nil {
 		return nil, &ImagesError{Code: ImagesErrorWriteFailed, Message: "failed to create the PDF document", Cause: documentErr}
 	}
 
@@ -653,8 +653,8 @@ func newImagesPDFDocument(layout ImagesLayout) (*gofpdf.Fpdf, *ImagesError) {
 }
 
 // prepareImagesPDFResources normalizes every unique input once and registers it
-// with gofpdf. Progress is reported after each normalized image.
-func prepareImagesPDFResources(ctx context.Context, pdf *gofpdf.Fpdf, inputPaths []string, onProgress func(processed, total int)) ([]imagesPDFResource, *ImagesError) {
+// with pdfgen. Progress is reported after each normalized image.
+func prepareImagesPDFResources(ctx context.Context, pdf *pdfgen.Document, inputPaths []string, onProgress func(processed, total int)) ([]imagesPDFResource, *ImagesError) {
 	total := len(inputPaths)
 	resources := make([]imagesPDFResource, 0, total)
 
@@ -669,8 +669,8 @@ func prepareImagesPDFResources(ctx context.Context, pdf *gofpdf.Fpdf, inputPaths
 		}
 
 		resourceName := fmt.Sprintf("%s%d", imagesResourceNamePrefix, index)
-		pdf.RegisterImageOptionsReader(resourceName, gofpdf.ImageOptions{ImageType: imageType, ReadDpi: false}, bytes.NewReader(normalized))
-		if registerErr := pdf.Error(); registerErr != nil {
+		registerErr := pdf.RegisterImageOptionsReader(resourceName, pdfgen.ImageOptions{ImageType: pdfgen.ImageType(imageType), ReadDPI: false}, bytes.NewReader(normalized))
+		if registerErr != nil {
 			return nil, &ImagesError{
 				Code:    ImagesErrorDecodeFailed,
 				Message: fmt.Sprintf("failed to decode image: %s", filepath.Base(inputPath)),
@@ -696,7 +696,7 @@ func prepareImagesPDFResources(ctx context.Context, pdf *gofpdf.Fpdf, inputPaths
 
 // drawImagesPDFPages renders every page with a white background and draws the
 // images that belong to it. Cells without a slot stay white.
-func drawImagesPDFPages(ctx context.Context, pdf *gofpdf.Fpdf, layout ImagesLayout, resources []imagesPDFResource, pageCount int, pageWidthMM, pageHeightMM float64) *ImagesError {
+func drawImagesPDFPages(ctx context.Context, pdf *pdfgen.Document, layout ImagesLayout, resources []imagesPDFResource, pageCount int, pageWidthMM, pageHeightMM float64) *ImagesError {
 	contentWidthMM := pageWidthMM - 2*layout.MarginMM
 	contentHeightMM := pageHeightMM - 2*layout.MarginMM
 	cellWidthMM := (contentWidthMM - layout.GapMM*float64(layout.Columns-1)) / float64(layout.Columns)
@@ -712,16 +712,20 @@ func drawImagesPDFPages(ctx context.Context, pdf *gofpdf.Fpdf, layout ImagesLayo
 			return cancelledImagesError("images to PDF canceled", ctxErr)
 		}
 
-		pdf.AddPage()
-		pdf.SetFillColor(255, 255, 255)
-		pdf.Rect(0, 0, pageWidthMM, pageHeightMM, "F")
+		if addErr := pdf.AddPage(); addErr != nil {
+			return &ImagesError{Code: ImagesErrorWriteFailed, Message: "failed to render the PDF pages", Cause: addErr}
+		}
+		pdf.SetFillColor(pdfgen.White)
+		pdf.Rect(0, 0, pageWidthMM, pageHeightMM, pdfgen.PaintFill)
 
 		for _, slot := range slotsByPage[page] {
 			column := slot.Cell % layout.Columns
 			row := slot.Cell / layout.Columns
 			cellX := layout.MarginMM + float64(column)*(cellWidthMM+layout.GapMM)
 			cellY := layout.MarginMM + float64(row)*(cellHeightMM+layout.GapMM)
-			drawImagesPDFCell(pdf, resources[slot.InputIndex], layout.Fit, cellX, cellY, cellWidthMM, cellHeightMM)
+			if drawErr := drawImagesPDFCell(pdf, resources[slot.InputIndex], layout.Fit, cellX, cellY, cellWidthMM, cellHeightMM); drawErr != nil {
+				return &ImagesError{Code: ImagesErrorWriteFailed, Message: "failed to render the PDF pages", Cause: drawErr}
+			}
 		}
 	}
 
@@ -730,7 +734,7 @@ func drawImagesPDFPages(ctx context.Context, pdf *gofpdf.Fpdf, layout ImagesLayo
 
 // drawImagesPDFCell centers one image inside a cell. Contain keeps the whole
 // image visible; cover scales it up and clips the overflow to the cell.
-func drawImagesPDFCell(pdf *gofpdf.Fpdf, resource imagesPDFResource, fit string, cellX, cellY, cellWidthMM, cellHeightMM float64) {
+func drawImagesPDFCell(pdf *pdfgen.Document, resource imagesPDFResource, fit string, cellX, cellY, cellWidthMM, cellHeightMM float64) error {
 	pixelWidth := float64(resource.PixelWidth)
 	pixelHeight := float64(resource.PixelHeight)
 
@@ -744,24 +748,25 @@ func drawImagesPDFCell(pdf *gofpdf.Fpdf, resource imagesPDFResource, fit string,
 	drawX := cellX + (cellWidthMM-drawWidth)/2
 	drawY := cellY + (cellHeightMM-drawHeight)/2
 
-	options := gofpdf.ImageOptions{ImageType: resource.ImageType, ReadDpi: false}
+	options := pdfgen.ImageOptions{ImageType: pdfgen.ImageType(resource.ImageType), ReadDPI: false}
 	clipped := fit == ImagesFitCover
 	if clipped {
 		options.AllowNegativePosition = true
 		pdf.ClipRect(cellX, cellY, cellWidthMM, cellHeightMM, false)
 	}
 
-	pdf.ImageOptions(resource.Name, drawX, drawY, drawWidth, drawHeight, false, options, 0, "")
+	imageErr := pdf.ImageOptions(resource.Name, drawX, drawY, drawWidth, drawHeight, false, options)
 
 	if clipped {
 		pdf.ClipEnd()
 	}
+	return imageErr
 }
 
 // normalizeImagesPDFImage decodes one input with the shared vips package, applies the EXIF
 // orientation and caps the longest edge. PNG sources and images with an alpha
 // channel stay PNG; everything else becomes a quality-92 JPEG with the metadata
-// stripped. It returns the normalized bytes, the gofpdf image type and the
+// stripped. It returns the normalized bytes, the pdfgen image type and the
 // pixel dimensions of the normalized image.
 func normalizeImagesPDFImage(inputPath string) ([]byte, string, int, int, *ImagesError) {
 	fileName := filepath.Base(inputPath)
@@ -853,7 +858,7 @@ func imagesDecodeError(inputPath string, cause error) *ImagesError {
 // publishImagesPDF writes the document to a temp file in the destination
 // directory, verifies it with pdfcpu, makes it world-readable and renames it
 // into place. The temp file is removed on every failure path.
-func publishImagesPDF(ctx context.Context, pdf *gofpdf.Fpdf, outputPath string, pageCount, imageCount int, pageWidthMM, pageHeightMM float64) (ImagesResult, *ImagesError) {
+func publishImagesPDF(ctx context.Context, pdf *pdfgen.Document, outputPath string, pageCount, imageCount int, pageWidthMM, pageHeightMM float64) (ImagesResult, *ImagesError) {
 	outputDir := filepath.Dir(outputPath)
 
 	tempFile, tempErr := os.CreateTemp(outputDir, imagesTempFilePattern)
@@ -880,9 +885,6 @@ func publishImagesPDF(ctx context.Context, pdf *gofpdf.Fpdf, outputPath string, 
 
 	if outputErr := pdf.OutputFileAndClose(tempPath); outputErr != nil {
 		return ImagesResult{}, &ImagesError{Code: ImagesErrorWriteFailed, Message: "failed to write the PDF file", Cause: outputErr}
-	}
-	if pdfErr := pdf.Error(); pdfErr != nil {
-		return ImagesResult{}, &ImagesError{Code: ImagesErrorWriteFailed, Message: "failed to write the PDF file", Cause: pdfErr}
 	}
 
 	if ctxErr := ctx.Err(); ctxErr != nil {

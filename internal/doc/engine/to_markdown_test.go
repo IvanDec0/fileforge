@@ -12,7 +12,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jung-kurt/gofpdf"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
@@ -24,6 +23,8 @@ import (
 	"fileforge-desktop/internal/document/fonts"
 	pdfengine "fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/raster"
+	"fileforge-desktop/internal/testutil"
+	"fileforge-desktop/pdfgen"
 )
 
 func requireBinary(t *testing.T, name string) {
@@ -576,9 +577,9 @@ func scannedPDF(t *testing.T) []byte {
 	t.Helper()
 
 	pixelPath := filepath.Join("..", "..", "document", "testdata", "pixel.png")
-	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf := testutil.NewPDFDocument(t)
 	pdf.AddPage()
-	pdf.ImageOptions(pixelPath, 10, 10, 100, 0, false, gofpdf.ImageOptions{ImageType: "PNG"}, 0, "")
+	pdf.ImageOptions(pixelPath, 10, 10, 100, 0, false, pdfgen.ImageOptions{ImageType: "PNG"})
 
 	var buffer bytes.Buffer
 	if err := pdf.Output(&buffer); err != nil {
@@ -776,9 +777,9 @@ func TestConvertPDFRealOCR(t *testing.T) {
 	requireBinary(t, "pdftoppm")
 
 	imagePath := writeTempFile(t, "text.png", textImagePNG(t, "HELLO MARKDOWN"))
-	pdf := gofpdf.New("P", "mm", "A4", "")
+	pdf := testutil.NewPDFDocument(t)
 	pdf.AddPage()
-	pdf.ImageOptions(imagePath, 10, 10, 190, 0, false, gofpdf.ImageOptions{ImageType: "PNG"}, 0, "")
+	pdf.ImageOptions(imagePath, 10, 10, 190, 0, false, pdfgen.ImageOptions{ImageType: "PNG"})
 	var buffer bytes.Buffer
 	if err := pdf.Output(&buffer); err != nil {
 		t.Fatalf("render pdf: %v", err)

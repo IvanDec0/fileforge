@@ -17,7 +17,7 @@ import (
 	"fileforge-desktop/internal/testutil"
 	"fileforge-desktop/internal/verify"
 
-	"github.com/jung-kurt/gofpdf"
+	"fileforge-desktop/pdfgen"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
@@ -42,17 +42,14 @@ func writeToImagesPDF(t *testing.T, path string, sizes [][2]float64) {
 		t.Fatalf("writeToImagesPDF needs at least one page size")
 	}
 
-	pdf := gofpdf.NewCustom(&gofpdf.InitType{
-		UnitStr: "pt",
-		Size:    gofpdf.SizeType{Wd: sizes[0][0], Ht: sizes[0][1]},
-	})
+	pdf := testutil.NewPDFDocument(t, pdfgen.WithUnit(pdfgen.UnitPoint), pdfgen.WithCustomSize(sizes[0][0], sizes[0][1]))
 	pdf.SetMargins(0, 0, 0)
 	pdf.SetAutoPageBreak(false, 0)
 
 	for index, size := range sizes {
-		pdf.AddPageFormat("P", gofpdf.SizeType{Wd: size[0], Ht: size[1]})
-		pdf.SetFillColor(20+index*7, 60, 200)
-		pdf.Rect(5, 5, size[0]-10, size[1]-10, "F")
+		pdf.AddPageFormat(pdfgen.Portrait, pdfgen.Size{Width: size[0], Height: size[1]})
+		pdf.SetFillColor(pdfgen.RGB(uint8(20+index*7), uint8(60), uint8(200)))
+		pdf.Rect(5, 5, size[0]-10, size[1]-10, pdfgen.PaintFill)
 	}
 
 	if err := pdf.OutputFileAndClose(path); err != nil {
@@ -64,14 +61,11 @@ func writeToImagesPDF(t *testing.T, path string, sizes [][2]float64) {
 func writeToImagesCropBoxPDF(t *testing.T, path string) {
 	t.Helper()
 
-	pdf := gofpdf.NewCustom(&gofpdf.InitType{
-		UnitStr: "pt",
-		Size:    gofpdf.SizeType{Wd: 300, Ht: 400},
-	})
+	pdf := testutil.NewPDFDocument(t, pdfgen.WithUnit(pdfgen.UnitPoint), pdfgen.WithCustomSize(300, 400))
 	pdf.SetMargins(0, 0, 0)
 	pdf.AddPage()
-	pdf.SetFillColor(30, 60, 200)
-	pdf.Rect(0, 0, 300, 400, "F")
+	pdf.SetFillColor(pdfgen.RGB(uint8(30), uint8(60), uint8(200)))
+	pdf.Rect(0, 0, 300, 400, pdfgen.PaintFill)
 	pdf.SetPageBox("crop", 100, 100, 100, 200)
 
 	if err := pdf.OutputFileAndClose(path); err != nil {

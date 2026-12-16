@@ -2,6 +2,7 @@ package document
 
 import (
 	"errors"
+	"fileforge-desktop/pdfgen"
 	"fmt"
 	"math"
 	"strings"
@@ -170,13 +171,13 @@ func (e *pdfExporter) drawTableRow(rowIndex int, row []cellPlacement, widths, of
 		}
 
 		if rowIndex == 0 {
-			e.pdf.SetFillColor(pdfHeaderFill.r, pdfHeaderFill.g, pdfHeaderFill.b)
-			e.pdf.Rect(x, e.y, cellWidth, height, "F")
+			e.pdf.SetFillColor(pdfRGB(pdfHeaderFill.r, pdfHeaderFill.g, pdfHeaderFill.b))
+			e.pdf.Rect(x, e.y, cellWidth, height, pdfgen.PaintFill)
 		}
 
-		e.pdf.SetDrawColor(pdfBorder.r, pdfBorder.g, pdfBorder.b)
+		e.pdf.SetDrawColor(pdfRGB(pdfBorder.r, pdfBorder.g, pdfBorder.b))
 		e.pdf.SetLineWidth(0.2)
-		e.pdf.Rect(x, e.y, cellWidth, height, "D")
+		e.pdf.Rect(x, e.y, cellWidth, height, pdfgen.PaintStroke)
 
 		if layout := layouts[[2]int{rowIndex, placement.column}]; layout != nil {
 			e.drawCellLayout(layout, x+pdfCellPadding, e.y+pdfCellPadding, cellWidth-2*pdfCellPadding)
@@ -190,15 +191,15 @@ func (e *pdfExporter) drawCellLayout(layout *cellLayout, x, y, width float64) {
 
 		if line.rule {
 			ruleY := lineTop + line.height/2
-			e.pdf.SetDrawColor(pdfBorder.r, pdfBorder.g, pdfBorder.b)
+			e.pdf.SetDrawColor(pdfRGB(pdfBorder.r, pdfBorder.g, pdfBorder.b))
 			e.pdf.SetLineWidth(0.3)
 			e.pdf.Line(x, ruleY, x+width, ruleY)
 			continue
 		}
 
 		if line.code {
-			e.pdf.SetFillColor(pdfCodeFill.r, pdfCodeFill.g, pdfCodeFill.b)
-			e.pdf.Rect(x, lineTop, width, line.height, "F")
+			e.pdf.SetFillColor(pdfRGB(pdfCodeFill.r, pdfCodeFill.g, pdfCodeFill.b))
+			e.pdf.Rect(x, lineTop, width, line.height, pdfgen.PaintFill)
 		}
 
 		lineAvail := width - line.indent

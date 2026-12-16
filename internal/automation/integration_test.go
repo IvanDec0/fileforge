@@ -7,14 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jung-kurt/gofpdf"
-
 	"fileforge-desktop/internal/jobhistory"
 	"fileforge-desktop/internal/jobs"
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf"
 	"fileforge-desktop/internal/recipes"
 	"fileforge-desktop/internal/registry"
+	"fileforge-desktop/internal/testutil"
 )
 
 // TestAutomationRunsRealEmailPDFRecipe exercises the full automation path with
@@ -96,7 +95,7 @@ func TestAutomationRunsRealEmailPDFRecipe(t *testing.T) {
 func writeAutomationPDFFixture(t *testing.T, path string, pages int) {
 	t.Helper()
 
-	document := gofpdf.New("P", "mm", "A4", "")
+	document := testutil.NewPDFDocument(t)
 	document.SetFont("Helvetica", "", 12)
 	for page := 0; page < pages; page++ {
 		document.AddPage()

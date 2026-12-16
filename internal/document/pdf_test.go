@@ -500,8 +500,8 @@ func TestPDFBlockquoteAndNestedLists(t *testing.T) {
 func TestPDFWebPImage(t *testing.T) {
 	requirePDFTool(t, "pdfinfo")
 
-	// A 1x1 lossy WebP image; gofpdf cannot embed WebP, so the exporter has
-	// to transcode it to PNG first.
+	// A 1x1 lossy WebP image; pdfgen does not embed WebP, so the exporter
+	// has to transcode it to PNG first.
 	const webpDataURL = "data:image/webp;base64,UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA="
 
 	document := emptyDoc(Node{Type: "image", Attrs: map[string]any{

@@ -130,11 +130,17 @@ func (d *Document) renderPDFScene(exporter *pdfExporter, plan pdfPlan, tocPages 
 	exporter.noteNumbers = plan.noteNumbers
 
 	exporter.addPage()
+	if err := exporter.pdf.Err(); err != nil {
+		return fmt.Errorf("document: pdf export: %w", err)
+	}
 	if exporter.settings.Cover.Enabled {
 		exporter.renderCover()
 		// The cover is page 1 and the body starts on page 2, which is also the
 		// first page with a running header and footer.
 		exporter.addPage()
+		if err := exporter.pdf.Err(); err != nil {
+			return fmt.Errorf("document: pdf export: %w", err)
+		}
 	}
 	if exporter.settings.TableOfContents.Enabled {
 		exporter.renderTableOfContents()
@@ -143,8 +149,14 @@ func (d *Document) renderPDFScene(exporter *pdfExporter, plan pdfPlan, tocPages 
 	if err := exporter.renderBlocks(d.Content.Content, pdfBlockContext{}); err != nil {
 		return err
 	}
+	if err := exporter.pdf.Err(); err != nil {
+		return fmt.Errorf("document: pdf export: %w", err)
+	}
 
 	exporter.finishNotes()
+	if err := exporter.pdf.Err(); err != nil {
+		return fmt.Errorf("document: pdf export: %w", err)
+	}
 	return nil
 }
 

@@ -1,11 +1,18 @@
 package engine
 
 import (
+	"bytes"
 	"context"
+	"errors"
+	"image"
+	"image/color"
+	"image/png"
 	"math"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"fileforge-desktop/pdfgen"
 )
 
 func TestResolvePageSetupDefaults(t *testing.T) {
@@ -132,6 +139,145 @@ func TestRenderMarkdownToPDFRemovesTempWhenPublishFails(t *testing.T) {
 	}
 	if len(entries) != 1 || entries[0].Name() != "document.pdf" {
 		t.Fatalf("expected the temp file to be removed, got %v", entryNames(entries))
+	}
+}
+
+func setupMarkdownImageCase(t *testing.T, markdown string) (inputPath, outputPath, docDir string) {
+	t.Helper()
+	dir := t.TempDir()
+	docDir = filepath.Join(dir, "doc")
+	if err := os.MkdirAll(docDir, 0o755); err != nil {
+		t.Fatalf("mkdir document dir: %v", err)
+	}
+	outDir := filepath.Join(dir, "out")
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		t.Fatalf("mkdir output dir: %v", err)
+	}
+	inputPath = filepath.Join(docDir, "document.md")
+	if err := os.WriteFile(inputPath, []byte(markdown), 0o644); err != nil {
+		t.Fatalf("write markdown fixture: %v", err)
+	}
+	outputPath = filepath.Join(outDir, "document.pdf")
+	return inputPath, outputPath, docDir
+}
+
+func writeTestPNG(t *testing.T, path string) {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.RGBA{R: 0x2f, G: 0x6f, B: 0xed, A: 0xff})
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatalf("encode png fixture: %v", err)
+	}
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		t.Fatalf("write png fixture: %v", err)
+	}
+}
+
+func requireRenderRejectedWithoutOutput(t *testing.T, inputPath, outputPath string) {
+	t.Helper()
+	if err := RenderMarkdownToPDF(context.Background(), RenderConfig{InputPath: inputPath, OutputPath: outputPath}); err == nil {
+		t.Fatal("expected render to fail")
+	}
+	if _, err := os.Stat(outputPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected no output pdf, stat error = %v", err)
+	}
+	entries, err := os.ReadDir(filepath.Dir(outputPath))
+	if err != nil {
+		t.Fatalf("read output dir: %v", err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("expected no files in output dir, got %v", entryNames(entries))
+	}
+}
+
+func TestRenderMarkdownToPDFRendersLocalImageInsideDocumentFolder(t *testing.T) {
+	inputPath, outputPath, docDir := setupMarkdownImageCase(t, "![image](image.png)\n")
+	writeTestPNG(t, filepath.Join(docDir, "image.png"))
+
+	if err := RenderMarkdownToPDF(context.Background(), RenderConfig{InputPath: inputPath, OutputPath: outputPath}); err != nil {
+		t.Fatalf("expected render to succeed, got %v", err)
+	}
+	info, err := os.Stat(outputPath)
+	if err != nil {
+		t.Fatalf("expected published output: %v", err)
+	}
+	if info.Size() == 0 {
+		t.Fatal("expected non-empty output pdf")
+	}
+}
+
+func TestRenderMarkdownToPDFRejectsParentTraversalImage(t *testing.T) {
+	inputPath, outputPath, docDir := setupMarkdownImageCase(t, "![outside](../outside.png)\n")
+	writeTestPNG(t, filepath.Join(filepath.Dir(docDir), "outside.png"))
+
+	requireRenderRejectedWithoutOutput(t, inputPath, outputPath)
+}
+
+func TestRenderMarkdownToPDFRejectsAbsoluteImagePath(t *testing.T) {
+	outsideDir := t.TempDir()
+	outsidePath := filepath.Join(outsideDir, "outside.png")
+	writeTestPNG(t, outsidePath)
+
+	markdown := "<img src=\"" + filepath.ToSlash(outsidePath) + "\">\n"
+	inputPath, outputPath, _ := setupMarkdownImageCase(t, markdown)
+
+	requireRenderRejectedWithoutOutput(t, inputPath, outputPath)
+}
+
+func TestRenderMarkdownToPDFRejectsSymlinkOutsideDocumentFolder(t *testing.T) {
+	inputPath, outputPath, docDir := setupMarkdownImageCase(t, "![link](link.png)\n")
+	outsidePath := filepath.Join(filepath.Dir(docDir), "outside.png")
+	writeTestPNG(t, outsidePath)
+	if err := os.Symlink(outsidePath, filepath.Join(docDir, "link.png")); err != nil {
+		t.Skipf("symlinks are not available: %v", err)
+	}
+
+	requireRenderRejectedWithoutOutput(t, inputPath, outputPath)
+}
+
+func TestRenderMarkdownToPDFRejectsOversizedLocalImage(t *testing.T) {
+	inputPath, outputPath, docDir := setupMarkdownImageCase(t, "![large](large.png)\n")
+	file, err := os.Create(filepath.Join(docDir, "large.png"))
+	if err != nil {
+		t.Fatalf("create large image fixture: %v", err)
+	}
+	if err := file.Truncate(int64(maxLocalImageBytes) + 1); err != nil {
+		_ = file.Close()
+		t.Fatalf("truncate large image fixture: %v", err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatalf("close large image fixture: %v", err)
+	}
+
+	requireRenderRejectedWithoutOutput(t, inputPath, outputPath)
+}
+
+func TestDrawHTMLApproxSurfacesPdfgenStickyError(t *testing.T) {
+	pdf, err := pdfgen.New(
+		pdfgen.WithUnit(pdfgen.UnitMillimeter),
+		pdfgen.WithPageFormat(pdfgen.PageA4),
+	)
+	if err != nil {
+		t.Fatalf("create pdf: %v", err)
+	}
+	// A right margin wider than the page makes the void MultiCell call fail.
+	// pdfgen records that failure as a sticky error, which drawHTMLApprox must
+	// surface at its boundary instead of returning nil.
+	pdf.SetMargins(0, 0, 500)
+	if err := pdf.AddPage(); err != nil {
+		t.Fatalf("add page: %v", err)
+	}
+	if err := pdf.SetFont("Helvetica", "", defaultBodyFontSize); err != nil {
+		t.Fatalf("set font: %v", err)
+	}
+
+	layout := renderPlan{PageWidth: 210, TopMargin: 20, BottomMargin: 18, LeftMargin: 15, RightMargin: 15}
+	if err := drawHTMLApprox(context.Background(), pdf, "<p>Body</p>\n", t.TempDir(), layout); err == nil {
+		t.Fatal("expected drawHTMLApprox to surface the sticky pdfgen error")
+	}
+	if err := pdf.Err(); err == nil {
+		t.Fatal("expected pdfgen to keep its sticky error")
 	}
 }
 

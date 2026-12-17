@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -37,6 +38,9 @@ const (
 
 	remoteImageTimeout  = 8 * time.Second
 	maxRemoteImageBytes = 20 << 20 // 20 MiB
+	// maxLocalImageBytes caps local images embedded from the document folder.
+	// It matches the remote image cap.
+	maxLocalImageBytes = 20 << 20 // 20 MiB
 )
 
 // PageSetup defaults. The document tool validates user-provided values against
@@ -175,11 +179,23 @@ func RenderMarkdownToPDF(ctx context.Context, cfg RenderConfig) error {
 	pdf.SetAutoPageBreak(true, plan.BottomMargin)
 
 	installHeaderFooter(pdf, cfg, plan)
+	if err := pdf.Err(); err != nil {
+		return fmt.Errorf("render pdf: %w", err)
+	}
 
-	pdf.AddPage()
-	pdf.SetFont("Helvetica", "", defaultBodyFontSize)
+	if err := pdf.AddPage(); err != nil {
+		return fmt.Errorf("render pdf: %w", err)
+	}
+	if err := pdf.SetFont("Helvetica", "", defaultBodyFontSize); err != nil {
+		return fmt.Errorf("render pdf: %w", err)
+	}
 	if err := drawHTMLApprox(ctx, pdf, htmlRendered, filepath.Dir(cfg.InputPath), plan); err != nil {
 		return err
+	}
+	// pdfgen records drawing errors on the document and keeps returning them.
+	// Surface them before creating an output file so failed renders fail fast.
+	if err := pdf.Err(); err != nil {
+		return fmt.Errorf("render pdf: %w", err)
 	}
 
 	select {
@@ -262,7 +278,9 @@ func installHeaderFooter(pdf *pdfgen.Document, cfg RenderConfig, plan renderPlan
 		}
 
 		pdf.SetY(plan.Header.Y)
-		pdf.SetFont(plan.Header.Font, "", headerFooterFontSize)
+		if err := pdf.SetFont(plan.Header.Font, "", headerFooterFontSize); err != nil {
+			return
+		}
 		pdf.SetTextColor(pdfgen.RGB(uint8(plan.Header.R), uint8(plan.Header.G), uint8(plan.Header.B)))
 		text := expandPlaceholders(plan.Header.TextTemplate, pdf.PageNo(), "{nb}", dateText, fileName)
 		pdf.CellFormat(0, headerFooterLineMM, text, pdfgen.CellOptions{Align: pdfgen.Align(plan.Header.Align)})
@@ -276,7 +294,9 @@ func installHeaderFooter(pdf *pdfgen.Document, cfg RenderConfig, plan renderPlan
 		}
 
 		pdf.SetY(plan.Footer.Y)
-		pdf.SetFont(plan.Footer.Font, "", headerFooterFontSize)
+		if err := pdf.SetFont(plan.Footer.Font, "", headerFooterFontSize); err != nil {
+			return
+		}
 		pdf.SetTextColor(pdfgen.RGB(uint8(plan.Footer.R), uint8(plan.Footer.G), uint8(plan.Footer.B)))
 		text := expandPlaceholders(plan.Footer.TextTemplate, pdf.PageNo(), "{nb}", dateText, fileName)
 		pdf.CellFormat(0, headerFooterLineMM, text, pdfgen.CellOptions{Align: pdfgen.Align(plan.Footer.Align)})
@@ -455,38 +475,59 @@ func drawHTMLApprox(ctx context.Context, pdf *pdfgen.Document, htmlSource, baseD
 
 		switch {
 		case h1Regexp.MatchString(trimmed):
-			writeHeading(pdf, h1Regexp.ReplaceAllString(trimmed, "$1"), 18)
+			if err := writeHeading(pdf, h1Regexp.ReplaceAllString(trimmed, "$1"), 18); err != nil {
+				return err
+			}
 		case h2Regexp.MatchString(trimmed):
-			writeHeading(pdf, h2Regexp.ReplaceAllString(trimmed, "$1"), 15)
+			if err := writeHeading(pdf, h2Regexp.ReplaceAllString(trimmed, "$1"), 15); err != nil {
+				return err
+			}
 		case h3Regexp.MatchString(trimmed):
-			writeHeading(pdf, h3Regexp.ReplaceAllString(trimmed, "$1"), 13)
+			if err := writeHeading(pdf, h3Regexp.ReplaceAllString(trimmed, "$1"), 13); err != nil {
+				return err
+			}
 		case listItemRegexp.MatchString(trimmed):
 			content := normalizeText(listItemRegexp.ReplaceAllString(trimmed, "$1"))
-			pdf.SetFont("Helvetica", "", defaultBodyFontSize)
+			if err := pdf.SetFont("Helvetica", "", defaultBodyFontSize); err != nil {
+				return fmt.Errorf("render pdf: %w", err)
+			}
 			pdf.MultiCell(0, 5.5, "• "+content, pdfgen.MultiCellOptions{Align: pdfgen.AlignLeft})
 		case pTagRegexp.MatchString(trimmed):
 			content := normalizeText(pTagRegexp.ReplaceAllString(trimmed, "$1"))
-			pdf.SetFont("Helvetica", "", defaultBodyFontSize)
+			if err := pdf.SetFont("Helvetica", "", defaultBodyFontSize); err != nil {
+				return fmt.Errorf("render pdf: %w", err)
+			}
 			pdf.MultiCell(0, 5.5, content, pdfgen.MultiCellOptions{Align: pdfgen.AlignLeft})
 		case strings.HasPrefix(trimmed, "<"):
 			content := normalizeText(trimmed)
 			if content != "" {
-				pdf.SetFont("Helvetica", "", defaultBodyFontSize)
+				if err := pdf.SetFont("Helvetica", "", defaultBodyFontSize); err != nil {
+					return fmt.Errorf("render pdf: %w", err)
+				}
 				pdf.MultiCell(0, 5.5, content, pdfgen.MultiCellOptions{Align: pdfgen.AlignLeft})
 			}
 		default:
-			pdf.SetFont("Helvetica", "", defaultBodyFontSize)
+			if err := pdf.SetFont("Helvetica", "", defaultBodyFontSize); err != nil {
+				return fmt.Errorf("render pdf: %w", err)
+			}
 			pdf.MultiCell(0, 5.5, html.UnescapeString(trimmed), pdfgen.MultiCellOptions{Align: pdfgen.AlignLeft})
 		}
+	}
+
+	if err := pdf.Err(); err != nil {
+		return fmt.Errorf("render pdf: %w", err)
 	}
 
 	return nil
 }
 
-func writeHeading(pdf *pdfgen.Document, text string, size float64) {
-	pdf.SetFont("Helvetica", "B", size)
+func writeHeading(pdf *pdfgen.Document, text string, size float64) error {
+	if err := pdf.SetFont("Helvetica", "B", size); err != nil {
+		return fmt.Errorf("render pdf: %w", err)
+	}
 	pdf.MultiCell(0, 7, normalizeText(text), pdfgen.MultiCellOptions{Align: pdfgen.AlignLeft})
 	pdf.Ln(1)
+	return nil
 }
 
 func drawImage(ctx context.Context, pdf *pdfgen.Document, src, baseDir string, layout renderPlan) error {
@@ -500,20 +541,81 @@ func drawImage(ctx context.Context, pdf *pdfgen.Document, src, baseDir string, l
 		return drawRemoteImage(ctx, pdf, src, layout)
 	}
 
-	imagePath := src
-	if !filepath.IsAbs(imagePath) {
-		imagePath = filepath.Join(baseDir, src)
-	}
-	imagePath = filepath.Clean(imagePath)
+	return drawLocalImage(pdf, src, baseDir, layout)
+}
 
-	if _, err := os.Stat(imagePath); err != nil {
-		return fmt.Errorf("image not found")
+// drawLocalImage reads an image confined to baseDir through an os.Root. Paths
+// that are empty, carry a URL scheme, or are absolute, traverse upwards or
+// resolve through a symlink outside the document folder are rejected before
+// any bytes are registered with pdfgen.
+func drawLocalImage(pdf *pdfgen.Document, src, baseDir string, layout renderPlan) error {
+	trimmed := strings.TrimSpace(src)
+	if trimmed == "" {
+		return fmt.Errorf("image path is empty")
+	}
+	if hasScheme(trimmed) || strings.HasPrefix(trimmed, "//") {
+		return fmt.Errorf("image URL scheme is not supported")
+	}
+	relative := filepath.FromSlash(trimmed)
+	if filepath.IsAbs(relative) || !filepath.IsLocal(relative) {
+		return fmt.Errorf("image outside the document folder")
+	}
+
+	root, err := os.OpenRoot(baseDir)
+	if err != nil {
+		return fmt.Errorf("open document folder: %w", err)
+	}
+	defer func() {
+		_ = root.Close()
+	}()
+
+	file, err := root.Open(relative)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("image not found")
+		}
+		if info, lstatErr := root.Lstat(relative); lstatErr == nil && info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("image outside the document folder")
+		}
+		return fmt.Errorf("open image: %w", err)
+	}
+	defer func() {
+		_ = file.Close()
+	}()
+
+	info, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("stat image: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return fmt.Errorf("image is not a regular file")
+	}
+	if info.Size() > maxLocalImageBytes {
+		return fmt.Errorf("image is too large (max %d MiB)", maxLocalImageBytes>>20)
+	}
+
+	data, err := io.ReadAll(io.LimitReader(file, int64(maxLocalImageBytes)+1))
+	if err != nil {
+		return fmt.Errorf("read image: %w", err)
+	}
+	if int64(len(data)) > maxLocalImageBytes {
+		return fmt.Errorf("image is too large (max %d MiB)", maxLocalImageBytes>>20)
+	}
+
+	imageType, ok := detectImageType(data)
+	if !ok {
+		return fmt.Errorf("image format is not supported")
+	}
+
+	resourceName := localImageResourceName(relative, data)
+	imageOpts := pdfgen.ImageOptions{ImageType: pdfgen.ImageType(imageType), ReadDPI: true}
+	if registerErr := pdf.RegisterImageOptionsReader(resourceName, imageOpts, bytes.NewReader(data)); registerErr != nil {
+		return fmt.Errorf("register local image: %w", registerErr)
 	}
 
 	currentY := pdf.GetY()
-	imageOpts := pdfgen.ImageOptions{ImageType: pdfgen.ImageTypeAuto, ReadDPI: true}
-	if imageErr := pdf.ImageOptions(imagePath, layout.LeftMargin, currentY+2, layout.contentWidth(), 0, false, imageOpts); imageErr != nil {
-		return fmt.Errorf("draw image: %w", imageErr)
+	if imageErr := pdf.ImageOptions(resourceName, layout.LeftMargin, currentY+2, layout.contentWidth(), 0, false, imageOpts); imageErr != nil {
+		return fmt.Errorf("draw local image: %w", imageErr)
 	}
 	pdf.Ln(65)
 	return nil
@@ -576,6 +678,11 @@ func detectImageType(content []byte) (string, bool) {
 func remoteImageResourceName(src string, content []byte) string {
 	sum := sha1.Sum(append([]byte(src), content...))
 	return fmt.Sprintf("remote-img-%x", sum)
+}
+
+func localImageResourceName(relative string, content []byte) string {
+	sum := sha1.Sum(append([]byte(relative), content...))
+	return fmt.Sprintf("local-img-%x", sum)
 }
 
 func cancellationCause(ctx context.Context, fallback error) error {

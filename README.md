@@ -83,7 +83,7 @@ Closing the window while a job or recipe is running keeps the process alive in t
 - **Styling:** Tailwind CSS v4 + a token-based design system (`frontend/src/styles.css`)
 - **Icons:** in-repo Lucide SVG renderer using bundled Lucide node data (ISC license, `frontend/src/app/ui/icons/LICENSE`)
 - **Fonts:** Archivo Variable, Instrument Serif, IBM Plex Mono (bundled via `@fontsource`, no CDN)
-- **Tests:** 2,528 Go test functions in the repository; Vitest browser mode (1,534 specs)
+- **Tests:** 2,569 Go test functions in the repository; Vitest browser mode (1,590 tests)
 
 ## Quick start
 
@@ -243,11 +243,11 @@ The Angular dev server is useful for UI work, but Wails IPC is unavailable there
 
 ```bash
 task verify           # go build ./..., go vet ./..., go test ./...
-task verify:frontend  # npm run build + Vitest browser suite (1,534 specs)
+task verify:frontend  # npm run build + Vitest browser suite (1,590 tests)
 task verify:all       # both gates
 ```
 
-The suite currently holds 2,528 `Test*` functions.
+The suite currently holds 2,569 `Test*` functions.
 
 `task verify:frontend` runs `scripts/verify-frontend.sh`, which resolves a Chromium-based browser automatically: it honors `CHROME_BIN` when set and otherwise looks for `brave`, `brave-browser`, `chromium`, `chromium-browser`, `google-chrome`, or `google-chrome-stable` on `PATH`. Vitest browser mode runs on that executable through the Playwright provider.
 
@@ -270,6 +270,13 @@ Run one spec:
 ```bash
 cd frontend
 npx ng test --watch=false --include src/app/components/home/home.spec.ts
+```
+
+Coverage with enforced thresholds (configured in `frontend/angular.json`):
+
+```bash
+cd frontend
+npm run test:coverage
 ```
 
 Go tests:

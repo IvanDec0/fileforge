@@ -27,7 +27,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	docx "fileforge-desktop/docx"
+	docx "github.com/IvanDec0/go-docx"
 )
 
 const (

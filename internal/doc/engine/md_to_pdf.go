@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"fileforge-desktop/pdfgen"
+	"github.com/IvanDec0/go-pdfgen"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	ghtml "github.com/yuin/goldmark/renderer/html"

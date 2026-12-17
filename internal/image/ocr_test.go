@@ -18,7 +18,7 @@ import (
 	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/raster"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 // imageOCRStubRunner records every command and lets each test answer it. The

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	docx "fileforge-desktop/docx"
+	docx "github.com/IvanDec0/go-docx"
 )
 
 // docxSectionXML mirrors the parts of w:sectPr the exporter is responsible

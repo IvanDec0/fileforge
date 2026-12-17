@@ -42,7 +42,7 @@ import (
 	"strings"
 	"time"
 
-	docx "fileforge-desktop/docx"
+	docx "github.com/IvanDec0/go-docx"
 )
 
 // Twips are 1/20 of a point and 1/1440 of an inch; Word stores page geometry

@@ -16,7 +16,7 @@ import (
 	"fileforge-desktop/internal/imaging"
 	"fileforge-desktop/internal/raster"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 	_ "golang.org/x/image/bmp"
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/gobold"

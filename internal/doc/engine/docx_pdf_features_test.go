@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	docx "fileforge-desktop/docx"
-	"fileforge-desktop/vips"
+	docx "github.com/IvanDec0/go-docx"
+	"github.com/IvanDec0/go-vips"
 )
 
 func renderDOCXDocumentFixture(t *testing.T, doc *docx.Document) (string, string) {

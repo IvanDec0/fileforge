@@ -257,8 +257,8 @@ tasks:
     summary: |
       Runs scripts/audit.sh: staticcheck over the app packages, govulncheck,
       an informational deadcode report and frontend oxlint. Requires
-      staticcheck and govulncheck on PATH; deadcode is optional. docx/,
-      pdfgen/ and vips/ are intentionally excluded because they are
-      maintained as independent libraries.
+      staticcheck and govulncheck on PATH; deadcode is optional. The
+      DOCX, PDF and image libraries live in separate repositories and are
+      intentionally excluded from this gate.
     cmds:
       - ./scripts/audit.sh

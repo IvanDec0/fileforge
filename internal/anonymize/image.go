@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 // Supported image inputs. Animated GIF and BMP are deliberately excluded:

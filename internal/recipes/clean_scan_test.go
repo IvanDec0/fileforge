@@ -16,7 +16,7 @@ import (
 	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/registry"
 	"fileforge-desktop/internal/testutil"
-	"fileforge-desktop/pdfgen"
+	"github.com/IvanDec0/go-pdfgen"
 )
 
 // requireCleanScanRuntime skips the test when the machine has no usable OCR

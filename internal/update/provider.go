@@ -20,7 +20,7 @@ import (
 
 const (
 	// DefaultRepository is the project the release feed points at.
-	DefaultRepository = "griffone/wails-fileforge"
+	DefaultRepository = "IvanDec0/fileforge"
 	// DefaultBaseURL is the public GitHub API.
 	DefaultBaseURL = "https://api.github.com"
 	// DefaultTokenEnv names the environment variable that carries an optional

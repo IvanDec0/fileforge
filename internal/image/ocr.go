@@ -14,7 +14,7 @@ import (
 	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/platform/fsx"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 // Image OCR error codes. Every failure carries one of these stable codes so the

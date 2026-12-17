@@ -21,10 +21,10 @@ import (
 	_ "golang.org/x/image/tiff"
 	"golang.org/x/image/webp"
 
-	docx "fileforge-desktop/docx"
 	"fileforge-desktop/internal/document/fonts"
-	"fileforge-desktop/pdfgen"
-	"fileforge-desktop/vips"
+	docx "github.com/IvanDec0/go-docx"
+	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-vips"
 )
 
 var docxFieldHyperlinkPattern = regexp.MustCompile(`HYPERLINK\s+"([^"]*)"`)

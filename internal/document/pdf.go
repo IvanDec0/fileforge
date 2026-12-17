@@ -64,7 +64,7 @@ import (
 	"strings"
 	"time"
 
-	"fileforge-desktop/pdfgen"
+	"github.com/IvanDec0/go-pdfgen"
 	"golang.org/x/image/webp"
 
 	docfonts "fileforge-desktop/internal/document/fonts"

@@ -25,7 +25,7 @@ import (
 	pdfengine "fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/raster"
 	"fileforge-desktop/internal/testutil"
-	"fileforge-desktop/pdfgen"
+	"github.com/IvanDec0/go-pdfgen"
 )
 
 func requireBinary(t *testing.T, name string) {

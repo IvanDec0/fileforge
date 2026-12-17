@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 // planImageMeta is the header-only description of an image used while

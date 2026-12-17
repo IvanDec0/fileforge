@@ -23,7 +23,7 @@ import (
 	"fileforge-desktop/internal/raster"
 	"fileforge-desktop/internal/utils"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 	"golang.org/x/image/font/gofont/goregular"
 	"golang.org/x/image/font/opentype"
 	_ "golang.org/x/image/tiff"

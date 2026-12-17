@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 func readFixtureBytes(t *testing.T, path string) []byte {

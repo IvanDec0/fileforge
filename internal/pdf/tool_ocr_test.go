@@ -14,7 +14,7 @@ import (
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/testutil"
-	"fileforge-desktop/pdfgen"
+	"github.com/IvanDec0/go-pdfgen"
 )
 
 func ocrTestCapabilities() engine.OCRCapabilities {

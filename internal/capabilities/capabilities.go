@@ -14,7 +14,7 @@ import (
 	"fileforge-desktop/internal/pdf"
 	"fileforge-desktop/internal/toolchain"
 	"fileforge-desktop/internal/video/engine"
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 // Options injects the binary lookup, the OCR capability provider, the managed

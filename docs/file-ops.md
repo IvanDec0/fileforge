@@ -219,8 +219,8 @@ DeviceCMYK documents are converted by poppler and never come out inverted.
 
 `tool.image.resize` scales images to a longest-edge preset, a percentage or an
 exact box, in single or batch mode. It uses the same standalone `vips` package
-(the modern libvips wrapper under `vips/`) as the other image tools, so no new
-engine or binary is involved.
+(the modern libvips wrapper in `github.com/IvanDec0/go-vips`) as the other image
+tools, so no new engine or binary is involved.
 
 ### Modes
 

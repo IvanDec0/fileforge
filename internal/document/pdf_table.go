@@ -2,8 +2,8 @@ package document
 
 import (
 	"errors"
-	"fileforge-desktop/pdfgen"
 	"fmt"
+	"github.com/IvanDec0/go-pdfgen"
 	"math"
 	"strings"
 )

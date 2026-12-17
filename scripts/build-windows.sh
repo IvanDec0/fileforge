@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cross-build the FileForge Desktop Windows x64 installer from Linux.
 #
-# The local vips package links libvips through cgo, so the Windows build needs
+# The go-vips package links libvips through cgo, so the Windows build needs
 # the libvips Windows development package and a MinGW cross compiler. The
 # script downloads the pinned libvips package, builds the frontend,
 # cross-compiles the exe, bundles only the libvips DLLs reachable from the exe

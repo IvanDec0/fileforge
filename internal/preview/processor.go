@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 // JobProcessor performs image processing for preview jobs.

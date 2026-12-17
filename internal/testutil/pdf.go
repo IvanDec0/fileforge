@@ -3,7 +3,7 @@ package testutil
 import (
 	"testing"
 
-	"fileforge-desktop/pdfgen"
+	"github.com/IvanDec0/go-pdfgen"
 )
 
 // NewPDFDocument creates a pdfgen document for tests, failing the test on

@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 // compressNoiseNRGBA renders deterministic incompressible pixels so every

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"math"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 const (

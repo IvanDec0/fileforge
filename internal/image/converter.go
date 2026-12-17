@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 const (

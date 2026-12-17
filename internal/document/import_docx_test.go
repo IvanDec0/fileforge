@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	docx "fileforge-desktop/docx"
+	docx "github.com/IvanDec0/go-docx"
 )
 
 func TestImportDOCXReimportsExportedDocument(t *testing.T) {

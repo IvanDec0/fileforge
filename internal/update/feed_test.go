@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-const testRepository = "griffone/wails-fileforge"
+const testRepository = "IvanDec0/fileforge"
 
 // feedOptions customizes the fake release server. Every zero value is a
 // working, correctly signed release for linux/amd64.

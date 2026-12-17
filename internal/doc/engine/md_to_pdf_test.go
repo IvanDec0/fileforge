@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"fileforge-desktop/pdfgen"
+	"github.com/IvanDec0/go-pdfgen"
 )
 
 func TestResolvePageSetupDefaults(t *testing.T) {

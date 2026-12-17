@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 // Batch resize. libvips is reached through the shared vips package, whose

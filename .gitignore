@@ -17,4 +17,8 @@ build/linux/appimage/*.AppImage
 /AGENTS.md
 /.atl/
 
+# Local Go workspace for sibling library checkouts (not shipped)
+go.work
+go.work.sum
+
 build/linux/appimage/com.fileforge.desktop.png

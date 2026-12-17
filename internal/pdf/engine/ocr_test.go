@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"fileforge-desktop/internal/testutil"
-	"fileforge-desktop/pdfgen"
+	"github.com/IvanDec0/go-pdfgen"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 

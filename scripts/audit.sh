@@ -1,8 +1,7 @@
 #!/bin/sh
 # Run the static audit gate: staticcheck, govulncheck, an informational
-# deadcode report and the frontend oxlint check. docx/, pdfgen/ and vips/
-# are intentionally outside this gate because they are maintained as
-# independent libraries.
+# deadcode report and the frontend oxlint check. The DOCX, PDF and image
+# libraries live in separate repositories and are outside this gate.
 set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)

@@ -15,7 +15,7 @@ import (
 	"image/png"
 	"math/bits"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 const (

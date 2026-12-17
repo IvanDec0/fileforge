@@ -13,7 +13,7 @@ import (
 	"fileforge-desktop/internal/outputplan"
 	"fileforge-desktop/internal/utils"
 
-	"fileforge-desktop/vips"
+	"github.com/IvanDec0/go-vips"
 )
 
 const ToolIDImageCrop = "tool.image.crop"

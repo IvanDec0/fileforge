@@ -531,7 +531,7 @@ Habilitar conversión DOCX→PDF utilitaria para uso diario.
 
 **Límites v1 explícitos (Etapa 5, actualizado en v1.2):**
 - Fidelidad estándar: documentos complejos (tablas avanzadas, tipografías no disponibles, layouts muy densos), DTP, ajuste exacto de formas flotantes y parte del SmartArt pueden presentar diferencias visuales respecto al original.
-- El renderer usa las librerías propias `docx/` (parseo WordprocessingML) y `pdfgen/` (layout y salida PDF), con fuentes Noto embebidas y fidelidad estándar, detrás de `engine.DOCXRenderer`.
+- El renderer usa las librerías propias `go-docx` (parseo WordprocessingML) y `go-pdfgen` (layout y salida PDF), con fuentes Noto embebidas y fidelidad estándar, detrás de `engine.DOCXRenderer`.
 - PDF/A requiere Ghostscript; sin `gs` la exportación falla con un error de dependencia, nunca degrada a PDF simple.
 - La detección de fuentes faltantes/sustituidas y protección de documento es **best-effort**: cuando hay señal detectable se devuelve error; no garantiza detección universal.
 - La variante de alta fidelidad NO forma parte de esta etapa.

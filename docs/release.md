@@ -190,7 +190,7 @@ key fails the build instead of producing a binary with an unusable trust anchor.
 
    ```sh
    gh release create v1.2.0 dist/1.2.0/* \
-     --repo griffone/wails-fileforge \
+     --repo IvanDec0/fileforge \
      --title "FileForge 1.2.0" \
      --notes-file RELEASE_NOTES.md
    ```

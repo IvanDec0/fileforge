@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"strings"
 
-	docx "fileforge-desktop/docx"
+	docx "github.com/IvanDec0/go-docx"
 )
 
 // docxNumberingDefs maps a numbering instance and level to its Word number

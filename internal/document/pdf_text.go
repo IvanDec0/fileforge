@@ -1,7 +1,7 @@
 package document
 
 import (
-	"fileforge-desktop/pdfgen"
+	"github.com/IvanDec0/go-pdfgen"
 	"strconv"
 	"strings"
 	"unicode"

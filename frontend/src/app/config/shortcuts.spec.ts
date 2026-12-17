@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { en, es } from '../i18n';
+import { en } from '../i18n';
+import { es } from '../i18n/es';
 import {
   ResolvedShortcutBinding,
   SHORTCUTS,

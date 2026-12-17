@@ -333,8 +333,9 @@ describe('ActivityService', () => {
     expect(service.activeJobForTool('tool.pdf.merge')).toBeNull();
   });
 
-  it('translates the task title and completion toast in Spanish', () => {
+  it('translates the task title and completion toast in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
 
     jobState$.next(jobSnapshot({ jobId: 'job-es' }));
 
@@ -373,8 +374,9 @@ describe('ActivityService', () => {
     expect(toast.actionLabel).toBe('Ver actividad');
   });
 
-  it('uses the translated recipe name for a task title in Spanish', () => {
+  it('uses the translated recipe name for a task title in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
 
     recipeState$.next(recipeSnapshot());
 
@@ -383,6 +385,7 @@ describe('ActivityService', () => {
 
   it('translates cancel failures in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     wailsSpy.cancelJob.mockRejectedValue(new Error('boom'));
 
     jobState$.next(jobSnapshot({ jobId: 'job-cancel-es' }));

@@ -406,8 +406,9 @@ describe('GlobalDrop', () => {
     expect(drop.open()).toBe(false);
   });
 
-  it('renders the overlay and empty state in Spanish', () => {
+  it('renders the overlay and empty state in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     show(['/tmp/notes.xyz', '/tmp/archive.bin']);
 
     expect(text('.eyebrow')).toBe('SOLTAR PARA ABRIR');

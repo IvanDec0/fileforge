@@ -434,8 +434,9 @@ describe('SettingsUpdates', () => {
     expect(updates.download).not.toHaveBeenCalled();
   });
 
-  it('renders the update states in Spanish', () => {
+  it('renders the update states in Spanish', async () => {
     i18n.setLocale('es');
+    await i18n.ensureSpanishLoaded();
 
     updates.status.set(
       updateStatus({

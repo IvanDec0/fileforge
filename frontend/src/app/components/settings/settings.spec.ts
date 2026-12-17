@@ -415,6 +415,7 @@ describe('Settings', () => {
     detectChanges(fixture);
 
     i18n.setLocale('es');
+    await i18n.ensureSpanishLoaded();
     detectChanges(fixture);
 
     const text = element().textContent ?? '';
@@ -430,6 +431,7 @@ describe('Settings', () => {
 
   it('renders the About build identity in Spanish', async () => {
     i18n.setLocale('es');
+    await i18n.ensureSpanishLoaded();
     detectChanges(fixture);
     await vi.advanceTimersByTimeAsync(0);
     detectChanges(fixture);

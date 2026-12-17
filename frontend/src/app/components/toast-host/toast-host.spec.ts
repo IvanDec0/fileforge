@@ -84,9 +84,10 @@ describe('ToastHost', () => {
     expect(fixture.nativeElement.querySelector('.toast')).toBeNull();
   });
 
-  it('labels the dismiss button in Spanish', () => {
+  it('labels the dismiss button in Spanish', async () => {
     push();
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     expect(

@@ -444,6 +444,7 @@ describe('Insights', () => {
 
   it('keeps English overlays resolvable in the Spanish locale', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     await render();
 
     expect(text()).toContain('estadísticas');

@@ -375,8 +375,9 @@ describe('ToolRegistryService', () => {
     );
   });
 
-  it('resolves Spanish overlays for tools, recipes and groups', () => {
+  it('resolves Spanish overlays for tools, recipes and groups', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
 
     const merge = service.findByRoute('/pdf-merge');
     const emailPdf = service.findRecipeByRoute('/recipe/email-pdf');

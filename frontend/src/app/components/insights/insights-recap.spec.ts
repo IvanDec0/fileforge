@@ -318,6 +318,7 @@ describe('InsightsRecap', () => {
 
   it('resolves the Spanish copy', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     await render();
 
     expect(text()).toContain('tu resumen');

@@ -622,6 +622,7 @@ describe('ImageUpscale', () => {
 
   it('renders the page copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     create();
     await vi.advanceTimersByTimeAsync(0);
     detectChanges(fixture);

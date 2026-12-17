@@ -132,13 +132,14 @@ describe('VideoTargetReport', () => {
     expect(panel()).toBeNull();
   });
 
-  it('translates the outcome states in Spanish', () => {
+  it('translates the outcome states in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
     component.job = jobWithDetails({
       ...metDetails(),
       floorApplied: true,
       targetMet: false,
     });
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     const text = panel()?.textContent ?? '';

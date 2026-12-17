@@ -1784,6 +1784,7 @@ describe('RecipeRun (Spanish)', () => {
   it('renders the recipe overlay, steps and action copy in Spanish', async () => {
     const i18n = TestBed.inject(I18nService);
     i18n.setLocale('es');
+    await i18n.ensureSpanishLoaded();
 
     detectChanges(fixture);
     await whenStable(fixture);
@@ -2535,6 +2536,7 @@ describe('RecipeRun (built-in boolean option)', () => {
   it('sends the sidecar in Spanish and translates the new copy', async () => {
     const i18n = TestBed.inject(I18nService);
     i18n.setLocale('es');
+    await i18n.ensureSpanishLoaded();
     detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;

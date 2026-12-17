@@ -178,8 +178,9 @@ describe('ActivityPanel', () => {
     ).toBe(true);
   });
 
-  it('renders the drawer copy in Spanish', () => {
+  it('renders the drawer copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     open();
 
     const compiled = fixture.nativeElement as HTMLElement;
@@ -195,8 +196,9 @@ describe('ActivityPanel', () => {
     );
   });
 
-  it('translates task labels, progress and actions in Spanish', () => {
+  it('translates task labels, progress and actions in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     activeTasks.set([
       activityTask({
         id: 'job-es',

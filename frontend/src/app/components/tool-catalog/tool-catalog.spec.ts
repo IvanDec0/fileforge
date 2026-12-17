@@ -101,6 +101,7 @@ describe('ToolCatalog', () => {
     });
 
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
     await whenStable(fixture);
     detectChanges(fixture);

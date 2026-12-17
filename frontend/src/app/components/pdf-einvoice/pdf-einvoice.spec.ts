@@ -312,8 +312,9 @@ describe('PdfEinvoice', () => {
     expect(totals.textContent).toContain('100.00');
   });
 
-  it('renders the page copy and note in Spanish', () => {
+  it('renders the page copy and note in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     component.results.set([result()]);
     detectChanges(fixture);
 

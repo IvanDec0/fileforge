@@ -201,6 +201,7 @@ describe('InsightsTimeSaved', () => {
 
   it('resolves the Spanish copy', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     await render({ minutes: 8, itemsWithoutBaseline: 1 }, [makeTool()]);
 
     expect(text()).toContain('tiempo ahorrado');

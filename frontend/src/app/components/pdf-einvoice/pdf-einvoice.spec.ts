@@ -8,6 +8,7 @@ import {
   vi,
 } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { EMPTY, Subject } from 'rxjs';
 
 import { PdfEinvoice, type EinvoiceResult } from './pdf-einvoice';
 import { I18nService } from '../../services/i18n.service';
@@ -15,6 +16,7 @@ import { clearToolStorage } from '../../../testing/tool-storage';
 import {
   FileInfo,
   JobRequest,
+  JobResult,
   PlanJobResponse,
   Wails,
 } from '../../services/wails';
@@ -30,6 +32,35 @@ describe('PdfEinvoice', () => {
   let fixture: ComponentFixture<PdfEinvoice>;
   let component: PdfEinvoice;
   let wailsSpy: MockedObject<Wails>;
+  let jobStateSubject: Subject<JobResult>;
+
+  async function adoptItems(items: unknown[]): Promise<void> {
+    const request: JobRequest = {
+      toolId: 'tool.pdf.einvoice',
+      mode: 'single',
+      inputPaths: ['/tmp/in/invoice.pdf'],
+      outputDir: '',
+      options: {},
+    };
+    component.onRunAgainStarted({
+      jobId: 'job-einvoice-raw',
+      request,
+      plan: planResponse(request),
+    });
+    jobStateSubject.next({
+      jobId: 'job-einvoice-raw',
+      success: true,
+      message: 'done',
+      toolId: 'tool.pdf.einvoice',
+      status: 'success',
+      progress: { current: 1, total: 1, stage: 'success', message: 'done' },
+      items: items as unknown as JobResult['items'],
+      startedAt: 1,
+      endedAt: 2,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+  }
 
   function planResponse(request: JobRequest): PlanJobResponse {
     return {
@@ -146,6 +177,18 @@ describe('PdfEinvoice', () => {
       getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
       getLocalCapabilities: vi.fn().mockName('Wails.getLocalCapabilities'),
     } as unknown as MockedObject<Wails>;
+
+    jobStateSubject = new Subject<JobResult>();
+    (
+      wailsSpy as unknown as {
+        jobState$: unknown;
+      }
+    ).jobState$ = jobStateSubject.asObservable();
+    (
+      wailsSpy as unknown as {
+        jobProgress$: unknown;
+      }
+    ).jobProgress$ = EMPTY;
 
     wailsSpy.planJob.mockImplementation((request: JobRequest) =>
       Promise.resolve(planResponse(request)),
@@ -322,5 +365,249 @@ describe('PdfEinvoice', () => {
     expect(text).toContain('Factur-X y ZUGFeRD');
     expect(text).toContain('no es una certificación EN 16931');
     expect(text).toContain('Comprobaciones');
+  });
+
+  it('normalizes malformed invoice details without throwing', async () => {
+    await adoptItems([
+      {
+        inputPath: '/tmp/in/skip.pdf',
+        success: false,
+        details: { profile: 'en16931' },
+      },
+      {
+        inputPath: '/tmp/in/null.pdf',
+        success: true,
+        details: null,
+      },
+      {
+        inputPath: '/tmp/in/malformed.pdf',
+        success: true,
+        details: {
+          profile: 'mystery',
+          profileUrn: 42,
+          attachmentName: null,
+          reportPath: ['x'],
+          pdfa3: 'true',
+          valid: 1,
+          summary: { pass: Infinity, fail: -2, warn: '3' },
+          invoice: 'not-an-object',
+          checks: 'nope',
+          note: 123,
+        },
+      },
+    ]);
+
+    expect(component.results()).toHaveLength(1);
+    const malformed = component.results()[0];
+    expect(malformed).toEqual({
+      inputPath: '/tmp/in/malformed.pdf',
+      fileName: 'malformed.pdf',
+      profile: '',
+      profileUrn: '',
+      attachmentName: '',
+      reportPath: '',
+      pdfa3: false,
+      valid: false,
+      summary: { pass: 0, fail: 0, warn: 0 },
+      invoice: {
+        number: '',
+        issueDate: '',
+        typeCode: '',
+        currency: '',
+        seller: '',
+        buyer: '',
+        lines: [],
+        taxes: [],
+        totals: {
+          lineTotal: '',
+          taxBasis: '',
+          taxTotal: '',
+          grandTotal: '',
+          duePayable: '',
+          prepaid: '',
+          allowance: '',
+          charge: '',
+        },
+      },
+      checks: [],
+      note: '',
+    });
+
+    expect(component.profileLabel(malformed.profile)).toBe('Unknown');
+    expect(component.resultMeta(malformed)).toContain('Unknown');
+    expect(component.pdfa3Label(malformed)).toBe('No PDF/A-3 wrapper');
+    expect(component.hasPrepaid(malformed)).toBe(false);
+  });
+
+  it('filters malformed lines, taxes, checks and totals from details', async () => {
+    await adoptItems([
+      {
+        inputPath: '/tmp/in/invoice.pdf',
+        success: true,
+        details: {
+          profile: 'en16931',
+          profileUrn: 'urn:cen.eu:en16931:2017',
+          attachmentName: 'factur-x.xml',
+          reportPath: '/tmp/in/invoice_invoice.json',
+          pdfa3: true,
+          valid: true,
+          summary: { pass: 2.9, fail: -1, warn: '3' },
+          invoice: {
+            number: '  INV-1  ',
+            issueDate: 2026,
+            typeCode: '380',
+            currency: 'EUR',
+            seller: '  Acme  ',
+            buyer: null,
+            totals: {
+              lineTotal: ' 100.00 ',
+              taxBasis: 100,
+              taxTotal: ' 10.00 ',
+              grandTotal: ' 110.00 ',
+              duePayable: ' 110.00 ',
+              prepaid: 5,
+              allowance: '',
+              charge: ' 2.00 ',
+            },
+            lines: [
+              null,
+              'bad',
+              {
+                id: 1,
+                name: '  Widget  ',
+                quantity: '2',
+                unitCode: ' C62 ',
+                unitPrice: '',
+                lineTotal: 7,
+              },
+              {
+                id: '2',
+                name: 'Service',
+                quantity: 1,
+                unitCode: '',
+                unitPrice: ' 5.00 ',
+                lineTotal: ' 5.00 ',
+              },
+            ],
+            taxes: [
+              42,
+              {
+                category: ' S ',
+                typeCode: '',
+                rate: ' 10 ',
+                basis: null,
+                calculated: ' 5.00 ',
+              },
+              {
+                category: 7,
+                typeCode: 'VAT',
+                rate: '0',
+                basis: '0',
+                calculated: '0',
+              },
+            ],
+          },
+          checks: [
+            null,
+            'bad',
+            7,
+            { id: '   ', label: 'drop', status: 'pass', reason: 'x' },
+            {
+              id: ' c1 ',
+              label: 5,
+              status: 'nope',
+              reason: null,
+              expected: '',
+              actual: ' 4 ',
+            },
+            { id: 'c2', status: 'pass', expected: ' 1 ', actual: '' },
+          ],
+          note: 'Structural note.',
+        },
+      },
+    ]);
+
+    expect(component.results()).toHaveLength(1);
+    const parsed = component.results()[0];
+    expect(parsed.profile).toBe('en16931');
+    expect(parsed.summary).toEqual({ pass: 2, fail: 0, warn: 0 });
+    expect(parsed.invoice.number).toBe('INV-1');
+    expect(parsed.invoice.issueDate).toBe('');
+    expect(parsed.invoice.seller).toBe('Acme');
+    expect(parsed.invoice.buyer).toBe('');
+    expect(parsed.invoice.totals).toEqual({
+      lineTotal: '100.00',
+      taxBasis: '',
+      taxTotal: '10.00',
+      grandTotal: '110.00',
+      duePayable: '110.00',
+      prepaid: '',
+      allowance: '',
+      charge: '2.00',
+    });
+    expect(parsed.invoice.lines).toEqual([
+      {
+        id: '',
+        name: 'Widget',
+        quantity: '2',
+        unitCode: 'C62',
+        unitPrice: undefined,
+        lineTotal: undefined,
+      },
+      {
+        id: '2',
+        name: 'Service',
+        quantity: '',
+        unitCode: undefined,
+        unitPrice: '5.00',
+        lineTotal: '5.00',
+      },
+    ]);
+    expect(parsed.invoice.taxes).toEqual([
+      {
+        category: 'S',
+        typeCode: undefined,
+        rate: '10',
+        basis: undefined,
+        calculated: '5.00',
+      },
+      {
+        category: '',
+        typeCode: 'VAT',
+        rate: '0',
+        basis: '0',
+        calculated: '0',
+      },
+    ]);
+    expect(parsed.checks).toEqual([
+      {
+        id: 'c1',
+        label: '',
+        status: 'warn',
+        reason: '',
+        expected: undefined,
+        actual: '4',
+      },
+      {
+        id: 'c2',
+        label: '',
+        status: 'pass',
+        reason: '',
+        expected: '1',
+        actual: undefined,
+      },
+    ]);
+    expect(component.checkNumbers(parsed.checks[0])).toContain('actual 4');
+    expect(component.checkNumbers(parsed.checks[1])).toContain(
+      'Expected 1',
+    );
+    expect(
+      component.checkNumbers({
+        id: 'empty',
+        label: '',
+        status: 'warn',
+        reason: '',
+      }),
+    ).toBe('');
   });
 });

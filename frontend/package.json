@@ -9,6 +9,7 @@
     "build:dev": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:coverage": "ng test --watch=false --coverage",
     "lint": "oxlint src"
   },
   "prettier": {
@@ -52,6 +53,7 @@
     "@angular/compiler-cli": "^22.3.3",
     "@tailwindcss/postcss": "^4.1.11",
     "@vitest/browser-playwright": "^5.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "oxlint": "^1.98.0",
     "playwright": "^1.66.0",
     "typescript": "~6.0.3",

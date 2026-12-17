@@ -44,6 +44,12 @@ Unit tests run with Vitest in browser mode through Angular's `@angular/build:uni
 CHROME_BIN=/usr/bin/brave npx ng test --watch=false
 ```
 
+To run the suite with coverage and enforce the thresholds configured in `angular.json`:
+
+```bash
+CHROME_BIN=/usr/bin/brave npm run test:coverage
+```
+
 ## Linting
 
 Run `npm run lint` to lint the source with oxlint (`oxlint src`).

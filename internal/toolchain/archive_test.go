@@ -82,9 +82,13 @@ func writeZipFixture(t *testing.T, path string, entries []archiveTestEntry) {
 			mode = 0o644
 		}
 		header := &zip.FileHeader{Name: entry.name, Method: zip.Deflate}
-		header.SetMode(mode)
-		if entry.dir {
+		switch {
+		case entry.dir:
 			header.SetMode(mode | os.ModeDir)
+		case entry.link != "":
+			header.SetMode(mode | os.ModeSymlink)
+		default:
+			header.SetMode(mode)
 		}
 
 		writerHandle, err := writer.CreateHeader(header)
@@ -92,7 +96,11 @@ func writeZipFixture(t *testing.T, path string, entries []archiveTestEntry) {
 			t.Fatalf("create zip entry %s: %v", entry.name, err)
 		}
 		if !entry.dir {
-			if _, err := writerHandle.Write([]byte(entry.content)); err != nil {
+			content := entry.content
+			if entry.link != "" {
+				content = entry.link
+			}
+			if _, err := writerHandle.Write([]byte(content)); err != nil {
 				t.Fatalf("write zip entry %s: %v", entry.name, err)
 			}
 		}
@@ -316,5 +324,125 @@ func TestExtractTarGzRejectsUnsafeSymlink(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "symlink") {
 		t.Fatalf("unexpected error: %v", err)
+	}
+}
+
+func TestExtractZipEnforcesLimits(t *testing.T) {
+	tests := []struct {
+		name    string
+		entries []archiveTestEntry
+		limits  archiveExtractLimits
+		want    string
+	}{
+		{
+			name: "entry count includes directories",
+			entries: []archiveTestEntry{
+				{name: "root/", dir: true, mode: 0o755},
+				{name: "root/a.txt", content: "a", mode: 0o644},
+				{name: "root/b.txt", content: "b", mode: 0o644},
+			},
+			limits: archiveExtractLimits{maxEntries: 2, maxBytes: 1 << 20},
+			want:   "maximum of 2 entries",
+		},
+		{
+			name: "single entry over byte limit",
+			entries: []archiveTestEntry{
+				{name: "big.bin", content: "0123456789", mode: 0o644},
+			},
+			limits: archiveExtractLimits{maxEntries: 10, maxBytes: 4},
+			want:   "maximum extracted size of 4 bytes",
+		},
+		{
+			name: "cumulative byte limit",
+			entries: []archiveTestEntry{
+				{name: "a.txt", content: "12345", mode: 0o644},
+				{name: "b.txt", content: "67890", mode: 0o644},
+			},
+			limits: archiveExtractLimits{maxEntries: 10, maxBytes: 8},
+			want:   "maximum extracted size of 8 bytes",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			archivePath := filepath.Join(t.TempDir(), "limits.zip")
+			writeZipFixture(t, archivePath, tt.entries)
+
+			err := extractZipWithLimits(archivePath, filepath.Join(t.TempDir(), "extract"), tt.limits)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("expected error containing %q, got %v", tt.want, err)
+			}
+		})
+	}
+}
+
+func TestExtractTarGzEnforcesLimits(t *testing.T) {
+	tests := []struct {
+		name    string
+		entries []archiveTestEntry
+		limits  archiveExtractLimits
+		want    string
+	}{
+		{
+			name: "entry count includes directories",
+			entries: []archiveTestEntry{
+				{name: "root/", dir: true, mode: 0o755},
+				{name: "root/a.txt", content: "a", mode: 0o644},
+				{name: "root/b.txt", content: "b", mode: 0o644},
+			},
+			limits: archiveExtractLimits{maxEntries: 2, maxBytes: 1 << 20},
+			want:   "maximum of 2 entries",
+		},
+		{
+			name: "single entry over byte limit",
+			entries: []archiveTestEntry{
+				{name: "big.bin", content: "0123456789", mode: 0o644},
+			},
+			limits: archiveExtractLimits{maxEntries: 10, maxBytes: 4},
+			want:   "maximum extracted size of 4 bytes",
+		},
+		{
+			name: "cumulative byte limit",
+			entries: []archiveTestEntry{
+				{name: "a.txt", content: "12345", mode: 0o644},
+				{name: "b.txt", content: "67890", mode: 0o644},
+			},
+			limits: archiveExtractLimits{maxEntries: 10, maxBytes: 8},
+			want:   "maximum extracted size of 8 bytes",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			archivePath := filepath.Join(t.TempDir(), "limits.tar.gz")
+			writeTarGzFixture(t, archivePath, tt.entries)
+
+			err := extractTarGzWithLimits(archivePath, filepath.Join(t.TempDir(), "extract"), tt.limits)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("expected error containing %q, got %v", tt.want, err)
+			}
+		})
+	}
+}
+
+func TestExtractZipDoesNotChargeSymlinkBytes(t *testing.T) {
+	archivePath := filepath.Join(t.TempDir(), "links.zip")
+	writeZipFixture(t, archivePath, []archiveTestEntry{
+		{name: "root/link", link: "target-file.txt", mode: 0o777},
+		{name: "root/target-file.txt", content: "abc", mode: 0o644},
+	})
+
+	destDir := filepath.Join(t.TempDir(), "extract")
+	limits := archiveExtractLimits{maxEntries: 10, maxBytes: int64(len("abc"))}
+	if err := extractZipWithLimits(archivePath, destDir, limits); err != nil {
+		t.Fatalf("symlink contents must not count as extracted bytes: %v", err)
+	}
+
+	linkPath := filepath.Join(destDir, "root", "link")
+	if target, err := os.Readlink(linkPath); err != nil || target != "target-file.txt" {
+		t.Fatalf("symlink target = %q, err = %v", target, err)
+	}
+	if got := readFileString(t, filepath.Join(destDir, "root", "target-file.txt")); got != "abc" {
+		t.Fatalf("target content = %q", got)
 	}
 }

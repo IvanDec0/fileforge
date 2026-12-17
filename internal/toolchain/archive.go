@@ -15,7 +15,62 @@ import (
 const (
 	archiveFileMode = os.FileMode(0o644)
 	archiveDirMode  = os.FileMode(0o755)
+
+	// Verified toolchain archives are at most a few hundred MB. These generous
+	// caps are defense-in-depth so a malformed or unexpectedly huge archive
+	// cannot exhaust disk space or entry-processing time.
+	defaultMaxArchiveEntries = 10_000
+	defaultMaxArchiveBytes   = 2 << 30 // 2 GiB
 )
+
+type archiveExtractLimits struct {
+	maxEntries int
+	maxBytes   int64
+}
+
+func defaultArchiveExtractLimits() archiveExtractLimits {
+	return archiveExtractLimits{
+		maxEntries: defaultMaxArchiveEntries,
+		maxBytes:   defaultMaxArchiveBytes,
+	}
+}
+
+// archiveExtractBudget tracks the remaining entry and uncompressed-byte
+// allowances while extracting a single archive.
+type archiveExtractBudget struct {
+	limits  archiveExtractLimits
+	entries int
+	bytes   int64
+}
+
+func newArchiveExtractBudget(limits archiveExtractLimits) *archiveExtractBudget {
+	return &archiveExtractBudget{limits: limits}
+}
+
+func (b *archiveExtractBudget) claimEntry(name string) error {
+	if b.entries >= b.limits.maxEntries {
+		return fmt.Errorf("archive exceeds the maximum of %d entries: %s", b.limits.maxEntries, name)
+	}
+	b.entries++
+
+	return nil
+}
+
+func (b *archiveExtractBudget) reserveBytes(name string, declared uint64) error {
+	remaining := b.limits.maxBytes - b.bytes
+	if remaining < 0 || declared > uint64(remaining) {
+		return fmt.Errorf(
+			"archive exceeds the maximum extracted size of %d bytes: %s declares %d bytes",
+			b.limits.maxBytes, name, declared,
+		)
+	}
+
+	return nil
+}
+
+func (b *archiveExtractBudget) addBytes(n int64) {
+	b.bytes += n
+}
 
 // ExtractArchive extracts a downloaded archive into destDir, rejecting entries
 // that would escape the destination.
@@ -30,16 +85,26 @@ func ExtractArchive(archivePath, destDir string, kind ArchiveKind) error {
 	}
 }
 
-// ExtractZip extracts a ZIP archive with path traversal protection. Safe
-// relative symlinks are preserved; device entries are skipped.
+// ExtractZip extracts a ZIP archive with path traversal protection and bounded
+// entry count and output size. Safe relative symlinks are preserved; device
+// entries are skipped.
 func ExtractZip(archivePath, destDir string) error {
+	return extractZipWithLimits(archivePath, destDir, defaultArchiveExtractLimits())
+}
+
+func extractZipWithLimits(archivePath, destDir string, limits archiveExtractLimits) error {
 	reader, err := zip.OpenReader(archivePath)
 	if err != nil {
 		return fmt.Errorf("open zip %s: %w", filepath.Base(archivePath), err)
 	}
 	defer reader.Close()
 
+	budget := newArchiveExtractBudget(limits)
 	for _, entry := range reader.File {
+		if err := budget.claimEntry(entry.Name); err != nil {
+			return err
+		}
+
 		target, pathErr := safeArchiveTarget(destDir, entry.Name)
 		if pathErr != nil {
 			return pathErr
@@ -68,7 +133,7 @@ func ExtractZip(archivePath, destDir string) error {
 			continue
 		}
 
-		if err := extractZipFile(entry, target, mode); err != nil {
+		if err := extractZipFile(entry, target, mode, budget); err != nil {
 			return err
 		}
 	}
@@ -76,7 +141,11 @@ func ExtractZip(archivePath, destDir string) error {
 	return nil
 }
 
-func extractZipFile(entry *zip.File, target string, mode os.FileMode) error {
+func extractZipFile(entry *zip.File, target string, mode os.FileMode, budget *archiveExtractBudget) error {
+	if err := budget.reserveBytes(entry.Name, entry.UncompressedSize64); err != nil {
+		return err
+	}
+
 	if err := os.MkdirAll(filepath.Dir(target), archiveDirMode); err != nil {
 		return fmt.Errorf("create %s: %w", filepath.Dir(target), err)
 	}
@@ -97,21 +166,34 @@ func extractZipFile(entry *zip.File, target string, mode os.FileMode) error {
 		return fmt.Errorf("create %s: %w", target, err)
 	}
 
-	if _, copyErr := io.Copy(destination, source); copyErr != nil {
+	declared := int64(entry.UncompressedSize64)
+	written, copyErr := io.Copy(destination, io.LimitReader(source, declared+1))
+	if copyErr != nil {
 		_ = destination.Close()
 
 		return fmt.Errorf("extract %s: %w", entry.Name, copyErr)
 	}
+	if written != declared {
+		_ = destination.Close()
+
+		return fmt.Errorf("extract %s: copied %d bytes, expected %d", entry.Name, written, declared)
+	}
 	if closeErr := destination.Close(); closeErr != nil {
 		return fmt.Errorf("extract %s: %w", entry.Name, closeErr)
 	}
+	budget.addBytes(written)
 
 	return nil
 }
 
-// ExtractTarGz extracts a gzipped tar archive with path traversal protection.
-// Safe relative symlinks are preserved; hardlinks and device entries are skipped.
+// ExtractTarGz extracts a gzipped tar archive with path traversal protection
+// and bounded entry count and output size. Safe relative symlinks are
+// preserved; hardlinks and device entries are skipped.
 func ExtractTarGz(archivePath, destDir string) error {
+	return extractTarGzWithLimits(archivePath, destDir, defaultArchiveExtractLimits())
+}
+
+func extractTarGzWithLimits(archivePath, destDir string, limits archiveExtractLimits) error {
 	file, err := os.Open(archivePath)
 	if err != nil {
 		return fmt.Errorf("open archive %s: %w", filepath.Base(archivePath), err)
@@ -124,6 +206,7 @@ func ExtractTarGz(archivePath, destDir string) error {
 	}
 	defer gzipReader.Close()
 
+	budget := newArchiveExtractBudget(limits)
 	tarReader := tar.NewReader(gzipReader)
 	for {
 		header, nextErr := tarReader.Next()
@@ -132,6 +215,10 @@ func ExtractTarGz(archivePath, destDir string) error {
 		}
 		if nextErr != nil {
 			return fmt.Errorf("read archive %s: %w", filepath.Base(archivePath), nextErr)
+		}
+
+		if err := budget.claimEntry(header.Name); err != nil {
+			return err
 		}
 
 		target, pathErr := safeArchiveTarget(destDir, header.Name)
@@ -146,7 +233,7 @@ func ExtractTarGz(archivePath, destDir string) error {
 			}
 		//lint:ignore SA1019 TypeRegA is accepted for legacy TAR archives.
 		case tar.TypeReg, tar.TypeRegA:
-			if err := extractTarFile(tarReader, header, target); err != nil {
+			if err := extractTarFile(tarReader, header, target, budget); err != nil {
 				return err
 			}
 		case tar.TypeSymlink:
@@ -213,7 +300,14 @@ func validateArchiveLink(destDir, entryName, linkName string) error {
 	return nil
 }
 
-func extractTarFile(reader io.Reader, header *tar.Header, target string) error {
+func extractTarFile(reader io.Reader, header *tar.Header, target string, budget *archiveExtractBudget) error {
+	if header.Size < 0 {
+		return fmt.Errorf("archive entry %s has a negative size: %d", header.Name, header.Size)
+	}
+	if err := budget.reserveBytes(header.Name, uint64(header.Size)); err != nil {
+		return err
+	}
+
 	if err := os.MkdirAll(filepath.Dir(target), archiveDirMode); err != nil {
 		return fmt.Errorf("create %s: %w", filepath.Dir(target), err)
 	}
@@ -228,14 +322,22 @@ func extractTarFile(reader io.Reader, header *tar.Header, target string) error {
 		return fmt.Errorf("create %s: %w", target, err)
 	}
 
-	if _, copyErr := io.Copy(destination, reader); copyErr != nil {
+	declared := header.Size
+	written, copyErr := io.Copy(destination, io.LimitReader(reader, declared+1))
+	if copyErr != nil {
 		_ = destination.Close()
 
 		return fmt.Errorf("extract %s: %w", header.Name, copyErr)
 	}
+	if written != declared {
+		_ = destination.Close()
+
+		return fmt.Errorf("extract %s: copied %d bytes, expected %d", header.Name, written, declared)
+	}
 	if closeErr := destination.Close(); closeErr != nil {
 		return fmt.Errorf("extract %s: %w", header.Name, closeErr)
 	}
+	budget.addBytes(written)
 
 	return nil
 }

@@ -328,6 +328,7 @@ describe('PdfForms', () => {
   it('rejects non-object roots and malformed form containers without crashing', () => {
     component.values.set({ existing: 'keep' });
     const inputs = [
+      'null',
       '[]',
       '"text"',
       '42',
@@ -341,6 +342,10 @@ describe('PdfForms', () => {
       '{"forms":[[]]}',
       '{"forms":[{"textfield":[]}]}',
       '{"forms":[{"textfield":"wrong-type"}]}',
+      '{"forms":[{"textfield":{}}]}',
+      '{"forms":[{"textfield":42}]}',
+      '{"forms":[{"textfield":null}]}',
+      '{"forms":[{"checkbox":[null]}]}',
       '{"forms":[{"unknown":[{"name":"x","value":"y"}]}]}',
     ];
 
@@ -361,6 +366,7 @@ describe('PdfForms', () => {
         forms: [
           {
             textfield: [
+              null,
               'bad',
               42,
               [],
@@ -373,14 +379,20 @@ describe('PdfForms', () => {
             ],
             datefield: 'not-an-array',
             checkbox: [
+              null,
               'bad',
               { name: 'flag', value: 'true' },
               { name: 'flag-off', value: false },
               { id: 'id-flag', value: true },
             ],
-            radiobuttongroup: [{ name: 'radio' }, { name: 'radio2', value: 'x' }],
-            combobox: [{ name: 'combo', value: 'v' }],
+            radiobuttongroup: [
+              null,
+              { name: 'radio' },
+              { name: 'radio2', value: 'x' },
+            ],
+            combobox: [null, { name: 'combo', value: 'v' }],
             listbox: [
+              null,
               'bad',
               { name: 'list', values: ['a', 2] },
               { name: 'list-default' },

@@ -1,3 +1,5 @@
+<a class="skip-link" href="#main-content">{{ i18n.t('shell.skipToContent') }}</a>
+
 <div
   class="app-frame"
   id="app-shell-drop"
@@ -209,7 +211,7 @@
       </div>
     </header>
 
-    <main class="app-content" id="main-content">
+    <main class="app-content" id="main-content" tabindex="-1">
       <router-outlet></router-outlet>
     </main>
   </div>

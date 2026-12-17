@@ -1,4 +1,5 @@
 export const shellEs = {
+  'shell.skipToContent': 'Saltar al contenido',
   'shell.locale.toggle': 'Cambiar idioma. Actual: {language}',
   'shell.brand.aria': 'Inicio de FileForge',
   'shell.brand.subtitle': 'SUITE LOCAL DE HERRAMIENTAS',

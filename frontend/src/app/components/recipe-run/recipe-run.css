@@ -2,23 +2,6 @@
   display: block;
 }
 
-.page-head-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.page-local {
-  flex: none;
-  margin-top: 3px;
-}
-
-.page-local svg.lucide {
-  color: var(--success);
-  opacity: 0.85;
-}
-
 .recipe-highlights {
   display: flex;
   flex-wrap: wrap;
@@ -45,50 +28,11 @@
   white-space: nowrap;
 }
 
-.page-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.panel-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-}
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.toolbar-end {
-  margin-left: auto;
-}
-
 .order-hint {
   margin: 0;
   font-size: 0.75rem;
   line-height: 1.5;
   color: var(--muted);
-}
-
-.error-banner {
-  align-items: flex-start;
-}
-
-.banner-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.banner-copy strong {
-  font-weight: 650;
 }
 
 .settings-grid {
@@ -119,17 +63,6 @@
   color: var(--muted);
   pointer-events: none;
   transform: translateY(-50%);
-}
-
-.field-help {
-  margin: 0;
-  font-size: 0.6875rem;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
-.field-error {
-  color: var(--danger);
 }
 
 .destination {
@@ -202,12 +135,6 @@
   min-width: 0;
 }
 
-.recipe-step-name {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--text);
-}
-
 .recipe-step-message {
   font-size: 0.75rem;
   line-height: 1.45;
@@ -233,12 +160,6 @@
 
 .recipe-step[data-state="running"] .recipe-step-status {
   color: var(--accent-strong);
-}
-
-.recipe-progress {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .recipe-progress-head {
@@ -284,23 +205,6 @@
   margin: 0;
   font-size: 0.75rem;
   color: var(--text);
-}
-
-.action-helper {
-  margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
-.action-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.action-primary {
-  flex: 1;
 }
 
 @media (max-width: 720px) {

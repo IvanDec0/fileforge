@@ -50,11 +50,6 @@
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
-.home-search-icon {
-  flex: none;
-  color: var(--muted);
-}
-
 .home-search-input {
   flex: 1;
   min-width: 0;
@@ -97,10 +92,6 @@
 .home-search-clear:hover {
   background: var(--surface-3);
   color: var(--text);
-}
-
-.home-search-kbd {
-  flex: none;
 }
 
 /* ---- Workbench index ----------------------------------------------------- */
@@ -149,12 +140,6 @@
 
 .home-index-rule {
   margin: 14px 0 6px;
-}
-
-.home-index-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .home-index-row {
@@ -402,13 +387,6 @@
   color: var(--muted);
 }
 
-.home-automation-run {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .home-automation-link {
   display: inline-flex;
   align-items: center;
@@ -540,11 +518,6 @@
   color: var(--text-soft);
 }
 
-.home-local-main svg.lucide {
-  color: var(--success);
-  opacity: 0.85;
-}
-
 .home-local-meta,
 .home-shortcut {
   margin: 0;
@@ -606,4 +579,3 @@
     margin-left: 0;
   }
 }
-

@@ -20,11 +20,6 @@
   color: var(--muted);
 }
 
-.trash-history-refresh {
-  width: 30px;
-  height: 30px;
-}
-
 .trash-history-refresh .is-spinning {
   animation: trash-history-spin 900ms linear infinite;
 }
@@ -42,12 +37,6 @@
   padding: 16px 18px 18px;
 }
 
-.trash-history-loading {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--muted);
-}
-
 .trash-error,
 .job-history-error {
   align-items: center;
@@ -63,16 +52,6 @@
 }
 
 /* ---- Trash --------------------------------------------------------------- */
-
-.trash-block {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-2);
-}
 
 .trash-block-head {
   display: flex;
@@ -146,27 +125,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.job-history-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-2);
-}
-
 .job-history-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-}
-
-.job-history-row + .job-history-row {
-  border-top: 1px solid var(--border);
 }
 
 .job-history-main {

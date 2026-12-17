@@ -107,12 +107,6 @@
   border-color: var(--border);
 }
 
-.home-weekly-error-text {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
 .home-weekly-skeleton {
   margin-top: 28px;
   padding: 14px 16px 16px;

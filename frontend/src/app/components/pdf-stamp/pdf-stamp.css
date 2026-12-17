@@ -51,14 +51,6 @@
   background: currentColor;
 }
 
-.toggle-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.8125rem;
-  color: var(--text-soft);
-}
-
 .live-example {
   display: flex;
   align-items: baseline;

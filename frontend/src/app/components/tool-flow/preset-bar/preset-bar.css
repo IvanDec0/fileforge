@@ -34,12 +34,6 @@
   color: var(--text);
 }
 
-.preset-bar-sub {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
 .preset-bar-transfer {
   display: flex;
   flex-wrap: wrap;
@@ -110,14 +104,6 @@
 .preset-bar-confirm-text {
   font-size: 0.8125rem;
   color: var(--text);
-}
-
-.preset-bar-hint,
-.preset-bar-message,
-.preset-bar-summary {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--muted);
 }
 
 .preset-bar-message[role='status'] {

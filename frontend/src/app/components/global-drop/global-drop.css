@@ -34,13 +34,6 @@
   outline: none;
 }
 
-.drop-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .drop-heading {
   display: flex;
   align-items: flex-start;
@@ -78,10 +71,6 @@
   color: var(--text);
 }
 
-.drop-close {
-  flex: none;
-}
-
 .drop-files {
   display: flex;
   flex-direction: column;
@@ -115,15 +104,6 @@
 
 .drop-files-warning {
   color: var(--tone-image);
-}
-
-.drop-file-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .drop-file-name {

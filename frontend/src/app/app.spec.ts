@@ -94,6 +94,22 @@ describe('App', () => {
     expect(fixture.nativeElement.querySelector('.app-frame')).toBeTruthy();
   });
 
+  it('renders a skip link to the main content as the first focusable element', () => {
+    const fixture = TestBed.createComponent(App);
+    detectChanges(fixture);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    const firstFocusable = compiled.querySelector(
+      'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    expect(firstFocusable?.classList.contains('skip-link')).toBe(true);
+    expect(firstFocusable?.getAttribute('href')).toBe('#main-content');
+    expect(firstFocusable?.textContent?.trim()).toBe('Skip to content');
+
+    const main = compiled.querySelector('main#main-content');
+    expect(main?.getAttribute('tabindex')).toBe('-1');
+  });
+
   it('renders the FileForge brand block', () => {
     const fixture = TestBed.createComponent(App);
     detectChanges(fixture);

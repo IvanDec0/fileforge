@@ -104,12 +104,6 @@
   color: var(--muted);
 }
 
-.chapter-preview-empty {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
 .chapter-list {
   display: flex;
   flex-direction: column;

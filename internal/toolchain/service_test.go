@@ -20,15 +20,20 @@ import (
 )
 
 // fakeDownloader maps URLs to payloads and records every requested URL. A
-// blockURL simulates a stalled download until the context is cancelled; failURL
-// simulates a network failure.
+// blockURL simulates a stalled download until the context is cancelled; a
+// gateURL blocks that download until gateRelease is closed (signaling
+// gateEntered) so tests can observe an in-flight install without sleeping;
+// failURL simulates a network failure.
 type fakeDownloader struct {
-	mu       sync.Mutex
-	payloads map[string][]byte
-	calls    []string
-	failURL  string
-	blockURL string
-	started  chan string
+	mu          sync.Mutex
+	payloads    map[string][]byte
+	calls       []string
+	failURL     string
+	blockURL    string
+	started     chan string
+	gateURL     string
+	gateEntered chan struct{}
+	gateRelease chan struct{}
 }
 
 func (d *fakeDownloader) Download(ctx context.Context, url, destPath string, onProgress func(downloaded, total int64)) error {
@@ -37,8 +42,25 @@ func (d *fakeDownloader) Download(ctx context.Context, url, destPath string, onP
 	payload, known := d.payloads[url]
 	fail := d.failURL != "" && url == d.failURL
 	block := d.blockURL != "" && url == d.blockURL
+	gate := d.gateURL != "" && url == d.gateURL
+	gateEntered := d.gateEntered
+	gateRelease := d.gateRelease
 	started := d.started
 	d.mu.Unlock()
+
+	if gate && gateRelease != nil {
+		if gateEntered != nil {
+			select {
+			case gateEntered <- struct{}{}:
+			default:
+			}
+		}
+		select {
+		case <-gateRelease:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 
 	if block {
 		if started != nil {
@@ -1090,13 +1112,27 @@ func TestStartIfNeededInstallsAndThenSkips(t *testing.T) {
 	preserveToolchainEnvironment(t)
 
 	dataDir := t.TempDir()
-	downloader := &fakeDownloader{payloads: linuxToolchainPayloads(t)}
+	platform := PlatformFor("linux", "amd64")
+	downloader := &fakeDownloader{
+		payloads:    linuxToolchainPayloads(t),
+		gateURL:     platform.MicromambaURL,
+		gateEntered: make(chan struct{}, 1),
+		gateRelease: make(chan struct{}),
+	}
 	service, events := newTestToolchainService(t, dataDir, downloader, &fakeRunner{})
 
 	service.StartIfNeeded(context.Background())
+
+	select {
+	case <-downloader.gateEntered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("StartIfNeeded did not start the download")
+	}
 	if !service.Status().Installing {
 		t.Fatal("expected StartIfNeeded to start an install")
 	}
+
+	close(downloader.gateRelease)
 	waitForTerminalEvent(t, events)
 
 	if !service.Status().Ready {
@@ -1105,7 +1141,6 @@ func TestStartIfNeededInstallsAndThenSkips(t *testing.T) {
 	calls := downloader.callCount()
 
 	service.StartIfNeeded(context.Background())
-	time.Sleep(50 * time.Millisecond)
 
 	if service.Status().Installing {
 		t.Fatal("StartIfNeeded must not reinstall a ready toolchain")

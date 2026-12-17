@@ -288,15 +288,12 @@ func mapGIFExecutionError(err error) *VideoError {
 		return nil
 	}
 
-	if errors.Is(err, context.Canceled) {
+	switch classifyFFmpegError(err) {
+	case ffmpegErrorCanceled:
 		return &VideoError{Code: "CANCELED", Message: "GIF export canceled", Cause: err}
-	}
-
-	lower := strings.ToLower(err.Error())
-	switch {
-	case strings.Contains(lower, "no such file or directory") || strings.Contains(lower, "not found"):
+	case ffmpegErrorInput:
 		return &VideoError{Code: ErrorCodeVideoGIFInputOpenFailed, Message: "ffmpeg could not read the input video", Cause: err}
-	case strings.Contains(lower, "permission denied") || strings.Contains(lower, "read-only file system") || strings.Contains(lower, "no space left"):
+	case ffmpegErrorOutput:
 		return &VideoError{Code: ErrorCodeVideoGIFOutputWriteFailed, Message: "ffmpeg could not write the GIF", Cause: err}
 	default:
 		return &VideoError{Code: ErrorCodeVideoGIFExecutionFailed, Message: "ffmpeg GIF export failed", Cause: err}
@@ -321,17 +318,8 @@ func validateGIFOutputDir(outputPath string) *VideoError {
 		return &VideoError{Code: ErrorCodeVideoGIFOutputDirNotDir, Message: fmt.Sprintf("output path parent is not a directory: %s", dir)}
 	}
 
-	probe, err := os.CreateTemp(dir, ".fileforge-gif-writecheck-*.tmp")
-	if err != nil {
-		return &VideoError{Code: ErrorCodeVideoGIFOutputDirNotWrit, Message: fmt.Sprintf("output directory is not writable: %s", dir), Cause: err}
-	}
-	probePath := probe.Name()
-	if closeErr := probe.Close(); closeErr != nil {
-		_ = os.Remove(probePath)
-		return &VideoError{Code: ErrorCodeVideoGIFOutputDirNotWrit, Message: fmt.Sprintf("output directory is not writable: %s", dir), Cause: closeErr}
-	}
-	if removeErr := os.Remove(probePath); removeErr != nil {
-		return &VideoError{Code: ErrorCodeVideoGIFOutputDirNotWrit, Message: fmt.Sprintf("output directory is not writable: %s", dir), Cause: removeErr}
+	if probeErr := fsx.WriteProbe(dir); probeErr != nil {
+		return &VideoError{Code: ErrorCodeVideoGIFOutputDirNotWrit, Message: fmt.Sprintf("output directory is not writable: %s", dir), Cause: probeErr}
 	}
 
 	return nil

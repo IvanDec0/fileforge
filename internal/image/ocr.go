@@ -43,16 +43,15 @@ const (
 )
 
 const (
-	imageOCRTempDirPattern   = "fileforge-image-ocr-*"
-	imageOCRTempFilePattern  = ".fileforge-image-ocr-*.tmp"
-	imageOCRNormalizedName   = "normalized.png"
-	imageOCRRecognizeBase    = "recognized"
-	imageOCRTesseractPSM     = "3"
-	imageOCRPDFHeader        = "%PDF"
-	imageOCRPDFHeaderSize    = len(imageOCRPDFHeader)
-	imageOCRTextOutputPerm   = 0o644
-	imageOCRNormalizedPerm   = 0o600
-	imageOCRWriteProbePrefix = ".fileforge-image-ocr-writecheck-*.tmp"
+	imageOCRTempDirPattern  = "fileforge-image-ocr-*"
+	imageOCRTempFilePattern = ".fileforge-image-ocr-*.tmp"
+	imageOCRNormalizedName  = "normalized.png"
+	imageOCRRecognizeBase   = "recognized"
+	imageOCRTesseractPSM    = "3"
+	imageOCRPDFHeader       = "%PDF"
+	imageOCRPDFHeaderSize   = len(imageOCRPDFHeader)
+	imageOCRTextOutputPerm  = 0o644
+	imageOCRNormalizedPerm  = 0o600
 )
 
 // imageOCRDetectCapabilities is a package-level hook so tests can inject the
@@ -490,17 +489,13 @@ func validateImageOCROutputDir(dir string) *ImageOCRError {
 		}
 	}
 
-	probe, probeErr := os.CreateTemp(dir, imageOCRWriteProbePrefix)
-	if probeErr != nil {
+	if probeErr := fsx.WriteProbe(dir); probeErr != nil {
 		return &ImageOCRError{
 			Code:    ImageOCRCodeOutputDirInvalid,
 			Message: fmt.Sprintf("The output folder is not writable: %s", dir),
 			Cause:   probeErr,
 		}
 	}
-	probePath := probe.Name()
-	_ = probe.Close()
-	_ = os.Remove(probePath)
 
 	return nil
 }

@@ -20,6 +20,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/toolchain"
 )
 
@@ -44,10 +45,9 @@ const (
 )
 
 const (
-	rembgTempDirPattern    = "fileforge-rembg-*"
-	rembgTempFilePattern   = ".fileforge-rembg-*.tmp"
-	rembgWriteProbePattern = ".fileforge-rembg-writecheck-*.tmp"
-	rembgBridgeFileName    = "rembg_bridge.py"
+	rembgTempDirPattern  = "fileforge-rembg-*"
+	rembgTempFilePattern = ".fileforge-rembg-*.tmp"
+	rembgBridgeFileName  = "rembg_bridge.py"
 
 	// rembgMinimumModelBytes rejects empty or truncated ONNX files before an
 	// interpreter starts. The toolchain installer verifies the exact pinned
@@ -887,17 +887,13 @@ func validateRembgOutputDir(dir string) *BackgroundRemoveError {
 		}
 	}
 
-	probe, probeErr := os.CreateTemp(trimmed, rembgWriteProbePattern)
-	if probeErr != nil {
+	if probeErr := fsx.WriteProbe(trimmed); probeErr != nil {
 		return &BackgroundRemoveError{
 			Code:    BackgroundRemoveCodeOutputInvalid,
 			Message: fmt.Sprintf("The output folder is not writable: %s", trimmed),
 			Cause:   probeErr,
 		}
 	}
-	probePath := probe.Name()
-	_ = probe.Close()
-	_ = os.Remove(probePath)
 
 	return nil
 }

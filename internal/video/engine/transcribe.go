@@ -609,13 +609,9 @@ func validateTranscribeOutputDir(dir string) *TranscriptionError {
 		return &TranscriptionError{Code: ErrorCodeTranscribeValidation, Message: fmt.Sprintf("output path parent is not a directory: %s", dir)}
 	}
 
-	probe, probeErr := os.CreateTemp(dir, transcribeTempFilePattern)
-	if probeErr != nil {
+	if probeErr := fsx.WriteProbe(dir); probeErr != nil {
 		return &TranscriptionError{Code: ErrorCodeTranscribeValidation, Message: fmt.Sprintf("output directory is not writable: %s", dir), Cause: probeErr}
 	}
-	probePath := probe.Name()
-	_ = probe.Close()
-	_ = os.Remove(probePath)
 
 	return nil
 }

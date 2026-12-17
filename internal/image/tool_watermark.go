@@ -15,7 +15,6 @@ import (
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/outputplan"
-	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/utils"
 
 	"fileforge-desktop/vips"
@@ -911,49 +910,12 @@ func planSingleWatermarkOutput(parsed watermarkRequest, outputFmt string, used m
 }
 
 func planExplicitWatermarkOutput(inputPath, explicitOutput, outputFormat string) (models.PlannedOutput, *models.JobError) {
-	planned := models.PlannedOutput{
-		InputPath:  inputPath,
-		OutputPath: filepath.Clean(strings.TrimSpace(explicitOutput)),
-		OutputKind: imageOutputKindFile,
-	}
-
-	if !compressOutputExtensionMatches(planned.OutputPath, outputFormat) {
-		return planned, models.NewCanonicalJobError(
-			"IMAGE_WATERMARK_OUTPUT_EXTENSION_MISMATCH",
-			compressOutputExtensionMessage(planned.OutputPath, outputFormat),
-			map[string]any{"outputPath": planned.OutputPath, "format": outputFormat},
-		)
-	}
-
-	if fsx.SameFile(inputPath, planned.OutputPath) {
-		return planned, models.NewCanonicalJobError("IMAGE_WATERMARK_OUTPUT_COLLIDES_INPUT", "output path cannot match input path", nil)
-	}
-
-	info, statErr := os.Stat(planned.OutputPath)
-	switch {
-	case statErr == nil:
-		planned.Exists = true
-		if info.IsDir() {
-			return planned, models.NewCanonicalJobError(
-				"IMAGE_WATERMARK_OUTPUT_DIR_INVALID",
-				fmt.Sprintf("%s is a folder, not a file.", filepath.Base(planned.OutputPath)),
-				map[string]any{"outputPath": planned.OutputPath},
-			)
-		}
-		return planned, models.NewCanonicalJobError(
-			"IMAGE_WATERMARK_OUTPUT_EXISTS",
-			fmt.Sprintf("%s already exists. Choose another name.", filepath.Base(planned.OutputPath)),
-			map[string]any{"outputPath": planned.OutputPath},
-		)
-	case !errors.Is(statErr, os.ErrNotExist):
-		return planned, models.NewCanonicalJobError(
-			"IMAGE_WATERMARK_OUTPUT_DIR_INVALID",
-			fmt.Sprintf("%s cannot be accessed. Choose another location.", filepath.Base(planned.OutputPath)),
-			map[string]any{"outputPath": planned.OutputPath},
-		)
-	}
-
-	return planned, nil
+	return planExplicitOutput(inputPath, explicitOutput, outputFormat, explicitOutputCodes{
+		collidesInput:     "IMAGE_WATERMARK_OUTPUT_COLLIDES_INPUT",
+		dirInvalid:        "IMAGE_WATERMARK_OUTPUT_DIR_INVALID",
+		exists:            "IMAGE_WATERMARK_OUTPUT_EXISTS",
+		extensionMismatch: "IMAGE_WATERMARK_OUTPUT_EXTENSION_MISMATCH",
+	})
 }
 
 // planAutoWatermarkOutput derives a collision-safe name inside dir. It never

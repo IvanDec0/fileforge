@@ -40,7 +40,7 @@ import {
   LucideX as X,
   LucideZoomIn as ZoomIn,
   LucideZoomOut as ZoomOut,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { I18nService } from '../../services/i18n.service';
 import { Wails } from '../../services/wails';

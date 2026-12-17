@@ -11,7 +11,7 @@ import {
   LucideSparkles as Sparkles,
   LucideTriangleAlert as TriangleAlert,
   type LucideIconInput,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';

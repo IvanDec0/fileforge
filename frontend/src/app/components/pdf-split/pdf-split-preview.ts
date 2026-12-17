@@ -14,7 +14,7 @@ import {
   LucideCheck as Check,
   LucideDynamicIcon,
   LucideTriangleAlert as TriangleAlert,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { I18nService } from '../../services/i18n.service';
 import { PdfRendererService } from '../../services/pdf-renderer.service';

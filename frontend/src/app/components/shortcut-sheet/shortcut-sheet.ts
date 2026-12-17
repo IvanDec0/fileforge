@@ -13,7 +13,7 @@ import {
   computed,
   inject
 } from '@angular/core';
-import { LucideDynamicIcon, LucideX as X } from '@lucide/angular';
+import { LucideDynamicIcon, LucideX as X } from '../../ui/icons';
 
 import {
   ShortcutScope,

@@ -8,7 +8,7 @@ import {
   LucideDynamicIcon,
   LucideRefreshCw as RefreshCw,
   type LucideIconInput,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { ToolDefinition } from '../../config/tools';
 import { I18nService } from '../../services/i18n.service';

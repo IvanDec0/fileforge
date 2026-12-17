@@ -14,7 +14,7 @@ import {
   LucideTriangleAlert as TriangleAlert,
   LucideUpload as Upload,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';

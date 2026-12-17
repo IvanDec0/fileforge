@@ -24,7 +24,7 @@ import {
   LucideSearch as Search,
   LucideSun as Sun,
   LucideX as X,
-} from '@lucide/angular';
+} from './ui/icons';
 
 import { RecipeDefinition } from './config/recipes';
 import {

@@ -11,7 +11,7 @@ import {
   output,
   signal
 } from '@angular/core';
-import { LucideX as X, LucideDownload as Download, LucideDynamicIcon } from '@lucide/angular';
+import { LucideX as X, LucideDownload as Download, LucideDynamicIcon } from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';

@@ -17,7 +17,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideType as Type,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';

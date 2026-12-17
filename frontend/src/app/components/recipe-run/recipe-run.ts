@@ -13,7 +13,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 import { Subscription } from 'rxjs';
 
 import { FileDrop } from '../file-drop/file-drop';

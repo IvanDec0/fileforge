@@ -17,7 +17,7 @@ import {
   LucideTrash2 as Trash2,
   LucideTriangleAlert as TriangleAlert,
   LucideUndo2 as Undo2,
-} from '@lucide/angular';
+} from '../../../ui/icons';
 
 import type { TranslationKey } from '../../../i18n';
 import { I18nService } from '../../../services/i18n.service';

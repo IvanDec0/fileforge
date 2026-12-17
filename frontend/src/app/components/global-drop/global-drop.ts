@@ -10,7 +10,7 @@ import {
   inject
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { LucideArrowRight as ArrowRight, LucideCloudUpload as CloudUpload, LucideFileSearch as FileSearch, LucideDynamicIcon, LucideX as X } from '@lucide/angular';
+import { LucideArrowRight as ArrowRight, LucideCloudUpload as CloudUpload, LucideFileSearch as FileSearch, LucideDynamicIcon, LucideX as X } from '../../ui/icons';
 
 import type { ToolDefinition } from '../../config/tools';
 import { DropIntakeService } from '../../services/drop-intake.service';

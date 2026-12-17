@@ -19,7 +19,7 @@ import {
   LucideTriangleAlert as TriangleAlert,
   LucideWorkflow as Workflow,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 import { Subject, takeUntil } from 'rxjs';
 
 import type { TranslationKey, TranslationParams } from '../../i18n';

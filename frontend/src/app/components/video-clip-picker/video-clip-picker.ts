@@ -16,7 +16,7 @@ import {
   LucidePause as Pause,
   LucidePlay as Play,
   LucideVideoOff as VideoOff,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';

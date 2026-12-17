@@ -7,7 +7,7 @@ import {
   LucideDynamicIcon,
   LucideX as X,
   LucideXCircle as XCircle,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { I18nService } from '../../services/i18n.service';
 import { ToastService, type ToastItem } from '../../services/toast.service';

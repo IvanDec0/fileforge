@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { LucideDynamicIcon, LucideTriangleAlert as TriangleAlert, LucideWrench as Wrench } from '@lucide/angular';
+import { LucideDynamicIcon, LucideTriangleAlert as TriangleAlert, LucideWrench as Wrench } from '../../ui/icons';
 
 import { I18nService } from '../../services/i18n.service';
 import { ToolchainStateService } from '../../services/toolchain-state.service';

@@ -21,7 +21,7 @@ import {
   LucideTriangleAlert as TriangleAlert,
   LucideUndo2 as Undo2,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 import {
   FileInfo,
   JobError,

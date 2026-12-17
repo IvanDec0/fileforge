@@ -46,7 +46,7 @@ import {
   LucideUnderline as Underline,
   LucideUndo2 as Undo2,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { I18nService } from '../../services/i18n.service';
 import {

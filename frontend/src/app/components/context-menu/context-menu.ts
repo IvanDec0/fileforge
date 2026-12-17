@@ -14,7 +14,7 @@ import {
   signal,
   viewChild
 } from '@angular/core';
-import { LucideDynamicIcon } from '@lucide/angular';
+import { LucideDynamicIcon } from '../../ui/icons';
 
 import { ContextMenuItem } from './context-menu.types';
 

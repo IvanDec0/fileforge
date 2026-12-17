@@ -4,7 +4,7 @@ import {
   LucideArrowUpRight as ArrowUpRight,
   LucideChartNoAxesColumn as ChartNoAxesColumn,
   LucideDynamicIcon,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { I18nService } from '../../services/i18n.service';
 import type { InsightsResponse } from '../../services/wails';

@@ -3,7 +3,7 @@ import {
   LucideCheck as Check,
   LucideDynamicIcon,
   LucideTriangleAlert as TriangleAlert,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { JobResult } from '../../services/wails';
 import { I18nService } from '../../services/i18n.service';

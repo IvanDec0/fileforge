@@ -17,7 +17,7 @@ import {
   type LucideIconInput,
   LucideDynamicIcon,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { RECIPES, type RecipeDefinition } from '../../config/recipes';
 import { type ToolCategory, type ToolDefinition } from '../../config/tools';

@@ -11,7 +11,7 @@ import {
   LucideDynamicIcon,
   LucideVideo as Video,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 import { I18nService } from '../../services/i18n.service';
 import { ClipboardService } from '../../services/clipboard.service';
 import { Wails } from '../../services/wails';

@@ -15,7 +15,7 @@ import {
   LucideTrash2 as Trash2,
   LucideUpload as Upload,
   LucideWand2 as Wand2,
-} from '@lucide/angular';
+} from '../../../ui/icons';
 
 import { I18nService } from '../../../services/i18n.service';
 import {

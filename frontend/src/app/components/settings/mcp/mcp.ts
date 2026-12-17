@@ -12,7 +12,7 @@ import {
   LucideDynamicIcon,
   LucideRotateCcw as RotateCcw,
   LucideTriangleAlert as TriangleAlert,
-} from '@lucide/angular';
+} from '../../../ui/icons';
 
 import { I18nService } from '../../../services/i18n.service';
 import { MCPConfigResult, Wails } from '../../../services/wails';

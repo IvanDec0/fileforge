@@ -29,7 +29,7 @@ import {
   LucideUpload as Upload,
   LucideWorkflow as Workflow,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { RecipeDefinition, RECIPES } from '../../config/recipes';
 import {

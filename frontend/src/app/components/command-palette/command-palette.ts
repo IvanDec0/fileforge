@@ -20,7 +20,7 @@ import {
   LucideDynamicIcon,
   LucideSearch as Search,
   LucideSearchX as SearchX,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { ToolDefinition } from '../../config/tools';
 import { I18nService } from '../../services/i18n.service';

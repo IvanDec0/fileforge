@@ -81,7 +81,7 @@ Closing the window while a job or recipe is running keeps the process alive in t
 - **Job engine:** one queue with per-class concurrency, cancellation, retries, persistence and typed events
 - **Frontend:** Angular 22, standalone components, TypeScript 6 strict
 - **Styling:** Tailwind CSS v4 + a token-based design system (`frontend/src/styles.css`)
-- **Icons:** `@lucide/angular`
+- **Icons:** in-repo Lucide SVG renderer using bundled Lucide node data (ISC license, `frontend/src/app/ui/icons/LICENSE`)
 - **Fonts:** Archivo Variable, Instrument Serif, IBM Plex Mono (bundled via `@fontsource`, no CDN)
 - **Tests:** 2,528 Go test functions in the repository; Vitest browser mode (1,534 specs)
 

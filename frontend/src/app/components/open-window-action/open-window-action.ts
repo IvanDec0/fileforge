@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { LucideAppWindow as AppWindow, LucideDynamicIcon } from '@lucide/angular';
+import { LucideAppWindow as AppWindow, LucideDynamicIcon } from '../../ui/icons';
 import { filter, map } from 'rxjs';
 
 import { I18nService } from '../../services/i18n.service';

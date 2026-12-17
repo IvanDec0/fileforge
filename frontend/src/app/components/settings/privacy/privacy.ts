@@ -7,7 +7,7 @@ import {
   signal,
   viewChild
 } from '@angular/core';
-import { LucideDynamicIcon, LucideShieldCheck as ShieldCheck, LucideTriangleAlert as TriangleAlert } from '@lucide/angular';
+import { LucideDynamicIcon, LucideShieldCheck as ShieldCheck, LucideTriangleAlert as TriangleAlert } from '../../../ui/icons';
 
 import type { TranslationKey } from '../../../i18n';
 import { I18nService } from '../../../services/i18n.service';

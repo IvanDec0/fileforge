@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import {
   LucideActivity as ActivityIcon,
   LucideDynamicIcon,
-} from '@lucide/angular';
+} from './ui/icons';
 import { detectChanges, whenStable } from '../testing/fixture';
 
 @Component({
@@ -43,8 +43,12 @@ describe('Lucide icons', () => {
     expect(svg.classList.contains('lucide')).toBe(true);
     expect(svg.classList.contains('lucide-activity')).toBe(true);
     expect(svg.classList.contains('home-search-icon')).toBe(true);
-    expect(
-      svg.querySelector('path, circle, line, polyline, rect, ellipse'),
-    ).toBeTruthy();
+    const shapes = svg.querySelectorAll(
+      'path, circle, line, polyline, rect, ellipse',
+    );
+    expect(shapes).toHaveLength(ActivityIcon.node.length);
+    expect(shapes[0].getAttribute('d')).toBe(
+      ActivityIcon.node[0][1]['d'],
+    );
   });
 });

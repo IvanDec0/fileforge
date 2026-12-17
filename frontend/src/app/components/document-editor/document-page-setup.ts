@@ -1,5 +1,5 @@
 import { Component, inject, input, output } from '@angular/core';
-import { LucideDynamicIcon, LucideSlidersHorizontal as SlidersHorizontal } from '@lucide/angular';
+import { LucideDynamicIcon, LucideSlidersHorizontal as SlidersHorizontal } from '../../ui/icons';
 
 import { I18nService } from '../../services/i18n.service';
 import {

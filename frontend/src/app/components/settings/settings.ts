@@ -19,7 +19,7 @@ import {
   LucideRefreshCw as RefreshCw,
   LucideSun as Sun,
   LucideTriangleAlert as TriangleAlert,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { PreferencesService } from '../../services/preferences.service';
 import { RecentConversionsService } from '../../services/recent-conversions.service';

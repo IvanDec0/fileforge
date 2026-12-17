@@ -4,7 +4,7 @@ import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
   LucideTriangleAlert as TriangleAlert,
-} from '@lucide/angular';
+} from '../../ui/icons';
 import {
   PlannedOutput,
   PlanJobResponse,

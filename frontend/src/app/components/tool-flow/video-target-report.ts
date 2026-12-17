@@ -1,4 +1,4 @@
-import { Component, Input, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
 import {
   LucideCheck as Check,
   LucideDynamicIcon,
@@ -36,7 +36,6 @@ export interface VideoTargetReportRow {
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './video-target-report.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-target-report.css',
 })
 export class VideoTargetReport {

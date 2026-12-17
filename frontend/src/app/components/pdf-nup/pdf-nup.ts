@@ -1,4 +1,4 @@
-import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideLayers as Layers,
@@ -128,7 +128,6 @@ export function nupOutputPageCount(
     JobCard,
   ],
   templateUrl: './pdf-nup.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-nup.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfNUp extends PdfPageOpsToolPage {

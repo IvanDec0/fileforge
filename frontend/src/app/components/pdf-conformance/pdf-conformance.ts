@@ -1,4 +1,4 @@
-import { Component, effect, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -95,7 +95,6 @@ type DetailsRecord = Record<string, unknown>;
     JobCard,
   ],
   templateUrl: './pdf-conformance.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-conformance.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfConformance extends PdfPageOpsToolPage {

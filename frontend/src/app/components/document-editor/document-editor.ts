@@ -9,8 +9,7 @@ import {
   inject,
   output,
   signal,
-  viewChild,
-  ChangeDetectionStrategy
+  viewChild
 } from '@angular/core';
 import { Editor, type Extensions, type JSONContent } from '@tiptap/core';
 import { Highlight } from '@tiptap/extension-highlight';
@@ -158,7 +157,6 @@ export function createDocumentExtensions(): Extensions {
   standalone: true,
   imports: [DocumentPageSetup, DocumentToolbar, LucideDynamicIcon],
   templateUrl: './document-editor.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './document-editor.css',
 })
 export class DocumentEditor implements AfterViewInit, OnDestroy {

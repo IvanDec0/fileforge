@@ -1,4 +1,4 @@
-import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -59,7 +59,6 @@ export const PROTECT_PERMISSIONS: readonly ProtectPermission[] = [
     JobCard,
   ],
   templateUrl: './pdf-protect.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-protect.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfProtect extends PdfPageOpsToolPage {

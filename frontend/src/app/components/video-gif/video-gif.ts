@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -146,7 +145,6 @@ function parseTime(value: string): number | null {
     VideoClipPicker,
   ],
   templateUrl: './video-gif.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-gif.css',
 })
 export class VideoGif implements OnDestroy, OnInit {

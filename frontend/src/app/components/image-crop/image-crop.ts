@@ -7,8 +7,7 @@ import {
   ViewChild,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideCrop as Crop,
@@ -227,7 +226,6 @@ function readInteger(raw: string): number | null {
     JobCard,
   ],
   templateUrl: './image-crop.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-crop.css',
 })
 export class ImageCrop implements OnDestroy, OnInit {

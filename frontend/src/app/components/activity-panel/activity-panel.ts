@@ -9,8 +9,7 @@ import {
   afterNextRender,
   effect,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import { Router } from '@angular/router';
 import {
@@ -46,7 +45,6 @@ type ActivityChipTone = 'success' | 'warning' | 'danger' | 'info';
   standalone: true,
   imports: [NgTemplateOutlet, LucideDynamicIcon],
   templateUrl: './activity-panel.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './activity-panel.css',
 })
 export class ActivityPanel {

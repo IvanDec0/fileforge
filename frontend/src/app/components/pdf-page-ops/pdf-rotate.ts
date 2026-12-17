@@ -1,4 +1,4 @@
-import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -46,7 +46,6 @@ const PDF_ROTATE_TOOL_ID = 'tool.pdf.rotate';
     JobCard,
   ],
   templateUrl: './pdf-rotate.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-page-ops.css',
 })
 export class PdfRotate extends PdfPageOpsToolPage {

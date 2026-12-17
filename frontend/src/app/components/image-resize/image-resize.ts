@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -204,7 +203,6 @@ function entryNumber(entry: Record<string, unknown>, key: string): number {
   ],
   templateUrl: './image-resize.html',
   styleUrl: '../pdf-page-ops/pdf-page-ops.css',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .resize-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));

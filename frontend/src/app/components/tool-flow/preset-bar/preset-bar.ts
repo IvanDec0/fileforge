@@ -6,8 +6,7 @@ import {
   Output,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideDownload as Download,
@@ -55,7 +54,6 @@ type NameMode = 'idle' | 'save' | 'rename';
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './preset-bar.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './preset-bar.css',
 })
 export class PresetBarComponent implements OnInit {

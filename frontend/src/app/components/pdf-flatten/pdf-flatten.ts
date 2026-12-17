@@ -1,4 +1,4 @@
-import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -47,7 +47,6 @@ export const FLATTEN_MODES: readonly FlattenMode[] = [
     JobCard,
   ],
   templateUrl: './pdf-flatten.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-flatten.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfFlatten extends PdfPageOpsToolPage {

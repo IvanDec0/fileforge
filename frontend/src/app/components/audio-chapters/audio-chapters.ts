@@ -1,4 +1,4 @@
-import { Component, computed, signal, WritableSignal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, signal, WritableSignal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -92,7 +92,6 @@ function isChapterMode(value: unknown): value is ChapterMode {
     JobCard,
   ],
   templateUrl: './audio-chapters.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['../audio/audio-tools.css', './audio-chapters.css'],
 })
 export class AudioChapters extends AudioToolPage {

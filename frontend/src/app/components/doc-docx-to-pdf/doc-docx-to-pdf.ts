@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideInfo as Info,
@@ -67,7 +67,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './doc-docx-to-pdf.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './doc-docx-to-pdf.css',
 })
 export class DocDocxToPdf implements OnDestroy, OnInit {

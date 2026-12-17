@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -163,7 +163,6 @@ function characterCount(value: string): number {
     PresetBarComponent,
   ],
   templateUrl: './pdf-optimize.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-optimize.css',
 })
 export class PdfOptimize implements OnDestroy, OnInit {

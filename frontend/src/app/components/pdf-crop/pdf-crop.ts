@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -216,7 +216,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './pdf-crop.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-crop.css',
 })
 export class PdfCrop implements OnDestroy, OnInit {

@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -119,7 +118,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-background.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-background.css',
 })
 export class ImageBackground implements OnDestroy, OnInit {

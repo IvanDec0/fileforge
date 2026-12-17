@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideImagePlus as ImagePlus,
@@ -234,7 +234,6 @@ export function normalizeStampOptions(
     JobCard,
   ],
   templateUrl: './pdf-stamp.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-stamp.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfStamp extends PdfPageOpsToolPage {

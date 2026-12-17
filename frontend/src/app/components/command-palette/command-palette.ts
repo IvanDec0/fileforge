@@ -11,8 +11,7 @@ import {
   ViewChild,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideArrowDown as ArrowDown,
@@ -69,7 +68,6 @@ function normalize(value: string): string {
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './command-palette.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './command-palette.css',
 })
 export class CommandPalette implements OnChanges, AfterViewChecked {

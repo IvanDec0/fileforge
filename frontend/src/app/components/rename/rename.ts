@@ -6,8 +6,7 @@ import {
   computed,
   inject,
   signal,
-  viewChild,
-  ChangeDetectionStrategy
+  viewChild
 } from '@angular/core';
 import {
   LucideAlertTriangle as AlertTriangle,
@@ -242,7 +241,6 @@ function renameRowsFromPlan(
     JobCard,
   ],
   templateUrl: './rename.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './rename.css',
 })
 export class Rename implements OnDestroy, OnInit {

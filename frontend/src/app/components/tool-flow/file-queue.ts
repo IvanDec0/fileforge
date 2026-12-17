@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject, signal } from '@angular/core';
 import {
   LucideArrowDown as ArrowDown,
   LucideArrowUp as ArrowUp,
@@ -71,16 +71,47 @@ interface ActionMessage {
   standalone: true,
   imports: [LucideDynamicIcon, ContextMenu],
   templateUrl: './file-queue.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './file-queue.css',
 })
 export class FileQueue {
-  @Input() items: FileQueueItem[] = [];
+  private readonly itemsState = signal<FileQueueItem[]>([]);
+  private readonly emptyTitleState = signal('');
+  private readonly emptyHintState = signal('');
+  private readonly reorderableState = signal(false);
+
+  @Input()
+  get items(): FileQueueItem[] {
+    return this.itemsState();
+  }
+  set items(value: FileQueueItem[]) {
+    this.itemsState.set(value);
+  }
+
   /** Optional empty-state copy; falls back to the translated defaults. */
-  @Input() emptyTitle = '';
-  @Input() emptyHint = '';
+  @Input()
+  get emptyTitle(): string {
+    return this.emptyTitleState();
+  }
+  set emptyTitle(value: string) {
+    this.emptyTitleState.set(value);
+  }
+
+  @Input()
+  get emptyHint(): string {
+    return this.emptyHintState();
+  }
+  set emptyHint(value: string) {
+    this.emptyHintState.set(value);
+  }
+
   /** Shows move-up/move-down controls and enables drag reordering. */
-  @Input() reorderable = false;
+  @Input()
+  get reorderable(): boolean {
+    return this.reorderableState();
+  }
+  set reorderable(value: boolean) {
+    this.reorderableState.set(value);
+  }
 
   @Output() remove = new EventEmitter<string>();
   @Output() moveUp = new EventEmitter<string>();

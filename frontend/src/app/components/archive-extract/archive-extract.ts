@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideArchiveRestore as ArchiveRestore,
   LucideFolderOpen as FolderOpen,
@@ -69,7 +69,6 @@ function numberOption(
     JobCard,
   ],
   templateUrl: './archive-extract.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './archive-extract.css',
 })
 export class ArchiveExtract implements OnDestroy, OnInit {

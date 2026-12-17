@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -143,7 +142,6 @@ function joinWords(values: readonly string[], conjunction: string): string {
     JobCard,
   ],
   templateUrl: './video-transcribe.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-transcribe.css',
 })
 export class VideoTranscribe implements OnDestroy, OnInit {

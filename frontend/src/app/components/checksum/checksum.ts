@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideCheck as Check,
@@ -154,7 +153,6 @@ function detailText(
     JobCard,
   ],
   templateUrl: './checksum.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './checksum.css',
 })
 export class Checksum implements OnDestroy, OnInit {

@@ -7,8 +7,7 @@ import {
   afterNextRender,
   computed,
   effect,
-  inject,
-  ChangeDetectionStrategy
+  inject
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { LucideArrowRight as ArrowRight, LucideCloudUpload as CloudUpload, LucideFileSearch as FileSearch, LucideDynamicIcon, LucideX as X } from '@lucide/angular';
@@ -31,7 +30,6 @@ import { recommendDropTools, summarizeDropFiles } from './drop-recommendations';
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './global-drop.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './global-drop.css',
 })
 export class GlobalDrop {

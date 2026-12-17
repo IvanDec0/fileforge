@@ -5,8 +5,7 @@ import {
   computed,
   effect,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -124,7 +123,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-anonymize.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-anonymize.css',
 })
 export class ImageAnonymize implements OnDestroy, OnInit {

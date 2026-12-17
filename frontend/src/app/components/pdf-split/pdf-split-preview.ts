@@ -8,8 +8,7 @@ import {
   SimpleChanges,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideCheck as Check,
@@ -79,7 +78,6 @@ const RANGE_TOKEN = /^(\d+)(?:\s*-\s*(\d+))?$/;
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './pdf-split-preview.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-split-preview.css',
 })
 export class PdfSplitPreview implements OnChanges, OnDestroy {

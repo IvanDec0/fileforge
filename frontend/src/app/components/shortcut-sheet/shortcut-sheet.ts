@@ -11,8 +11,7 @@ import {
   SimpleChanges,
   ViewChild,
   computed,
-  inject,
-  ChangeDetectionStrategy
+  inject
 } from '@angular/core';
 import { LucideDynamicIcon, LucideX as X } from '@lucide/angular';
 
@@ -48,7 +47,6 @@ const SCOPE_LABEL_KEYS: Record<ShortcutScope, TranslationKey> = {
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './shortcut-sheet.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './shortcut-sheet.css',
 })
 export class ShortcutSheet implements OnChanges, AfterViewChecked {

@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideDynamicIcon,
@@ -158,7 +157,6 @@ function newPendingRow(
     JobCard,
   ],
   templateUrl: './web-download.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './web-download.css',
 })
 export class WebDownload implements OnInit, OnDestroy {

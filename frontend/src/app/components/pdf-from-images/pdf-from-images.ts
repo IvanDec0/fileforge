@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideArrowDown as ArrowDown,
   LucideArrowLeft as ArrowLeft,
@@ -199,7 +199,6 @@ function gridShape(perPage: PerPage, orientation: Orientation): ImagesGrid {
     JobCard,
   ],
   templateUrl: './pdf-from-images.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-from-images.css',
 })
 export class PdfFromImages implements OnDestroy, OnInit {

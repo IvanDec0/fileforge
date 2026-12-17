@@ -1,4 +1,4 @@
-import { Component, inject, input, output, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, input, output } from '@angular/core';
 import { LucideDynamicIcon, LucideSlidersHorizontal as SlidersHorizontal } from '@lucide/angular';
 
 import { I18nService } from '../../services/i18n.service';
@@ -47,7 +47,6 @@ const FONT_LABELS: Record<FontFamily, string> = {
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './document-page-setup.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './document-page-setup.css',
 })
 export class DocumentPageSetup {

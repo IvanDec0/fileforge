@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideCopy as Copy,
@@ -102,7 +101,6 @@ export const DUPLICATE_MODE_OPTIONS: readonly ModeOption[] = [
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './duplicates.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './duplicates.css',
 })
 export class Duplicates implements OnInit, OnDestroy {

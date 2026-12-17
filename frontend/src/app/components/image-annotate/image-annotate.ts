@@ -8,8 +8,7 @@ import {
   ViewChild,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideArrowDown as ArrowDown,
@@ -184,7 +183,6 @@ interface CommitOptions {
     JobCard,
   ],
   templateUrl: './image-annotate.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-annotate.css',
 })
 export class ImageAnnotate implements OnDestroy, OnInit {

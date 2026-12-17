@@ -6,8 +6,7 @@ import {
   ViewChild,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -74,7 +73,6 @@ const STATE_CLASSES: Readonly<Record<HistoryState, string>> = {
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './trash-history.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './trash-history.css',
 })
 export class TrashHistory implements OnInit {

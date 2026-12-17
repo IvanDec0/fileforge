@@ -5,8 +5,7 @@ import {
   computed,
   inject,
   signal,
-  viewChild,
-  ChangeDetectionStrategy
+  viewChild
 } from '@angular/core';
 import { LucideDynamicIcon, LucideShieldCheck as ShieldCheck, LucideTriangleAlert as TriangleAlert } from '@lucide/angular';
 
@@ -32,7 +31,6 @@ const PURPOSE_KEYS: Readonly<Record<string, TranslationKey>> = {
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './privacy.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './privacy.css',
 })
 export class SettingsPrivacy implements OnInit {

@@ -1,12 +1,12 @@
 import {
+  ChangeDetectorRef,
   Component,
   DoCheck,
   EventEmitter,
   Input,
   Output,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideCheck as Check,
@@ -141,7 +141,6 @@ interface CopyMessage {
   standalone: true,
   imports: [LucideDynamicIcon, ContextMenu],
   templateUrl: './result-card.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './result-card.css',
 })
 export class ResultCard implements DoCheck {
@@ -252,6 +251,7 @@ export class ResultCard implements DoCheck {
   private readonly lastRequests = inject(LastRequestService);
   private readonly wailsService = inject(Wails);
   private readonly clipboard = inject(ClipboardService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   readonly i18n = inject(I18nService);
   private readonly recordedJobIds = new Set<string>();
 
@@ -360,11 +360,13 @@ export class ResultCard implements DoCheck {
     ) {
       this.verifyReport = null;
       this.verifyUnavailableInternal = true;
+      this.changeDetector.markForCheck();
       return;
     }
 
     this.verifyReport = report;
     this.verifyUnavailableInternal = false;
+    this.changeDetector.markForCheck();
   }
 
   /** Supplied page state wins; otherwise the card reports its own fetch. */
@@ -579,6 +581,7 @@ export class ResultCard implements DoCheck {
       this.undoSkipped = [];
     } finally {
       this.undoBusy = false;
+      this.changeDetector.markForCheck();
     }
   }
 
@@ -736,10 +739,12 @@ export class ResultCard implements DoCheck {
         detail_code: 'PLAN_JOB_FAILED',
         message: plan.message || this.i18n.t('resultCard.runAgain.failed'),
       };
+      this.changeDetector.markForCheck();
       return;
     }
 
     this.runAgainPending = plan;
+    this.changeDetector.markForCheck();
   }
 
   cancelRunAgain(): void {
@@ -788,6 +793,7 @@ export class ResultCard implements DoCheck {
         message:
           response.message || this.i18n.t('resultCard.runAgain.startFailed'),
       };
+      this.changeDetector.markForCheck();
       return;
     }
 
@@ -801,6 +807,7 @@ export class ResultCard implements DoCheck {
       request,
       plan,
     });
+    this.changeDetector.markForCheck();
   }
 
   private resetRunAgainState(): void {

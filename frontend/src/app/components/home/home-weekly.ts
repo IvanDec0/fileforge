@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   LucideArrowUpRight as ArrowUpRight,
@@ -24,7 +24,6 @@ import {
   standalone: true,
   imports: [RouterLink, LucideDynamicIcon],
   templateUrl: './home-weekly.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './home-weekly.css',
 })
 export class HomeWeekly {

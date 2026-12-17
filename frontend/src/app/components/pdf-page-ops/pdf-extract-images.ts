@@ -1,4 +1,4 @@
-import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideImages as Images,
@@ -54,7 +54,6 @@ export interface ExtractedFolderRow {
     JobCard,
   ],
   templateUrl: './pdf-extract-images.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-page-ops.css',
 })
 export class PdfExtractImages extends PdfPageOpsToolPage {

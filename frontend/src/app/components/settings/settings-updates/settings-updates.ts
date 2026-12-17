@@ -4,8 +4,7 @@ import {
   computed,
   inject,
   input,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 
 import type { TranslationKey } from '../../../i18n';
@@ -49,7 +48,6 @@ type InstallMethod = 'appimage' | 'windows' | 'unknown';
   selector: 'app-settings-updates',
   standalone: true,
   templateUrl: './settings-updates.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './settings-updates.css',
 })
 export class SettingsUpdates implements OnInit {

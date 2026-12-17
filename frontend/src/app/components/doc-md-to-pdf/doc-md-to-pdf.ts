@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -202,7 +202,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './doc-md-to-pdf.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './doc-md-to-pdf.css',
 })
 export class DocMdToPdf implements OnDestroy, OnInit {

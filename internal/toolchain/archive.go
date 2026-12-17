@@ -144,6 +144,7 @@ func ExtractTarGz(archivePath, destDir string) error {
 			if err := os.MkdirAll(target, archiveDirMode); err != nil {
 				return fmt.Errorf("create %s: %w", target, err)
 			}
+		//lint:ignore SA1019 TypeRegA is accepted for legacy TAR archives.
 		case tar.TypeReg, tar.TypeRegA:
 			if err := extractTarFile(tarReader, header, target); err != nil {
 				return err

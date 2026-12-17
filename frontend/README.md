@@ -1,6 +1,6 @@
 # Frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 20.0.5.
+This project uses Angular 22 and the [Angular CLI](https://github.com/angular/angular-cli).
 
 ## Development server
 
@@ -44,15 +44,9 @@ Unit tests run with Vitest in browser mode through Angular's `@angular/build:uni
 CHROME_BIN=/usr/bin/brave npx ng test --watch=false
 ```
 
-## Running end-to-end tests
+## Linting
 
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Run `npm run lint` to lint the source with oxlint (`oxlint src`).
 
 ## Additional Resources
 

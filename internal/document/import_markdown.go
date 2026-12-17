@@ -594,6 +594,7 @@ func (b *markdownInlineBuilder) node(node ast.Node, marks []Mark) {
 		// Only present inside a footnote definition, which is flattened.
 
 	default:
+		//lint:ignore SA1019 ast.Node.Text is the fallback for unhandled inline node kinds.
 		if text := node.Text(b.importer.source); len(text) > 0 {
 			b.nodes = appendTextNode(b.nodes, string(text), marks)
 			return

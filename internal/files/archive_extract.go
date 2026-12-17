@@ -579,6 +579,7 @@ func listTarEntries(archivePath, format string) ([]extractEntry, bool, *ArchiveE
 		case tar.TypeSymlink:
 			entry.IsSymlink = true
 			entry.LinkTarget = header.Linkname
+		//lint:ignore SA1019 TypeRegA is accepted for legacy TAR archives.
 		case tar.TypeReg, tar.TypeRegA:
 		default:
 			// Hardlinks, devices, fifos and sockets are never extracted.
@@ -1403,6 +1404,7 @@ func testNativeArchive(ctx context.Context, archivePath, format string, archiveS
 			if nextErr != nil {
 				return checked, totalBytes, archiveError(ErrorCodeExtractIntegrityFailed, "the TAR ended unexpectedly", nil)
 			}
+			//lint:ignore SA1019 TypeRegA is accepted for legacy TAR archives.
 			if header.Typeflag != tar.TypeReg && header.Typeflag != tar.TypeRegA {
 				continue
 			}

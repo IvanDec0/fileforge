@@ -1,11 +1,12 @@
 import { Injectable, inject } from '@angular/core';
 import { Events } from '@wailsio/runtime';
-import { Subscription, ReplaySubject, Observable } from 'rxjs';
+import { Observable } from 'rxjs';
 
 import type * as Models from '../../../bindings/fileforge-desktop/internal/models';
 import type * as AppModels from '../../../bindings/fileforge-desktop/internal/app/models';
 import type * as UpdateModels from '../../../bindings/fileforge-desktop/internal/update';
 
+import { LazyReplayStream } from './lazy-replay-stream';
 import { WailsIpc } from './wails-ipc';
 
 export type ToolRuntimeStatus = 'enabled' | 'disabled' | 'degraded';
@@ -630,304 +631,404 @@ export class Wails {
   // Every RPC goes through the generated bindings; no numeric method IDs.
   private readonly ipc = inject(WailsIpc);
 
-  // Job progress Subject / registration tracking to ensure we only register
-  // the Wails Events.On handler once and avoid duplicate listeners.
-  // We expose a public Observable that replays the last event for late
-  // subscribers while keeping the existing subscribeJobProgress API.
-  private jobProgressSubject: ReplaySubject<JobProgressEvent> | null = null;
-  private jobProgressUnsubscribe: (() => void) | null = null;
-  private jobProgressRefCount = 0;
+  // Lazy replay streams. Each stream registers its native Events.On listener
+  // only while at least one consumer is subscribed, replays the last event to
+  // late subscribers, and creates a fresh listener and subject after release.
+  private readonly jobProgressStream = new LazyReplayStream<JobProgressEvent>({
+    register: (emit) =>
+      Events.On('jobs/progress', (ev: { data?: unknown }) => {
+        const payload = ev?.data;
+        if (!payload || typeof payload !== 'object') {
+          return;
+        }
 
-  // Recipe progress follows the same lazy registration pipeline as job
-  // progress but keeps its own subject, refcount and native handler so the two
-  // streams never interfere with each other.
-  private recipeProgressSubject: ReplaySubject<RecipeProgressEvent> | null =
-    null;
-  private recipeProgressUnsubscribe: (() => void) | null = null;
-  private recipeProgressRefCount = 0;
+        const candidate = payload as Partial<JobProgressEvent>;
+        if (typeof candidate.jobId !== 'string' || !candidate.progress) {
+          return;
+        }
 
-  // Full job/recipe snapshots follow the same lazy registration contract as
-  // the progress streams. The backend emits one snapshot on submit and another
-  // on every terminal status, so the activity view can rebuild its list without
-  // polling each job id.
-  private jobStateSubject: ReplaySubject<JobResult> | null = null;
-  private jobStateUnsubscribe: (() => void) | null = null;
-  private jobStateRefCount = 0;
+        emit({
+          jobId: candidate.jobId,
+          toolId: typeof candidate.toolId === 'string' ? candidate.toolId : '',
+          status:
+            typeof candidate.status === 'string' ? candidate.status : 'running',
+          progress: candidate.progress,
+        });
+      }),
+  });
 
-  private recipeStateSubject: ReplaySubject<RecipeResult> | null = null;
-  private recipeStateUnsubscribe: (() => void) | null = null;
-  private recipeStateRefCount = 0;
+  // Recipe progress keeps its own stream so it never interferes with jobs.
+  private readonly recipeProgressStream =
+    new LazyReplayStream<RecipeProgressEvent>({
+      register: (emit) =>
+        Events.On('recipes/progress', (ev: { data?: unknown }) => {
+          const payload = ev?.data;
+          if (!payload || typeof payload !== 'object') {
+            return;
+          }
 
-  // Automation run events follow the same lazy lifecycle as recipe progress.
+          const candidate = payload as Partial<RecipeProgressEvent>;
+          // A job id and a usable percent are the minimum needed to drive the
+          // stepper; anything else can be defaulted.
+          if (
+            typeof candidate.jobId !== 'string' ||
+            candidate.jobId.trim().length === 0 ||
+            typeof candidate.percent !== 'number' ||
+            !Number.isFinite(candidate.percent)
+          ) {
+            return;
+          }
+
+          emit({
+            jobId: candidate.jobId,
+            recipeId:
+              typeof candidate.recipeId === 'string' ? candidate.recipeId : '',
+            status:
+              typeof candidate.status === 'string'
+                ? candidate.status
+                : 'running',
+            currentStep: this.toStepCount(candidate.currentStep),
+            totalSteps: this.toStepCount(candidate.totalSteps),
+            stepName:
+              typeof candidate.stepName === 'string' ? candidate.stepName : '',
+            stage: typeof candidate.stage === 'string' ? candidate.stage : '',
+            message:
+              typeof candidate.message === 'string' ? candidate.message : '',
+            percent: candidate.percent,
+          });
+        }),
+    });
+
+  // Full job/recipe snapshots: the backend emits one on submit and another on
+  // every terminal status so the activity view can rebuild without polling.
+  private readonly jobStateStream = new LazyReplayStream<JobResult>({
+    register: () =>
+      Events.On('jobs/state', (ev: { data?: unknown }) => {
+        const payload = ev?.data;
+        if (!payload || typeof payload !== 'object') {
+          return;
+        }
+
+        const candidate = payload as Partial<Models.JobResult>;
+        if (
+          typeof candidate.jobId !== 'string' ||
+          candidate.jobId.trim().length === 0 ||
+          typeof candidate.status !== 'string' ||
+          candidate.status.trim().length === 0
+        ) {
+          return;
+        }
+
+        this.emitJobState({
+          jobId: candidate.jobId,
+          success: candidate.success === true,
+          message:
+            typeof candidate.message === 'string' ? candidate.message : '',
+          toolId: typeof candidate.toolId === 'string' ? candidate.toolId : '',
+          status: candidate.status as JobExecutionStatus,
+          progress: candidate.progress ?? {
+            current: 0,
+            total: 0,
+            stage: candidate.status,
+            message: '',
+          },
+          items: Array.isArray(candidate.items) ? candidate.items : [],
+          error: this.optionalError(candidate.error),
+          startedAt:
+            typeof candidate.startedAt === 'number' ? candidate.startedAt : 0,
+          endedAt:
+            typeof candidate.endedAt === 'number'
+              ? candidate.endedAt
+              : undefined,
+        });
+      }),
+  });
+
+  private readonly recipeStateStream = new LazyReplayStream<RecipeResult>({
+    register: () =>
+      Events.On('recipes/state', (ev: { data?: unknown }) => {
+        const payload = ev?.data;
+        if (!payload || typeof payload !== 'object') {
+          return;
+        }
+
+        const candidate = payload as Partial<Models.RecipeResult>;
+        if (
+          typeof candidate.jobId !== 'string' ||
+          candidate.jobId.trim().length === 0 ||
+          typeof candidate.status !== 'string' ||
+          candidate.status.trim().length === 0
+        ) {
+          return;
+        }
+
+        this.emitRecipeState({
+          jobId: candidate.jobId,
+          recipeId:
+            typeof candidate.recipeId === 'string' ? candidate.recipeId : '',
+          status: candidate.status,
+          message:
+            typeof candidate.message === 'string' ? candidate.message : '',
+          currentStep: this.toStepCount(candidate.currentStep),
+          totalSteps: this.toStepCount(candidate.totalSteps),
+          steps: Array.isArray(candidate.steps)
+            ? candidate.steps.map((step) => ({
+                ...step,
+                outputs: step.outputs ?? undefined,
+                error: this.optionalError(step.error),
+              }))
+            : [],
+          outputs: Array.isArray(candidate.outputs)
+            ? candidate.outputs.filter(
+                (output): output is string => typeof output === 'string',
+              )
+            : [],
+          targetSizeBytes:
+            typeof candidate.targetSizeBytes === 'number'
+              ? candidate.targetSizeBytes
+              : undefined,
+          verification: candidate.verification
+            ? this.normalizeVerificationReport(candidate.verification)
+            : undefined,
+          error: this.optionalError(candidate.error),
+          startedAt:
+            typeof candidate.startedAt === 'number' ? candidate.startedAt : 0,
+          endedAt:
+            typeof candidate.endedAt === 'number'
+              ? candidate.endedAt
+              : undefined,
+        });
+      }),
+  });
+
   // A rule can run more than one file over time, so consumers filter by ruleId
   // and must tolerate a stale replayed event.
-  private automationRunSubject: ReplaySubject<AutomationRunEvent> | null =
-    null;
-  private automationRunUnsubscribe: (() => void) | null = null;
-  private automationRunRefCount = 0;
+  private readonly automationRunStream =
+    new LazyReplayStream<AutomationRunEvent>({
+      register: (emit) =>
+        Events.On('automation/run', (ev: { data?: unknown }) => {
+          const payload = ev?.data;
+          if (!payload || typeof payload !== 'object') {
+            return;
+          }
+
+          const candidate = payload as Partial<AutomationRunEvent>;
+          if (
+            typeof candidate.ruleId !== 'string' ||
+            candidate.ruleId.trim().length === 0 ||
+            typeof candidate.status !== 'string'
+          ) {
+            return;
+          }
+
+          emit({
+            ruleId: candidate.ruleId,
+            ruleName:
+              typeof candidate.ruleName === 'string' ? candidate.ruleName : '',
+            filePath:
+              typeof candidate.filePath === 'string' ? candidate.filePath : '',
+            status: candidate.status,
+            message:
+              typeof candidate.message === 'string' ? candidate.message : '',
+            outputs: Array.isArray(candidate.outputs)
+              ? candidate.outputs.filter(
+                  (output): output is string => typeof output === 'string',
+                )
+              : [],
+            at:
+              typeof candidate.at === 'number' &&
+              Number.isFinite(candidate.at) &&
+              candidate.at > 0
+                ? candidate.at
+                : 0,
+          });
+        }),
+    });
 
   // Duplicate scans emit progress and a full snapshot like a job, but carry a
-  // scan id instead of a job id. Same lazy lifecycle and replay contract.
-  private duplicateProgressSubject: ReplaySubject<DuplicateScanProgressEvent> | null =
-    null;
-  private duplicateProgressUnsubscribe: (() => void) | null = null;
-  private duplicateProgressRefCount = 0;
+  // scan id instead of a job id.
+  private readonly duplicateProgressStream =
+    new LazyReplayStream<DuplicateScanProgressEvent>({
+      register: (emit) =>
+        Events.On('duplicates/progress', (ev: { data?: unknown }) => {
+          const payload = ev?.data;
+          if (!payload || typeof payload !== 'object') {
+            return;
+          }
 
-  private duplicateStateSubject: ReplaySubject<DuplicateScanState> | null =
-    null;
-  private duplicateStateUnsubscribe: (() => void) | null = null;
-  private duplicateStateRefCount = 0;
+          const candidate = payload as Partial<DuplicateScanProgressEvent>;
+          if (
+            typeof candidate.scanId !== 'string' ||
+            candidate.scanId.trim().length === 0 ||
+            !candidate.progress
+          ) {
+            return;
+          }
 
-  // Toolchain installer progress follows the same lazy lifecycle. A late UI
-  // gets the last event replayed, then polls the install state for the rest.
-  private toolchainInstallSubject: ReplaySubject<ToolchainInstallEvent> | null =
-    null;
-  private toolchainInstallUnsubscribe: (() => void) | null = null;
-  private toolchainInstallRefCount = 0;
+          emit({
+            scanId: candidate.scanId,
+            kind: typeof candidate.kind === 'string' ? candidate.kind : '',
+            status:
+              typeof candidate.status === 'string'
+                ? candidate.status
+                : 'running',
+            progress: candidate.progress,
+          });
+        }),
+    });
 
-  // Update streams: progress while bytes move, a full status snapshot on every
-  // transition. Same lazy registration and replay contract as the others.
-  private updateProgressSubject: ReplaySubject<UpdateProgressEvent> | null =
-    null;
-  private updateProgressUnsubscribe: (() => void) | null = null;
-  private updateProgressRefCount = 0;
+  private readonly duplicateStateStream =
+    new LazyReplayStream<DuplicateScanState>({
+      register: () =>
+        Events.On('duplicates/state', (ev: { data?: unknown }) => {
+          const payload = ev?.data;
+          if (!payload || typeof payload !== 'object') {
+            return;
+          }
 
-  private updateStateSubject: ReplaySubject<UpdateStatus> | null = null;
-  private updateStateUnsubscribe: (() => void) | null = null;
-  private updateStateRefCount = 0;
+          const candidate = payload as Partial<Models.DuplicateScanState>;
+          if (
+            typeof candidate.scanId !== 'string' ||
+            candidate.scanId.trim().length === 0 ||
+            typeof candidate.status !== 'string' ||
+            candidate.status.trim().length === 0
+          ) {
+            return;
+          }
+
+          this.emitDuplicateState(
+            this.normalizeDuplicateScanState(
+              candidate as Models.DuplicateScanState,
+            ),
+          );
+        }),
+    });
+
+  // A late UI gets the last installer event replayed, then polls the install
+  // state for the rest.
+  private readonly toolchainInstallStream =
+    new LazyReplayStream<ToolchainInstallEvent>({
+      register: (emit) =>
+        Events.On('toolchain/install', (ev: { data?: unknown }) => {
+          const payload = ev?.data;
+          if (!payload || typeof payload !== 'object') {
+            return;
+          }
+
+          const candidate = payload as Partial<ToolchainInstallEvent>;
+          if (
+            typeof candidate.phase !== 'string' ||
+            typeof candidate.percent !== 'number' ||
+            !Number.isFinite(candidate.percent) ||
+            typeof candidate.message !== 'string'
+          ) {
+            return;
+          }
+
+          emit({
+            phase: candidate.phase,
+            percent: candidate.percent,
+            indeterminate: candidate.indeterminate === true,
+            message: candidate.message,
+            done: candidate.done === true,
+            error:
+              typeof candidate.error === 'string' ? candidate.error : undefined,
+          });
+        }),
+    });
+
+  // Update progress is only valid while a download runs; the status snapshot
+  // decides whether the UI draws a replayed event.
+  private readonly updateProgressStream =
+    new LazyReplayStream<UpdateProgressEvent>({
+      register: () =>
+        Events.On('update/progress', (ev: { data?: unknown }) => {
+          const payload = ev?.data;
+          if (!payload || typeof payload !== 'object') {
+            return;
+          }
+
+          const candidate = payload as Partial<UpdateProgressEvent>;
+          if (typeof candidate.stage !== 'string') {
+            return;
+          }
+
+          this.emitUpdateProgress({
+            stage: candidate.stage as UpdateStage,
+            written:
+              typeof candidate.written === 'number' &&
+              Number.isFinite(candidate.written)
+                ? candidate.written
+                : 0,
+            total:
+              typeof candidate.total === 'number' &&
+              Number.isFinite(candidate.total)
+                ? candidate.total
+                : 0,
+            percent:
+              typeof candidate.percent === 'number' &&
+              Number.isFinite(candidate.percent)
+                ? candidate.percent
+                : 0,
+          });
+        }),
+    });
+
+  private readonly updateStateStream = new LazyReplayStream<UpdateStatus>({
+    register: () =>
+      Events.On('update/state', (ev: { data?: unknown }) => {
+        const payload = ev?.data;
+        if (!payload || typeof payload !== 'object') {
+          return;
+        }
+
+        const candidate = payload as Partial<UpdateStatus>;
+        if (
+          typeof candidate.state !== 'string' ||
+          candidate.state.trim().length === 0
+        ) {
+          return;
+        }
+
+        this.emitUpdateState(candidate as UpdateStatus);
+      }),
+  });
 
   // Bounded thumbnail cache: key is `${path}:${size}`, value is a data URL or
   // null when the preview could not be produced (browser dev mode, bad file).
   private readonly thumbnailCache = new Map<string, string | null>();
 
-  // Public observable that consumers can subscribe to. It will ensure the
-  // native Events.On handler is registered while there are active
-  // subscribers and will replay the last value for late subscribers.
-  public readonly jobProgress$: Observable<JobProgressEvent> = new Observable(
-    (subscriber) => {
-      // Ensure the shared subject and native listener are registered.
-      const unregister = this.ensureJobProgressRegistered();
+  // Public observables expose the lazy replay contract while keeping the
+  // legacy subscribe* callback helpers below.
+  public readonly jobProgress$: Observable<JobProgressEvent> =
+    this.jobProgressStream.observable;
 
-      // At this point jobProgressSubject is guaranteed to exist.
-      const sub = this.jobProgressSubject!.subscribe({
-        next: (v) => subscriber.next(v),
-        error: (e) => subscriber.error(e),
-        complete: () => subscriber.complete(),
-      });
-
-      return () => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
-        // Decrement refcount and cleanup if needed
-        unregister();
-      };
-    },
-  );
-
-  // Same contract as jobProgress$ for the recipes/progress stream: the
-  // native handler only lives while at least one consumer is subscribed and
-  // the last event is replayed to late subscribers.
   public readonly recipeProgress$: Observable<RecipeProgressEvent> =
-    new Observable((subscriber) => {
-      const unregister = this.ensureRecipeProgressRegistered();
+    this.recipeProgressStream.observable;
 
-      const sub = this.recipeProgressSubject!.subscribe({
-        next: (v) => subscriber.next(v),
-        error: (e) => subscriber.error(e),
-        complete: () => subscriber.complete(),
-      });
+  public readonly jobState$: Observable<JobResult> =
+    this.jobStateStream.observable;
 
-      return () => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
-        unregister();
-      };
-    });
+  public readonly recipeState$: Observable<RecipeResult> =
+    this.recipeStateStream.observable;
 
-  // Full snapshot streams. `jobs/state` and `recipes/state` carry a
-  // complete JobResult / RecipeResult on submit and on terminal status.
-  // They mirror recipeProgress$: lazy native registration, last snapshot
-  // replayed to late subscribers, and refcount-based cleanup.
-  public readonly jobState$: Observable<JobResult> = new Observable(
-    (subscriber) => {
-      const unregister = this.ensureJobStateRegistered();
-
-      const sub = this.jobStateSubject!.subscribe({
-        next: (v) => subscriber.next(v),
-        error: (e) => subscriber.error(e),
-        complete: () => subscriber.complete(),
-      });
-
-      return () => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
-        unregister();
-      };
-    },
-  );
-
-  public readonly recipeState$: Observable<RecipeResult> = new Observable(
-    (subscriber) => {
-      const unregister = this.ensureRecipeStateRegistered();
-
-      const sub = this.recipeStateSubject!.subscribe({
-        next: (v) => subscriber.next(v),
-        error: (e) => subscriber.error(e),
-        complete: () => subscriber.complete(),
-      });
-
-      return () => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
-        unregister();
-      };
-    },
-  );
-
-  // Same contract as recipeProgress$ for the automation/run stream: the
-  // native handler only lives while at least one consumer is subscribed and
-  // the last event is replayed to late subscribers. The replayed event may
-  // belong to another rule, so consumers filter by ruleId.
   public readonly automationRun$: Observable<AutomationRunEvent> =
-    new Observable((subscriber) => {
-      const unregister = this.ensureAutomationRunRegistered();
+    this.automationRunStream.observable;
 
-      const sub = this.automationRunSubject!.subscribe({
-        next: (v) => subscriber.next(v),
-        error: (e) => subscriber.error(e),
-        complete: () => subscriber.complete(),
-      });
-
-      return () => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
-        unregister();
-      };
-    });
-
-  // Same contract as recipeProgress$ for the toolchain/install stream. The
-  // installer may fire events before the UI loads, so late subscribers get the
-  // last event replayed and the status endpoint fills in the rest.
   public readonly toolchainInstall$: Observable<ToolchainInstallEvent> =
-    new Observable((subscriber) => {
-      const unregister = this.ensureToolchainInstallRegistered();
+    this.toolchainInstallStream.observable;
 
-      const sub = this.toolchainInstallSubject!.subscribe({
-        next: (v) => subscriber.next(v),
-        error: (e) => subscriber.error(e),
-        complete: () => subscriber.complete(),
-      });
-
-      return () => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
-        unregister();
-      };
-    });
-
-  // Duplicate scan streams. A late subscriber gets the last snapshot replayed;
-  // the page filters by scan id because a replay may belong to an older scan.
   public readonly duplicateProgress$: Observable<DuplicateScanProgressEvent> =
-    new Observable((subscriber) => {
-      const unregister = this.ensureDuplicateProgressRegistered();
-
-      const sub = this.duplicateProgressSubject!.subscribe({
-        next: (v) => subscriber.next(v),
-        error: (e) => subscriber.error(e),
-        complete: () => subscriber.complete(),
-      });
-
-      return () => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
-        unregister();
-      };
-    });
+    this.duplicateProgressStream.observable;
 
   public readonly duplicateState$: Observable<DuplicateScanState> =
-    new Observable((subscriber) => {
-      const unregister = this.ensureDuplicateStateRegistered();
+    this.duplicateStateStream.observable;
 
-      const sub = this.duplicateStateSubject!.subscribe({
-        next: (v) => subscriber.next(v),
-        error: (e) => subscriber.error(e),
-        complete: () => subscriber.complete(),
-      });
-
-      return () => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
-        unregister();
-      };
-    });
-
-  // Update progress is only valid while a download runs. A late subscriber may
-  // receive the last replayed event; the status snapshot decides whether the
-  // UI draws it.
   public readonly updateProgress$: Observable<UpdateProgressEvent> =
-    new Observable((subscriber) => {
-      const unregister = this.ensureUpdateProgressRegistered();
+    this.updateProgressStream.observable;
 
-      const sub = this.updateProgressSubject!.subscribe({
-        next: (v) => subscriber.next(v),
-        error: (e) => subscriber.error(e),
-        complete: () => subscriber.complete(),
-      });
-
-      return () => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
-        unregister();
-      };
-    });
-
-  public readonly updateState$: Observable<UpdateStatus> = new Observable(
-    (subscriber) => {
-      const unregister = this.ensureUpdateStateRegistered();
-
-      const sub = this.updateStateSubject!.subscribe({
-        next: (v) => subscriber.next(v),
-        error: (e) => subscriber.error(e),
-        complete: () => subscriber.complete(),
-      });
-
-      return () => {
-        try {
-          sub.unsubscribe();
-        } catch {
-          // ignore
-        }
-        unregister();
-      };
-    },
-  );
+  public readonly updateState$: Observable<UpdateStatus> =
+    this.updateStateStream.observable;
 
   async listTools(): Promise<ListToolsResponse> {
     try {
@@ -2938,21 +3039,11 @@ export class Wails {
   subscribeJobProgress(
     callback: (event: JobProgressEvent) => void,
   ): () => void {
-    // Use the public observable internally to keep behavior consistent and
-    // backward-compatible. subscribeJobProgress should subscribe to the
-    // jobProgress$ Observable and return an unsubscribe function.
     const unregister = this.ensureJobProgressRegistered();
-
-    const subscription: Subscription =
-      this.jobProgressSubject!.subscribe(callback);
+    const unsubscribe = this.jobProgressStream.subscribeToSubject(callback);
 
     return () => {
-      try {
-        subscription.unsubscribe();
-      } catch {
-        // ignore
-      }
-      // decrement refcount / cleanup
+      unsubscribe();
       unregister();
     };
   }
@@ -2961,17 +3052,10 @@ export class Wails {
     callback: (event: RecipeProgressEvent) => void,
   ): () => void {
     const unregister = this.ensureRecipeProgressRegistered();
-
-    const subscription: Subscription =
-      this.recipeProgressSubject!.subscribe(callback);
+    const unsubscribe = this.recipeProgressStream.subscribeToSubject(callback);
 
     return () => {
-      try {
-        subscription.unsubscribe();
-      } catch {
-        // ignore
-      }
-      // decrement refcount / cleanup
+      unsubscribe();
       unregister();
     };
   }
@@ -2980,16 +3064,10 @@ export class Wails {
     callback: (event: AutomationRunEvent) => void,
   ): () => void {
     const unregister = this.ensureAutomationRunRegistered();
-
-    const subscription: Subscription =
-      this.automationRunSubject!.subscribe(callback);
+    const unsubscribe = this.automationRunStream.subscribeToSubject(callback);
 
     return () => {
-      try {
-        subscription.unsubscribe();
-      } catch {
-        // ignore
-      }
+      unsubscribe();
       unregister();
     };
   }
@@ -2998,310 +3076,68 @@ export class Wails {
     callback: (event: ToolchainInstallEvent) => void,
   ): () => void {
     const unregister = this.ensureToolchainInstallRegistered();
-
-    const subscription: Subscription =
-      this.toolchainInstallSubject!.subscribe(callback);
+    const unsubscribe =
+      this.toolchainInstallStream.subscribeToSubject(callback);
 
     return () => {
-      try {
-        subscription.unsubscribe();
-      } catch {
-        // ignore
-      }
+      unsubscribe();
       unregister();
     };
   }
 
-  // Ensure the replay subject exists and the native Events.On handler is
-  // registered. Increments an internal refcount and returns an unregister
-  // function that should be called when the consumer unsubscribes.
+  // Thin lazy-lifecycle wrappers kept for internal callers; each acquires the
+  // matching stream and returns its release function.
   private ensureJobProgressRegistered(): () => void {
-    // Lazy-create subject if necessary
-    if (!this.jobProgressSubject) {
-      this.jobProgressSubject = new ReplaySubject<JobProgressEvent>(1);
-      // Register the native event listener - store the unsubscribe fn
-      this.jobProgressUnsubscribe = Events.On(
-        'jobs/progress',
-        (ev: { data?: unknown }) => {
-          const payload = ev?.data;
-          if (!payload || typeof payload !== 'object') {
-            return;
-          }
-
-          const candidate = payload as Partial<JobProgressEvent>;
-          if (typeof candidate.jobId !== 'string' || !candidate.progress) {
-            return;
-          }
-
-          this.jobProgressSubject?.next({
-            jobId: candidate.jobId,
-            toolId:
-              typeof candidate.toolId === 'string' ? candidate.toolId : '',
-            status:
-              typeof candidate.status === 'string'
-                ? candidate.status
-                : 'running',
-            progress: candidate.progress,
-          });
-        },
-      );
-    }
-
-    this.jobProgressRefCount += 1;
-
-    // Return unregister function
-    return () => {
-      this.jobProgressRefCount -= 1;
-      if (this.jobProgressRefCount <= 0) {
-        // cleanup
-        try {
-          this.jobProgressUnsubscribe?.();
-        } catch {
-          // ignore
-        }
-        this.jobProgressUnsubscribe = null;
-        try {
-          this.jobProgressSubject?.complete();
-        } catch {
-          // ignore
-        }
-        this.jobProgressSubject = null;
-        this.jobProgressRefCount = 0;
-      }
-    };
+    return this.jobProgressStream.acquire();
   }
 
-  // Ensure the recipe replay subject exists and the native recipe event
-  // handler is registered. Mirrors ensureJobProgressRegistered so both streams
-  // share the same lazy lifecycle without sharing state.
   private ensureRecipeProgressRegistered(): () => void {
-    if (!this.recipeProgressSubject) {
-      this.recipeProgressSubject = new ReplaySubject<RecipeProgressEvent>(1);
-      this.recipeProgressUnsubscribe = Events.On(
-        'recipes/progress',
-        (ev: { data?: unknown }) => {
-          const payload = ev?.data;
-          if (!payload || typeof payload !== 'object') {
-            return;
-          }
-
-          const candidate = payload as Partial<RecipeProgressEvent>;
-          // A job id and a usable percent are the minimum needed to drive the
-          // stepper; anything else can be defaulted.
-          if (
-            typeof candidate.jobId !== 'string' ||
-            candidate.jobId.trim().length === 0 ||
-            typeof candidate.percent !== 'number' ||
-            !Number.isFinite(candidate.percent)
-          ) {
-            return;
-          }
-
-          this.recipeProgressSubject?.next({
-            jobId: candidate.jobId,
-            recipeId:
-              typeof candidate.recipeId === 'string' ? candidate.recipeId : '',
-            status:
-              typeof candidate.status === 'string'
-                ? candidate.status
-                : 'running',
-            currentStep: this.toStepCount(candidate.currentStep),
-            totalSteps: this.toStepCount(candidate.totalSteps),
-            stepName:
-              typeof candidate.stepName === 'string' ? candidate.stepName : '',
-            stage: typeof candidate.stage === 'string' ? candidate.stage : '',
-            message:
-              typeof candidate.message === 'string' ? candidate.message : '',
-            percent: candidate.percent,
-          });
-        },
-      );
-    }
-
-    this.recipeProgressRefCount += 1;
-
-    return () => {
-      this.recipeProgressRefCount -= 1;
-      if (this.recipeProgressRefCount <= 0) {
-        try {
-          this.recipeProgressUnsubscribe?.();
-        } catch {
-          // ignore
-        }
-        this.recipeProgressUnsubscribe = null;
-        try {
-          this.recipeProgressSubject?.complete();
-        } catch {
-          // ignore
-        }
-        this.recipeProgressSubject = null;
-        this.recipeProgressRefCount = 0;
-      }
-    };
+    return this.recipeProgressStream.acquire();
   }
 
-  // Ensure the job snapshot replay subject exists and the native handler is
-  // registered. Mirrors ensureRecipeProgressRegistered; a snapshot needs a job
-  // id and a status to be usable, everything else can be defaulted.
+  // oxlint-disable-next-line no-unused-private-class-members -- compatibility wrapper
   private ensureJobStateRegistered(): () => void {
-    if (!this.jobStateSubject) {
-      this.jobStateSubject = new ReplaySubject<JobResult>(1);
-      this.jobStateUnsubscribe = Events.On(
-        'jobs/state',
-        (ev: { data?: unknown }) => {
-          const payload = ev?.data;
-          if (!payload || typeof payload !== 'object') {
-            return;
-          }
-
-          const candidate = payload as Partial<Models.JobResult>;
-          if (
-            typeof candidate.jobId !== 'string' ||
-            candidate.jobId.trim().length === 0 ||
-            typeof candidate.status !== 'string' ||
-            candidate.status.trim().length === 0
-          ) {
-            return;
-          }
-
-          this.emitJobState({
-            jobId: candidate.jobId,
-            success: candidate.success === true,
-            message:
-              typeof candidate.message === 'string' ? candidate.message : '',
-            toolId: typeof candidate.toolId === 'string' ? candidate.toolId : '',
-            status: candidate.status as JobExecutionStatus,
-            progress: candidate.progress ?? {
-              current: 0,
-              total: 0,
-              stage: candidate.status,
-              message: '',
-            },
-            items: Array.isArray(candidate.items) ? candidate.items : [],
-            error: this.optionalError(candidate.error),
-            startedAt:
-              typeof candidate.startedAt === 'number' ? candidate.startedAt : 0,
-            endedAt:
-              typeof candidate.endedAt === 'number'
-                ? candidate.endedAt
-                : undefined,
-          });
-        },
-      );
-    }
-
-    this.jobStateRefCount += 1;
-
-    return () => {
-      this.jobStateRefCount -= 1;
-      if (this.jobStateRefCount <= 0) {
-        try {
-          this.jobStateUnsubscribe?.();
-        } catch {
-          // ignore
-        }
-        this.jobStateUnsubscribe = null;
-        try {
-          this.jobStateSubject?.complete();
-        } catch {
-          // ignore
-        }
-        this.jobStateSubject = null;
-        this.jobStateRefCount = 0;
-      }
-    };
+    return this.jobStateStream.acquire();
   }
 
-  // Ensure the recipe snapshot replay subject exists and the native handler is
-  // registered. Only the job id and status are required.
+  // oxlint-disable-next-line no-unused-private-class-members -- compatibility wrapper
   private ensureRecipeStateRegistered(): () => void {
-    if (!this.recipeStateSubject) {
-      this.recipeStateSubject = new ReplaySubject<RecipeResult>(1);
-      this.recipeStateUnsubscribe = Events.On(
-        'recipes/state',
-        (ev: { data?: unknown }) => {
-          const payload = ev?.data;
-          if (!payload || typeof payload !== 'object') {
-            return;
-          }
+    return this.recipeStateStream.acquire();
+  }
 
-          const candidate = payload as Partial<Models.RecipeResult>;
-          if (
-            typeof candidate.jobId !== 'string' ||
-            candidate.jobId.trim().length === 0 ||
-            typeof candidate.status !== 'string' ||
-            candidate.status.trim().length === 0
-          ) {
-            return;
-          }
+  private ensureAutomationRunRegistered(): () => void {
+    return this.automationRunStream.acquire();
+  }
 
-          this.emitRecipeState({
-            jobId: candidate.jobId,
-            recipeId:
-              typeof candidate.recipeId === 'string' ? candidate.recipeId : '',
-            status: candidate.status,
-            message:
-              typeof candidate.message === 'string' ? candidate.message : '',
-            currentStep: this.toStepCount(candidate.currentStep),
-            totalSteps: this.toStepCount(candidate.totalSteps),
-            steps: Array.isArray(candidate.steps)
-              ? candidate.steps.map((step) => ({
-                  ...step,
-                  outputs: step.outputs ?? undefined,
-                  error: this.optionalError(step.error),
-                }))
-              : [],
-            outputs: Array.isArray(candidate.outputs)
-              ? candidate.outputs.filter(
-                  (output): output is string => typeof output === 'string',
-                )
-              : [],
-            targetSizeBytes:
-              typeof candidate.targetSizeBytes === 'number'
-                ? candidate.targetSizeBytes
-                : undefined,
-            verification: candidate.verification
-              ? this.normalizeVerificationReport(candidate.verification)
-              : undefined,
-            error: this.optionalError(candidate.error),
-            startedAt:
-              typeof candidate.startedAt === 'number' ? candidate.startedAt : 0,
-            endedAt:
-              typeof candidate.endedAt === 'number'
-                ? candidate.endedAt
-                : undefined,
-          });
-        },
-      );
-    }
+  // oxlint-disable-next-line no-unused-private-class-members -- compatibility wrapper
+  private ensureDuplicateProgressRegistered(): () => void {
+    return this.duplicateProgressStream.acquire();
+  }
 
-    this.recipeStateRefCount += 1;
+  // oxlint-disable-next-line no-unused-private-class-members -- compatibility wrapper
+  private ensureDuplicateStateRegistered(): () => void {
+    return this.duplicateStateStream.acquire();
+  }
 
-    return () => {
-      this.recipeStateRefCount -= 1;
-      if (this.recipeStateRefCount <= 0) {
-        try {
-          this.recipeStateUnsubscribe?.();
-        } catch {
-          // ignore
-        }
-        this.recipeStateUnsubscribe = null;
-        try {
-          this.recipeStateSubject?.complete();
-        } catch {
-          // ignore
-        }
-        this.recipeStateSubject = null;
-        this.recipeStateRefCount = 0;
-      }
-    };
+  private ensureToolchainInstallRegistered(): () => void {
+    return this.toolchainInstallStream.acquire();
+  }
+
+  // oxlint-disable-next-line no-unused-private-class-members -- compatibility wrapper
+  private ensureUpdateProgressRegistered(): () => void {
+    return this.updateProgressStream.acquire();
+  }
+
+  // oxlint-disable-next-line no-unused-private-class-members -- compatibility wrapper
+  private ensureUpdateStateRegistered(): () => void {
+    return this.updateStateStream.acquire();
   }
 
   // Native events may be delivered outside Angular event handling; signal
   // consumers schedule change detection from these emissions.
   private emitJobState(snapshot: JobResult): void {
     try {
-      this.jobStateSubject?.next(snapshot);
+      this.jobStateStream.next(snapshot);
     } catch {
       // ignore
     }
@@ -3309,377 +3145,23 @@ export class Wails {
 
   private emitRecipeState(snapshot: RecipeResult): void {
     try {
-      this.recipeStateSubject?.next(snapshot);
+      this.recipeStateStream.next(snapshot);
     } catch {
       // ignore
     }
   }
 
-  // Ensure the automation replay subject exists and the native event handler
-  // is registered. Mirrors ensureRecipeProgressRegistered; the event stream
-  // only requires a rule id and a status string to be usable.
-  private ensureAutomationRunRegistered(): () => void {
-    if (!this.automationRunSubject) {
-      this.automationRunSubject = new ReplaySubject<AutomationRunEvent>(1);
-      this.automationRunUnsubscribe = Events.On(
-        'automation/run',
-        (ev: { data?: unknown }) => {
-          const payload = ev?.data;
-          if (!payload || typeof payload !== 'object') {
-            return;
-          }
-
-          const candidate = payload as Partial<AutomationRunEvent>;
-          if (
-            typeof candidate.ruleId !== 'string' ||
-            candidate.ruleId.trim().length === 0 ||
-            typeof candidate.status !== 'string'
-          ) {
-            return;
-          }
-
-          this.automationRunSubject?.next({
-            ruleId: candidate.ruleId,
-            ruleName:
-              typeof candidate.ruleName === 'string' ? candidate.ruleName : '',
-            filePath:
-              typeof candidate.filePath === 'string' ? candidate.filePath : '',
-            status: candidate.status,
-            message:
-              typeof candidate.message === 'string' ? candidate.message : '',
-            outputs: Array.isArray(candidate.outputs)
-              ? candidate.outputs.filter(
-                  (output): output is string => typeof output === 'string',
-                )
-              : [],
-            at:
-              typeof candidate.at === 'number' &&
-              Number.isFinite(candidate.at) &&
-              candidate.at > 0
-                ? candidate.at
-                : 0,
-          });
-        },
-      );
-    }
-
-    this.automationRunRefCount += 1;
-
-    return () => {
-      this.automationRunRefCount -= 1;
-      if (this.automationRunRefCount <= 0) {
-        try {
-          this.automationRunUnsubscribe?.();
-        } catch {
-          // ignore
-        }
-        this.automationRunUnsubscribe = null;
-        try {
-          this.automationRunSubject?.complete();
-        } catch {
-          // ignore
-        }
-        this.automationRunSubject = null;
-        this.automationRunRefCount = 0;
-      }
-    };
-  }
-
-  // Duplicate scan progress only needs a scan id and a progress payload, the
-  // same minimum the job progress stream checks for.
-  private ensureDuplicateProgressRegistered(): () => void {
-    if (!this.duplicateProgressSubject) {
-      this.duplicateProgressSubject =
-        new ReplaySubject<DuplicateScanProgressEvent>(1);
-      this.duplicateProgressUnsubscribe = Events.On(
-        'duplicates/progress',
-        (ev: { data?: unknown }) => {
-          const payload = ev?.data;
-          if (!payload || typeof payload !== 'object') {
-            return;
-          }
-
-          const candidate = payload as Partial<DuplicateScanProgressEvent>;
-          if (
-            typeof candidate.scanId !== 'string' ||
-            candidate.scanId.trim().length === 0 ||
-            !candidate.progress
-          ) {
-            return;
-          }
-
-          this.duplicateProgressSubject?.next({
-            scanId: candidate.scanId,
-            kind: typeof candidate.kind === 'string' ? candidate.kind : '',
-            status:
-              typeof candidate.status === 'string'
-                ? candidate.status
-                : 'running',
-            progress: candidate.progress,
-          });
-        },
-      );
-    }
-
-    this.duplicateProgressRefCount += 1;
-
-    return () => {
-      this.duplicateProgressRefCount -= 1;
-      if (this.duplicateProgressRefCount <= 0) {
-        try {
-          this.duplicateProgressUnsubscribe?.();
-        } catch {
-          // ignore
-        }
-        this.duplicateProgressUnsubscribe = null;
-        try {
-          this.duplicateProgressSubject?.complete();
-        } catch {
-          // ignore
-        }
-        this.duplicateProgressSubject = null;
-        this.duplicateProgressRefCount = 0;
-      }
-    };
-  }
-
-  // A duplicate snapshot needs a scan id and a status; the lists are normalized
-  // so consumers never branch on null.
-  private ensureDuplicateStateRegistered(): () => void {
-    if (!this.duplicateStateSubject) {
-      this.duplicateStateSubject = new ReplaySubject<DuplicateScanState>(1);
-      this.duplicateStateUnsubscribe = Events.On(
-        'duplicates/state',
-        (ev: { data?: unknown }) => {
-          const payload = ev?.data;
-          if (!payload || typeof payload !== 'object') {
-            return;
-          }
-
-          const candidate = payload as Partial<Models.DuplicateScanState>;
-          if (
-            typeof candidate.scanId !== 'string' ||
-            candidate.scanId.trim().length === 0 ||
-            typeof candidate.status !== 'string' ||
-            candidate.status.trim().length === 0
-          ) {
-            return;
-          }
-
-          this.emitDuplicateState(
-            this.normalizeDuplicateScanState(
-              candidate as Models.DuplicateScanState,
-            ),
-          );
-        },
-      );
-    }
-
-    this.duplicateStateRefCount += 1;
-
-    return () => {
-      this.duplicateStateRefCount -= 1;
-      if (this.duplicateStateRefCount <= 0) {
-        try {
-          this.duplicateStateUnsubscribe?.();
-        } catch {
-          // ignore
-        }
-        this.duplicateStateUnsubscribe = null;
-        try {
-          this.duplicateStateSubject?.complete();
-        } catch {
-          // ignore
-        }
-        this.duplicateStateSubject = null;
-        this.duplicateStateRefCount = 0;
-      }
-    };
-  }
-
-  // Native events may arrive outside Angular event handling; signal consumers
-  // schedule change detection from these emissions.
   private emitDuplicateState(snapshot: DuplicateScanState): void {
     try {
-      this.duplicateStateSubject?.next(snapshot);
+      this.duplicateStateStream.next(snapshot);
     } catch {
       // ignore
     }
-  }
-
-  // Ensure the toolchain replay subject exists and the native install event
-  // handler is registered. Mirrors the other streams; only a phase string, a
-  // finite percent and a message are required to drive the progress UI.
-  private ensureToolchainInstallRegistered(): () => void {
-    if (!this.toolchainInstallSubject) {
-      this.toolchainInstallSubject =
-        new ReplaySubject<ToolchainInstallEvent>(1);
-      this.toolchainInstallUnsubscribe = Events.On(
-        'toolchain/install',
-        (ev: { data?: unknown }) => {
-          const payload = ev?.data;
-          if (!payload || typeof payload !== 'object') {
-            return;
-          }
-
-          const candidate = payload as Partial<ToolchainInstallEvent>;
-          if (
-            typeof candidate.phase !== 'string' ||
-            typeof candidate.percent !== 'number' ||
-            !Number.isFinite(candidate.percent) ||
-            typeof candidate.message !== 'string'
-          ) {
-            return;
-          }
-
-          this.toolchainInstallSubject?.next({
-            phase: candidate.phase,
-            percent: candidate.percent,
-            indeterminate: candidate.indeterminate === true,
-            message: candidate.message,
-            done: candidate.done === true,
-            error:
-              typeof candidate.error === 'string' ? candidate.error : undefined,
-          });
-        },
-      );
-    }
-
-    this.toolchainInstallRefCount += 1;
-
-    return () => {
-      this.toolchainInstallRefCount -= 1;
-      if (this.toolchainInstallRefCount <= 0) {
-        try {
-          this.toolchainInstallUnsubscribe?.();
-        } catch {
-          // ignore
-        }
-        this.toolchainInstallUnsubscribe = null;
-        try {
-          this.toolchainInstallSubject?.complete();
-        } catch {
-          // ignore
-        }
-        this.toolchainInstallSubject = null;
-        this.toolchainInstallRefCount = 0;
-      }
-    };
-  }
-
-  // Update progress only needs a stage and finite counters; the status
-  // snapshot decides whether the UI is actually downloading.
-  private ensureUpdateProgressRegistered(): () => void {
-    if (!this.updateProgressSubject) {
-      this.updateProgressSubject = new ReplaySubject<UpdateProgressEvent>(1);
-      this.updateProgressUnsubscribe = Events.On(
-        'update/progress',
-        (ev: { data?: unknown }) => {
-          const payload = ev?.data;
-          if (!payload || typeof payload !== 'object') {
-            return;
-          }
-
-          const candidate = payload as Partial<UpdateProgressEvent>;
-          if (typeof candidate.stage !== 'string') {
-            return;
-          }
-
-          this.emitUpdateProgress({
-            stage: candidate.stage as UpdateStage,
-            written:
-              typeof candidate.written === 'number' &&
-              Number.isFinite(candidate.written)
-                ? candidate.written
-                : 0,
-            total:
-              typeof candidate.total === 'number' &&
-              Number.isFinite(candidate.total)
-                ? candidate.total
-                : 0,
-            percent:
-              typeof candidate.percent === 'number' &&
-              Number.isFinite(candidate.percent)
-                ? candidate.percent
-                : 0,
-          });
-        },
-      );
-    }
-
-    this.updateProgressRefCount += 1;
-
-    return () => {
-      this.updateProgressRefCount -= 1;
-      if (this.updateProgressRefCount <= 0) {
-        try {
-          this.updateProgressUnsubscribe?.();
-        } catch {
-          // ignore
-        }
-        this.updateProgressUnsubscribe = null;
-        try {
-          this.updateProgressSubject?.complete();
-        } catch {
-          // ignore
-        }
-        this.updateProgressSubject = null;
-        this.updateProgressRefCount = 0;
-      }
-    };
-  }
-
-  // Full update snapshots need a state string; every other field is optional
-  // and already modeled as such by the generated type.
-  private ensureUpdateStateRegistered(): () => void {
-    if (!this.updateStateSubject) {
-      this.updateStateSubject = new ReplaySubject<UpdateStatus>(1);
-      this.updateStateUnsubscribe = Events.On(
-        'update/state',
-        (ev: { data?: unknown }) => {
-          const payload = ev?.data;
-          if (!payload || typeof payload !== 'object') {
-            return;
-          }
-
-          const candidate = payload as Partial<UpdateStatus>;
-          if (
-            typeof candidate.state !== 'string' ||
-            candidate.state.trim().length === 0
-          ) {
-            return;
-          }
-
-          this.emitUpdateState(candidate as UpdateStatus);
-        },
-      );
-    }
-
-    this.updateStateRefCount += 1;
-
-    return () => {
-      this.updateStateRefCount -= 1;
-      if (this.updateStateRefCount <= 0) {
-        try {
-          this.updateStateUnsubscribe?.();
-        } catch {
-          // ignore
-        }
-        this.updateStateUnsubscribe = null;
-        try {
-          this.updateStateSubject?.complete();
-        } catch {
-          // ignore
-        }
-        this.updateStateSubject = null;
-        this.updateStateRefCount = 0;
-      }
-    };
   }
 
   private emitUpdateProgress(progress: UpdateProgressEvent): void {
     try {
-      this.updateProgressSubject?.next(progress);
+      this.updateProgressStream.next(progress);
     } catch {
       // ignore
     }
@@ -3687,7 +3169,7 @@ export class Wails {
 
   private emitUpdateState(status: UpdateStatus): void {
     try {
-      this.updateStateSubject?.next(status);
+      this.updateStateStream.next(status);
     } catch {
       // ignore
     }

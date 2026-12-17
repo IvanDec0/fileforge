@@ -189,7 +189,7 @@ func testArchiveWithEngine(ctx context.Context, binary toolchain.SevenZipBinary,
 // relocates every entry through the same guards and duplicate-name policy as the
 // native path. That keeps a single extraction contract regardless of format and
 // means 7-Zip never writes directly into the user's destination.
-func extractArchiveWithEngine(ctx context.Context, binary toolchain.SevenZipBinary, archivePath, destDir, password string, extractSymlinks bool) (extractAudit, *ArchiveError) {
+func extractArchiveWithEngine(ctx context.Context, binary toolchain.SevenZipBinary, archivePath, destDir string, root *os.Root, password string, extractSymlinks bool) (extractAudit, *ArchiveError) {
 	audit := extractAudit{}
 	staging, err := os.MkdirTemp(filepath.Dir(destDir), ".fileforge-extract-*")
 	if err != nil {
@@ -228,7 +228,7 @@ func extractArchiveWithEngine(ctx context.Context, binary toolchain.SevenZipBina
 		)
 	}
 
-	audit, relocateErr := relocateExtractedTree(staging, destDir, extractSymlinks, &audit)
+	audit, relocateErr := relocateExtractedTree(staging, destDir, root, extractSymlinks, &audit)
 	if relocateErr != nil {
 		return audit, relocateErr
 	}

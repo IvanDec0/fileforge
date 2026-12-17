@@ -28,7 +28,6 @@ import { ActivityService } from '../../services/activity.service';
 import { FileInfo, JobRequest, Wails } from '../../services/wails';
 import {
   fileExtension,
-  fileName,
   formatBytes,
   formatCount,
 } from '../../utils/format';
@@ -843,9 +842,5 @@ export class ImageConverter implements OnDestroy, OnInit {
 
   private readChecked(event: Event): boolean {
     return !!(event.target as HTMLInputElement | null)?.checked;
-  }
-
-  private formatLabel(format: ImageOutputFormat): string {
-    return this.formatOptionLabel(format);
   }
 }

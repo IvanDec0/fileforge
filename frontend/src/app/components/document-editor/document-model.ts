@@ -676,6 +676,7 @@ export function parseLinkHref(raw: string): string | null {
   if (!/^(https?:\/\/|mailto:)/i.test(value)) {
     return null;
   }
+  // oxlint-disable-next-line no-control-regex -- reject control characters in link URLs.
   if (/[\s\u0000-\u001f\u007f]/.test(value)) {
     return null;
   }
@@ -698,6 +699,7 @@ export function parseLinkHref(raw: string): string | null {
  */
 export function isSafeHref(raw: string): boolean {
   const value = raw.trim();
+  // oxlint-disable-next-line no-control-regex -- reject control characters in href schemes.
   if (!value || /[\s\u0000-\u001f\u007f]/.test(value)) {
     return false;
   }
@@ -1007,6 +1009,7 @@ function isDataImage(src: string): boolean {
   if (!/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(src)) {
     return false;
   }
+  // oxlint-disable-next-line no-control-regex -- reject control characters in data image URLs.
   return !/[\s\u0000-\u001b\u007f]/.test(src);
 }
 

@@ -979,7 +979,7 @@ describe('ResultCard', () => {
   });
 
   it('shows a plan failure inline and never runs the job', async () => {
-    const request = savedRequest();
+    savedRequest();
     wailsSpy.planJob.mockResolvedValue({
       success: false,
       message: 'options.compress is invalid',

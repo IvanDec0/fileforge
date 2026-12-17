@@ -33,7 +33,6 @@ import { ActivityService } from '../../services/activity.service';
 import { FileInfo, JobRequest, Wails } from '../../services/wails';
 import {
   fileExtension,
-  fileName,
   formatBytes,
   formatCount,
 } from '../../utils/format';

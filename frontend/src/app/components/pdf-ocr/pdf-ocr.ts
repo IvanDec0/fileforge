@@ -34,7 +34,6 @@ import {
 } from '../../services/wails';
 import {
   fileExtension,
-  fileName,
   formatBytes,
   formatCount,
 } from '../../utils/format';

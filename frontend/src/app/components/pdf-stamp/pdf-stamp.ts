@@ -14,7 +14,6 @@ import { OpenWindowAction } from '../open-window-action/open-window-action';
 import { FileQueue } from '../tool-flow/file-queue';
 import { OutputPlanCard } from '../tool-flow/output-plan-card';
 import { ResultCard } from '../tool-flow/result-card';
-import { I18nService } from '../../services/i18n.service';
 import { Wails } from '../../services/wails';
 import { fileName } from '../../utils/format';
 import { PdfPageOpsToolPage, pdfPageOpsDeps } from '../pdf-page-ops/pdf-page-ops-tool-page';

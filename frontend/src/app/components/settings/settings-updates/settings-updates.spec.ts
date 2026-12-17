@@ -75,7 +75,6 @@ class UpdateStateStub {
 
 describe('SettingsUpdates', () => {
   let fixture: ComponentFixture<SettingsUpdates>;
-  let component: SettingsUpdates;
   let updates: UpdateStateStub;
   let i18n: I18nService;
 
@@ -111,7 +110,6 @@ describe('SettingsUpdates', () => {
 
     i18n = TestBed.inject(I18nService);
     fixture = TestBed.createComponent(SettingsUpdates);
-    component = fixture.componentInstance;
     fixture.componentRef.setInput('appInfo', APP_INFO);
     detectChanges(fixture);
   });

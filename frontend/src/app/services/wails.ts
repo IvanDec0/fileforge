@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Events } from '@wailsio/runtime';
-import { Subject, Subscription, ReplaySubject, Observable } from 'rxjs';
+import { Subscription, ReplaySubject, Observable } from 'rxjs';
 
 import type * as Models from '../../../bindings/fileforge-desktop/internal/models';
 import type * as AppModels from '../../../bindings/fileforge-desktop/internal/app/models';
@@ -1822,7 +1822,7 @@ export class Wails {
   async getUpdateStatus(): Promise<UpdateStatus> {
     try {
       return await this.ipc.getUpdateStatus();
-    } catch (error) {
+    } catch {
       return this.updateFallback();
     }
   }
@@ -1831,7 +1831,7 @@ export class Wails {
   async checkForUpdates(): Promise<UpdateStatus> {
     try {
       return await this.ipc.checkForUpdates();
-    } catch (error) {
+    } catch {
       return this.updateFallback();
     }
   }
@@ -1840,7 +1840,7 @@ export class Wails {
   async downloadUpdate(): Promise<UpdateStatus> {
     try {
       return await this.ipc.downloadUpdate();
-    } catch (error) {
+    } catch {
       return this.updateFallback();
     }
   }
@@ -1849,7 +1849,7 @@ export class Wails {
   async grantInstallConsent(): Promise<UpdateStatus> {
     try {
       return await this.ipc.grantInstallConsent();
-    } catch (error) {
+    } catch {
       return this.updateFallback();
     }
   }
@@ -1858,7 +1858,7 @@ export class Wails {
   async installUpdate(): Promise<UpdateStatus> {
     try {
       return await this.ipc.installUpdate();
-    } catch (error) {
+    } catch {
       return this.updateFallback();
     }
   }

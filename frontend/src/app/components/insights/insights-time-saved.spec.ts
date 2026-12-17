@@ -58,7 +58,6 @@ const methodology: TimeSavedMethodologyRow[] = [
 
 describe('InsightsTimeSaved', () => {
   let fixture: ComponentFixture<InsightsTimeSaved>;
-  let component: InsightsTimeSaved;
   let wailsSpy: MockedObject<Wails>;
 
   beforeEach(async () => {
@@ -82,7 +81,6 @@ describe('InsightsTimeSaved', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(InsightsTimeSaved);
-    component = fixture.componentInstance;
   });
 
   afterEach(() => {

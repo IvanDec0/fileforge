@@ -30,7 +30,6 @@ describe('Wails jobProgress$', () => {
     // Events.On property is non-writable; in that case fall back to directly
     // pushing into the service's internal subject (accessed via any).
     let registeredHandler: any = null;
-    let spyInstalled = false;
     try {
       vi.spyOn(Events as any, 'On').mockImplementation(((
         topic: string,
@@ -40,10 +39,8 @@ describe('Wails jobProgress$', () => {
         // return a noop unsubscribe
         return () => {};
       }) as any);
-      spyInstalled = true;
-    } catch (e) {
+    } catch {
       // spy failed (property might be non-writable) — we'll use fallback below
-      spyInstalled = false;
     }
 
     const sub = service.jobProgress$.subscribe((v) => {

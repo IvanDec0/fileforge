@@ -30,7 +30,6 @@ import { OpenWindowAction } from '../open-window-action/open-window-action';
 import {
   describeToolError,
   localizeToolError,
-  ToolErrorCopy,
 } from '../../services/tool-error';
 import { DropIntakeService } from '../../services/drop-intake.service';
 import { I18nService } from '../../services/i18n.service';
@@ -46,7 +45,6 @@ import {
 } from '../../services/wails';
 import {
   fileExtension,
-  fileName,
   formatBytes,
   formatCount,
 } from '../../utils/format';

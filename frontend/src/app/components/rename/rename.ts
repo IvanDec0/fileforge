@@ -180,14 +180,6 @@ function stringValue(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function numberValue(value: unknown): number {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.trunc(value);
-  }
-
-  return 0;
-}
-
 function warningsValue(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')

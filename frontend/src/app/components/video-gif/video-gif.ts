@@ -65,10 +65,6 @@ const DITHER_LABELS: Record<GIFDither, TranslationKey> = {
 };
 
 const MAX_DURATION_SECONDS = 120;
-const MIN_FPS = 5;
-const MAX_FPS = 30;
-const MIN_WIDTH = 160;
-const MAX_WIDTH = 1280;
 const DEFAULT_DURATION_SECONDS = 5;
 
 function defaultOptions(): VideoGifOptions {

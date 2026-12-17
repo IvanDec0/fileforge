@@ -1608,6 +1608,19 @@ func (r *docxPDFRenderer) coverageSegments(text, family, style string) []docxFon
 
 func twipsToPoints(value docx.Twips) float64 { return float64(value) / 20.0 }
 
+type docxLineGeometry struct {
+	lineX     float64
+	available float64
+	drawX     float64
+}
+
+type docxMarkerStyle struct {
+	family string
+	style  string
+	size   float64
+	color  pdfgen.Color
+}
+
 func (r *docxPDFRenderer) renderParagraph(p *docx.Paragraph, x, width float64, allowPageBreak bool) error {
 	layout, err := r.layoutParagraph(p)
 	if err != nil {
@@ -1622,17 +1635,7 @@ func (r *docxPDFRenderer) renderParagraph(p *docx.Paragraph, x, width float64, a
 	if allowPageBreak && layout.spacingBefore > 0 {
 		r.y += layout.spacingBefore
 	}
-	// Numbering marker style resolution (for color/size).
-	markerFontSize := 11.0
-	markerFamily, markerStyle := "ffsans", ""
-	markerColor := pdfgen.Black
-	if layout.marker != "" {
-		mp := r.resolveRunProperties(layout.markerProps, nil)
-		if layout.markerProps.FontSize != 0 {
-			mp.FontSize = layout.markerProps.FontSize
-		}
-		markerFamily, markerStyle, markerFontSize, markerColor = r.fontFor(mp)
-	}
+	marker := r.resolveMarkerStyle(layout)
 	firstLine := true
 	for _, line := range layout.lines {
 		if len(line.atoms) == 1 && line.atoms[0].kind == atomPageBreak {
@@ -1651,173 +1654,16 @@ func (r *docxPDFRenderer) renderParagraph(p *docx.Paragraph, x, width float64, a
 			}
 			continue
 		}
-		if allowPageBreak && !r.inFootnoteRender {
-			newNotes := r.newFootnoteIDs(line.atoms)
-			moves := 0
-			for {
-				added := r.measureFootnoteIDs(newNotes)
-				if r.y+line.height <= r.contentBottom-r.pageFootnoteHeight-added+0.01 {
-					r.queueFootnotes(newNotes, added)
-					break
-				}
-				beforePage, beforeColumn := r.currentPage, r.columnIndex
-				if err := r.nextColumnOrPage(); err != nil {
-					return err
-				}
-				moves++
-				if r.currentPage == beforePage && r.columnIndex == beforeColumn || moves > 8 {
-					newNotes = r.newFootnoteIDs(line.atoms)
-					added = r.measureFootnoteIDs(newNotes)
-					r.queueFootnotes(newNotes, added)
-					break
-				}
-				newNotes = r.newFootnoteIDs(line.atoms)
-			}
-		} else if !r.inFootnoteRender {
-			newNotes := r.newFootnoteIDs(line.atoms)
-			if len(newNotes) > 0 {
-				added := r.measureFootnoteIDs(newNotes)
-				r.queueFootnotes(newNotes, added)
-			}
+		if err := r.reserveLineFootnotes(line, allowPageBreak); err != nil {
+			return err
 		}
-		lineX := x + layout.indentLeft
-		if firstLine && layout.hanging > 0 {
-			lineX = x + layout.indentLeft - layout.hanging
-		} else if firstLine && layout.firstLine > 0 {
-			lineX = x + layout.indentLeft + layout.firstLine
+		geometry := computeLineGeometry(x, width, firstLine, line, layout)
+		r.drawLineShading(layout, x, firstLine, geometry.available, line.height)
+		r.drawLineNumberingMarker(layout, marker, x, firstLine, line.height)
+		if err := r.drawLineAtoms(layout, line, x, width, geometry, allowPageBreak); err != nil {
+			return err
 		}
-		available := width - layout.indentLeft - layout.indentRight
-		if firstLine && layout.firstLine > 0 {
-			available -= layout.firstLine
-		}
-		if layout.hanging > 0 && firstLine {
-			// Hanging indent: text starts at indentLeft; marker sits in gutter.
-			lineX = x + layout.indentLeft
-		}
-		if layout.shading != nil {
-			if fill, ok := r.resolveColorSpec(layout.shading.Fill); ok {
-				r.pdf.SetFillColor(pdfgen.RGB(fill.R, fill.G, fill.B))
-				startX := x + layout.indentLeft
-				if firstLine && layout.firstLine > 0 {
-					startX += layout.firstLine
-				}
-				r.pdf.Rect(startX, r.y, available, line.height, pdfgen.PaintFill)
-			}
-		}
-		lineWidth := line.width
-		drawX := lineX
-		switch layout.alignment {
-		case docx.AlignCenter:
-			drawX = lineX + math.Max(0, (available-lineWidth)/2)
-		case docx.AlignRight, docx.AlignEnd:
-			drawX = lineX + math.Max(0, available-lineWidth)
-		}
-		// Draw the numbering marker on the first line.
-		if firstLine && layout.marker != "" {
-			markerX := x + layout.indentLeft - layout.hanging
-			if layout.hanging <= 0 {
-				markerX = x + layout.indentLeft - measureRunWidth(r.pdf, markerFamily, markerStyle, markerFontSize, layout.marker)
-			}
-			markerWidth := measureRunWidth(r.pdf, markerFamily, markerStyle, markerFontSize, layout.marker)
-			// Draw right-aligned inside the hanging gutter when room allows.
-			if layout.hanging > 0 {
-				markerX = x + layout.indentLeft - markerWidth
-				if markerX < x {
-					markerX = x
-				}
-			}
-			_ = r.pdf.SetFont(markerFamily, markerStyle, markerFontSize)
-			r.pdf.SetTextColor(markerColor)
-			baseline := r.y + line.height*0.8
-			r.pdf.Text(markerX, baseline, layout.marker)
-		}
-		// Draw the atoms.
-		cursorX := drawX
-		extraSpace := 0.0
-		if layout.alignment == docx.AlignJustify && !line.first && len(line.atoms) > 0 {
-			// Count spaces for justification (approximate evenly across spaces).
-			spaces := 0
-			for _, atom := range line.atoms {
-				if atom.kind == atomSpace {
-					spaces++
-				}
-			}
-			if spaces > 0 {
-				extraSpace = math.Max(0, available-lineWidth) / float64(spaces)
-			}
-		}
-		for _, atom := range line.atoms {
-			if atom.kind == atomImage {
-				imageWidth, _ := docxImageSizePoints(atom.image)
-				imageX := x + layout.indentLeft
-				imageAvail := width - layout.indentLeft - layout.indentRight
-				switch layout.alignment {
-				case docx.AlignCenter:
-					imageX += math.Max(0, (imageAvail-imageWidth)/2)
-				case docx.AlignRight, docx.AlignEnd:
-					imageX += math.Max(0, imageAvail-imageWidth)
-				}
-				if err := r.drawInlineImage(atom.image, imageX, r.y, line.height, allowPageBreak); err != nil {
-					return err
-				}
-				continue
-			}
-			if atom.kind == atomSpace {
-				cursorX += atom.width + extraSpace
-				continue
-			}
-			if atom.kind != atomText && atom.kind != atomFootnote && atom.kind != atomEndnote {
-				continue
-			}
-			family := atom.font
-			if family == "" {
-				family = "ffsans"
-			}
-			if atom.shade != nil {
-				r.pdf.SetFillColor(*atom.shade)
-				r.pdf.Rect(cursorX, r.y+line.height*0.12, atom.width, line.height*0.82, pdfgen.PaintFill)
-			}
-			_ = r.pdf.SetFont(family, atom.style, atom.fontSize)
-			r.pdf.SetTextColor(atom.color)
-			baseline := r.y + line.height*0.8
-			if atom.valign == docx.ValignSuperscript || atom.props.VerticalAlign == docx.ValignSuperscript {
-				baseline -= atom.fontSize * 0.35
-			} else if atom.valign == docx.ValignSubscript || atom.props.VerticalAlign == docx.ValignSubscript {
-				baseline += atom.fontSize * 0.25
-			}
-			r.pdf.Text(cursorX, baseline, atom.text)
-			if atom.props.Underline != nil && atom.props.Underline.Present && atom.props.Underline.Style != docx.UnderlineNone {
-				r.pdf.SetDrawColor(atom.color)
-				r.pdf.SetLineWidth(0.6)
-				lineY := baseline + atom.fontSize*0.12
-				r.pdf.Line(cursorX, lineY, cursorX+atom.width, lineY)
-			}
-			if atom.props.Strike || atom.props.DoubleStrike {
-				r.pdf.SetDrawColor(atom.color)
-				r.pdf.SetLineWidth(0.6)
-				lineY := baseline - atom.fontSize*0.3
-				r.pdf.Line(cursorX, lineY, cursorX+atom.width, lineY)
-			}
-			if atom.link != "" {
-				r.pdf.LinkURL(cursorX, r.y+line.height*0.1, atom.width, line.height*0.9, atom.link)
-			}
-			cursorX += atom.width + extraSpace
-		}
-		// Paragraph bottom border / horizontal rule on the last line.
-		if layout.borders != nil && layout.borders.Bottom.Style != "" && layout.borders.Bottom.Style != docx.BorderNone {
-			borderY := r.y + line.height
-			if layout.borders.Bottom.Size > 0 {
-				r.pdf.SetLineWidth(math.Max(0.5, float64(layout.borders.Bottom.Size)/8.0))
-			} else {
-				r.pdf.SetLineWidth(0.8)
-			}
-			if colorValue, ok := r.resolveColorSpec(layout.borders.Bottom.Color); ok {
-				r.pdf.SetDrawColor(pdfgen.RGB(colorValue.R, colorValue.G, colorValue.B))
-			} else {
-				r.pdf.SetDrawColor(pdfgen.RGB(0, 0, 0))
-			}
-			r.pdf.Line(x+layout.indentLeft, borderY, x+width-layout.indentRight, borderY)
-		}
+		r.drawParagraphBottomBorder(layout, x, width, line.height)
 		r.y += line.height
 		firstLine = false
 	}
@@ -1825,6 +1671,214 @@ func (r *docxPDFRenderer) renderParagraph(p *docx.Paragraph, x, width float64, a
 		r.y += layout.spacingAfter
 	}
 	return nil
+}
+
+// resolveMarkerStyle resolves the numbering marker style (for color/size).
+func (r *docxPDFRenderer) resolveMarkerStyle(layout *docxParagraphLayout) docxMarkerStyle {
+	marker := docxMarkerStyle{family: "ffsans", size: 11.0, color: pdfgen.Black}
+	if layout.marker != "" {
+		mp := r.resolveRunProperties(layout.markerProps, nil)
+		if layout.markerProps.FontSize != 0 {
+			mp.FontSize = layout.markerProps.FontSize
+		}
+		marker.family, marker.style, marker.size, marker.color = r.fontFor(mp)
+	}
+	return marker
+}
+
+// reserveLineFootnotes reserves space for footnotes introduced by line,
+// moving to the next column or page when the current one cannot hold both the
+// line and its footnotes.
+func (r *docxPDFRenderer) reserveLineFootnotes(line docxLine, allowPageBreak bool) error {
+	if allowPageBreak && !r.inFootnoteRender {
+		newNotes := r.newFootnoteIDs(line.atoms)
+		moves := 0
+		for {
+			added := r.measureFootnoteIDs(newNotes)
+			if r.y+line.height <= r.contentBottom-r.pageFootnoteHeight-added+0.01 {
+				r.queueFootnotes(newNotes, added)
+				break
+			}
+			beforePage, beforeColumn := r.currentPage, r.columnIndex
+			if err := r.nextColumnOrPage(); err != nil {
+				return err
+			}
+			moves++
+			if r.currentPage == beforePage && r.columnIndex == beforeColumn || moves > 8 {
+				newNotes = r.newFootnoteIDs(line.atoms)
+				added = r.measureFootnoteIDs(newNotes)
+				r.queueFootnotes(newNotes, added)
+				break
+			}
+			newNotes = r.newFootnoteIDs(line.atoms)
+		}
+	} else if !r.inFootnoteRender {
+		newNotes := r.newFootnoteIDs(line.atoms)
+		if len(newNotes) > 0 {
+			added := r.measureFootnoteIDs(newNotes)
+			r.queueFootnotes(newNotes, added)
+		}
+	}
+	return nil
+}
+
+func computeLineGeometry(x, width float64, firstLine bool, line docxLine, layout *docxParagraphLayout) docxLineGeometry {
+	lineX := x + layout.indentLeft
+	if firstLine && layout.hanging > 0 {
+		lineX = x + layout.indentLeft - layout.hanging
+	} else if firstLine && layout.firstLine > 0 {
+		lineX = x + layout.indentLeft + layout.firstLine
+	}
+	available := width - layout.indentLeft - layout.indentRight
+	if firstLine && layout.firstLine > 0 {
+		available -= layout.firstLine
+	}
+	if layout.hanging > 0 && firstLine {
+		// Hanging indent: text starts at indentLeft; marker sits in gutter.
+		lineX = x + layout.indentLeft
+	}
+	drawX := lineX
+	switch layout.alignment {
+	case docx.AlignCenter:
+		drawX = lineX + math.Max(0, (available-line.width)/2)
+	case docx.AlignRight, docx.AlignEnd:
+		drawX = lineX + math.Max(0, available-line.width)
+	}
+	return docxLineGeometry{lineX: lineX, available: available, drawX: drawX}
+}
+
+func (r *docxPDFRenderer) drawLineShading(layout *docxParagraphLayout, x float64, firstLine bool, available, lineHeight float64) {
+	if layout.shading == nil {
+		return
+	}
+	fill, ok := r.resolveColorSpec(layout.shading.Fill)
+	if !ok {
+		return
+	}
+	r.pdf.SetFillColor(pdfgen.RGB(fill.R, fill.G, fill.B))
+	startX := x + layout.indentLeft
+	if firstLine && layout.firstLine > 0 {
+		startX += layout.firstLine
+	}
+	r.pdf.Rect(startX, r.y, available, lineHeight, pdfgen.PaintFill)
+}
+
+// drawLineNumberingMarker draws the numbering marker on the first line.
+func (r *docxPDFRenderer) drawLineNumberingMarker(layout *docxParagraphLayout, marker docxMarkerStyle, x float64, firstLine bool, lineHeight float64) {
+	if !firstLine || layout.marker == "" {
+		return
+	}
+	markerX := x + layout.indentLeft - layout.hanging
+	if layout.hanging <= 0 {
+		markerX = x + layout.indentLeft - measureRunWidth(r.pdf, marker.family, marker.style, marker.size, layout.marker)
+	}
+	markerWidth := measureRunWidth(r.pdf, marker.family, marker.style, marker.size, layout.marker)
+	// Draw right-aligned inside the hanging gutter when room allows.
+	if layout.hanging > 0 {
+		markerX = x + layout.indentLeft - markerWidth
+		if markerX < x {
+			markerX = x
+		}
+	}
+	_ = r.pdf.SetFont(marker.family, marker.style, marker.size)
+	r.pdf.SetTextColor(marker.color)
+	baseline := r.y + lineHeight*0.8
+	r.pdf.Text(markerX, baseline, layout.marker)
+}
+
+func (r *docxPDFRenderer) drawLineAtoms(layout *docxParagraphLayout, line docxLine, x, width float64, geometry docxLineGeometry, allowPageBreak bool) error {
+	cursorX := geometry.drawX
+	extraSpace := 0.0
+	if layout.alignment == docx.AlignJustify && !line.first && len(line.atoms) > 0 {
+		// Count spaces for justification (approximate evenly across spaces).
+		spaces := 0
+		for _, atom := range line.atoms {
+			if atom.kind == atomSpace {
+				spaces++
+			}
+		}
+		if spaces > 0 {
+			extraSpace = math.Max(0, geometry.available-line.width) / float64(spaces)
+		}
+	}
+	for _, atom := range line.atoms {
+		if atom.kind == atomImage {
+			imageWidth, _ := docxImageSizePoints(atom.image)
+			imageX := x + layout.indentLeft
+			imageAvail := width - layout.indentLeft - layout.indentRight
+			switch layout.alignment {
+			case docx.AlignCenter:
+				imageX += math.Max(0, (imageAvail-imageWidth)/2)
+			case docx.AlignRight, docx.AlignEnd:
+				imageX += math.Max(0, imageAvail-imageWidth)
+			}
+			if err := r.drawInlineImage(atom.image, imageX, r.y, line.height, allowPageBreak); err != nil {
+				return err
+			}
+			continue
+		}
+		if atom.kind == atomSpace {
+			cursorX += atom.width + extraSpace
+			continue
+		}
+		if atom.kind != atomText && atom.kind != atomFootnote && atom.kind != atomEndnote {
+			continue
+		}
+		family := atom.font
+		if family == "" {
+			family = "ffsans"
+		}
+		if atom.shade != nil {
+			r.pdf.SetFillColor(*atom.shade)
+			r.pdf.Rect(cursorX, r.y+line.height*0.12, atom.width, line.height*0.82, pdfgen.PaintFill)
+		}
+		_ = r.pdf.SetFont(family, atom.style, atom.fontSize)
+		r.pdf.SetTextColor(atom.color)
+		baseline := r.y + line.height*0.8
+		if atom.valign == docx.ValignSuperscript || atom.props.VerticalAlign == docx.ValignSuperscript {
+			baseline -= atom.fontSize * 0.35
+		} else if atom.valign == docx.ValignSubscript || atom.props.VerticalAlign == docx.ValignSubscript {
+			baseline += atom.fontSize * 0.25
+		}
+		r.pdf.Text(cursorX, baseline, atom.text)
+		if atom.props.Underline != nil && atom.props.Underline.Present && atom.props.Underline.Style != docx.UnderlineNone {
+			r.pdf.SetDrawColor(atom.color)
+			r.pdf.SetLineWidth(0.6)
+			lineY := baseline + atom.fontSize*0.12
+			r.pdf.Line(cursorX, lineY, cursorX+atom.width, lineY)
+		}
+		if atom.props.Strike || atom.props.DoubleStrike {
+			r.pdf.SetDrawColor(atom.color)
+			r.pdf.SetLineWidth(0.6)
+			lineY := baseline - atom.fontSize*0.3
+			r.pdf.Line(cursorX, lineY, cursorX+atom.width, lineY)
+		}
+		if atom.link != "" {
+			r.pdf.LinkURL(cursorX, r.y+line.height*0.1, atom.width, line.height*0.9, atom.link)
+		}
+		cursorX += atom.width + extraSpace
+	}
+	return nil
+}
+
+// drawParagraphBottomBorder draws the paragraph bottom border / horizontal
+// rule on the last line.
+func (r *docxPDFRenderer) drawParagraphBottomBorder(layout *docxParagraphLayout, x, width, lineHeight float64) {
+	if layout.borders == nil || layout.borders.Bottom.Style == "" || layout.borders.Bottom.Style == docx.BorderNone {
+		return
+	}
+	borderY := r.y + lineHeight
+	if layout.borders.Bottom.Size > 0 {
+		r.pdf.SetLineWidth(math.Max(0.5, float64(layout.borders.Bottom.Size)/8.0))
+	} else {
+		r.pdf.SetLineWidth(0.8)
+	}
+	if colorValue, ok := r.resolveColorSpec(layout.borders.Bottom.Color); ok {
+		r.pdf.SetDrawColor(pdfgen.RGB(colorValue.R, colorValue.G, colorValue.B))
+	} else {
+		r.pdf.SetDrawColor(pdfgen.RGB(0, 0, 0))
+	}
+	r.pdf.Line(x+layout.indentLeft, borderY, x+width-layout.indentRight, borderY)
 }
 
 func docxImageSizePoints(img *docx.Image) (float64, float64) {

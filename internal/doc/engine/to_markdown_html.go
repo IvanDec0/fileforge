@@ -10,7 +10,9 @@ package engine
 import (
 	"bytes"
 	"encoding/base64"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -58,22 +60,32 @@ const (
 // nil result and becomes a warning.
 type htmlImageLoader func(src string) (data []byte, reason string)
 
-// htmlDocument parses an HTML file into a canonical document.
+// htmlDocument parses an HTML file into a canonical document. Images are read
+// through an os.Root opened on baseDir so paths cannot escape the document
+// folder, including through symlinks.
 func htmlDocument(data []byte, baseDir string) (*document.Document, []string, error) {
-	root, err := html.Parse(bytes.NewReader(data))
+	root, err := os.OpenRoot(baseDir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open document folder: %w", err)
+	}
+	defer func() {
+		_ = root.Close()
+	}()
+
+	parsed, err := html.Parse(bytes.NewReader(data))
 	if err != nil {
 		return nil, nil, err
 	}
 
-	builder := newHTMLModelBuilder(newFileImageLoader(baseDir))
-	body := findElement(root, "body")
+	builder := newHTMLModelBuilder(newFileImageLoader(root))
+	body := findElement(parsed, "body")
 	if body == nil {
-		body = root
+		body = parsed
 	}
 
 	doc := &document.Document{
 		Version:  document.CurrentVersion,
-		Settings: document.Settings{Title: cleanTitle(findTitle(root))},
+		Settings: document.Settings{Title: cleanTitle(findTitle(parsed))},
 		Content:  document.Node{Type: "doc", Content: builder.blocksOf(body, 0)},
 	}
 	if err := doc.Validate(); err != nil {
@@ -684,10 +696,11 @@ func sniffImageMIME(data []byte) string {
 	}
 }
 
-// newFileImageLoader reads images relative to the HTML file. A path that leaves
-// the document folder, a remote URL and a missing file are refused with a
-// reason instead of making the conversion fail.
-func newFileImageLoader(baseDir string) htmlImageLoader {
+// newFileImageLoader reads images relative to the document folder opened as
+// root. A path that leaves the folder, a symlink that escapes it, a remote URL
+// and a missing file are refused with a reason instead of making the
+// conversion fail.
+func newFileImageLoader(root *os.Root) htmlImageLoader {
 	return func(src string) ([]byte, string) {
 		if isRemoteReference(src) {
 			return nil, "A remote image was not downloaded (no network call); the image was dropped."
@@ -697,27 +710,70 @@ func newFileImageLoader(baseDir string) htmlImageLoader {
 		}
 
 		relative := filepath.FromSlash(stripReferenceSuffix(src))
-		target := filepath.Clean(filepath.Join(baseDir, relative))
-		rel, err := filepath.Rel(baseDir, target)
-		if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		if filepath.IsAbs(relative) || !filepath.IsLocal(relative) {
 			return nil, "An image outside the document folder was dropped."
 		}
 
-		info, err := os.Stat(target)
-		if err != nil || info.IsDir() {
+		file, err := root.Open(relative)
+		if err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return nil, fmt.Sprintf("The image %q was not found and was dropped.", src)
+			}
+			if rootPathHasSymlink(root, relative) {
+				return nil, "An image outside the document folder was dropped."
+			}
+			return nil, fmt.Sprintf("The image %q could not be read and was dropped.", src)
+		}
+		defer func() {
+			_ = file.Close()
+		}()
+
+		info, err := file.Stat()
+		if err != nil {
+			return nil, fmt.Sprintf("The image %q could not be read and was dropped.", src)
+		}
+		if info.IsDir() {
 			return nil, fmt.Sprintf("The image %q was not found and was dropped.", src)
 		}
 		if info.Size() >= htmlMaxImageBytes {
 			return nil, fmt.Sprintf("An image larger than %d MB was dropped.", htmlMaxImageBytes>>20)
 		}
 
-		data, err := os.ReadFile(target)
+		data, err := io.ReadAll(io.LimitReader(file, htmlMaxImageBytes+1))
 		if err != nil {
 			return nil, fmt.Sprintf("The image %q could not be read and was dropped.", src)
+		}
+		if len(data) >= htmlMaxImageBytes {
+			return nil, fmt.Sprintf("An image larger than %d MB was dropped.", htmlMaxImageBytes>>20)
 		}
 
 		return data, ""
 	}
+}
+
+// rootPathHasSymlink reports whether any component of relative is a symlink
+// that os.Root refused to follow.
+func rootPathHasSymlink(root *os.Root, relative string) bool {
+	prefix := ""
+	for _, part := range strings.Split(relative, string(filepath.Separator)) {
+		if part == "" || part == "." {
+			continue
+		}
+		if prefix == "" {
+			prefix = part
+		} else {
+			prefix += string(filepath.Separator) + part
+		}
+		info, err := root.Lstat(prefix)
+		if err != nil {
+			continue
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return true
+		}
+	}
+
+	return false
 }
 
 func stripReferenceSuffix(src string) string {

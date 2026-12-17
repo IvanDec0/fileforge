@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -444,6 +445,84 @@ func TestConvertHTMLDropsRemoteImage(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(result.Report.Warnings, " "), "remote image") {
 		t.Errorf("warnings = %v, want a remote image warning", result.Report.Warnings)
+	}
+}
+
+func TestConvertHTMLDropsEscapingSymlinkImage(t *testing.T) {
+	htmlPath, dir := writeHTMLFixture(t)
+	outside := t.TempDir()
+	outsidePixel := filepath.Join(outside, "pixel.png")
+	pixel := readFile(t, filepath.Join("..", "..", "document", "testdata", "pixel.png"))
+	if err := os.WriteFile(outsidePixel, pixel, 0o644); err != nil {
+		t.Fatalf("write outside pixel: %v", err)
+	}
+	if err := os.Symlink(outsidePixel, filepath.Join(dir, "escape.png")); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("symlinks unavailable: %v", err)
+		}
+		t.Fatalf("symlink escaping image: %v", err)
+	}
+	html := `<html><body><p><img src="escape.png" alt="escape"></p></body></html>`
+	if err := os.WriteFile(htmlPath, []byte(html), 0o644); err != nil {
+		t.Fatalf("write html: %v", err)
+	}
+
+	result, convErr := NewMarkdownConverter().Convert(context.Background(), MarkdownRequest{
+		InputPath:  htmlPath,
+		OutputPath: filepath.Join(dir, "page.md"),
+		Options:    MarkdownOptions{ExtractImages: true},
+	})
+	if convErr != nil {
+		t.Fatalf("convert: %v", convErr)
+	}
+	if result.Report.Counts.Images != 0 {
+		t.Errorf("images = %d, want 0", result.Report.Counts.Images)
+	}
+	if strings.Contains(string(result.Markdown), "![") {
+		t.Errorf("escaping symlink image was embedded:\n%s", result.Markdown)
+	}
+	warnings := strings.ToLower(strings.Join(result.Report.Warnings, " "))
+	if !strings.Contains(warnings, "dropped") || !strings.Contains(warnings, "outside") {
+		t.Errorf("warnings = %v, want dropped/outside warning", result.Report.Warnings)
+	}
+}
+
+func TestConvertHTMLDropsOversizedLocalImage(t *testing.T) {
+	htmlPath, dir := writeHTMLFixture(t)
+	oversized := filepath.Join(dir, "large.png")
+	file, err := os.Create(oversized)
+	if err != nil {
+		t.Fatalf("create large image: %v", err)
+	}
+	if err := file.Truncate(htmlMaxImageBytes); err != nil {
+		_ = file.Close()
+		t.Fatalf("truncate large image: %v", err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatalf("close large image: %v", err)
+	}
+	html := `<html><body><p><img src="large.png" alt="large"></p></body></html>`
+	if err := os.WriteFile(htmlPath, []byte(html), 0o644); err != nil {
+		t.Fatalf("write html: %v", err)
+	}
+
+	result, convErr := NewMarkdownConverter().Convert(context.Background(), MarkdownRequest{
+		InputPath:  htmlPath,
+		OutputPath: filepath.Join(dir, "page.md"),
+		Options:    MarkdownOptions{ExtractImages: true},
+	})
+	if convErr != nil {
+		t.Fatalf("convert: %v", convErr)
+	}
+	if result.Report.Counts.Images != 0 {
+		t.Errorf("images = %d, want 0", result.Report.Counts.Images)
+	}
+	if strings.Contains(string(result.Markdown), "![") {
+		t.Errorf("oversized image was embedded:\n%s", result.Markdown)
+	}
+	wantWarning := fmt.Sprintf("An image larger than %d MB was dropped.", htmlMaxImageBytes>>20)
+	if !strings.Contains(strings.Join(result.Report.Warnings, " "), wantWarning) {
+		t.Errorf("warnings = %v, want %q", result.Report.Warnings, wantWarning)
 	}
 }
 

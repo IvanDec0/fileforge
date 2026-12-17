@@ -1,12 +1,8 @@
 package image
 
 import (
-	"bytes"
 	"encoding/base64"
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
 	"strings"
 	"sync"
 
@@ -106,20 +102,6 @@ func canDecodeTinyAVIF() (decodable bool) {
 	}
 
 	return metadata.Size.Width > 0 && metadata.Size.Height > 0
-}
-
-// tinyPNG builds a 2x2 transparent PNG without a file dependency.
-func tinyPNG() []byte {
-	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
-	for y := 0; y < 2; y++ {
-		for x := 0; x < 2; x++ {
-			img.Set(x, y, color.NRGBA{R: 40, G: 120, B: 200, A: 255})
-		}
-	}
-	var buffer bytes.Buffer
-	_ = png.Encode(&buffer, img)
-
-	return buffer.Bytes()
 }
 
 // resetFormatSupportForTests swaps the probe and clears the cache. It returns a

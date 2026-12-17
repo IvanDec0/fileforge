@@ -1413,20 +1413,6 @@ func breakAtom(typ docx.BreakType) docxAtom {
 	}
 }
 
-func noteNumber(order []int, seen map[int]bool, id int) int {
-	for idx, existing := range order {
-		if existing == id {
-			return idx + 1
-		}
-	}
-	if !seen[id] {
-		seen[id] = true
-		order = append(order, id)
-		return len(order)
-	}
-	return 1
-}
-
 func (r *docxPDFRenderer) footnoteAtom(id int, props docx.RunProperties, family, style string, size float64, color pdfgen.Color) docxAtom {
 	number := 1
 	for idx, existing := range r.footnoteOrder {

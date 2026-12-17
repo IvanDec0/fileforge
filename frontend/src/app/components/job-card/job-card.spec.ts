@@ -90,8 +90,9 @@ describe('JobCard', () => {
     expect(component.overallPercent()).toBe(Math.round((2 / 5) * 100));
   });
 
-  it('renders the stage, fallback message and ETA in Spanish', () => {
+  it('renders the stage, fallback message and ETA in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     component.job = {
       jobId: 'j3',
       success: false,

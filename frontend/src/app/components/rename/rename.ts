@@ -6,8 +6,7 @@ import {
   computed,
   inject,
   signal,
-  viewChild,
-  ChangeDetectionStrategy
+  viewChild
 } from '@angular/core';
 import {
   LucideAlertTriangle as AlertTriangle,
@@ -18,7 +17,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideType as Type,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';
@@ -180,14 +179,6 @@ function stringValue(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function numberValue(value: unknown): number {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return Math.trunc(value);
-  }
-
-  return 0;
-}
-
 function warningsValue(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')
@@ -250,7 +241,6 @@ function renameRowsFromPlan(
     JobCard,
   ],
   templateUrl: './rename.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './rename.css',
 })
 export class Rename implements OnDestroy, OnInit {

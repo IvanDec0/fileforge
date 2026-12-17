@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideFileText as FileText,
@@ -14,7 +13,7 @@ import {
   LucideScanText as ScanText,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';
@@ -223,7 +222,6 @@ export function fidelityRowFromItem(
     JobCard,
   ],
   templateUrl: './doc-to-markdown.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './doc-to-markdown.css',
 })
 export class DocToMarkdown implements OnDestroy, OnInit {

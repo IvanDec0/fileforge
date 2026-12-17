@@ -9,8 +9,7 @@ import {
   afterNextRender,
   effect,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import { Router } from '@angular/router';
 import {
@@ -18,7 +17,7 @@ import {
   type LucideIconInput,
   LucideDynamicIcon,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { RECIPES, type RecipeDefinition } from '../../config/recipes';
 import { type ToolCategory, type ToolDefinition } from '../../config/tools';
@@ -46,7 +45,6 @@ type ActivityChipTone = 'success' | 'warning' | 'danger' | 'info';
   standalone: true,
   imports: [NgTemplateOutlet, LucideDynamicIcon],
   templateUrl: './activity-panel.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './activity-panel.css',
 })
 export class ActivityPanel {

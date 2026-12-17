@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"image"
 	"image/color"
@@ -21,7 +20,6 @@ import (
 	"fileforge-desktop/internal/imaging"
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/outputplan"
-	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/raster"
 	"fileforge-desktop/internal/utils"
 
@@ -634,41 +632,11 @@ func planSingleAnnotateOutput(parsed annotateRequest, outputFmt string, used map
 }
 
 func planExplicitAnnotateOutput(inputPath, explicitOutput string) (models.PlannedOutput, *models.JobError) {
-	planned := models.PlannedOutput{
-		InputPath:  inputPath,
-		OutputPath: filepath.Clean(strings.TrimSpace(explicitOutput)),
-		OutputKind: imageOutputKindFile,
-	}
-
-	if fsx.SameFile(inputPath, planned.OutputPath) {
-		return planned, models.NewCanonicalJobError("IMAGE_ANNOTATE_OUTPUT_COLLIDES_INPUT", "output path cannot match input path", nil)
-	}
-
-	info, statErr := os.Stat(planned.OutputPath)
-	switch {
-	case statErr == nil:
-		planned.Exists = true
-		if info.IsDir() {
-			return planned, models.NewCanonicalJobError(
-				"IMAGE_ANNOTATE_OUTPUT_DIR_INVALID",
-				fmt.Sprintf("%s is a folder, not a file.", filepath.Base(planned.OutputPath)),
-				map[string]any{"outputPath": planned.OutputPath},
-			)
-		}
-		return planned, models.NewCanonicalJobError(
-			"IMAGE_ANNOTATE_OUTPUT_EXISTS",
-			fmt.Sprintf("%s already exists. Choose another name.", filepath.Base(planned.OutputPath)),
-			map[string]any{"outputPath": planned.OutputPath},
-		)
-	case !errors.Is(statErr, os.ErrNotExist):
-		return planned, models.NewCanonicalJobError(
-			"IMAGE_ANNOTATE_OUTPUT_DIR_INVALID",
-			fmt.Sprintf("%s cannot be accessed. Choose another location.", filepath.Base(planned.OutputPath)),
-			map[string]any{"outputPath": planned.OutputPath},
-		)
-	}
-
-	return planned, nil
+	return planExplicitOutput(inputPath, explicitOutput, "", explicitOutputCodes{
+		collidesInput: "IMAGE_ANNOTATE_OUTPUT_COLLIDES_INPUT",
+		dirInvalid:    "IMAGE_ANNOTATE_OUTPUT_DIR_INVALID",
+		exists:        "IMAGE_ANNOTATE_OUTPUT_EXISTS",
+	})
 }
 
 // planAutoAnnotateOutput derives a collision-safe name inside dir. It never writes.

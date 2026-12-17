@@ -1,10 +1,10 @@
-import { Component, computed, inject, input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   LucideArrowUpRight as ArrowUpRight,
   LucideChartNoAxesColumn as ChartNoAxesColumn,
   LucideDynamicIcon,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { I18nService } from '../../services/i18n.service';
 import type { InsightsResponse } from '../../services/wails';
@@ -24,7 +24,6 @@ import {
   standalone: true,
   imports: [RouterLink, LucideDynamicIcon],
   templateUrl: './home-weekly.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './home-weekly.css',
 })
 export class HomeWeekly {

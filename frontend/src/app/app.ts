@@ -9,8 +9,7 @@ import {
   computed,
   effect,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
@@ -25,7 +24,7 @@ import {
   LucideSearch as Search,
   LucideSun as Sun,
   LucideX as X,
-} from '@lucide/angular';
+} from './ui/icons';
 
 import { RecipeDefinition } from './config/recipes';
 import {
@@ -119,7 +118,6 @@ function writeRailGroupPreference(preference: RailGroupPreference): void {
     ToastHost,
   ],
   templateUrl: './app.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.css',
 })
 export class App {

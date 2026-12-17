@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
   LucideActivity as Activity,
@@ -8,7 +8,7 @@ import {
   LucideDynamicIcon,
   LucideRefreshCw as RefreshCw,
   type LucideIconInput,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { ToolDefinition } from '../../config/tools';
 import { I18nService } from '../../services/i18n.service';
@@ -20,7 +20,6 @@ import { ToolCatalogEntry, Wails } from '../../services/wails';
   standalone: true,
   imports: [CommonModule, RouterLink, LucideDynamicIcon],
   templateUrl: './tool-catalog.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './tool-catalog.css',
 })
 export class ToolCatalog implements OnInit {
@@ -31,6 +30,7 @@ export class ToolCatalog implements OnInit {
   readonly skeletonRows = [0, 1, 2, 3];
 
   readonly i18n = inject(I18nService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   tools: ToolCatalogEntry[] = [];
   loading = false;
@@ -71,6 +71,7 @@ export class ToolCatalog implements OnInit {
       this.errorFallback = true;
     } finally {
       this.loading = false;
+      this.changeDetector.markForCheck();
     }
   }
 

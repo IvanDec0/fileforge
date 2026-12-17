@@ -271,8 +271,9 @@ describe('PdfNUp', () => {
     expect(component.paper()).toBe('A3');
   });
 
-  it('renders the page copy in Spanish', () => {
+  it('renders the page copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain('Más páginas');

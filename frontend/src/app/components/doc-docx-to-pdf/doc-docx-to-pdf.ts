@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideInfo as Info,
@@ -6,7 +6,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -20,7 +20,7 @@ import { PreferencesService } from '../../services/preferences.service';
 import { LastRequestService } from '../../services/last-request.service';
 import { ActivityService } from '../../services/activity.service';
 import { FileInfo, JobRequest, Wails } from '../../services/wails';
-import { fileExtension, fileName, formatBytes, formatCount } from '../../utils/format';
+import { fileExtension, formatBytes, formatCount } from '../../utils/format';
 import { createToolOptions } from '../../utils/tool-options';
 import { ToolRunController } from '../../utils/tool-run-controller';
 
@@ -67,7 +67,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './doc-docx-to-pdf.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './doc-docx-to-pdf.css',
 })
 export class DocDocxToPdf implements OnDestroy, OnInit {

@@ -3,7 +3,6 @@ package image
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,7 +11,6 @@ import (
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/outputplan"
-	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/utils"
 
 	"fileforge-desktop/vips"
@@ -573,41 +571,11 @@ func planSingleCropOutput(parsed cropRequest, outputFmt string, used map[string]
 }
 
 func planExplicitCropOutput(inputPath, explicitOutput string) (models.PlannedOutput, *models.JobError) {
-	planned := models.PlannedOutput{
-		InputPath:  inputPath,
-		OutputPath: filepath.Clean(strings.TrimSpace(explicitOutput)),
-		OutputKind: imageOutputKindFile,
-	}
-
-	if fsx.SameFile(inputPath, planned.OutputPath) {
-		return planned, models.NewCanonicalJobError("IMAGE_CROP_OUTPUT_COLLIDES_INPUT", "output path cannot match input path", nil)
-	}
-
-	info, statErr := os.Stat(planned.OutputPath)
-	switch {
-	case statErr == nil:
-		planned.Exists = true
-		if info.IsDir() {
-			return planned, models.NewCanonicalJobError(
-				"IMAGE_CROP_OUTPUT_DIR_INVALID",
-				fmt.Sprintf("%s is a folder, not a file.", filepath.Base(planned.OutputPath)),
-				map[string]any{"outputPath": planned.OutputPath},
-			)
-		}
-		return planned, models.NewCanonicalJobError(
-			"IMAGE_CROP_OUTPUT_EXISTS",
-			fmt.Sprintf("%s already exists. Choose another name.", filepath.Base(planned.OutputPath)),
-			map[string]any{"outputPath": planned.OutputPath},
-		)
-	case !errors.Is(statErr, os.ErrNotExist):
-		return planned, models.NewCanonicalJobError(
-			"IMAGE_CROP_OUTPUT_DIR_INVALID",
-			fmt.Sprintf("%s cannot be accessed. Choose another location.", filepath.Base(planned.OutputPath)),
-			map[string]any{"outputPath": planned.OutputPath},
-		)
-	}
-
-	return planned, nil
+	return planExplicitOutput(inputPath, explicitOutput, "", explicitOutputCodes{
+		collidesInput: "IMAGE_CROP_OUTPUT_COLLIDES_INPUT",
+		dirInvalid:    "IMAGE_CROP_OUTPUT_DIR_INVALID",
+		exists:        "IMAGE_CROP_OUTPUT_EXISTS",
+	})
 }
 
 // planAutoCropOutput derives a collision-safe name inside dir. It never writes.

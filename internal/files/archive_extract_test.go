@@ -5,7 +5,9 @@ import (
 	"archive/zip"
 	"compress/gzip"
 	"context"
+	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -798,5 +800,102 @@ func TestArchiveExtractTarAndTarGzRoundTrip(t *testing.T) {
 				t.Fatalf("empty folder was not extracted: %v", err)
 			}
 		})
+	}
+}
+
+func createExtractDirSymlinkOrSkip(t *testing.T, oldname, newname string) {
+	t.Helper()
+
+	if err := os.Symlink(oldname, newname); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("directory symlink creation is unavailable: %v", err)
+		}
+		t.Fatalf("create symlink %s -> %s: %v", newname, oldname, err)
+	}
+}
+
+func assertPathMissing(t *testing.T, path string) {
+	t.Helper()
+
+	if _, err := os.Lstat(path); err == nil {
+		t.Fatalf("%s exists but must not have been written", path)
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("stat %s: %v", path, err)
+	}
+}
+
+func TestArchiveExtractRelocationRejectsSymlinkedParent(t *testing.T) {
+	workDir := t.TempDir()
+	outside := filepath.Join(workDir, "outside")
+	destination := filepath.Join(workDir, "dest")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatalf("create outside dir: %v", err)
+	}
+	if err := os.MkdirAll(destination, 0o755); err != nil {
+		t.Fatalf("create destination dir: %v", err)
+	}
+	createExtractDirSymlinkOrSkip(t, outside, filepath.Join(destination, "sub"))
+
+	staging := filepath.Join(workDir, "staging")
+	if err := os.MkdirAll(filepath.Join(staging, "sub"), 0o755); err != nil {
+		t.Fatalf("create staging dir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(staging, "sub", "escape.txt"), []byte("escaped"), 0o644); err != nil {
+		t.Fatalf("write staged file: %v", err)
+	}
+
+	root, err := os.OpenRoot(destination)
+	if err != nil {
+		t.Fatalf("open destination root: %v", err)
+	}
+	defer root.Close()
+
+	var audit extractAudit
+	result, relocateErr := relocateExtractedTree(staging, destination, root, false, &audit)
+	if relocateErr != nil {
+		t.Fatalf("relocation returned an unexpected error: %s", relocateErr.Message)
+	}
+	if len(result.Failed) == 0 {
+		t.Fatalf("relocation recorded no failure for the escaping symlink parent: %+v", result)
+	}
+	if result.Files != 0 || result.Bytes != 0 {
+		t.Fatalf("relocation counted %d file(s), %d byte(s); want none", result.Files, result.Bytes)
+	}
+	assertPathMissing(t, filepath.Join(outside, "escape.txt"))
+}
+
+func TestArchiveExtractNativeRejectsSymlinkedParent(t *testing.T) {
+	workDir := t.TempDir()
+	archivePath := filepath.Join(workDir, "bundle.zip")
+	writeZipFixture(t, archivePath, []zipFixture{
+		{Name: "sub/escape.txt", Body: "escaped"},
+		{Name: "safe.txt", Body: "safe"},
+	})
+
+	outputDir := t.TempDir()
+	req := newExtractJob(archivePath, outputDir, nil)
+	plan := extractPlanFor(t, req)
+	destination := plan.Outputs[0].OutputPath
+
+	outside := filepath.Join(workDir, "outside")
+	if err := os.MkdirAll(outside, 0o755); err != nil {
+		t.Fatalf("create outside dir: %v", err)
+	}
+	if err := os.MkdirAll(destination, 0o755); err != nil {
+		t.Fatalf("create destination dir: %v", err)
+	}
+	createExtractDirSymlinkOrSkip(t, outside, filepath.Join(destination, "sub"))
+
+	items, jobErr := NewExtractTool().ExecutePlan(context.Background(), req, plan, nil)
+	if jobErr == nil || jobErr.DetailCode != ErrorCodeExtractEntryFailed {
+		t.Fatalf("expected EXTRACT_ENTRY_FAILED, got %+v", jobErr)
+	}
+	if len(items) != 1 || items[0].Success {
+		t.Fatalf("escaping extraction reported success: %+v", items)
+	}
+	assertPathMissing(t, filepath.Join(outside, "escape.txt"))
+	got, err := os.ReadFile(filepath.Join(destination, "safe.txt"))
+	if err != nil || string(got) != "safe" {
+		t.Fatalf("safe.txt = %q, %v; want safe", got, err)
 	}
 }

@@ -325,6 +325,7 @@ describe('ImageAnonymize', () => {
     detectChanges(fixture);
 
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     const threat = query<HTMLElement>('.threat-banner');

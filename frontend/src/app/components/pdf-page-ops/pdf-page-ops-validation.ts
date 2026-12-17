@@ -265,7 +265,7 @@ export function validateReorderOrder(
       continue;
     }
 
-    const seen = new Array<number>(pageCount + 1).fill(0);
+    const seen = Array.from({ length: pageCount + 1 }, () => 0);
     for (const interval of parsed.intervals) {
       for (let page = interval.start; page <= interval.end; page += 1) {
         seen[page] += 1;

@@ -198,13 +198,6 @@
   min-width: 0;
 }
 
-.activity-task-titlerow {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
 .activity-task-title {
   overflow: hidden;
   flex: 1;

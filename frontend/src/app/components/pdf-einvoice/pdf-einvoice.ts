@@ -1,11 +1,11 @@
-import { Component, effect, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, signal } from '@angular/core';
 import {
   LucideFileText as FileText,
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -126,7 +126,6 @@ type DetailsRecord = Record<string, unknown>;
     JobCard,
   ],
   templateUrl: './pdf-einvoice.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-einvoice.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfEinvoice extends PdfPageOpsToolPage {

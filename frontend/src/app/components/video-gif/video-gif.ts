@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -13,7 +12,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';
@@ -65,10 +64,6 @@ const DITHER_LABELS: Record<GIFDither, TranslationKey> = {
 };
 
 const MAX_DURATION_SECONDS = 120;
-const MIN_FPS = 5;
-const MAX_FPS = 30;
-const MIN_WIDTH = 160;
-const MAX_WIDTH = 1280;
 const DEFAULT_DURATION_SECONDS = 5;
 
 function defaultOptions(): VideoGifOptions {
@@ -150,7 +145,6 @@ function parseTime(value: string): number | null {
     VideoClipPicker,
   ],
   templateUrl: './video-gif.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-gif.css',
 })
 export class VideoGif implements OnDestroy, OnInit {

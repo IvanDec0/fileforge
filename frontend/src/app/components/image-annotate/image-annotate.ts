@@ -8,8 +8,7 @@ import {
   ViewChild,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideArrowDown as ArrowDown,
@@ -25,7 +24,7 @@ import {
   LucideTriangleAlert as TriangleAlert,
   LucideUndo2 as Undo2,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -184,7 +183,6 @@ interface CommitOptions {
     JobCard,
   ],
   templateUrl: './image-annotate.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-annotate.css',
 })
 export class ImageAnnotate implements OnDestroy, OnInit {

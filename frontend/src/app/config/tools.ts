@@ -39,7 +39,7 @@ import {
   LucideVideo as Video,
   LucideWorkflow as Workflow,
   type LucideIconInput,
-} from '@lucide/angular';
+} from '../ui/icons';
 
 export type ToolCategory =
   | 'workspace'

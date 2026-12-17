@@ -1,11 +1,11 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -27,7 +27,6 @@ import { ActivityService } from '../../services/activity.service';
 import { FileInfo, JobRequest, Wails } from '../../services/wails';
 import {
   fileExtension,
-  fileName,
   formatBytes,
   formatCount,
   formatDuration,
@@ -139,7 +138,6 @@ function normalizeOptions(
     VideoTargetReport,
   ],
   templateUrl: './video-merge.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-merge.css',
 })
 export class VideoMerge implements OnDestroy, OnInit {

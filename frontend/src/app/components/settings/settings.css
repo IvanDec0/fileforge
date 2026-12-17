@@ -22,12 +22,6 @@
 
 /* ---- Language ------------------------------------------------------------ */
 
-.settings-language-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .settings-language-option {
   min-width: 104px;
 }
@@ -38,12 +32,6 @@
   --btn-border: var(--accent);
   --btn-border-hover: var(--accent);
   --btn-fg: var(--accent);
-}
-
-.settings-choice {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .settings-choice .chip {
@@ -204,13 +192,6 @@
 
 /* ---- Local capabilities -------------------------------------------------- */
 
-.settings-refresh-capabilities,
-.settings-refresh-transcription,
-.settings-refresh-toolchain {
-  width: 30px;
-  height: 30px;
-}
-
 .settings-refresh-capabilities .is-spinning,
 .settings-refresh-transcription .is-spinning,
 .settings-refresh-toolchain .is-spinning {
@@ -221,12 +202,6 @@
   to {
     transform: rotate(360deg);
   }
-}
-
-.settings-capability-loading {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--muted);
 }
 
 .settings-capability-error {
@@ -241,33 +216,11 @@
   line-height: 1.5;
 }
 
-.settings-capability-list {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface-2);
-}
-
 .settings-capability-row {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-}
-
-.settings-capability-row + .settings-capability-row {
-  border-top: 1px solid var(--border);
-}
-
-.settings-capability-head {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 .settings-capability-label {
@@ -295,27 +248,11 @@
   color: var(--warning);
 }
 
-.settings-capability-ocr {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .settings-capability-ocr-line {
   margin: 0;
   font-size: 0.6875rem;
   letter-spacing: 0.02em;
   color: var(--muted);
-}
-
-.settings-capability-langs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .settings-capability-lang {
@@ -347,10 +284,6 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-}
-
-.settings-transcription-row + .settings-transcription-row {
-  border-top: 1px solid var(--border);
 }
 
 .settings-transcription-path {
@@ -431,12 +364,6 @@
 
 .settings-toolchain-message {
   overflow-wrap: anywhere;
-}
-
-.settings-toolchain-component-block {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .settings-toolchain-components {

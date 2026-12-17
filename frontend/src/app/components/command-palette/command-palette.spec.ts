@@ -184,8 +184,9 @@ describe('CommandPalette', () => {
     });
   });
 
-  it('searches translated labels in Spanish mode', () => {
+  it('searches translated labels in Spanish mode', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
 
     openPalette();
     typeQuery('unir');

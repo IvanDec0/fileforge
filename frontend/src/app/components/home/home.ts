@@ -10,8 +10,7 @@ import {
   WritableSignal,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -30,7 +29,7 @@ import {
   LucideUpload as Upload,
   LucideWorkflow as Workflow,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { RecipeDefinition, RECIPES } from '../../config/recipes';
 import {
@@ -92,7 +91,6 @@ function normalize(value: string): string {
   standalone: true,
   imports: [RouterLink, LucideDynamicIcon, RecipeOptionFields, HomeWeekly],
   templateUrl: './home.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './home.css',
 })
 export class Home implements OnInit {

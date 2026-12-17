@@ -397,13 +397,6 @@
   color: var(--muted);
 }
 
-.insights-state-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 .insights-action-message {
   width: 100%;
   margin: 0;
@@ -412,11 +405,6 @@
 .insights-error {
   align-items: center;
   margin-bottom: 14px;
-}
-
-.insights-error-text {
-  flex: 1;
-  min-width: 0;
 }
 
 /* Skeleton */

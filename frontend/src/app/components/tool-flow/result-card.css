@@ -142,11 +142,6 @@
   flex: none;
 }
 
-.result-actions .icon-btn {
-  width: 30px;
-  height: 30px;
-}
-
 .result-footer {
   padding-top: 2px;
 }
@@ -184,11 +179,6 @@
   min-width: 0;
 }
 
-.result-details-grid dt {
-  flex: none;
-  color: var(--muted);
-}
-
 .result-details-grid dd {
   overflow-wrap: anywhere;
   margin: 0;
@@ -213,13 +203,6 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface-2);
-}
-
-.verify-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
 }
 
 .verify-icon {
@@ -388,10 +371,6 @@
   overflow-wrap: anywhere;
 }
 
-.result-undo {
-  flex: none;
-}
-
 .result-undo-feedback {
   margin: 0;
   font-size: 0.75rem;
@@ -417,7 +396,6 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-
 
 /* ---- Run again -------------------------------------------------------- */
 

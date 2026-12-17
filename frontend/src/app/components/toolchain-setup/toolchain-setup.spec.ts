@@ -324,6 +324,7 @@ describe('ToolchainSetup', () => {
 
   it('renders the overlay copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     stub.status.set(
       toolchainStatus({
         installing: true,

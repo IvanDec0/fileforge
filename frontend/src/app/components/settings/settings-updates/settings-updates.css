@@ -75,12 +75,6 @@
   align-self: flex-start;
 }
 
-.settings-updates-meta {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
 .settings-updates-progress-meta {
   display: flex;
   align-items: baseline;

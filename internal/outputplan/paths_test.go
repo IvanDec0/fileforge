@@ -138,3 +138,92 @@ func TestUniqueFilePathKeepsCaseDistinctNamesOnPOSIX(t *testing.T) {
 		t.Fatalf("expected a case-distinct POSIX name to stay free, got %q", second)
 	}
 }
+
+func TestAutoOutputPathUsesNaturalNameNextToInput(t *testing.T) {
+	dir := t.TempDir()
+	inputPath := filepath.Join(dir, "clip.wav")
+
+	got, naturalBase, adjusted := AutoOutputPath(inputPath, "", "_converted", "mp3", "audio", map[string]struct{}{})
+	want := filepath.Join(dir, "clip_converted.mp3")
+	if got != want {
+		t.Fatalf("expected %q, got %q", want, got)
+	}
+	if naturalBase != "clip_converted.mp3" {
+		t.Fatalf("expected natural base %q, got %q", "clip_converted.mp3", naturalBase)
+	}
+	if adjusted {
+		t.Fatal("expected no adjustment for a free name")
+	}
+}
+
+func TestAutoOutputPathHonorsOutputDir(t *testing.T) {
+	root := t.TempDir()
+	outputDir := filepath.Join(root, "exports")
+	inputPath := filepath.Join(root, "src", "clip.wav")
+
+	got, naturalBase, adjusted := AutoOutputPath(inputPath, outputDir, "_normalized", "webm", "video", map[string]struct{}{})
+	want := filepath.Join(outputDir, "clip_normalized.webm")
+	if got != want {
+		t.Fatalf("expected %q, got %q", want, got)
+	}
+	if naturalBase != "clip_normalized.webm" {
+		t.Fatalf("expected natural base %q, got %q", "clip_normalized.webm", naturalBase)
+	}
+	if adjusted {
+		t.Fatal("expected no adjustment for a free name")
+	}
+}
+
+func TestAutoOutputPathSuffixesCollisions(t *testing.T) {
+	dir := t.TempDir()
+	inputPath := filepath.Join(dir, "clip.wav")
+	used := map[string]struct{}{}
+	MarkUsed(used, filepath.Join(dir, "clip_converted.mp3"))
+
+	got, naturalBase, adjusted := AutoOutputPath(inputPath, "", "_converted", "mp3", "audio", used)
+	want := filepath.Join(dir, "clip_converted-2.mp3")
+	if got != want {
+		t.Fatalf("expected collision-safe path %q, got %q", want, got)
+	}
+	if naturalBase != "clip_converted.mp3" {
+		t.Fatalf("expected natural base %q, got %q", "clip_converted.mp3", naturalBase)
+	}
+	if !adjusted {
+		t.Fatal("expected adjustment when the natural name is reserved")
+	}
+}
+
+func TestAutoOutputPathSkipsReservedInputPath(t *testing.T) {
+	dir := t.TempDir()
+	inputPath := filepath.Join(dir, "clip.wav")
+	used := ReserveInputPaths([]string{inputPath})
+
+	got, naturalBase, adjusted := AutoOutputPath(inputPath, "", "", "wav", "audio", used)
+	want := filepath.Join(dir, "clip-2.wav")
+	if got != want {
+		t.Fatalf("expected reserved input path to force %q, got %q", want, got)
+	}
+	if naturalBase != "clip.wav" {
+		t.Fatalf("expected natural base %q, got %q", "clip.wav", naturalBase)
+	}
+	if !adjusted {
+		t.Fatal("expected adjustment when the output would overwrite an input")
+	}
+}
+
+func TestAutoOutputPathFallsBackWhenStemIsEmpty(t *testing.T) {
+	dir := t.TempDir()
+	inputPath := filepath.Join(dir, ".wav")
+
+	got, naturalBase, adjusted := AutoOutputPath(inputPath, "", "_copy", "mp3", "audio", map[string]struct{}{})
+	want := filepath.Join(dir, "audio_copy.mp3")
+	if got != want {
+		t.Fatalf("expected fallback name %q, got %q", want, got)
+	}
+	if naturalBase != "audio_copy.mp3" {
+		t.Fatalf("expected natural base %q, got %q", "audio_copy.mp3", naturalBase)
+	}
+	if adjusted {
+		t.Fatal("expected no adjustment for a free fallback name")
+	}
+}

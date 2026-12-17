@@ -13,11 +13,6 @@
   min-width: 0;
 }
 
-.setup-icon {
-  flex: none;
-  color: var(--muted);
-}
-
 .setup-body {
   display: flex;
   flex-direction: column;

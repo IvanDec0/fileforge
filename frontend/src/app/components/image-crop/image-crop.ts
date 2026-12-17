@@ -7,8 +7,7 @@ import {
   ViewChild,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideCrop as Crop,
@@ -19,7 +18,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -30,7 +29,6 @@ import { OpenWindowAction } from '../open-window-action/open-window-action';
 import {
   describeToolError,
   localizeToolError,
-  ToolErrorCopy,
 } from '../../services/tool-error';
 import { DropIntakeService } from '../../services/drop-intake.service';
 import { I18nService } from '../../services/i18n.service';
@@ -46,7 +44,6 @@ import {
 } from '../../services/wails';
 import {
   fileExtension,
-  fileName,
   formatBytes,
   formatCount,
 } from '../../utils/format';
@@ -229,7 +226,6 @@ function readInteger(raw: string): number | null {
     JobCard,
   ],
   templateUrl: './image-crop.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-crop.css',
 })
 export class ImageCrop implements OnDestroy, OnInit {

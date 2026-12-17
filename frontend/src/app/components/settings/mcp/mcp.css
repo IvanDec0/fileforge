@@ -122,11 +122,6 @@
   gap: 8px;
 }
 
-.settings-mcp-add .input {
-  flex: 1;
-  min-width: 0;
-}
-
 .settings-mcp-defaults {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -149,23 +144,12 @@
   background: var(--surface-2);
 }
 
-.settings-mcp-chips code {
-  font-size: 0.6875rem;
-  color: var(--text-soft);
-}
-
 .settings-mcp-reset {
   align-self: flex-start;
 }
 
 .settings-mcp-restart {
   align-items: flex-start;
-}
-
-.settings-mcp-restart-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .settings-mcp-restart-copy strong {

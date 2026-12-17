@@ -1,4 +1,4 @@
-import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import {
   LucideFileImage as FileImage,
   LucideFolderOpen as FolderOpen,
@@ -6,7 +6,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -186,7 +186,6 @@ function detailPage(details: JobResultItem['details']): number {
   ],
   templateUrl: './pdf-to-images.html',
   styleUrl: '../pdf-page-ops/pdf-page-ops.css',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .dpi-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));

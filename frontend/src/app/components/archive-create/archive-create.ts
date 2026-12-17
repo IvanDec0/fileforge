@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideArchive as Archive,
@@ -15,7 +14,7 @@ import {
   LucideDynamicIcon,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { ActivityService } from '../../services/activity.service';
@@ -132,7 +131,6 @@ function numberOption(
     JobCard,
   ],
   templateUrl: './archive-create.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './archive-create.css',
 })
 export class ArchiveCreate implements OnDestroy, OnInit {

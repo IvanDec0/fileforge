@@ -505,6 +505,7 @@ describe('PdfToDocx', () => {
     create();
     await vi.advanceTimersByTimeAsync(0);
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;

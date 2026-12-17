@@ -131,6 +131,12 @@
             "tsConfig": "tsconfig.spec.json",
             "reporters": ["default"],
             "coverageReporters": ["html", "text-summary"],
+            "coverageThresholds": {
+              "statements": 77,
+              "branches": 64,
+              "functions": 75,
+              "lines": 77
+            },
             "buildTarget": ":build:testing",
             "runner": "vitest",
             "browsers": ["chromium"],

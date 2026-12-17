@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideDynamicIcon,
@@ -13,7 +12,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { JobCard } from '../job-card/job-card';
 import { OpenWindowAction } from '../open-window-action/open-window-action';
@@ -158,7 +157,6 @@ function newPendingRow(
     JobCard,
   ],
   templateUrl: './web-download.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './web-download.css',
 })
 export class WebDownload implements OnInit, OnDestroy {

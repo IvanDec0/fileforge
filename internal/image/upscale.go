@@ -893,92 +893,30 @@ func verifyUpscaleBridgeOutput(event upscaleBridgeEvent, outDir string, state up
 // publishUpscaleOutput writes the validated workspace file next to its
 // destination, refuses an existing file and renames atomically.
 func publishUpscaleOutput(sourcePath, destinationPath string) *UpscaleError {
-	payload, readErr := os.ReadFile(sourcePath)
-	if readErr != nil {
+	failure := publishOutput(sourcePath, destinationPath, upscaleTempFilePattern)
+	if failure == nil {
+		return nil
+	}
+	baseName := filepath.Base(destinationPath)
+	switch {
+	case failure.sourceRead:
 		return &UpscaleError{
 			Code:    UpscaleCodePublishFailed,
-			Message: fmt.Sprintf("Could not read the generated image for %s.", filepath.Base(destinationPath)),
-			Cause:   readErr,
+			Message: fmt.Sprintf("Could not read the generated image for %s.", baseName),
+			Cause:   failure.cause,
 		}
-	}
-
-	tempFile, tempErr := os.CreateTemp(filepath.Dir(destinationPath), upscaleTempFilePattern)
-	if tempErr != nil {
+	case failure.exists:
+		return &UpscaleError{
+			Code:    UpscaleCodeOutputExists,
+			Message: fmt.Sprintf("%s already exists. Choose another name.", baseName),
+		}
+	default:
 		return &UpscaleError{
 			Code:    UpscaleCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   tempErr,
+			Message: fmt.Sprintf("Could not save %s.", baseName),
+			Cause:   failure.cause,
 		}
 	}
-	tempPath := tempFile.Name()
-	discardTemp := true
-	defer func() {
-		if discardTemp {
-			_ = os.Remove(tempPath)
-		}
-	}()
-
-	if _, writeErr := tempFile.Write(payload); writeErr != nil {
-		_ = tempFile.Close()
-		return &UpscaleError{
-			Code:    UpscaleCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   writeErr,
-		}
-	}
-	if chmodErr := tempFile.Chmod(0o644); chmodErr != nil {
-		_ = tempFile.Close()
-		return &UpscaleError{
-			Code:    UpscaleCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   chmodErr,
-		}
-	}
-	if closeErr := tempFile.Close(); closeErr != nil {
-		return &UpscaleError{
-			Code:    UpscaleCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   closeErr,
-		}
-	}
-
-	placeholder, placeholderErr := os.OpenFile(destinationPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	if placeholderErr != nil {
-		if errors.Is(placeholderErr, os.ErrExist) {
-			return &UpscaleError{
-				Code:    UpscaleCodeOutputExists,
-				Message: fmt.Sprintf("%s already exists. Choose another name.", filepath.Base(destinationPath)),
-			}
-		}
-
-		return &UpscaleError{
-			Code:    UpscaleCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   placeholderErr,
-		}
-	}
-	if closeErr := placeholder.Close(); closeErr != nil {
-		_ = rembgRemoveFile(destinationPath)
-
-		return &UpscaleError{
-			Code:    UpscaleCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   closeErr,
-		}
-	}
-
-	if renameErr := rembgRenameFile(tempPath, destinationPath); renameErr != nil {
-		_ = rembgRemoveFile(destinationPath)
-
-		return &UpscaleError{
-			Code:    UpscaleCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   renameErr,
-		}
-	}
-	discardTemp = false
-
-	return nil
 }
 
 func removePublishedUpscaleOutputs(paths []string) []string {

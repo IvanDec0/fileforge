@@ -5,15 +5,14 @@ import {
   computed,
   inject,
   signal,
-  viewChild,
-  ChangeDetectionStrategy
+  viewChild
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
   LucideRotateCcw as RotateCcw,
   LucideTriangleAlert as TriangleAlert,
-} from '@lucide/angular';
+} from '../../../ui/icons';
 
 import { I18nService } from '../../../services/i18n.service';
 import { MCPConfigResult, Wails } from '../../../services/wails';
@@ -30,7 +29,6 @@ type GrantKind = 'allow' | 'deny';
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './mcp.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './mcp.css',
 })
 export class SettingsMCP implements OnInit {

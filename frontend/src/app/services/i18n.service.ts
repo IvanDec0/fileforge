@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { LOCALES, detectLocale, en, es } from '../i18n';
+import { LOCALES, detectLocale, en } from '../i18n';
 import type {
   Dictionary,
   DictionaryValue,
@@ -42,11 +42,19 @@ export class I18nService {
   private readonly localeState: WritableSignal<Locale> = signal(
     this.preferences.language() || detectLocale(),
   );
+  private readonly spanishState: WritableSignal<Dictionary | null> = signal(
+    null,
+  );
+  private spanishLoad: Promise<void> | null = null;
 
   readonly locale: Signal<Locale> = this.localeState.asReadonly();
   readonly locales = LOCALES;
 
   constructor() {
+    if (this.localeState() === 'es') {
+      void this.ensureSpanishLoaded();
+    }
+
     effect(() => {
       const root = this.document?.documentElement;
       if (root) {
@@ -58,6 +66,36 @@ export class I18nService {
   setLocale(locale: Locale): void {
     this.localeState.set(locale);
     this.preferences.setLanguage(locale);
+
+    if (locale === 'es') {
+      void this.ensureSpanishLoaded();
+    }
+  }
+
+  /**
+   * Loads the Spanish dictionary on demand.
+   *
+   * The promise is memoized while a load is in flight. A failed load resolves
+   * (after logging) so callers never see an unhandled rejection, and clears
+   * the memoized promise so a later call can retry.
+   */
+  ensureSpanishLoaded(): Promise<void> {
+    if (this.spanishState()) {
+      return Promise.resolve();
+    }
+
+    if (!this.spanishLoad) {
+      this.spanishLoad = import('../i18n/es')
+        .then((module) => {
+          this.spanishState.set(module.es);
+        })
+        .catch((error: unknown) => {
+          this.spanishLoad = null;
+          console.error('Failed to load Spanish translations', error);
+        });
+    }
+
+    return this.spanishLoad;
   }
 
   toggle(): void {
@@ -112,7 +150,11 @@ export class I18nService {
   }
 
   private dictionary(): Dictionary {
-    return this.localeState() === 'es' ? es : en;
+    if (this.localeState() !== 'es') {
+      return en;
+    }
+
+    return this.spanishState() ?? en;
   }
 
   private interpolate(template: string, params?: TranslationParams): string {

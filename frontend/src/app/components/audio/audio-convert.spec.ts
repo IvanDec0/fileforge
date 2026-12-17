@@ -344,8 +344,9 @@ describe('AudioConvert', () => {
     expect(component.notice()?.text).toContain("MP4 isn't supported");
   });
 
-  it('renders the page copy in Spanish', () => {
+  it('renders the page copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     const element = fixture.nativeElement as HTMLElement;

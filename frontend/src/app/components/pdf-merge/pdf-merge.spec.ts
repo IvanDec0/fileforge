@@ -1089,6 +1089,7 @@ describe('PdfMerge', () => {
 
   it('renders the page copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
 
     component.onPathsSelected(['/tmp/a.pdf', '/tmp/b.pdf']);
     await vi.advanceTimersByTimeAsync(0);

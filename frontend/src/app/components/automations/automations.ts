@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideArrowRight as ArrowRight,
@@ -20,7 +19,7 @@ import {
   LucideTriangleAlert as TriangleAlert,
   LucideWorkflow as Workflow,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 import { Subject, takeUntil } from 'rxjs';
 
 import type { TranslationKey, TranslationParams } from '../../i18n';
@@ -142,7 +141,6 @@ const TERMINAL_RUN_STATUSES = new Set([
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './automations.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './automations.css',
 })
 export class Automations implements OnInit, OnDestroy {

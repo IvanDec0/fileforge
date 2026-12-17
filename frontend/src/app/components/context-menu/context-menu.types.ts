@@ -1,4 +1,4 @@
-import type { LucideIconInput } from '@lucide/angular';
+import type { LucideIconInput } from '../../ui/icons';
 
 /**
  * One row of a context menu, already translated by the caller.

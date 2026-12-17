@@ -81,9 +81,9 @@ Closing the window while a job or recipe is running keeps the process alive in t
 - **Job engine:** one queue with per-class concurrency, cancellation, retries, persistence and typed events
 - **Frontend:** Angular 22, standalone components, TypeScript 6 strict
 - **Styling:** Tailwind CSS v4 + a token-based design system (`frontend/src/styles.css`)
-- **Icons:** `@lucide/angular`
+- **Icons:** in-repo Lucide SVG renderer using bundled Lucide node data (ISC license, `frontend/src/app/ui/icons/LICENSE`)
 - **Fonts:** Archivo Variable, Instrument Serif, IBM Plex Mono (bundled via `@fontsource`, no CDN)
-- **Tests:** 2,470 Go test functions in the repository; Vitest browser mode (1,534 specs)
+- **Tests:** 2,569 Go test functions in the repository; Vitest browser mode (1,590 tests)
 
 ## Quick start
 
@@ -143,10 +143,10 @@ the optimized AppImage, and the headless CLI.
 
 | Artifact | Size |
 | --- | --- |
-| `bin/fileforge-desktop-amd64-installer.exe` | ~22.1 MiB |
-| `bin/fileforge-desktop-windows-amd64.zip` | ~33.2 MiB |
-| `bin/fileforge-desktop-x86_64.AppImage` | ~116.2 MiB |
-| `bin/fileforge-cli` | ~20.0 MiB |
+| `bin/fileforge-desktop-amd64-installer.exe` | ~25.5 MiB |
+| `bin/fileforge-desktop-windows-amd64.zip` | ~41.9 MiB |
+| `bin/fileforge-desktop-x86_64.AppImage` | ~121.8 MiB |
+| `bin/fileforge-cli` | ~27.9 MiB |
 
 `fileforge-cli` is the headless CLI built from `cmd/fileforge-cli`. It runs the
 same tools and recipes as the desktop app without booting Wails. It ships per
@@ -243,11 +243,11 @@ The Angular dev server is useful for UI work, but Wails IPC is unavailable there
 
 ```bash
 task verify           # go build ./..., go vet ./..., go test ./...
-task verify:frontend  # npm run build + Vitest browser suite (1,534 specs)
+task verify:frontend  # npm run build + Vitest browser suite (1,590 tests)
 task verify:all       # both gates
 ```
 
-The suite currently holds 2,470 `Test*` functions.
+The suite currently holds 2,569 `Test*` functions.
 
 `task verify:frontend` runs `scripts/verify-frontend.sh`, which resolves a Chromium-based browser automatically: it honors `CHROME_BIN` when set and otherwise looks for `brave`, `brave-browser`, `chromium`, `chromium-browser`, `google-chrome`, or `google-chrome-stable` on `PATH`. Vitest browser mode runs on that executable through the Playwright provider.
 
@@ -272,12 +272,37 @@ cd frontend
 npx ng test --watch=false --include src/app/components/home/home.spec.ts
 ```
 
+Coverage with enforced thresholds (configured in `frontend/angular.json`):
+
+```bash
+cd frontend
+npm run test:coverage
+```
+
 Go tests:
 
 ```bash
 go test ./... -count=1
 go test -race ./internal/app ./internal/jobs ./internal/pdf/... -count=1
 ```
+
+### Audit
+
+```bash
+task audit
+```
+
+`task audit` runs `scripts/audit.sh`, which checks the Go app packages with `staticcheck` (`./cmd/...`, `./internal/...`, `./scripts/...`), runs `govulncheck ./...`, writes an informational `deadcode` report scoped to the application, and runs `npm run lint` (`oxlint src`) in `frontend/`.
+
+It requires `staticcheck` and `govulncheck` on `PATH`; `deadcode` is optional and the report is skipped when it is absent. Install them with:
+
+```bash
+go install honnef.co/go/tools/cmd/staticcheck@latest
+go install golang.org/x/vuln/cmd/govulncheck@latest
+go install golang.org/x/tools/cmd/deadcode@latest
+```
+
+The deadcode report is informational because RTA reports interface implementations and test seams as unreachable. `docx/`, `pdfgen/` and `vips/` are intentionally outside this gate: they are maintained as independent libraries.
 
 ## UI architecture
 

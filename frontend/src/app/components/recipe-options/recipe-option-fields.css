@@ -31,14 +31,3 @@
   color: var(--muted);
   pointer-events: none;
 }
-
-.field-help {
-  margin: 0;
-  font-size: 0.6875rem;
-  line-height: 1.45;
-  color: var(--muted);
-}
-
-.field-error {
-  color: var(--danger);
-}

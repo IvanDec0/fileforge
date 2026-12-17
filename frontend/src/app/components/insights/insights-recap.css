@@ -27,13 +27,6 @@
   outline-offset: 2px;
 }
 
-.insights-recap-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
 .insights-recap-heading {
   min-width: 0;
 }
@@ -50,10 +43,6 @@
   font-size: 0.8125rem;
   line-height: 1.45;
   color: var(--muted);
-}
-
-.insights-recap-close {
-  flex: none;
 }
 
 .insights-recap-period {

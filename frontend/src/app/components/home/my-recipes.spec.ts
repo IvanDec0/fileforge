@@ -533,6 +533,7 @@ describe('Home (My recipes)', () => {
 
   it('shows the dialog copy in Spanish', async () => {
     component.i18n.setLocale('es');
+    await component.i18n.ensureSpanishLoaded();
     detectChanges(fixture);
     await whenStable(fixture);
     detectChanges(fixture);

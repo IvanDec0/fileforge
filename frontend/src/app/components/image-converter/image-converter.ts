@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
@@ -6,7 +6,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -28,7 +28,6 @@ import { ActivityService } from '../../services/activity.service';
 import { FileInfo, JobRequest, Wails } from '../../services/wails';
 import {
   fileExtension,
-  fileName,
   formatBytes,
   formatCount,
 } from '../../utils/format';
@@ -201,7 +200,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-converter.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-converter.css',
 })
 export class ImageConverter implements OnDestroy, OnInit {
@@ -843,9 +841,5 @@ export class ImageConverter implements OnDestroy, OnInit {
 
   private readChecked(event: Event): boolean {
     return !!(event.target as HTMLInputElement | null)?.checked;
-  }
-
-  private formatLabel(format: ImageOutputFormat): string {
-    return this.formatOptionLabel(format);
   }
 }

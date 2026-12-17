@@ -45,6 +45,41 @@ func MarkUsed(used map[string]struct{}, path string) {
 	used[pathKey(trimmed)] = struct{}{}
 }
 
+// ReserveInputPaths returns a used set pre-populated with inputPaths so
+// automatic outputs never overwrite a sibling input of the same batch.
+func ReserveInputPaths(inputPaths []string) map[string]struct{} {
+	used := make(map[string]struct{}, len(inputPaths))
+	for _, inputPath := range inputPaths {
+		MarkUsed(used, inputPath)
+	}
+
+	return used
+}
+
+// AutoOutputPath resolves a collision-safe output path of the form
+// "<stem><suffix>.<format>". The path lives next to inputPath unless outputDir
+// is non-empty. It also returns the natural (unsuffixed) base name for
+// adjustment warnings and whether a suffix was applied. fallbackStem replaces
+// an empty input stem.
+func AutoOutputPath(inputPath, outputDir, suffix, format, fallbackStem string, used map[string]struct{}) (outputPath, naturalBase string, adjusted bool) {
+	targetDir := strings.TrimSpace(outputDir)
+	if targetDir == "" {
+		targetDir = filepath.Dir(inputPath)
+	}
+	targetDir = filepath.Clean(targetDir)
+
+	stem := strings.TrimSuffix(filepath.Base(inputPath), filepath.Ext(inputPath))
+	if strings.TrimSpace(stem) == "" {
+		stem = fallbackStem
+	}
+
+	base := stem + suffix
+	naturalPath := filepath.Join(targetDir, fmt.Sprintf("%s.%s", base, format))
+	outputPath, adjusted = UniqueFilePath(targetDir, base, format, used)
+
+	return outputPath, filepath.Base(naturalPath), adjusted
+}
+
 func uniquePath(dir, base, ext string, used map[string]struct{}) (string, bool) {
 	candidate := joinName(dir, base, ext)
 	if claim(candidate, used) {

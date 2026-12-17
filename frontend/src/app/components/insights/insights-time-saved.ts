@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, input, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 
 import { I18nService } from '../../services/i18n.service';
 import { ToolRegistryService } from '../../services/tool-registry.service';
@@ -26,7 +26,6 @@ interface SavedRow {
   selector: 'app-insights-time-saved',
   standalone: true,
   templateUrl: './insights-time-saved.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './insights-time-saved.css',
 })
 export class InsightsTimeSaved implements OnInit {

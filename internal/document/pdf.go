@@ -132,6 +132,12 @@ var standardPDFPageSizesMM = map[string][2]float64{
 	"legal":  {215.9, 355.6},
 }
 
+// pdfExporter drives a pdfgen.Document. pdfgen records drawing failures as a
+// sticky document error: after any call fails, later calls and the final
+// Output return that first error. The pass-through helpers below (addPage,
+// drawHeader, drawFooter, applyFont) keep void signatures and rely on this
+// model; the public PDF boundary (and renderPDFScene) explicitly check
+// pdf.Err so latent errors carry context before output is written.
 type pdfExporter struct {
 	pdf      *pdfgen.Document
 	settings Settings
@@ -207,6 +213,9 @@ func (d *Document) PDF() ([]byte, error) {
 	if err := d.renderPDFScene(first, plan, nil); err != nil {
 		return nil, err
 	}
+	if err := first.pdf.Err(); err != nil {
+		return nil, fmt.Errorf("document: pdf export: %w", err)
+	}
 
 	exporter, err := newPDFExporter(settings, len(plan.notes))
 	if err != nil {
@@ -214,6 +223,9 @@ func (d *Document) PDF() ([]byte, error) {
 	}
 	if err := d.renderPDFScene(exporter, plan, first.headingPages); err != nil {
 		return nil, err
+	}
+	if err := exporter.pdf.Err(); err != nil {
+		return nil, fmt.Errorf("document: pdf export: %w", err)
 	}
 
 	var buffer bytes.Buffer

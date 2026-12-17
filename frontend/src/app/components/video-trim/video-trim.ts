@@ -6,8 +6,7 @@ import {
   computed,
   inject,
   signal,
-  viewChild,
-  ChangeDetectionStrategy
+  viewChild
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -18,7 +17,7 @@ import {
   LucideTriangleAlert as TriangleAlert,
   LucideVideoOff as VideoOff,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -145,7 +144,6 @@ function normalizeOptions(
     VideoTargetReport,
   ],
   templateUrl: './video-trim.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-trim.css',
 })
 export class VideoTrim implements OnDestroy, OnInit {

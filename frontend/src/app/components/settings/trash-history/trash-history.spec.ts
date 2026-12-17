@@ -58,7 +58,6 @@ describe('TrashHistory', () => {
     vi.useRealTimers();
   });
   let fixture: ComponentFixture<TrashHistory>;
-  let component: TrashHistory;
   let wailsSpy: MockedObject<Wails>;
   let i18n: I18nService;
 
@@ -82,7 +81,6 @@ describe('TrashHistory', () => {
     wailsSpy.listJobHistory.mockResolvedValue(historyResponse(entries));
     wailsSpy.trashInfo.mockResolvedValue(trashResponse(trashFiles, trashBytes));
     fixture = TestBed.createComponent(TrashHistory);
-    component = fixture.componentInstance;
     detectChanges(fixture);
     await vi.advanceTimersByTimeAsync(0);
     detectChanges(fixture);
@@ -391,7 +389,6 @@ describe('TrashHistory', () => {
     wailsSpy.trashInfo.mockResolvedValue(trashResponse());
 
     fixture = TestBed.createComponent(TrashHistory);
-    component = fixture.componentInstance;
     detectChanges(fixture);
     await vi.advanceTimersByTimeAsync(0);
     detectChanges(fixture);
@@ -421,7 +418,6 @@ describe('TrashHistory', () => {
     wailsSpy.trashInfo.mockRejectedValue(new Error('ipc down'));
 
     fixture = TestBed.createComponent(TrashHistory);
-    component = fixture.componentInstance;
     detectChanges(fixture);
     await vi.advanceTimersByTimeAsync(0);
     detectChanges(fixture);

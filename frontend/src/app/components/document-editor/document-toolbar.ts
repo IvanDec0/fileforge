@@ -7,8 +7,7 @@ import {
   input,
   output,
   signal,
-  viewChild,
-  ChangeDetectionStrategy
+  viewChild
 } from '@angular/core';
 import type { Editor } from '@tiptap/core';
 import {
@@ -47,7 +46,7 @@ import {
   LucideUnderline as Underline,
   LucideUndo2 as Undo2,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { I18nService } from '../../services/i18n.service';
 import {
@@ -96,7 +95,6 @@ const HIGHLIGHT_COLORS: readonly Swatch[] = [
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './document-toolbar.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './document-toolbar.css',
 })
 export class DocumentToolbar {

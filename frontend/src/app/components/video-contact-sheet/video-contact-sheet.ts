@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -14,7 +13,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { ActivityService } from '../../services/activity.service';
 import { DropIntakeService } from '../../services/drop-intake.service';
@@ -99,7 +98,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './video-contact-sheet.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-contact-sheet.css',
 })
 export class VideoContactSheet implements OnDestroy, OnInit {

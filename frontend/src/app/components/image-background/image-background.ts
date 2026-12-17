@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -15,7 +14,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -37,7 +36,6 @@ import {
 } from '../../services/wails';
 import {
   fileExtension,
-  fileName,
   formatBytes,
   formatCount,
 } from '../../utils/format';
@@ -120,7 +118,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-background.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-background.css',
 })
 export class ImageBackground implements OnDestroy, OnInit {

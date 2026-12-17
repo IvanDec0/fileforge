@@ -129,9 +129,10 @@ describe('OutputPlanCard', () => {
     expect(text).toContain('1 file');
   });
 
-  it('renders the card copy and counts in Spanish', () => {
+  it('renders the card copy and counts in Spanish', async () => {
     const i18n = TestBed.inject(I18nService);
     i18n.setLocale('es');
+    await i18n.ensureSpanishLoaded();
     component.plan = planWith(
       Array.from({ length: 6 }, (_, index) => ({
         inputPath: `/tmp/in/${index}.png`,
@@ -166,8 +167,9 @@ describe('OutputPlanCard', () => {
     i18n.setLocale('en');
   });
 
-  it('renders the empty state copy in Spanish', () => {
+  it('renders the empty state copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain(
@@ -265,8 +267,9 @@ describe('OutputPlanCard', () => {
     expect(banner.textContent).toContain("FileForge won't overwrite it.");
   });
 
-  it('renders a localized tool-error banner in Spanish', () => {
+  it('renders a localized tool-error banner in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     component.plan = {
       success: false,
       message: 'exists',
@@ -314,8 +317,9 @@ describe('OutputPlanCard', () => {
     ).toBeNull();
   });
 
-  it('renders the target row copy in Spanish', () => {
+  it('renders the target row copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     component.targetLabel = 'Correo';
     component.targetValue = '25 MB';
     detectChanges(fixture);
@@ -370,8 +374,9 @@ describe('OutputPlanCard', () => {
     ).toBeNull();
   });
 
-  it('renders the suggestion copy in Spanish', () => {
+  it('renders the suggestion copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     component.suggestedName = 'Informe trimestral';
     detectChanges(fixture);
 

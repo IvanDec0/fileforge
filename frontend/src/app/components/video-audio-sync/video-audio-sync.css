@@ -15,26 +15,8 @@
   gap: 18px;
 }
 
-.flow-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(340px, 0.92fr);
-  gap: 18px;
-  align-items: start;
-}
-
 .flow-column {
   min-width: 0;
-}
-
-.panel-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-}
-
-.error-banner {
-  align-items: flex-start;
 }
 
 /* Editor */
@@ -591,10 +573,6 @@
   align-items: center;
   gap: 10px;
   padding-top: 4px;
-}
-
-.action-primary {
-  flex: 1;
 }
 
 @media (max-width: 960px) {

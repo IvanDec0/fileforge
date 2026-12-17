@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, Output, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, EventEmitter, Input, Output, inject } from '@angular/core';
 
 import { I18nService } from '../../services/i18n.service';
 import type {
@@ -25,7 +25,6 @@ export interface RecipeOptionChange {
   selector: 'app-recipe-option-fields',
   standalone: true,
   templateUrl: './recipe-option-fields.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './recipe-option-fields.css',
 })
 export class RecipeOptionFields {

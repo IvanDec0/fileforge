@@ -31,10 +31,11 @@ describe('I18nService', () => {
     expect(service.t('settings.language.title')).toBe('Language');
   });
 
-  it('switches to Spanish immediately, persists it and updates the document language', () => {
+  it('switches to Spanish immediately, persists it and updates the document language', async () => {
     const service = TestBed.inject(I18nService);
 
     service.setLocale('es');
+    await service.ensureSpanishLoaded();
     TestBed.tick();
 
     expect(service.locale()).toBe('es');
@@ -43,9 +44,10 @@ describe('I18nService', () => {
     expect(document.documentElement.lang).toBe('es');
   });
 
-  it('switches back to English', () => {
+  it('switches back to English', async () => {
     const service = TestBed.inject(I18nService);
     service.setLocale('es');
+    await service.ensureSpanishLoaded();
     TestBed.tick();
 
     service.setLocale('en');
@@ -57,17 +59,18 @@ describe('I18nService', () => {
     expect(document.documentElement.lang).toBe('en');
   });
 
-  it('toggles between both locales', () => {
+  it('toggles between both locales', async () => {
     const service = TestBed.inject(I18nService);
 
     service.toggle();
     expect(service.locale()).toBe('es');
+    await service.ensureSpanishLoaded();
 
     service.toggle();
     expect(service.locale()).toBe('en');
   });
 
-  it('interpolates named parameters in both languages', () => {
+  it('interpolates named parameters in both languages', async () => {
     const service = TestBed.inject(I18nService);
 
     expect(service.t('shell.locale.toggle', { language: 'Español' })).toBe(
@@ -75,13 +78,14 @@ describe('I18nService', () => {
     );
 
     service.setLocale('es');
+    await service.ensureSpanishLoaded();
 
     expect(service.t('shell.locale.toggle', { language: 'English' })).toBe(
       'Cambiar idioma. Actual: English',
     );
   });
 
-  it('joins array translations with a middle dot through t()', () => {
+  it('joins array translations with a middle dot through t()', async () => {
     const service = TestBed.inject(I18nService);
 
     expect(service.t('recipes.email_pdf.highlights')).toBe(
@@ -89,16 +93,18 @@ describe('I18nService', () => {
     );
 
     service.setLocale('es');
+    await service.ensureSpanishLoaded();
 
     expect(service.t('recipes.email_pdf.highlights')).toBe(
       'Unir si hace falta · Tamaño objetivo · Verificado + deshacer',
     );
   });
 
-  it('joins array translations through tOr()', () => {
+  it('joins array translations through tOr()', async () => {
     const service = TestBed.inject(I18nService);
 
     service.setLocale('es');
+    await service.ensureSpanishLoaded();
 
     expect(service.tOr('recipes.web_image_set.highlights', 'Fallback')).toBe(
       'Sin ampliación · WebP + JPEG · ZIP + srcset',
@@ -123,10 +129,11 @@ describe('I18nService', () => {
     ]);
   });
 
-  it('tList switches with the locale and keeps missing keys on English', () => {
+  it('tList switches with the locale and keeps missing keys on English', async () => {
     const service = TestBed.inject(I18nService);
 
     service.setLocale('es');
+    await service.ensureSpanishLoaded();
 
     expect(service.tList('recipes.clean_scan.highlights', [])).toEqual([
       'OCR local',
@@ -164,19 +171,21 @@ describe('I18nService', () => {
     );
   });
 
-  it('falls back to the raw key when a translation is missing', () => {
+  it('falls back to the raw key when a translation is missing', async () => {
     const service = TestBed.inject(I18nService);
     const missing = 'shell.missing.key' as TranslationKey;
 
     service.setLocale('es');
+    await service.ensureSpanishLoaded();
 
     expect(service.t(missing)).toBe('shell.missing.key');
   });
 
-  it('tOr resolves known keys through the Spanish dictionary', () => {
+  it('tOr resolves known keys through the Spanish dictionary', async () => {
     const service = TestBed.inject(I18nService);
 
     service.setLocale('es');
+    await service.ensureSpanishLoaded();
 
     expect(service.tOr('tools.tool.pdf.merge.name', 'PDF Merge')).toBe(
       'Unir PDF',
@@ -191,25 +200,67 @@ describe('I18nService', () => {
     );
   });
 
-  it('tOr falls back to the call-site English string when the key is missing', () => {
+  it('tOr falls back to the call-site English string when the key is missing', async () => {
     const service = TestBed.inject(I18nService);
 
     service.setLocale('es');
+    await service.ensureSpanishLoaded();
 
     expect(service.tOr('tools.unknown.tool.name', 'English source label')).toBe(
       'English source label',
     );
   });
 
-  it('tOr interpolates parameters', () => {
+  it('tOr interpolates parameters', async () => {
     const service = TestBed.inject(I18nService);
 
     service.setLocale('es');
+    await service.ensureSpanishLoaded();
 
     expect(
       service.tOr('palette.empty.title', 'No matches for “{query}”', {
         query: 'unir',
       }),
     ).toBe('Sin resultados para «unir»');
+  });
+
+  it('uses the English fallback until the lazy Spanish dictionary resolves', async () => {
+    const service = TestBed.inject(I18nService);
+
+    service.setLocale('es');
+
+    expect(service.locale()).toBe('es');
+    expect(service.t('settings.language.title')).toBe('Language');
+
+    await service.ensureSpanishLoaded();
+
+    expect(service.t('settings.language.title')).toBe('Idioma');
+  });
+
+  it('starts loading Spanish when the stored preference is Spanish', async () => {
+    localStorage.setItem(
+      PREFERENCES_STORAGE_KEY,
+      JSON.stringify({ language: 'es' }),
+    );
+    const service = TestBed.inject(I18nService);
+
+    expect(service.locale()).toBe('es');
+    await service.ensureSpanishLoaded();
+    expect(service.t('settings.language.title')).toBe('Idioma');
+  });
+
+  it('ensureSpanishLoaded is safe to call repeatedly', async () => {
+    const service = TestBed.inject(I18nService);
+
+    const first = service.ensureSpanishLoaded();
+    const second = service.ensureSpanishLoaded();
+
+    expect(second).toBe(first);
+    await Promise.all([first, second]);
+    await service.ensureSpanishLoaded();
+
+    service.setLocale('es');
+
+    expect(service.t('settings.language.title')).toBe('Idioma');
   });
 });

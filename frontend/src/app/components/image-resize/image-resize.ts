@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -14,7 +13,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -204,7 +203,6 @@ function entryNumber(entry: Record<string, unknown>, key: string): number {
   ],
   templateUrl: './image-resize.html',
   styleUrl: '../pdf-page-ops/pdf-page-ops.css',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styles: `
     .resize-grid {
       grid-template-columns: repeat(4, minmax(0, 1fr));

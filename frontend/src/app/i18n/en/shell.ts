@@ -1,4 +1,5 @@
 export const shellEn = {
+  'shell.skipToContent': 'Skip to content',
   'shell.locale.toggle': 'Switch language. Current: {language}',
   'shell.brand.aria': 'FileForge home',
   'shell.brand.subtitle': 'LOCAL TOOL SUITE',

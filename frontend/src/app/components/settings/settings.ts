@@ -8,8 +8,7 @@ import {
   computed,
   effect,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -20,7 +19,7 @@ import {
   LucideRefreshCw as RefreshCw,
   LucideSun as Sun,
   LucideTriangleAlert as TriangleAlert,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { PreferencesService } from '../../services/preferences.service';
 import { RecentConversionsService } from '../../services/recent-conversions.service';
@@ -80,7 +79,6 @@ const INSIGHTS_RANGES: ReadonlyArray<{
     SettingsMCP,
   ],
   templateUrl: './settings.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './settings.css',
 })
 export class Settings implements OnInit {

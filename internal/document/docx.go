@@ -414,7 +414,6 @@ func contentWidthTwips(settings Settings) int {
 type blockTarget interface {
 	blocks() *[]docx.Block
 	addParagraph(r *docxRenderer, ctx blockContext, style string) *docx.Paragraph
-	addTable(r *docxRenderer, rows, cols int) *docx.Table
 }
 
 type sectionTarget struct {
@@ -443,29 +442,6 @@ func (t sectionTarget) addParagraph(r *docxRenderer, ctx blockContext, style str
 	return paragraph
 }
 
-func (t sectionTarget) addTable(r *docxRenderer, rows, cols int) *docx.Table {
-	blocks := t.blocks()
-	if blocks == nil || rows < 0 || cols < 0 {
-		return nil
-	}
-	table := &docx.Table{}
-	if cols > 0 {
-		table.Grid = make([]docx.Twips, cols)
-		for i := range table.Grid {
-			table.Grid[i] = docx.Twips(r.contentWidthTwips / cols)
-		}
-	}
-	for i := 0; i < rows; i++ {
-		row := docx.TableRow{Cells: make([]docx.TableCell, 0, cols)}
-		for j := 0; j < cols; j++ {
-			row.Cells = append(row.Cells, docx.TableCell{Blocks: []docx.Block{&docx.Paragraph{}}})
-		}
-		table.Rows = append(table.Rows, row)
-	}
-	*blocks = append(*blocks, table)
-	return table
-}
-
 type sliceTarget struct {
 	blocksPtr *[]docx.Block
 }
@@ -478,24 +454,6 @@ func (t sliceTarget) addParagraph(r *docxRenderer, ctx blockContext, style strin
 	}
 	*t.blocksPtr = append(*t.blocksPtr, paragraph)
 	return paragraph
-}
-func (t sliceTarget) addTable(r *docxRenderer, rows, cols int) *docx.Table {
-	table := &docx.Table{}
-	if cols > 0 {
-		table.Grid = make([]docx.Twips, cols)
-		for i := range table.Grid {
-			table.Grid[i] = docx.Twips(r.contentWidthTwips / cols)
-		}
-	}
-	for i := 0; i < rows; i++ {
-		row := docx.TableRow{Cells: make([]docx.TableCell, 0, cols)}
-		for j := 0; j < cols; j++ {
-			row.Cells = append(row.Cells, docx.TableCell{Blocks: []docx.Block{&docx.Paragraph{}}})
-		}
-		table.Rows = append(table.Rows, row)
-	}
-	*t.blocksPtr = append(*t.blocksPtr, table)
-	return table
 }
 
 type cellTarget struct {
@@ -510,18 +468,6 @@ func (t cellTarget) addParagraph(r *docxRenderer, ctx blockContext, style string
 	}
 	t.cell.Blocks = append(t.cell.Blocks, paragraph)
 	return paragraph
-}
-func (t cellTarget) addTable(r *docxRenderer, rows, cols int) *docx.Table {
-	table := &docx.Table{}
-	for i := 0; i < rows; i++ {
-		row := docx.TableRow{Cells: make([]docx.TableCell, 0, cols)}
-		for j := 0; j < cols; j++ {
-			row.Cells = append(row.Cells, docx.TableCell{Blocks: []docx.Block{&docx.Paragraph{}}})
-		}
-		table.Rows = append(table.Rows, row)
-	}
-	t.cell.Blocks = append(t.cell.Blocks, table)
-	return table
 }
 
 // blockContext carries the inherited formatting of the block being rendered.
@@ -559,7 +505,6 @@ type runFormat struct {
 }
 
 type listNumberingState struct {
-	bulletAbstractID  int
 	orderedAbstractID int
 }
 

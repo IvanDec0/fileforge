@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideImagePlus as ImagePlus,
@@ -6,7 +6,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -14,7 +14,6 @@ import { OpenWindowAction } from '../open-window-action/open-window-action';
 import { FileQueue } from '../tool-flow/file-queue';
 import { OutputPlanCard } from '../tool-flow/output-plan-card';
 import { ResultCard } from '../tool-flow/result-card';
-import { I18nService } from '../../services/i18n.service';
 import { Wails } from '../../services/wails';
 import { fileName } from '../../utils/format';
 import { PdfPageOpsToolPage, pdfPageOpsDeps } from '../pdf-page-ops/pdf-page-ops-tool-page';
@@ -235,7 +234,6 @@ export function normalizeStampOptions(
     JobCard,
   ],
   templateUrl: './pdf-stamp.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-stamp.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfStamp extends PdfPageOpsToolPage {

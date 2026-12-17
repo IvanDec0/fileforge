@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -14,7 +13,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import {
   BYTES_PER_MB,
@@ -42,7 +41,6 @@ import { ActivityService } from '../../services/activity.service';
 import { FileInfo, JobRequest, Wails } from '../../services/wails';
 import {
   fileExtension,
-  fileName,
   formatBytes,
   formatCount,
 } from '../../utils/format';
@@ -195,7 +193,6 @@ function normalizeOptions(
     PresetBarComponent,
   ],
   templateUrl: './image-compress.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-compress.css',
 })
 export class ImageCompress implements OnDestroy, OnInit {

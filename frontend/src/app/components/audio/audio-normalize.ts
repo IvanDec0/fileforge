@@ -1,11 +1,11 @@
-import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -65,7 +65,6 @@ export interface AudioLoudnessRow {
     JobCard,
   ],
   templateUrl: './audio-normalize.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './audio-tools.css',
 })
 export class AudioNormalize extends AudioToolPage {

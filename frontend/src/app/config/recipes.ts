@@ -7,7 +7,7 @@ import {
   LucideMail as Mail,
   LucideScanText as ScanText,
   type LucideIconInput,
-} from '@lucide/angular';
+} from '../ui/icons';
 
 import { RecipeOptionKind } from '../../../bindings/fileforge-desktop/internal/models/models';
 import { Recipe } from '../services/wails';

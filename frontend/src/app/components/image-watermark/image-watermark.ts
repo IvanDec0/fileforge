@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -15,7 +14,7 @@ import {
   LucideTriangleAlert as TriangleAlert,
   LucideUpload as Upload,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -292,7 +291,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-watermark.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-watermark.css',
 })
 export class ImageWatermark implements OnDestroy, OnInit {

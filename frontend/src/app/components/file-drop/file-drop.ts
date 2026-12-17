@@ -8,11 +8,10 @@ import {
   OnDestroy,
   OnInit,
   Output,
-  ViewChild,
-  ChangeDetectionStrategy
+  ViewChild
 } from '@angular/core';
 import { Events } from '@wailsio/runtime';
-import { LucideCloudUpload as CloudUpload, LucideDynamicIcon } from '@lucide/angular';
+import { LucideCloudUpload as CloudUpload, LucideDynamicIcon } from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';
@@ -48,7 +47,6 @@ interface NativeDropPayload {
   imports: [LucideDynamicIcon],
   templateUrl: './file-drop.html',
   styleUrl: './file-drop.css',
-  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     '[class.is-dragging]': 'dragOver',
   },

@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import {
   LucideAlertTriangle as AlertTriangle,
   LucideCheckCircle2 as CheckCircle2,
@@ -7,7 +7,7 @@ import {
   LucideDynamicIcon,
   LucideX as X,
   LucideXCircle as XCircle,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { I18nService } from '../../services/i18n.service';
 import { ToastService, type ToastItem } from '../../services/toast.service';
@@ -23,7 +23,6 @@ import { ToastService, type ToastItem } from '../../services/toast.service';
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './toast-host.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './toast-host.css',
 })
 export class ToastHost {

@@ -251,3 +251,14 @@ tasks:
     deps:
       - verify
       - "verify:frontend"
+
+  audit:
+    desc: Runs static analysis, vulnerability scan and frontend lint
+    summary: |
+      Runs scripts/audit.sh: staticcheck over the app packages, govulncheck,
+      an informational deadcode report and frontend oxlint. Requires
+      staticcheck and govulncheck on PATH; deadcode is optional. docx/,
+      pdfgen/ and vips/ are intentionally excluded because they are
+      maintained as independent libraries.
+    cmds:
+      - ./scripts/audit.sh

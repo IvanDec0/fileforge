@@ -20,6 +20,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/toolchain"
 )
 
@@ -44,10 +45,9 @@ const (
 )
 
 const (
-	rembgTempDirPattern    = "fileforge-rembg-*"
-	rembgTempFilePattern   = ".fileforge-rembg-*.tmp"
-	rembgWriteProbePattern = ".fileforge-rembg-writecheck-*.tmp"
-	rembgBridgeFileName    = "rembg_bridge.py"
+	rembgTempDirPattern  = "fileforge-rembg-*"
+	rembgTempFilePattern = ".fileforge-rembg-*.tmp"
+	rembgBridgeFileName  = "rembg_bridge.py"
 
 	// rembgMinimumModelBytes rejects empty or truncated ONNX files before an
 	// interpreter starts. The toolchain installer verifies the exact pinned
@@ -76,13 +76,6 @@ const (
 // errRembgNoTransparentPixels is the actionable failure for a cutout that kept
 // every pixel opaque: the requested transparent output is impossible.
 var errRembgNoTransparentPixels = errors.New("No transparent pixels were found; try a background color.")
-
-// rembgRenameFile and rembgRemoveFile are package seams so tests can simulate
-// publication and rollback failures. Production always uses the os functions.
-var (
-	rembgRenameFile = os.Rename
-	rembgRemoveFile = os.Remove
-)
 
 // rembgBridgeSource is the Python bridge written to the workspace on every run.
 //
@@ -894,17 +887,13 @@ func validateRembgOutputDir(dir string) *BackgroundRemoveError {
 		}
 	}
 
-	probe, probeErr := os.CreateTemp(trimmed, rembgWriteProbePattern)
-	if probeErr != nil {
+	if probeErr := fsx.WriteProbe(trimmed); probeErr != nil {
 		return &BackgroundRemoveError{
 			Code:    BackgroundRemoveCodeOutputInvalid,
 			Message: fmt.Sprintf("The output folder is not writable: %s", trimmed),
 			Cause:   probeErr,
 		}
 	}
-	probePath := probe.Name()
-	_ = probe.Close()
-	_ = os.Remove(probePath)
 
 	return nil
 }
@@ -1054,95 +1043,30 @@ func rembgPNGHasTransparentPixel(decoded image.Image) bool {
 // publishBackgroundRemovePNG writes the validated workspace PNG next to its
 // destination, refuses an existing file and renames atomically.
 func publishBackgroundRemovePNG(sourcePath, destinationPath string) *BackgroundRemoveError {
-	payload, readErr := os.ReadFile(sourcePath)
-	if readErr != nil {
+	failure := publishOutput(sourcePath, destinationPath, rembgTempFilePattern)
+	if failure == nil {
+		return nil
+	}
+	baseName := filepath.Base(destinationPath)
+	switch {
+	case failure.sourceRead:
 		return &BackgroundRemoveError{
 			Code:    BackgroundRemoveCodePublishFailed,
-			Message: fmt.Sprintf("Could not read the generated PNG for %s.", filepath.Base(destinationPath)),
-			Cause:   readErr,
+			Message: fmt.Sprintf("Could not read the generated PNG for %s.", baseName),
+			Cause:   failure.cause,
 		}
-	}
-
-	tempFile, tempErr := os.CreateTemp(filepath.Dir(destinationPath), rembgTempFilePattern)
-	if tempErr != nil {
+	case failure.exists:
+		return &BackgroundRemoveError{
+			Code:    BackgroundRemoveCodeOutputExists,
+			Message: fmt.Sprintf("%s already exists. Choose another name.", baseName),
+		}
+	default:
 		return &BackgroundRemoveError{
 			Code:    BackgroundRemoveCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   tempErr,
+			Message: fmt.Sprintf("Could not save %s.", baseName),
+			Cause:   failure.cause,
 		}
 	}
-	tempPath := tempFile.Name()
-	discardTemp := true
-	defer func() {
-		if discardTemp {
-			_ = os.Remove(tempPath)
-		}
-	}()
-
-	if _, writeErr := tempFile.Write(payload); writeErr != nil {
-		_ = tempFile.Close()
-		return &BackgroundRemoveError{
-			Code:    BackgroundRemoveCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   writeErr,
-		}
-	}
-	if chmodErr := tempFile.Chmod(0o644); chmodErr != nil {
-		_ = tempFile.Close()
-		return &BackgroundRemoveError{
-			Code:    BackgroundRemoveCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   chmodErr,
-		}
-	}
-	if closeErr := tempFile.Close(); closeErr != nil {
-		return &BackgroundRemoveError{
-			Code:    BackgroundRemoveCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   closeErr,
-		}
-	}
-
-	// Reserve the destination atomically: O_EXCL fails when a file appeared
-	// after preflight, and the later rename replaces this placeholder with the
-	// complete payload in one step.
-	placeholder, placeholderErr := os.OpenFile(destinationPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	if placeholderErr != nil {
-		if errors.Is(placeholderErr, os.ErrExist) {
-			return &BackgroundRemoveError{
-				Code:    BackgroundRemoveCodeOutputExists,
-				Message: fmt.Sprintf("%s already exists. Choose another name.", filepath.Base(destinationPath)),
-			}
-		}
-
-		return &BackgroundRemoveError{
-			Code:    BackgroundRemoveCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   placeholderErr,
-		}
-	}
-	if closeErr := placeholder.Close(); closeErr != nil {
-		_ = rembgRemoveFile(destinationPath)
-
-		return &BackgroundRemoveError{
-			Code:    BackgroundRemoveCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   closeErr,
-		}
-	}
-
-	if renameErr := rembgRenameFile(tempPath, destinationPath); renameErr != nil {
-		_ = rembgRemoveFile(destinationPath)
-
-		return &BackgroundRemoveError{
-			Code:    BackgroundRemoveCodePublishFailed,
-			Message: fmt.Sprintf("Could not save %s.", filepath.Base(destinationPath)),
-			Cause:   renameErr,
-		}
-	}
-	discardTemp = false
-
-	return nil
 }
 
 func removePublishedBackgroundOutputs(paths []string) []string {

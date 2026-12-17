@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
@@ -13,7 +12,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -34,7 +33,6 @@ import {
 } from '../../services/wails';
 import {
   fileExtension,
-  fileName,
   formatBytes,
   formatCount,
 } from '../../utils/format';
@@ -109,7 +107,6 @@ function joinWords(values: readonly string[], conjunction: string): string {
     JobCard,
   ],
   templateUrl: './pdf-ocr.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-ocr.css',
 })
 export class PdfOcr implements OnDestroy, OnInit {

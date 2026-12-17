@@ -1,11 +1,11 @@
-import { Component, effect, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, effect, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -51,10 +51,18 @@ type PdfcpuForm = {
   listbox?: Array<{ id?: string; name?: string; values?: string[] }>;
 };
 
-type PdfcpuFormDocument = {
-  header?: Record<string, unknown>;
-  forms?: PdfcpuForm[];
-};
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function objectFieldEntries(value: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((entry): entry is Record<string, unknown> =>
+    isObjectRecord(entry),
+  );
+}
 
 /**
  * PDF AcroForm fields: the page reads the field list from the list job's result
@@ -74,7 +82,6 @@ type PdfcpuFormDocument = {
     JobCard,
   ],
   templateUrl: './pdf-forms.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./pdf-forms.css', '../pdf-page-ops/pdf-page-ops.css'],
 })
 export class PdfForms extends PdfPageOpsToolPage {
@@ -270,44 +277,45 @@ export class PdfForms extends PdfPageOpsToolPage {
   }
 
   importValues(): void {
-    let parsed: PdfcpuFormDocument;
+    let parsed: unknown;
     try {
-      parsed = JSON.parse(this.jsonText()) as PdfcpuFormDocument;
+      parsed = JSON.parse(this.jsonText());
     } catch {
       this.actionMessage.set(this.i18n.t('pdfForms.json.invalid'));
       return;
     }
 
-    const form = Array.isArray(parsed.forms) ? parsed.forms[0] : undefined;
-    if (!form || typeof form !== 'object') {
+    const forms = isObjectRecord(parsed) ? parsed['forms'] : undefined;
+    const form = Array.isArray(forms) ? forms[0] : undefined;
+    if (!isObjectRecord(form)) {
       this.actionMessage.set(this.i18n.t('pdfForms.json.invalid'));
       return;
     }
 
     const imported: Record<string, unknown> = {};
-    const add = (name: string | undefined, value: unknown): void => {
+    const add = (name: unknown, value: unknown): void => {
       if (typeof name === 'string' && name.trim() !== '') {
         imported[name.trim()] = value;
       }
     };
 
-    for (const field of form.textfield ?? []) {
-      add(field.name ?? field.id, field.value ?? '');
+    for (const field of objectFieldEntries(form['textfield'])) {
+      add(field['name'] ?? field['id'], field['value'] ?? '');
     }
-    for (const field of form.datefield ?? []) {
-      add(field.name ?? field.id, field.value ?? '');
+    for (const field of objectFieldEntries(form['datefield'])) {
+      add(field['name'] ?? field['id'], field['value'] ?? '');
     }
-    for (const field of form.checkbox ?? []) {
-      add(field.name ?? field.id, field.value === true);
+    for (const field of objectFieldEntries(form['checkbox'])) {
+      add(field['name'] ?? field['id'], field['value'] === true);
     }
-    for (const field of form.radiobuttongroup ?? []) {
-      add(field.name ?? field.id, field.value ?? '');
+    for (const field of objectFieldEntries(form['radiobuttongroup'])) {
+      add(field['name'] ?? field['id'], field['value'] ?? '');
     }
-    for (const field of form.combobox ?? []) {
-      add(field.name ?? field.id, field.value ?? '');
+    for (const field of objectFieldEntries(form['combobox'])) {
+      add(field['name'] ?? field['id'], field['value'] ?? '');
     }
-    for (const field of form.listbox ?? []) {
-      add(field.name ?? field.id, field.values ?? []);
+    for (const field of objectFieldEntries(form['listbox'])) {
+      add(field['name'] ?? field['id'], field['values'] ?? []);
     }
 
     const count = Object.keys(imported).length;

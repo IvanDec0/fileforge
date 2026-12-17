@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import {
   LucideArrowDownRight as ArrowDownRight,
@@ -11,7 +11,7 @@ import {
   LucideSparkles as Sparkles,
   LucideTriangleAlert as TriangleAlert,
   type LucideIconInput,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';
@@ -116,7 +116,6 @@ function lastWeeks(days: readonly InsightsDay[], weeks: number): InsightsDay[] {
     InsightsTimeSaved,
   ],
   templateUrl: './insights.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './insights.css',
 })
 export class Insights implements OnInit {

@@ -838,9 +838,10 @@ describe('Home', () => {
     fresh.destroy();
   });
 
-  it('renders the home copy in Spanish when the locale is Spanish', () => {
+  it('renders the home copy in Spanish when the locale is Spanish', async () => {
     const i18n = TestBed.inject(I18nService);
     i18n.setLocale('es');
+    await i18n.ensureSpanishLoaded();
 
     detectChanges(fixture);
 

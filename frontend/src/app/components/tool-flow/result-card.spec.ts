@@ -866,7 +866,7 @@ describe('ResultCard', () => {
     expect(text).toContain('modified after conversion');
   });
 
-  it('renders the success summary and details in Spanish', () => {
+  it('renders the success summary and details in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
     component.toolLabel = 'PDF';
     component.job = job({
@@ -879,6 +879,7 @@ describe('ResultCard', () => {
         },
       ],
     });
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     const summary = fixture.nativeElement.querySelector(
@@ -897,7 +898,7 @@ describe('ResultCard', () => {
     expect(details.textContent).toContain('Completado');
   });
 
-  it('localizes the failed summary and tool-error copy in Spanish', () => {
+  it('localizes the failed summary and tool-error copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
     component.job = job({
       status: 'failed',
@@ -914,6 +915,7 @@ describe('ResultCard', () => {
         },
       ],
     });
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
@@ -979,7 +981,7 @@ describe('ResultCard', () => {
   });
 
   it('shows a plan failure inline and never runs the job', async () => {
-    const request = savedRequest();
+    savedRequest();
     wailsSpy.planJob.mockResolvedValue({
       success: false,
       message: 'options.compress is invalid',
@@ -1063,6 +1065,7 @@ describe('ResultCard', () => {
 
   it('localizes the run again confirmation in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     const request = savedRequest();
     wailsSpy.planJob.mockResolvedValue(planFor(request));
     component.job = pdfJob({ jobId: 'job-again-es' });
@@ -1384,9 +1387,10 @@ describe('ResultCard', () => {
       expect(document.activeElement).toBe(row);
     });
 
-    it('renders the Spanish menu copy', () => {
+    it('renders the Spanish menu copy', async () => {
       TestBed.inject(I18nService).setLocale('es');
       component.job = partialJob();
+      await TestBed.inject(I18nService).ensureSpanishLoaded();
       detectChanges(fixture);
 
       rightClick(failedRow());

@@ -9,10 +9,9 @@ import {
   computed,
   inject,
   output,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
-import { LucideX as X, LucideDownload as Download, LucideDynamicIcon } from '@lucide/angular';
+import { LucideX as X, LucideDownload as Download, LucideDynamicIcon } from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';
@@ -57,7 +56,6 @@ const CANVAS_HEIGHT = 1350;
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './insights-recap.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './insights-recap.css',
 })
 export class InsightsRecap implements OnInit, OnDestroy {

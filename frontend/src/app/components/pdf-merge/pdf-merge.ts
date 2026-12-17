@@ -1,11 +1,11 @@
-import { Component, OnDestroy, OnInit, computed, inject, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
   LucideFolderOpen as FolderOpen,
   LucideDynamicIcon,
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -45,7 +45,6 @@ const PLAN_DEBOUNCE_MS = 250;
     JobCard,
   ],
   templateUrl: './pdf-merge.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-merge.css',
 })
 export class PdfMerge implements OnDestroy, OnInit {

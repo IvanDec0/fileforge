@@ -625,6 +625,15 @@ func (i *renameDirIndex) lookup(name string) []string {
 	return i.byKey[renameKey(name)]
 }
 
+// recordProblem attaches problem to entry and keeps the first problem seen as
+// the error returned with the plan.
+func recordProblem(entry *renameEntry, problem *RenameError, firstProblem **RenameError) {
+	if *firstProblem == nil {
+		*firstProblem = problem
+	}
+	entry.Problem = problem
+}
+
 // buildRenamePlan resolves every rendered name and collects every problem. A
 // problem never stops the analysis: the caller receives the full preview plus
 // the first typed error.
@@ -655,10 +664,7 @@ func buildRenamePlan(inputPaths []string, options renameOptions) (renamePlan, *R
 				"all files must be in the same folder; this tool never moves files across folders",
 				map[string]any{"inputPath": trimmed, "directory": inputDir},
 			)
-			if firstProblem == nil {
-				firstProblem = problem
-			}
-			entry.Problem = problem
+			recordProblem(&entry, problem, &firstProblem)
 			plan.Entries = append(plan.Entries, entry)
 			continue
 		}
@@ -670,10 +676,7 @@ func buildRenamePlan(inputPaths []string, options renameOptions) (renamePlan, *R
 					fmt.Sprintf("%s was added twice", entry.SourceName),
 					map[string]any{"inputPath": trimmed},
 				)
-				if firstProblem == nil {
-					firstProblem = problem
-				}
-				entry.Problem = problem
+				recordProblem(&entry, problem, &firstProblem)
 				plan.Entries = append(plan.Entries, entry)
 				continue
 			}
@@ -687,10 +690,7 @@ func buildRenamePlan(inputPaths []string, options renameOptions) (renamePlan, *R
 				fmt.Sprintf("%s was not found", entry.SourceName),
 				map[string]any{"inputPath": trimmed},
 			)
-			if firstProblem == nil {
-				firstProblem = problem
-			}
-			entry.Problem = problem
+			recordProblem(&entry, problem, &firstProblem)
 			plan.Entries = append(plan.Entries, entry)
 			continue
 		}
@@ -700,10 +700,7 @@ func buildRenamePlan(inputPaths []string, options renameOptions) (renamePlan, *R
 				fmt.Sprintf("%s is a symbolic link; rename the file it points to instead", entry.SourceName),
 				map[string]any{"inputPath": trimmed},
 			)
-			if firstProblem == nil {
-				firstProblem = problem
-			}
-			entry.Problem = problem
+			recordProblem(&entry, problem, &firstProblem)
 			plan.Entries = append(plan.Entries, entry)
 			continue
 		}
@@ -713,10 +710,7 @@ func buildRenamePlan(inputPaths []string, options renameOptions) (renamePlan, *R
 				fmt.Sprintf("%s is not a regular file", entry.SourceName),
 				map[string]any{"inputPath": trimmed},
 			)
-			if firstProblem == nil {
-				firstProblem = problem
-			}
-			entry.Problem = problem
+			recordProblem(&entry, problem, &firstProblem)
 			plan.Entries = append(plan.Entries, entry)
 			continue
 		}
@@ -747,10 +741,7 @@ func buildRenamePlan(inputPaths []string, options renameOptions) (renamePlan, *R
 					fmt.Sprintf("%s could not be hashed for {hash8}", entry.SourceName),
 					map[string]any{"inputPath": trimmed, "reason": hashErr.Error()},
 				)
-				if firstProblem == nil {
-					firstProblem = problem
-				}
-				entry.Problem = problem
+				recordProblem(&entry, problem, &firstProblem)
 				plan.Entries = append(plan.Entries, entry)
 				continue
 			}
@@ -765,10 +756,7 @@ func buildRenamePlan(inputPaths []string, options renameOptions) (renamePlan, *R
 		entry.Target = filepath.Join(dir, rendered)
 
 		if nameErr := validateRenameName(rendered); nameErr != nil {
-			if firstProblem == nil {
-				firstProblem = nameErr
-			}
-			entry.Problem = nameErr
+			recordProblem(&entry, nameErr, &firstProblem)
 			plan.Entries = append(plan.Entries, entry)
 			continue
 		}

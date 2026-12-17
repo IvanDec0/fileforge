@@ -4,8 +4,7 @@ import {
   OnInit,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -16,7 +15,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -151,7 +150,6 @@ function normalizeOptions(
     JobCard,
   ],
   templateUrl: './image-upscale.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './image-upscale.css',
 })
 export class ImageUpscale implements OnDestroy, OnInit {

@@ -579,6 +579,7 @@ func listTarEntries(archivePath, format string) ([]extractEntry, bool, *ArchiveE
 		case tar.TypeSymlink:
 			entry.IsSymlink = true
 			entry.LinkTarget = header.Linkname
+		//lint:ignore SA1019 TypeRegA is accepted for legacy TAR archives.
 		case tar.TypeReg, tar.TypeRegA:
 		default:
 			// Hardlinks, devices, fifos and sockets are never extracted.
@@ -668,6 +669,31 @@ func resolveInsideDestination(destDir, relativeName string) (string, *ArchiveErr
 	}
 
 	return target, nil
+}
+
+// rootRelativeName keeps the lexical guards in front of os.Root and returns
+// the validated archive-relative name in the path form Root methods expect.
+func rootRelativeName(destination, relativeName string) (string, *ArchiveError) {
+	cleaned, nameErr := archiveEntryRelativeName(relativeName)
+	if nameErr != nil {
+		return "", nameErr
+	}
+	if _, pathErr := resolveInsideDestination(destination, cleaned); pathErr != nil {
+		return "", pathErr
+	}
+
+	return filepath.FromSlash(cleaned), nil
+}
+
+// ensureRootParent creates the parent directories for a validated archive
+// relative name inside the destination root.
+func ensureRootParent(root *os.Root, relativeName string) error {
+	parent := path.Dir(relativeName)
+	if parent == "." || parent == "/" || parent == "" {
+		return nil
+	}
+
+	return root.MkdirAll(filepath.FromSlash(parent), 0o755)
 }
 
 // planExtractTargets validates and de-duplicates every entry name in archive
@@ -861,6 +887,12 @@ func extractExecutePlan(ctx context.Context, req models.JobRequest, plan models.
 		jobErr := archiveJobError(archiveError(ErrorCodeExtractOutputDirInvalid, fmt.Sprintf("%s could not be created", filepath.Base(destination)), map[string]any{"destination": destination}))
 		return []models.JobResultItem{archiveFailureItem(parsed.archivePath, destination, nil, jobErr)}, jobErr
 	}
+	root, rootErr := os.OpenRoot(destination)
+	if rootErr != nil {
+		jobErr := archiveJobError(archiveError(ErrorCodeExtractOutputDirInvalid, fmt.Sprintf("%s could not be opened", filepath.Base(destination)), map[string]any{"destination": destination}))
+		return []models.JobResultItem{archiveFailureItem(parsed.archivePath, destination, nil, jobErr)}, jobErr
+	}
+	defer root.Close()
 
 	targets, _, targetErr := planExtractTargets(entries, parsed.extractSymlinks)
 	if targetErr != nil {
@@ -872,7 +904,7 @@ func extractExecutePlan(ctx context.Context, req models.JobRequest, plan models.
 	audit.EntryCount = len(entries)
 
 	if engineUsed {
-		engineAudit, extractErr := extractArchiveWithEngine(ctx, engine, parsed.archivePath, destination, parsed.password, parsed.extractSymlinks)
+		engineAudit, extractErr := extractArchiveWithEngine(ctx, engine, parsed.archivePath, destination, root, parsed.password, parsed.extractSymlinks)
 		if extractErr != nil {
 			jobErr := archiveJobError(extractErr)
 			return []models.JobResultItem{archiveFailureItem(parsed.archivePath, destination, nil, jobErr)}, jobErr
@@ -880,7 +912,7 @@ func extractExecutePlan(ctx context.Context, req models.JobRequest, plan models.
 		audit = engineAudit
 		audit.EntryCount = len(entries)
 	} else {
-		audit = extractNativeEntries(ctx, parsed, format, entries, targets, destination, onProgress)
+		audit = extractNativeEntries(ctx, parsed, format, entries, targets, destination, root, onProgress)
 	}
 
 	item := extractResultItem(parsed.archivePath, destination, format, encrypted, audit)
@@ -944,7 +976,7 @@ func extractEntriesSize(entries []extractEntry) int64 {
 
 // extractNativeEntries writes ZIP and TAR entries one by one. A failed entry
 // never removes the files written before it; the audit reports both.
-func extractNativeEntries(ctx context.Context, parsed extractRequest, format string, entries []extractEntry, targets []extractTarget, destination string, onProgress func(models.JobProgress)) extractAudit {
+func extractNativeEntries(ctx context.Context, parsed extractRequest, format string, entries []extractEntry, targets []extractTarget, destination string, root *os.Root, onProgress func(models.JobProgress)) extractAudit {
 	audit := extractAudit{EntryCount: len(entries)}
 	targetIndex := 0
 
@@ -962,25 +994,25 @@ func extractNativeEntries(ctx context.Context, parsed extractRequest, format str
 
 	writeTarget := func(source io.Reader, target extractTarget) {
 		if target.Entry.IsDir {
-			targetPath, pathErr := resolveInsideDestination(destination, target.RelName)
+			rootName, pathErr := rootRelativeName(destination, target.RelName)
 			if pathErr != nil {
 				audit.addFailure(pathErr.Message)
 				return
 			}
-			if mkdirErr := os.MkdirAll(targetPath, 0o755); mkdirErr != nil {
+			if mkdirErr := root.MkdirAll(rootName, 0o755); mkdirErr != nil {
 				audit.addFailure(fmt.Sprintf("%s could not be created", target.RelName))
 			}
 			return
 		}
 		if target.Entry.IsSymlink {
-			_ = createExtractedSymlink(target, destination, &audit)
+			_ = createExtractedSymlink(target, destination, root, &audit)
 			return
 		}
 		if source == nil {
 			audit.addFailure(fmt.Sprintf("%s could not be read", target.Entry.Name))
 			return
 		}
-		if writeErr := writeExtractedEntry(ctx, source, target, destination, &audit); writeErr != nil {
+		if writeErr := writeExtractedEntry(ctx, source, target, destination, root, &audit); writeErr != nil {
 			audit.addFailure(writeErr.Message)
 		}
 	}
@@ -1088,27 +1120,27 @@ func extractNativeEntries(ctx context.Context, parsed extractRequest, format str
 	return audit
 }
 
-func writeExtractedEntry(ctx context.Context, source io.Reader, target extractTarget, destination string, audit *extractAudit) *ArchiveError {
-	targetPath, pathErr := resolveInsideDestination(destination, target.RelName)
+func writeExtractedEntry(ctx context.Context, source io.Reader, target extractTarget, destination string, root *os.Root, audit *extractAudit) *ArchiveError {
+	rootName, pathErr := rootRelativeName(destination, target.RelName)
 	if pathErr != nil {
 		return pathErr
 	}
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
+	if err := ensureRootParent(root, target.RelName); err != nil {
 		return archiveError(ErrorCodeExtractEntryFailed, fmt.Sprintf("%s could not be created", target.RelName), map[string]any{"entry": target.RelName})
 	}
 
 	if target.Entry.IsDir {
-		if mkdirErr := os.MkdirAll(targetPath, 0o755); mkdirErr != nil {
+		if mkdirErr := root.MkdirAll(rootName, 0o755); mkdirErr != nil {
 			return archiveError(ErrorCodeExtractEntryFailed, fmt.Sprintf("%s could not be created", target.RelName), map[string]any{"entry": target.RelName})
 		}
 
 		return nil
 	}
 	if target.Entry.IsSymlink {
-		return createExtractedSymlink(target, destination, audit)
+		return createExtractedSymlink(target, destination, root, audit)
 	}
 
-	file, err := os.OpenFile(targetPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	file, err := root.OpenFile(rootName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
 		if errors.Is(err, fs.ErrExist) {
 			audit.addSkip(fmt.Sprintf("%s already exists and was not overwritten", target.RelName))
@@ -1152,7 +1184,7 @@ func writeExtractedEntry(ctx context.Context, source io.Reader, target extractTa
 	closeErr := file.Close()
 
 	if copyErr != nil {
-		_ = os.Remove(targetPath)
+		_ = root.Remove(rootName)
 		if ctx.Err() != nil {
 			return archiveError("CANCELED", ctx.Err().Error(), nil)
 		}
@@ -1164,12 +1196,12 @@ func writeExtractedEntry(ctx context.Context, source io.Reader, target extractTa
 		)
 	}
 	if closeErr != nil {
-		_ = os.Remove(targetPath)
+		_ = root.Remove(rootName)
 
 		return archiveError(ErrorCodeExtractEntryFailed, fmt.Sprintf("%s could not be written", target.RelName), map[string]any{"entry": target.RelName})
 	}
 	if written != expected {
-		_ = os.Remove(targetPath)
+		_ = root.Remove(rootName)
 		if written > expected {
 			return archiveError(ErrorCodeExtractEntryFailed, fmt.Sprintf("%s is larger than its declared size", target.RelName), map[string]any{"entry": target.RelName, "expectedBytes": expected})
 		}
@@ -1178,9 +1210,9 @@ func writeExtractedEntry(ctx context.Context, source io.Reader, target extractTa
 	}
 
 	// Prove the file on disk holds the recorded size before reporting success.
-	info, statErr := os.Stat(targetPath)
+	info, statErr := root.Stat(rootName)
 	if statErr != nil || info.Size() != expected {
-		_ = os.Remove(targetPath)
+		_ = root.Remove(rootName)
 
 		return archiveError(ErrorCodeExtractEntryFailed, fmt.Sprintf("%s did not land with the expected size", target.RelName), map[string]any{"entry": target.RelName})
 	}
@@ -1191,25 +1223,25 @@ func writeExtractedEntry(ctx context.Context, source io.Reader, target extractTa
 	return nil
 }
 
-func createExtractedSymlink(target extractTarget, destination string, audit *extractAudit) *ArchiveError {
+func createExtractedSymlink(target extractTarget, destination string, root *os.Root, audit *extractAudit) *ArchiveError {
 	if linkErr := validateExtractLinkTarget(target.RelName, target.Entry.LinkTarget); linkErr != nil {
 		audit.addSkip(linkErr.Message)
 
 		return nil
 	}
-	targetPath, pathErr := resolveInsideDestination(destination, target.RelName)
+	rootName, pathErr := rootRelativeName(destination, target.RelName)
 	if pathErr != nil {
 		audit.addSkip(pathErr.Message)
 
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
+	if err := ensureRootParent(root, target.RelName); err != nil {
 		audit.addSkip(fmt.Sprintf("%s could not be created", target.RelName))
 
 		return nil
 	}
-	_ = os.Remove(targetPath)
-	if err := os.Symlink(target.Entry.LinkTarget, targetPath); err != nil {
+	_ = root.Remove(rootName)
+	if err := root.Symlink(target.Entry.LinkTarget, rootName); err != nil {
 		audit.addSkip(fmt.Sprintf("%s is a symbolic link that this OS refused", target.RelName))
 
 		return nil
@@ -1218,10 +1250,47 @@ func createExtractedSymlink(target extractTarget, destination string, audit *ext
 	return nil
 }
 
+// copyExtractedFile copies one staged regular file into the destination root,
+// preserving its permissions and refusing to overwrite an existing file.
+func copyExtractedFile(sourcePath, rootName string, perm fs.FileMode, expectedSize int64, root *os.Root) error {
+	source, sourceErr := os.Open(sourcePath)
+	if sourceErr != nil {
+		return sourceErr
+	}
+	destination, openErr := root.OpenFile(rootName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, perm)
+	if openErr != nil {
+		_ = source.Close()
+
+		return openErr
+	}
+	copied, copyErr := io.Copy(destination, io.LimitReader(source, expectedSize+1))
+	sourceCloseErr := source.Close()
+	destinationCloseErr := destination.Close()
+	if copyErr != nil || sourceCloseErr != nil || destinationCloseErr != nil || copied != expectedSize {
+		_ = root.Remove(rootName)
+		if copyErr != nil {
+			return copyErr
+		}
+		if sourceCloseErr != nil {
+			return sourceCloseErr
+		}
+		if destinationCloseErr != nil {
+			return destinationCloseErr
+		}
+
+		return fmt.Errorf("copied %d bytes, expected %d", copied, expectedSize)
+	}
+	// OpenFile applies the process umask; chmod restores the source mode like
+	// the previous rename-based relocation did.
+	_ = root.Chmod(rootName, perm)
+
+	return nil
+}
+
 // relocateExtractedTree moves everything 7-Zip extracted from the private
 // staging folder into the destination with the same guards and duplicate policy
 // as the native path.
-func relocateExtractedTree(staging, destination string, extractSymlinks bool, audit *extractAudit) (extractAudit, *ArchiveError) {
+func relocateExtractedTree(staging, destination string, root *os.Root, extractSymlinks bool, audit *extractAudit) (extractAudit, *ArchiveError) {
 	used := make(map[string]struct{}, 16)
 
 	walkErr := filepath.WalkDir(staging, func(currentPath string, entry fs.DirEntry, err error) error {
@@ -1250,9 +1319,14 @@ func relocateExtractedTree(staging, destination string, extractSymlinks bool, au
 
 		if entry.IsDir() {
 			used[safeName] = struct{}{}
-			targetPath, dirErr := resolveInsideDestination(destination, safeName)
-			if dirErr == nil {
-				_ = os.MkdirAll(targetPath, 0o755)
+			rootDir, dirErr := rootRelativeName(destination, safeName)
+			if dirErr != nil {
+				audit.addFailure(dirErr.Message)
+
+				return nil
+			}
+			if mkdirErr := root.MkdirAll(rootDir, 0o755); mkdirErr != nil {
+				audit.addFailure(fmt.Sprintf("%s could not be created", safeName))
 			}
 
 			return nil
@@ -1271,13 +1345,13 @@ func relocateExtractedTree(staging, destination string, extractSymlinks bool, au
 		}
 		used[unique] = struct{}{}
 
-		targetPath, pathErr := resolveInsideDestination(destination, unique)
+		rootName, pathErr := rootRelativeName(destination, unique)
 		if pathErr != nil {
 			audit.addFailure(pathErr.Message)
 
 			return nil
 		}
-		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
+		if parentErr := ensureRootParent(root, unique); parentErr != nil {
 			audit.addFailure(fmt.Sprintf("%s could not be created", unique))
 
 			return nil
@@ -1300,7 +1374,7 @@ func relocateExtractedTree(staging, destination string, extractSymlinks bool, au
 
 				return nil
 			}
-			if symlinkErr := os.Symlink(linkTarget, targetPath); symlinkErr != nil {
+			if symlinkErr := root.Symlink(linkTarget, rootName); symlinkErr != nil {
 				audit.addSkip(fmt.Sprintf("%s is a symbolic link that this OS refused", unique))
 
 				return nil
@@ -1314,12 +1388,17 @@ func relocateExtractedTree(staging, destination string, extractSymlinks bool, au
 			return nil
 		}
 
-		if _, statErr := os.Lstat(targetPath); statErr == nil {
+		if _, statErr := root.Lstat(rootName); statErr == nil {
 			audit.addSkip(fmt.Sprintf("%s already exists and was not overwritten", unique))
 
 			return nil
 		}
-		if renameErr := os.Rename(currentPath, targetPath); renameErr != nil {
+		if copyErr := copyExtractedFile(currentPath, rootName, info.Mode().Perm(), info.Size(), root); copyErr != nil {
+			if errors.Is(copyErr, fs.ErrExist) {
+				audit.addSkip(fmt.Sprintf("%s already exists and was not overwritten", unique))
+
+				return nil
+			}
 			audit.addFailure(fmt.Sprintf("%s could not be moved into the destination", unique))
 
 			return nil
@@ -1403,6 +1482,7 @@ func testNativeArchive(ctx context.Context, archivePath, format string, archiveS
 			if nextErr != nil {
 				return checked, totalBytes, archiveError(ErrorCodeExtractIntegrityFailed, "the TAR ended unexpectedly", nil)
 			}
+			//lint:ignore SA1019 TypeRegA is accepted for legacy TAR archives.
 			if header.Typeflag != tar.TypeReg && header.Typeflag != tar.TypeRegA {
 				continue
 			}

@@ -150,12 +150,6 @@
   color: var(--muted);
 }
 
-.tag-preview-empty {
-  margin: 0;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
 .tag-table-wrap {
   overflow-x: auto;
 }

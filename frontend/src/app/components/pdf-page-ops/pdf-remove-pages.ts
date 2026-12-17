@@ -1,4 +1,4 @@
-import { Component, computed, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import {
   LucideFileMinus as FileMinus,
   LucideFolderOpen as FolderOpen,
@@ -6,7 +6,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideTriangleAlert as TriangleAlert,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -44,7 +44,6 @@ const PDF_REMOVE_PAGES_TOOL_ID = 'tool.pdf.remove_pages';
     JobCard,
   ],
   templateUrl: './pdf-remove-pages.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-page-ops.css',
 })
 export class PdfRemovePages extends PdfPageOpsToolPage {

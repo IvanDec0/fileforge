@@ -64,9 +64,10 @@ describe('FileQueue', () => {
     expect(empty.textContent).toContain('Drop files above to get started.');
   });
 
-  it('renders the list and empty state copy in Spanish', () => {
+  it('renders the list and empty state copy in Spanish', async () => {
     const i18n = TestBed.inject(I18nService);
     i18n.setLocale('es');
+    await i18n.ensureSpanishLoaded();
     component.reorderable = true;
     detectChanges(fixture);
 
@@ -416,8 +417,9 @@ describe('FileQueue', () => {
       expect(document.activeElement).toBe(row);
     });
 
-    it('renders the Spanish menu copy', () => {
+    it('renders the Spanish menu copy', async () => {
       TestBed.inject(I18nService).setLocale('es');
+      await TestBed.inject(I18nService).ensureSpanishLoaded();
       detectChanges(fixture);
 
       rightClick(rowAt());

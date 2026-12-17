@@ -818,6 +818,7 @@ describe('Automations', () => {
 
   it('renders the page, rule status and validation copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     expect(query('.page-title')?.textContent).toContain('Automatizaciones');
@@ -1253,8 +1254,9 @@ describe('Automations', () => {
     expect(text).toContain('No outputs');
   });
 
-  it('renders the organize copy in Spanish', () => {
+  it('renders the organize copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     click('.automation-new-rule');

@@ -262,11 +262,207 @@ describe('PdfForms', () => {
     });
   });
 
-  it('renders the page copy in Spanish', () => {
+  it('renders the page copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     expect(fixture.nativeElement.textContent).toContain('Leer y rellenar');
     expect(fixture.nativeElement.textContent).toContain('Listar campos');
+  });
+
+  it('exports every field type and reports when there are no fields', () => {
+    component.exportValues();
+    expect(component.actionMessage()).toBe(
+      'Read the fields before exporting values.',
+    );
+    expect(component.jsonText()).toBe('');
+
+    component.fields.set([
+      { name: 'name', type: 'text', value: 'Alice' },
+      { name: 'date', type: 'date', value: '2026-01-15' },
+      { name: 'agree', type: 'checkbox', value: true },
+      { name: 'color', type: 'radio', value: 'red', options: ['red', 'blue'] },
+      { name: 'city', type: 'combo', value: 'Paris', options: ['Paris', 'Rome'] },
+      { name: 'tags', type: 'list', value: ['a'], options: ['a', 'b'] },
+    ]);
+    component.values.set({
+      name: 'Bob',
+      date: '2026-02-01',
+      agree: false,
+      color: 'blue',
+      city: 'Rome',
+      tags: ['a', 'b'],
+    });
+
+    component.exportValues();
+    const exported = JSON.parse(component.jsonText()) as {
+      header: Record<string, unknown>;
+      forms: Array<Record<string, unknown>>;
+    };
+    expect(exported.header).toEqual({ source: 'fileforge' });
+    expect(exported.forms).toHaveLength(1);
+    expect(exported.forms[0]).toEqual({
+      textfield: [{ name: 'name', id: 'name', value: 'Bob' }],
+      datefield: [{ name: 'date', id: 'date', value: '2026-02-01' }],
+      checkbox: [{ name: 'agree', id: 'agree', value: false }],
+      radiobuttongroup: [{ name: 'color', id: 'color', value: 'blue' }],
+      combobox: [{ name: 'city', id: 'city', value: 'Rome' }],
+      listbox: [{ name: 'tags', id: 'tags', values: ['a', 'b'] }],
+    });
+    expect(component.actionMessage()).toBe('Form JSON exported.');
+  });
+
+  it('rejects empty and invalid JSON without changing values', () => {
+    component.values.set({ existing: 'keep' });
+    for (const input of ['', '   ', '{broken', '{"forms":']) {
+      component.jsonText.set(input);
+      expect(() => component.importValues()).not.toThrow();
+      expect(component.actionMessage()).toBe(
+        'That text is not a pdfcpu form JSON document.',
+      );
+      expect(component.values()).toEqual({ existing: 'keep' });
+    }
+  });
+
+  it('rejects non-object roots and malformed form containers without crashing', () => {
+    component.values.set({ existing: 'keep' });
+    const inputs = [
+      'null',
+      '[]',
+      '"text"',
+      '42',
+      'true',
+      '{}',
+      '{"forms":null}',
+      '{"forms":[]}',
+      '{"forms":"nope"}',
+      '{"forms":[null]}',
+      '{"forms":["nope"]}',
+      '{"forms":[[]]}',
+      '{"forms":[{"textfield":[]}]}',
+      '{"forms":[{"textfield":"wrong-type"}]}',
+      '{"forms":[{"textfield":{}}]}',
+      '{"forms":[{"textfield":42}]}',
+      '{"forms":[{"textfield":null}]}',
+      '{"forms":[{"checkbox":[null]}]}',
+      '{"forms":[{"unknown":[{"name":"x","value":"y"}]}]}',
+    ];
+
+    for (const input of inputs) {
+      component.jsonText.set(input);
+      expect(() => component.importValues()).not.toThrow();
+      expect(component.actionMessage()).toBe(
+        'That text is not a pdfcpu form JSON document.',
+      );
+      expect(component.values()).toEqual({ existing: 'keep' });
+    }
+  });
+
+  it('ignores malformed field entries and imports valid values', () => {
+    component.values.set({ existing: 'keep' });
+    component.jsonText.set(
+      JSON.stringify({
+        forms: [
+          {
+            textfield: [
+              null,
+              'bad',
+              42,
+              [],
+              { value: 'no-name' },
+              { id: '  id-only  ', value: ' by-id ' },
+              { name: '  name  ', value: 'value' },
+              { name: 'blank-value' },
+              { name: 'non-string', value: 123 },
+              { name: 'kept', value: 'ok', unknown: true },
+            ],
+            datefield: 'not-an-array',
+            checkbox: [
+              null,
+              'bad',
+              { name: 'flag', value: 'true' },
+              { name: 'flag-off', value: false },
+              { id: 'id-flag', value: true },
+            ],
+            radiobuttongroup: [
+              null,
+              { name: 'radio' },
+              { name: 'radio2', value: 'x' },
+            ],
+            combobox: [null, { name: 'combo', value: 'v' }],
+            listbox: [
+              null,
+              'bad',
+              { name: 'list', values: ['a', 2] },
+              { name: 'list-default' },
+            ],
+          },
+        ],
+      }),
+    );
+
+    expect(() => component.importValues()).not.toThrow();
+    expect(component.values()).toEqual({
+      existing: 'keep',
+      'id-only': ' by-id ',
+      name: 'value',
+      'blank-value': '',
+      'non-string': 123,
+      kept: 'ok',
+      flag: false,
+      'flag-off': false,
+      'id-flag': true,
+      radio: '',
+      radio2: 'x',
+      combo: 'v',
+      list: ['a', 2],
+      'list-default': [],
+    });
+    expect(component.actionMessage()).toBe('Imported 13 values.');
+  });
+
+  it('falls back to defaults for malformed field values in exports', () => {
+    component.fields.set([
+      { name: 'text', type: 'text', value: 42 },
+      { name: 'checkbox', type: 'checkbox', value: 'yes' },
+      { name: 'list', type: 'list', value: ['a', 2, 'b'] },
+    ]);
+    component.values.set({ list: 'single' });
+    component.exportValues();
+
+    const exported = JSON.parse(component.jsonText()) as {
+      forms: Array<{
+        textfield: Array<Record<string, unknown>>;
+        checkbox: Array<Record<string, unknown>>;
+        listbox: Array<Record<string, unknown>>;
+      }>;
+    };
+    expect(exported.forms[0].textfield[0]).toEqual({
+      name: 'text',
+      id: 'text',
+      value: '',
+    });
+    expect(exported.forms[0].checkbox[0]).toEqual({
+      name: 'checkbox',
+      id: 'checkbox',
+      value: false,
+    });
+    expect(exported.forms[0].listbox[0]).toEqual({
+      name: 'list',
+      id: 'list',
+      values: ['single'],
+    });
+
+    component.values.set({
+      text: 'typed',
+      checkbox: true,
+      list: 123,
+    });
+    component.exportValues();
+    const typed = JSON.parse(component.jsonText()) as typeof exported;
+    expect(typed.forms[0].textfield[0]['value']).toBe('typed');
+    expect(typed.forms[0].checkbox[0]['value']).toBe(true);
+    expect(typed.forms[0].listbox[0]['values']).toEqual(['a', 'b']);
   });
 });

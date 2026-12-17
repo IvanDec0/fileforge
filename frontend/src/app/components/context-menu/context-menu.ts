@@ -12,10 +12,9 @@ import {
   SimpleChanges,
   inject,
   signal,
-  viewChild,
-  ChangeDetectionStrategy
+  viewChild
 } from '@angular/core';
-import { LucideDynamicIcon } from '@lucide/angular';
+import { LucideDynamicIcon } from '../../ui/icons';
 
 import { ContextMenuItem } from './context-menu.types';
 
@@ -46,7 +45,6 @@ interface MenuPosition {
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './context-menu.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './context-menu.css',
 })
 export class ContextMenu implements OnChanges, AfterViewChecked, OnDestroy {

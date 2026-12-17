@@ -152,8 +152,9 @@ describe('ShortcutSheet', () => {
     expect(keyLabels()[4]).toBe('Ctrl+Enter');
   });
 
-  it('renders Spanish copy', () => {
+  it('renders Spanish copy', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
     openSheet();
 

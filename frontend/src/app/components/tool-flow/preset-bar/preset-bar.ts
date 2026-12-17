@@ -6,8 +6,7 @@ import {
   Output,
   computed,
   inject,
-  signal,
-  ChangeDetectionStrategy
+  signal
 } from '@angular/core';
 import {
   LucideDownload as Download,
@@ -16,7 +15,7 @@ import {
   LucideTrash2 as Trash2,
   LucideUpload as Upload,
   LucideWand2 as Wand2,
-} from '@lucide/angular';
+} from '../../../ui/icons';
 
 import { I18nService } from '../../../services/i18n.service';
 import {
@@ -55,7 +54,6 @@ type NameMode = 'idle' | 'save' | 'rename';
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './preset-bar.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './preset-bar.css',
 })
 export class PresetBarComponent implements OnInit {

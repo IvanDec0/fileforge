@@ -195,30 +195,15 @@ func validateAudioInputExtension(path string, allowVideo bool) *models.JobError 
 // inside outputDir when the user chose a folder. Reserved names and files on
 // disk are never reused; a suffixed name marks the plan as adjusted.
 func planAutoAudioOutput(inputPath, outputDir, suffix, format string, used map[string]struct{}) models.PlannedOutput {
+	outputPath, naturalBase, adjusted := outputplan.AutoOutputPath(inputPath, outputDir, suffix, format, "audio", used)
 	planned := models.PlannedOutput{
 		InputPath:  inputPath,
+		OutputPath: outputPath,
 		OutputKind: audioOutputKindFile,
 	}
-
-	targetDir := strings.TrimSpace(outputDir)
-	if targetDir == "" {
-		targetDir = filepath.Dir(inputPath)
-	}
-	targetDir = filepath.Clean(targetDir)
-
-	stem := strings.TrimSuffix(filepath.Base(inputPath), filepath.Ext(inputPath))
-	if strings.TrimSpace(stem) == "" {
-		stem = "audio"
-	}
-
-	base := stem + suffix
-	naturalPath := filepath.Join(targetDir, fmt.Sprintf("%s.%s", base, format))
-	outputPath, adjusted := outputplan.UniqueFilePath(targetDir, base, format, used)
-
-	planned.OutputPath = outputPath
 	if adjusted {
 		planned.Adjusted = true
-		planned.Warnings = append(planned.Warnings, fmt.Sprintf("%s already exists. Saving as %s.", filepath.Base(naturalPath), filepath.Base(outputPath)))
+		planned.Warnings = append(planned.Warnings, fmt.Sprintf("%s already exists. Saving as %s.", naturalBase, filepath.Base(outputPath)))
 	}
 
 	return planned
@@ -227,12 +212,7 @@ func planAutoAudioOutput(inputPath, outputDir, suffix, format string, used map[s
 // reserveInputPaths prevents an automatic output from overwriting a different
 // input of the same batch.
 func reserveInputPaths(inputPaths []string) map[string]struct{} {
-	used := make(map[string]struct{}, len(inputPaths))
-	for _, inputPath := range inputPaths {
-		outputplan.MarkUsed(used, inputPath)
-	}
-
-	return used
+	return outputplan.ReserveInputPaths(inputPaths)
 }
 
 // resolveAudioRange reads the optional extraction range. It stays probe-free:

@@ -58,7 +58,6 @@ const methodology: TimeSavedMethodologyRow[] = [
 
 describe('InsightsTimeSaved', () => {
   let fixture: ComponentFixture<InsightsTimeSaved>;
-  let component: InsightsTimeSaved;
   let wailsSpy: MockedObject<Wails>;
 
   beforeEach(async () => {
@@ -82,7 +81,6 @@ describe('InsightsTimeSaved', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(InsightsTimeSaved);
-    component = fixture.componentInstance;
   });
 
   afterEach(() => {
@@ -203,6 +201,7 @@ describe('InsightsTimeSaved', () => {
 
   it('resolves the Spanish copy', async () => {
     TestBed.inject(I18nService).setLocale('es');
+    await TestBed.inject(I18nService).ensureSpanishLoaded();
     await render({ minutes: 8, itemsWithoutBaseline: 1 }, [makeTool()]);
 
     expect(text()).toContain('tiempo ahorrado');

@@ -3,8 +3,7 @@ import {
   OnDestroy,
   OnInit,
   computed,
-  inject,
-  ChangeDetectionStrategy
+  inject
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -20,7 +19,7 @@ import {
   LucideTriangleAlert as TriangleAlert,
   LucideType as Type,
   LucideX as X,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import { FileDrop } from '../file-drop/file-drop';
 import { JobCard } from '../job-card/job-card';
@@ -123,7 +122,6 @@ export const FIDELITY_FEATURES: readonly FidelityFeature[] = [
     JobCard,
   ],
   templateUrl: './pdf-to-docx.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './pdf-to-docx.css',
 })
 export class PdfToDocx implements OnDestroy, OnInit {

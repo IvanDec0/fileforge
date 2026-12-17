@@ -9,15 +9,14 @@ import {
   SimpleChanges,
   inject,
   signal,
-  viewChild,
-  ChangeDetectionStrategy
+  viewChild
 } from '@angular/core';
 import {
   LucideDynamicIcon,
   LucidePause as Pause,
   LucidePlay as Play,
   LucideVideoOff as VideoOff,
-} from '@lucide/angular';
+} from '../../ui/icons';
 
 import type { TranslationKey } from '../../i18n';
 import { I18nService } from '../../services/i18n.service';
@@ -45,7 +44,6 @@ export interface ClipSelection {
   standalone: true,
   imports: [LucideDynamicIcon],
   templateUrl: './video-clip-picker.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './video-clip-picker.css',
 })
 export class VideoClipPicker implements OnChanges, OnDestroy {

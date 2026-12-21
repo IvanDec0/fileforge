@@ -22,7 +22,7 @@ import (
 	"golang.org/x/image/webp"
 
 	"fileforge-desktop/internal/document/fonts"
-	docx "github.com/IvanDec0/go-docx"
+	docx "github.com/IvanDec0/go-docx/docx"
 	"github.com/IvanDec0/go-pdfgen"
 	"github.com/IvanDec0/go-vips"
 )
@@ -45,6 +45,7 @@ func renderDOCXToPDF(ctx context.Context, inputPath, outputPath string) error {
 	if err != nil {
 		return fmt.Errorf("open docx: %w", err)
 	}
+	defer doc.Close()
 	renderer, err := newDOCXPDFRenderer(ctx, doc)
 	if err != nil {
 		return err

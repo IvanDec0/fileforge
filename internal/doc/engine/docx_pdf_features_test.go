@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	docx "github.com/IvanDec0/go-docx"
+	docx "github.com/IvanDec0/go-docx/docx"
 	"github.com/IvanDec0/go-vips"
 )
 

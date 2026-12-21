@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	docx "github.com/IvanDec0/go-docx"
+	docx "github.com/IvanDec0/go-docx/docx"
 )
 
 // docxSectionXML mirrors the parts of w:sectPr the exporter is responsible

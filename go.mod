@@ -3,7 +3,7 @@ module fileforge-desktop
 go 1.26.1
 
 require (
-	github.com/IvanDec0/go-docx v0.1.0
+	github.com/IvanDec0/go-docx v0.3.0
 	github.com/IvanDec0/go-pdfgen v0.1.0
 	github.com/IvanDec0/go-vips v0.1.0
 	github.com/dgraph-io/ristretto/v2 v2.4.2

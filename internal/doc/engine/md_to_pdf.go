@@ -131,6 +131,8 @@ var (
 	pTagRegexp      = regexp.MustCompile(`^\s*<p[^>]*>(.*?)</p>\s*$`)
 	lineBreakRegexp = regexp.MustCompile(`(?i)<br\s*/?>`)
 	tagStripRegexp  = regexp.MustCompile(`<[^>]+>`)
+	tableRowRegexp  = regexp.MustCompile(`(?is)<tr[^>]*>(.*?)</tr>`)
+	tableCellRegexp = regexp.MustCompile(`(?is)<t[hd](?:\s[^>]*)?>(.*?)</t[hd]>`)
 )
 
 func RenderMarkdownToPDF(ctx context.Context, cfg RenderConfig) error {
@@ -173,6 +175,11 @@ func RenderMarkdownToPDF(ctx context.Context, cfg RenderConfig) error {
 	}
 	pdf.SetCreator("FileForge")
 	pdf.SetTitle(filepath.Base(cfg.InputPath))
+	pdf.SetCustomMetadata("Generator", "FileForge")
+	pdf.SetViewerPreferences(pdfgen.ViewerPreferences{
+		FitWindow:       true,
+		DisplayDocTitle: true,
+	})
 
 	plan := buildRenderPlan(cfg, setup)
 	pdf.SetMargins(plan.LeftMargin, plan.TopMargin, plan.RightMargin)
@@ -454,7 +461,8 @@ func NormalizeOrientation(value string) (string, bool) {
 
 func drawHTMLApprox(ctx context.Context, pdf *pdfgen.Document, htmlSource, baseDir string, layout renderPlan) error {
 	lines := strings.Split(htmlSource, "\n")
-	for _, line := range lines {
+	for index := 0; index < len(lines); index++ {
+		line := lines[index]
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("render cancelled: %w", ctx.Err())
@@ -463,6 +471,21 @@ func drawHTMLApprox(ctx context.Context, pdf *pdfgen.Document, htmlSource, baseD
 
 		trimmed := strings.TrimSpace(line)
 		if trimmed == "" {
+			continue
+		}
+
+		if strings.HasPrefix(strings.ToLower(trimmed), "<table") {
+			var tableHTML strings.Builder
+			for ; index < len(lines); index++ {
+				tableHTML.WriteString(lines[index])
+				tableHTML.WriteByte('\n')
+				if strings.Contains(strings.ToLower(lines[index]), "</table>") {
+					break
+				}
+			}
+			if err := drawHTMLTable(pdf, tableHTML.String()); err != nil {
+				return err
+			}
 			continue
 		}
 
@@ -518,6 +541,56 @@ func drawHTMLApprox(ctx context.Context, pdf *pdfgen.Document, htmlSource, baseD
 		return fmt.Errorf("render pdf: %w", err)
 	}
 
+	return nil
+}
+
+// drawHTMLTable renders a goldmark GFM table through pdfgen.Table. Header
+// cells become the table header (repeated across pages), body rows become
+// wrapped body cells, and nested inline markup is flattened to plain text.
+func drawHTMLTable(pdf *pdfgen.Document, htmlSource string) error {
+	rowMatches := tableRowRegexp.FindAllStringSubmatch(htmlSource, -1)
+	if len(rowMatches) == 0 {
+		return nil
+	}
+	parsedRows := make([][]string, 0, len(rowMatches))
+	hasHeader := false
+	for index, rowMatch := range rowMatches {
+		cellMatches := tableCellRegexp.FindAllStringSubmatch(rowMatch[1], -1)
+		values := make([]string, 0, len(cellMatches))
+		for _, cellMatch := range cellMatches {
+			values = append(values, normalizeText(cellMatch[1]))
+		}
+		if len(values) == 0 {
+			continue
+		}
+		if index == 0 && strings.Contains(strings.ToLower(rowMatch[1]), "<th") {
+			hasHeader = true
+		}
+		parsedRows = append(parsedRows, values)
+	}
+	if len(parsedRows) == 0 {
+		return nil
+	}
+
+	var headers []string
+	body := parsedRows
+	if hasHeader {
+		headers = parsedRows[0]
+		body = parsedRows[1:]
+	}
+
+	style := pdfgen.DefaultTableStyle()
+	style.FontFamily = "Helvetica"
+	style.FontSize = 10
+	style.HeaderFontSize = 10
+	style.Padding = 1.5
+	if err := pdf.Table(headers, body, pdfgen.TableOptions{
+		Style:        &style,
+		RepeatHeader: true,
+	}); err != nil {
+		return fmt.Errorf("table render: %w", err)
+	}
+	pdf.Ln(2)
 	return nil
 }
 

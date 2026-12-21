@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/IvanDec0/go-pdfgen/pdfgen"
@@ -99,6 +100,18 @@ func TestRenderMarkdownToPDFLeavesOnlyPublishedFile(t *testing.T) {
 	}
 	if _, err := os.Stat(outputPath); err != nil {
 		t.Fatalf("expected published output: %v", err)
+	}
+	published, err := os.ReadFile(outputPath)
+	if err != nil {
+		t.Fatalf("read published output: %v", err)
+	}
+	for _, want := range []string{
+		"/ViewerPreferences << /FitWindow true /DisplayDocTitle true >>",
+		"/Generator (FileForge)",
+	} {
+		if !strings.Contains(string(published), want) {
+			t.Errorf("published PDF is missing %q", want)
+		}
 	}
 
 	entries, err := os.ReadDir(outDir)
@@ -288,4 +301,42 @@ func entryNames(entries []os.DirEntry) []string {
 	}
 
 	return names
+}
+
+func TestDrawHTMLApproxRendersMarkdownTableWithPDFGen(t *testing.T) {
+	htmlSource, err := markdownToHTML([]byte("| Product | Qty |\n| --- | --- |\n| Apples | 3 |\n| Pears | 5 |\n"))
+	if err != nil {
+		t.Fatalf("markdown render: %v", err)
+	}
+	pdf, err := pdfgen.New(
+		pdfgen.WithUnit(pdfgen.UnitMillimeter),
+		pdfgen.WithPageFormat(pdfgen.PageA4),
+		pdfgen.WithCompression(false),
+	)
+	if err != nil {
+		t.Fatalf("create pdf: %v", err)
+	}
+	if err := pdf.AddPage(); err != nil {
+		t.Fatalf("add page: %v", err)
+	}
+	if err := pdf.SetFont("Helvetica", "", defaultBodyFontSize); err != nil {
+		t.Fatalf("set font: %v", err)
+	}
+	layout := renderPlan{PageWidth: 210, TopMargin: 20, BottomMargin: 18, LeftMargin: 15, RightMargin: 15}
+	if err := drawHTMLApprox(context.Background(), pdf, htmlSource, t.TempDir(), layout); err != nil {
+		t.Fatalf("drawHTMLApprox: %v", err)
+	}
+	if err := pdf.Err(); err != nil {
+		t.Fatalf("pdf error: %v", err)
+	}
+	data, err := pdf.Bytes()
+	if err != nil {
+		t.Fatalf("pdf bytes: %v", err)
+	}
+	raw := string(data)
+	for _, want := range []string{"(Product)", "(Qty)", "(Apples)", "(Pears)", " re S", " re f"} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("rendered table PDF is missing %q", want)
+		}
+	}
 }

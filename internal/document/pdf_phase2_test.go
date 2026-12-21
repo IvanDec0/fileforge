@@ -367,3 +367,28 @@ func TestPDFNamedParagraphStyles(t *testing.T) {
 	}
 	assertPDFContains(t, pdfText(t, path), "Lead paragraph text.", "Figure 1: caption text.", "Body text after the named styles.")
 }
+
+func TestPDFExportAddsOutlinesAndCatalogPreferences(t *testing.T) {
+	document := phase2PDFDoc()
+	data, err := document.PDF()
+	if err != nil {
+		t.Fatalf("pdf export: %v", err)
+	}
+	raw := string(data)
+	for _, want := range []string{
+		"/Outlines ",
+		"/PageMode /UseOutlines",
+		"/ViewerPreferences << /FitWindow true /DisplayDocTitle true >>",
+		"/Generator (FileForge)",
+		"/Title (1. Alpha)",
+		"/Title (1.1 Bravo)",
+		"/Title (2. Charlie)",
+	} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("PDF is missing %q", want)
+		}
+	}
+	if !strings.Contains(raw, "/Dest [") || strings.Contains(raw, "/Dest [0") {
+		t.Error("outline destinations are missing a page reference")
+	}
+}

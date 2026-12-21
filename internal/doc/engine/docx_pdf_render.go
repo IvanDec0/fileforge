@@ -23,7 +23,7 @@ import (
 
 	"fileforge-desktop/internal/document/fonts"
 	docx "github.com/IvanDec0/go-docx/docx"
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 	"github.com/IvanDec0/go-vips"
 )
 

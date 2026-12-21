@@ -3,7 +3,7 @@ package document
 import (
 	"errors"
 	"fmt"
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 	"math"
 	"strings"
 )

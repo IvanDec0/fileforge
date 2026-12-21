@@ -16,7 +16,7 @@ import (
 
 	"fileforge-desktop/internal/testutil"
 	"fileforge-desktop/internal/toolchain"
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 )
 
 const pdfToDOCXTestDocumentXML = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:b/><w:t>Hello</w:t></w:r></w:p><w:tbl/></w:body></w:document>`

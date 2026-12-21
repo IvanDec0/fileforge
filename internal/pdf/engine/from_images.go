@@ -12,7 +12,7 @@ import (
 
 	"fileforge-desktop/internal/platform/fsx"
 
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 	"github.com/IvanDec0/go-vips"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )

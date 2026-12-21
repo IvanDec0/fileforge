@@ -234,3 +234,34 @@ func TestDOCXRendererFallbackFontSplitsUncoveredScript(t *testing.T) {
 		t.Fatalf("segment families = %#v", segments)
 	}
 }
+
+func TestDOCXRendererAddsOutlineBookmarksAndCatalogMetadata(t *testing.T) {
+	doc, err := docx.New(docx.WithTitle("Outline test"))
+	if err != nil {
+		t.Fatalf("docx.New: %v", err)
+	}
+	doc.AddHeading(1, "Executive Summary")
+	doc.AddHeading(2, "Key figures")
+	doc.AddPageBreak()
+	doc.AddHeading(1, "Appendix")
+
+	_, path := renderDOCXDocumentFixture(t, doc)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read rendered pdf: %v", err)
+	}
+	raw := string(data)
+	for _, want := range []string{
+		"/Outlines ",
+		"/PageMode /UseOutlines",
+		"/ViewerPreferences << /FitWindow true /DisplayDocTitle true >>",
+		"/Generator (FileForge)",
+		"/Title (Executive Summary)",
+		"/Title (Key figures)",
+		"/Title (Appendix)",
+	} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("rendered PDF is missing %q", want)
+		}
+	}
+}

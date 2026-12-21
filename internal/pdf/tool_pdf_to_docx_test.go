@@ -13,7 +13,7 @@ import (
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/testutil"
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 )
 
 const pdfToDOCXToolDocumentXML = `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:b/><w:t>Stub</w:t></w:r></w:p></w:body></w:document>`

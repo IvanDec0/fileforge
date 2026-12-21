@@ -27,7 +27,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	docx "github.com/IvanDec0/go-docx"
+	docx "github.com/IvanDec0/go-docx/docx"
 )
 
 const (
@@ -75,6 +75,7 @@ func ImportDOCX(data []byte) (*Document, []string, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("document: import docx: %w", err)
 	}
+	defer source.Close()
 	numbering, numberingErr := readDOCXNumbering(source)
 	if numberingErr != nil {
 		// Reading numbering from the parsed model should not fail; if a
@@ -447,7 +448,7 @@ func matchesDOCXTwips(value, want int) bool {
 }
 
 func docxTwipsToMM(twips int) float64 {
-	millimetres := float64(twips) / twipsPerMM
+	millimetres := docx.Twips(twips).ToMillimeters()
 	return math.Round(millimetres*10) / 10
 }
 

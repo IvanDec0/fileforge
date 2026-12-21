@@ -17,7 +17,7 @@ import (
 	"fileforge-desktop/internal/testutil"
 	"fileforge-desktop/internal/verify"
 
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )

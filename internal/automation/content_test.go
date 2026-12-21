@@ -14,7 +14,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/testutil"
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 )
 
 type contentCall struct {

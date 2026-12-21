@@ -22,8 +22,8 @@ import (
 	"golang.org/x/image/webp"
 
 	"fileforge-desktop/internal/document/fonts"
-	docx "github.com/IvanDec0/go-docx"
-	"github.com/IvanDec0/go-pdfgen"
+	docx "github.com/IvanDec0/go-docx/docx"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 	"github.com/IvanDec0/go-vips"
 )
 
@@ -45,6 +45,7 @@ func renderDOCXToPDF(ctx context.Context, inputPath, outputPath string) error {
 	if err != nil {
 		return fmt.Errorf("open docx: %w", err)
 	}
+	defer doc.Close()
 	renderer, err := newDOCXPDFRenderer(ctx, doc)
 	if err != nil {
 		return err
@@ -84,6 +85,7 @@ type docxPDFRenderer struct {
 	endnoteSeen        map[int]bool
 	numberingState     map[int][9]int // numId -> counters per level
 	fallbackFamily     string
+	hasBookmarks       bool
 }
 
 func newDOCXPDFRenderer(ctx context.Context, doc *docx.Document) (*docxPDFRenderer, error) {
@@ -103,6 +105,11 @@ func newDOCXPDFRenderer(ctx context.Context, doc *docx.Document) (*docxPDFRender
 	if doc.Metadata().Creator != "" {
 		pdf.SetAuthor(doc.Metadata().Creator)
 	}
+	pdf.SetCustomMetadata("Generator", "FileForge")
+	pdf.SetViewerPreferences(pdfgen.ViewerPreferences{
+		FitWindow:       true,
+		DisplayDocTitle: doc.Metadata().Title != "",
+	})
 	if err := registerDOCXFonts(pdf); err != nil {
 		return nil, err
 	}
@@ -260,6 +267,11 @@ func (r *docxPDFRenderer) run(outputPath string) error {
 		total = 1
 	}
 	r.pdf.RegisterAlias(docxPagePlaceholder, strconv.Itoa(total))
+	if r.hasBookmarks {
+		if err := r.pdf.SetPageMode(pdfgen.PageModeUseOutlines); err != nil {
+			return fmt.Errorf("set page mode: %w", err)
+		}
+	}
 	data, err := r.pdf.Bytes()
 	if err != nil {
 		return fmt.Errorf("finalize pdf: %w", err)
@@ -514,21 +526,23 @@ type docxLine struct {
 }
 
 type docxParagraphLayout struct {
-	lines         []docxLine
-	height        float64
-	spacingBefore float64
-	spacingAfter  float64
-	indentLeft    float64
-	indentRight   float64
-	hanging       float64
-	firstLine     float64
-	alignment     docx.Alignment
-	shading       *docx.Shading
-	borders       *docx.Borders
-	numbering     *docx.NumberingRef
-	marker        string
-	markerProps   docx.RunProperties
-	markerFont    string
+	lines           []docxLine
+	height          float64
+	spacingBefore   float64
+	spacingAfter    float64
+	indentLeft      float64
+	indentRight     float64
+	hanging         float64
+	firstLine       float64
+	alignment       docx.Alignment
+	shading         *docx.Shading
+	borders         *docx.Borders
+	numbering       *docx.NumberingRef
+	marker          string
+	markerProps     docx.RunProperties
+	markerFont      string
+	outlineLevel    int
+	hasOutlineLevel bool
 }
 
 func (r *docxPDFRenderer) resolveParagraphStyle(styleID string) (docx.ParagraphProperties, docx.RunProperties) {
@@ -1087,6 +1101,7 @@ func (r *docxPDFRenderer) layoutParagraph(p *docx.Paragraph) (*docxParagraphLayo
 		indentLeft: indentLeft, indentRight: indentRight, hanging: hanging, firstLine: firstLine,
 		alignment: align, shading: props.Shading, borders: props.Borders, numbering: props.Numbering,
 		marker: marker, markerProps: markerProps, markerFont: markerFont,
+		outlineLevel: props.OutlineLevel, hasOutlineLevel: props.HasOutlineLevel,
 	}
 	if props.Spacing.HasBefore || props.Spacing.Before != 0 {
 		layout.spacingBefore = twipsToPoints(props.Spacing.Before)
@@ -1656,6 +1671,13 @@ func (r *docxPDFRenderer) renderParagraph(p *docx.Paragraph, x, width float64, a
 		}
 		if err := r.reserveLineFootnotes(line, allowPageBreak); err != nil {
 			return err
+		}
+		if firstLine && allowPageBreak && !r.inFootnoteRender && layout.hasOutlineLevel &&
+			layout.outlineLevel >= 0 && layout.outlineLevel <= 8 {
+			if title := strings.TrimSpace(p.PlainText()); title != "" {
+				r.pdf.AddBookmark(layout.outlineLevel, title, r.currentPage, r.y)
+				r.hasBookmarks = true
+			}
 		}
 		geometry := computeLineGeometry(x, width, firstLine, line, layout)
 		r.drawLineShading(layout, x, firstLine, geometry.available, line.height)

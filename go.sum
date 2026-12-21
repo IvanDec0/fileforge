@@ -1,9 +1,9 @@
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 h1:N3IGoHHp9pb6mj1cbXbuaSXV/UMKwmbKLf53nQmtqMA=
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3/go.mod h1:QtOLZGz8olr4qH2vWK0QH0w0O4T9fEIjMuWpKUsH7nc=
-github.com/IvanDec0/go-docx v0.1.0 h1:0TZaKC7cHs0otuNA+bC0KUyQxJ06n/SjCqxzOSss1BI=
-github.com/IvanDec0/go-docx v0.1.0/go.mod h1:3T7VNm4N1T8qbSHMNlTt1Os85kKklEqvgw3EvdHJQOc=
-github.com/IvanDec0/go-pdfgen v0.1.0 h1:5QB0sDW9fbKGLN4XhEjA0drnZLn7pAq97uwBbaeD+b4=
-github.com/IvanDec0/go-pdfgen v0.1.0/go.mod h1:7ZuE7lxXtwTnbhY+LNE9LEHKVtvaMY2HR5pjOOW2ZLU=
+github.com/IvanDec0/go-docx v0.3.1 h1:ogcQKfXp1aoiqtA9DNYjuviQKxQ9aQtRIAegTuXIudE=
+github.com/IvanDec0/go-docx v0.3.1/go.mod h1:chQqhi548380X0pidJ0SLNo4ZM6+1/IF8Vp1A08chCY=
+github.com/IvanDec0/go-pdfgen v0.2.0 h1:T96TuQ2LJV3/Cjr+jH6nVv66WQiu+iBFTlv3zLkl87M=
+github.com/IvanDec0/go-pdfgen v0.2.0/go.mod h1:m7CZoBOOQcO4SuFzNOXJ3LkXBGAr+mUkOLdXpGb3OP8=
 github.com/IvanDec0/go-vips v0.1.0 h1:CytYKO1VU9E4Qzgyx21gdaHm3FAhF9NHXXT8L9kIA+w=
 github.com/IvanDec0/go-vips v0.1.0/go.mod h1:k5H9WWESWICjNB9PQdq+Byv5L6ElMx+dB7PJQ9RiFd4=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=

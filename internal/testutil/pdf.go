@@ -3,7 +3,7 @@ package testutil
 import (
 	"testing"
 
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 )
 
 // NewPDFDocument creates a pdfgen document for tests, failing the test on

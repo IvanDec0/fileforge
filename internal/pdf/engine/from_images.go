@@ -12,7 +12,7 @@ import (
 
 	"fileforge-desktop/internal/platform/fsx"
 
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 	"github.com/IvanDec0/go-vips"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
@@ -648,6 +648,9 @@ func newImagesPDFDocument(layout ImagesLayout) (*pdfgen.Document, *ImagesError) 
 	document.SetMargins(0, 0, 0)
 	document.SetAutoPageBreak(false, 0)
 	document.SetCompression(true)
+	document.SetCreator("FileForge")
+	document.SetCustomMetadata("Generator", "FileForge")
+	document.SetViewerPreferences(pdfgen.ViewerPreferences{FitWindow: true})
 
 	return document, nil
 }

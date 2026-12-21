@@ -64,7 +64,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 	"golang.org/x/image/webp"
 
 	docfonts "fileforge-desktop/internal/document/fonts"
@@ -170,6 +170,7 @@ type pdfExporter struct {
 	sectionNumbers []string
 	headingCursor  int
 	headingPages   map[int]int
+	headingTops    map[int]float64
 	tocEntries     []pdfTOCEntry
 	tocPages       map[int]int
 
@@ -227,6 +228,9 @@ func (d *Document) PDF() ([]byte, error) {
 	if err := exporter.pdf.Err(); err != nil {
 		return nil, fmt.Errorf("document: pdf export: %w", err)
 	}
+	if err := exporter.addOutlineBookmarks(plan); err != nil {
+		return nil, fmt.Errorf("document: pdf export: %w", err)
+	}
 
 	var buffer bytes.Buffer
 	if err := exporter.pdf.Output(&buffer); err != nil {
@@ -262,8 +266,16 @@ func newPDFExporter(settings Settings, footnoteCount int) (*pdfExporter, error) 
 	pdf.SetAutoPageBreak(false, 0)
 	pdf.AliasNbPages("{nb}")
 	pdf.SetCreator("FileForge")
+	pdf.SetCustomMetadata("Generator", "FileForge")
+	pdf.SetViewerPreferences(pdfgen.ViewerPreferences{
+		FitWindow:       true,
+		DisplayDocTitle: settings.Title != "",
+	})
 	if settings.Title != "" {
 		pdf.SetTitle(settings.Title)
+	}
+	if author := strings.TrimSpace(settings.Cover.Author); author != "" {
+		pdf.SetAuthor(author)
 	}
 
 	exporter := &pdfExporter{
@@ -281,6 +293,7 @@ func newPDFExporter(settings Settings, footnoteCount int) (*pdfExporter, error) 
 		runeCache:         make(map[runeKey]float64),
 		numberSections:    settings.SectionNumbering,
 		headingPages:      make(map[int]int),
+		headingTops:       make(map[int]float64),
 		noteNumbers:       make(map[string]int),
 		notePage:          make(map[int]int),
 		pageNotes:         make(map[int][]int),
@@ -609,6 +622,7 @@ func (e *pdfExporter) renderHeading(node Node, ctx pdfBlockContext) error {
 	e.ensureSpace(before + keep)
 	e.y += before
 	e.headingPages[index] = e.pdf.PageNo()
+	e.headingTops[index] = e.y
 
 	align := ctx.align
 	if value, ok := pdfParagraphAlignment(node.Attrs); ok {
@@ -617,6 +631,29 @@ func (e *pdfExporter) renderHeading(node Node, ctx pdfBlockContext) error {
 	e.drawLines(lines, ctx.indent, avail, size, align, ctx.quoteDepth)
 	e.y += after
 	return nil
+}
+
+// addOutlineBookmarks turns the document headings into PDF outlines. It runs
+// after the final layout pass so every bookmark points at the page and top
+// coordinate where the heading was actually drawn.
+func (e *pdfExporter) addOutlineBookmarks(plan pdfPlan) error {
+	if len(plan.entries) == 0 {
+		return nil
+	}
+	added := 0
+	for _, entry := range plan.entries {
+		page := e.headingPages[entry.headingIndex]
+		if page <= 0 {
+			continue
+		}
+		top := e.headingTops[entry.headingIndex]
+		e.pdf.AddBookmark(entry.level-1, entry.text, page, top)
+		added++
+	}
+	if added == 0 {
+		return nil
+	}
+	return e.pdf.SetPageMode(pdfgen.PageModeUseOutlines)
 }
 
 var pdfHeadingScale = map[int]float64{1: 1.6, 2: 1.35, 3: 1.15}

@@ -1,7 +1,7 @@
 package document
 
 import (
-	"github.com/IvanDec0/go-pdfgen"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 	"strconv"
 	"strings"
 	"unicode"

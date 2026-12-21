@@ -90,12 +90,10 @@ and drops leads.
 
 ### Footnotes
 
-Real footnotes in PDF: the reference is a raised number and the note lives in a
-band at the bottom of the same page, continuing on the next page when it overflows.
-
-DOCX has no footnote support in the writer library, so a footnote there becomes an
-inline `[n]` reference plus a **Notes** section at the end. It is honest about it:
-the DOCX format comment and this page say so.
+Footnotes are real in both formats: PDF renders a raised reference and places the
+note in a band at the bottom of the same page (continuing on the next page when it
+overflows), and DOCX writes real `word/footnotes.xml` entries with superscript
+references through `go-docx`.
 
 ### Import
 
@@ -104,10 +102,12 @@ the DOCX format comment and this page say so.
   than H3 are clamped, HTML is dropped, remote images are not downloaded, and
   document settings are reset to defaults with a warning list.
 - **DOCX**: headings, paragraphs and runs (bold/italic/underline/strike/colour),
-  hyperlinks, images, tables and page settings from the first section. Lists lose
-  their numbering (the reader has no numbering model), headers/footers and
-  footnotes are ignored, multiple sections are flattened and fields other than
-  hyperlinks are dropped. Every loss is reported in the warnings dialog.
+  hyperlinks, images, tables with merges and nested tables, real Word numbering
+  rebuilt as lists, footnotes restored as footnote marks, and first-section page
+  settings with default header/footer templates. Multiple sections are flattened,
+  first/even header-footer variants and floating image positions are not
+  represented, comments are ignored and tracked changes are accepted as final.
+  Every loss is reported in the warnings dialog.
 
 ## Export fidelity
 
@@ -130,19 +130,20 @@ the file in `<name>_assets/` and referenced relatively.
 Exact: page size, orientation, margins, headings as real Word styles (so the
 navigation pane works), bold/italic/underline/strike, text colour, alignment,
 hyperlinks, tables with merges, embedded images, header/footer with real
-`PAGE`/`NUMPAGES` fields, horizontal rule as a border.
+`PAGE`/`NUMPAGES` fields, real Word numbering definitions for lists, real
+footnotes, document metadata and generator custom property, horizontal rule as a
+border.
 
-Approximated: lists use Word's list styles plus a marker run instead of numbering
-definitions, so Word will not renumber them automatically; task lists are
-`☐`/`☒` glyphs, not Word checkboxes; highlight maps to Word's 15-colour palette;
-tables use automatic column widths; WebP images are transcoded to PNG.
+Approximated: task lists are `☐`/`☒` glyphs, not Word checkboxes; highlight maps
+to run shading; tables use equal column widths; WebP images are transcoded to PNG.
 
 ### PDF
 
 Exact: embedded Noto Sans/Serif/Sans Mono (no system font dependency), run-based
 inline styles, justified/centred/right text, nested lists, blockquotes, code blocks
 with shading, tables with colspan and repeated headers across pages, images scaled
-to the content width, page numbers, header and footer on every page.
+to the content width, page numbers, header and footer on every page, heading
+outlines/bookmarks, viewer preferences and generator metadata.
 
 Approximated: rowspan merges vertically only when the spanned rows stay on one page;
 table rows are never split across pages; link annotations are per wrapped fragment;
@@ -160,8 +161,8 @@ files.
 ## Limits
 
 - One document per window; no tabs yet.
-- DOCX footnotes are endnotes and DOCX imports lose list numbering: both are
-  limits of the writer/reader library, reported to the user.
+- DOCX imports flatten multiple sections and ignore first/even header-footer
+  variants: those are limits of the document importer, reported to the user.
 - A DOCX table of contents needs a manual field update the first time it is opened.
 - Markdown cannot carry a cover, a TOC, colours or alignment; it exports the text,
   the structure and the notes.

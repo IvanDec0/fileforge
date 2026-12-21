@@ -122,6 +122,8 @@ func TestDOCXFullFixture(t *testing.T) {
 	for _, name := range []string{
 		"[Content_Types].xml",
 		"_rels/.rels",
+		"docProps/core.xml",
+		"docProps/custom.xml",
 		"word/document.xml",
 		"word/styles.xml",
 		"word/header1.xml",
@@ -167,6 +169,19 @@ func TestDOCXFullFixture(t *testing.T) {
 		} {
 			if !strings.Contains(documentXML, want) {
 				t.Errorf("word/document.xml is missing %q", want)
+			}
+		}
+	})
+
+	t.Run("metadata", func(t *testing.T) {
+		coreXML := docxPart(t, parts, "docProps/core.xml")
+		if !strings.Contains(coreXML, "FileForge") {
+			t.Error("docProps/core.xml does not carry the FileForge creator")
+		}
+		customXML := docxPart(t, parts, "docProps/custom.xml")
+		for _, want := range []string{"Generator", "FileForge"} {
+			if !strings.Contains(customXML, want) {
+				t.Errorf("docProps/custom.xml is missing %q", want)
 			}
 		}
 	})

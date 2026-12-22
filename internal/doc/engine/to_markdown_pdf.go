@@ -19,7 +19,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 
 	pdfengine "fileforge-desktop/internal/pdf/engine"
 )
@@ -397,7 +397,11 @@ func readPDFPageCount(ctx context.Context, inputPath string) (int, error) {
 		ctx = context.Background()
 	}
 
-	return api.PageCountFile(ctx, inputPath)
+	doc, err := pdfedit.OpenFile(inputPath)
+	if err != nil {
+		return 0, err
+	}
+	return doc.PageCount(), nil
 }
 
 // CountPDFPages exposes the page count to the planner, which rejects a PDF

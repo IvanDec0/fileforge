@@ -228,7 +228,7 @@ export const toolsEn = {
   'tools.tool.pdf.flatten.name': 'PDF Flatten',
   'tools.tool.pdf.flatten.navName': 'Flatten',
   'tools.tool.pdf.flatten.description':
-    'Lock form fields read-only or visually flatten annotations into the page with Ghostscript.',
+    'Lock form fields read-only or visually flatten annotations into the page.',
 
   'tools.tool.pdf.conformance.name': 'PDF Conformance',
   'tools.tool.pdf.conformance.navName': 'Conformance',

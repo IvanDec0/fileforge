@@ -8,12 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
-// PDF security: encryption, decryption and permission flags through pdfcpu.
+// PDF security: encryption, decryption and permission flags through pdfedit.
 // Passwords live in memory only: the plan's effective options, error details,
 // result items and history never carry them. Tests assert that with a sentinel.
 //
@@ -72,20 +70,30 @@ type ProtectOutcome struct {
 	PasswordRequired bool
 }
 
-// PermissionFlagsFor maps the four checkboxes to pdfcpu's permission set.
-func PermissionFlagsFor(permissions ProtectPermissions) model.PermissionFlags {
-	flags := model.PermissionsNone
+// PDF permission bits from the standard security handler.
+const (
+	permissionPrintRev2   = 1 << 2
+	permissionModify      = 1 << 3
+	permissionExtract     = 1 << 4
+	permissionAnnotate    = 1 << 5
+	permissionExtractRev3 = 1 << 9
+	permissionPrintRev3   = 1 << 11
+)
+
+// PermissionFlagsFor maps the four checkboxes to a /P permission bit set.
+func PermissionFlagsFor(permissions ProtectPermissions) int {
+	flags := 0
 	if permissions.Print {
-		flags += model.PermissionPrintRev2 + model.PermissionPrintRev3
+		flags |= permissionPrintRev2 | permissionPrintRev3
 	}
 	if permissions.Copy {
-		flags += model.PermissionExtract + model.PermissionExtractRev3
+		flags |= permissionExtract | permissionExtractRev3
 	}
 	if permissions.Modify {
-		flags += model.PermissionModify
+		flags |= permissionModify
 	}
 	if permissions.Annotate {
-		flags += model.PermissionModAnnFillForm
+		flags |= permissionAnnotate
 	}
 
 	return flags
@@ -94,11 +102,39 @@ func PermissionFlagsFor(permissions ProtectPermissions) model.PermissionFlags {
 // PermissionFlagsToMap reads the four bits back out of a /P value.
 func PermissionFlagsToMap(value int) map[string]bool {
 	return map[string]bool{
-		"print":    value&int(model.PermissionPrintRev2) != 0 || value&int(model.PermissionPrintRev3) != 0,
-		"copy":     value&int(model.PermissionExtract) != 0 || value&int(model.PermissionExtractRev3) != 0,
-		"modify":   value&int(model.PermissionModify) != 0,
-		"annotate": value&int(model.PermissionModAnnFillForm) != 0,
+		"print":    value&permissionPrintRev2 != 0 || value&permissionPrintRev3 != 0,
+		"copy":     value&permissionExtract != 0 || value&permissionExtractRev3 != 0,
+		"modify":   value&permissionModify != 0,
+		"annotate": value&permissionAnnotate != 0,
 	}
+}
+
+func protectPermissionsFor(p ProtectPermissions) pdfedit.Permissions {
+	return pdfedit.Permissions{
+		Print:            p.Print,
+		HighQualityPrint: p.Print,
+		Modify:           p.Modify,
+		Copy:             p.Copy,
+		Accessibility:    p.Copy,
+		Annotate:         p.Annotate,
+	}
+}
+
+func permissionBitsFor(p pdfedit.Permissions) int {
+	value := 0
+	if p.Print {
+		value |= permissionPrintRev2 | permissionPrintRev3
+	}
+	if p.Copy {
+		value |= permissionExtract | permissionExtractRev3
+	}
+	if p.Modify {
+		value |= permissionModify
+	}
+	if p.Annotate {
+		value |= permissionAnnotate
+	}
+	return value
 }
 
 // ValidateProtectOptions checks every mode-independent rule without touching a
@@ -190,10 +226,21 @@ func EncryptPDF(ctx context.Context, inputPath, outputPath string, opts ProtectO
 	if ownerPassword == "" {
 		ownerPassword = opts.UserPassword
 	}
-	conf := model.NewAESConfiguration(opts.UserPassword, ownerPassword, protectKeyLength(opts.Encryption))
-	conf.Permissions = PermissionFlagsFor(opts.Permissions)
-
-	if err := api.EncryptFile(pdfCPUContext(ctx), inputPath, outputPath, conf); err != nil {
+	doc, openErr := pdfedit.OpenFile(inputPath, pdfedit.WithPassword(opts.UserPassword))
+	if openErr != nil {
+		return outcome, mapProtectOpenError(inputPath, openErr)
+	}
+	permissions := protectPermissionsFor(opts.Permissions)
+	if err := doc.Encrypt(pdfedit.EncryptionOptions{
+		UserPassword:  opts.UserPassword,
+		OwnerPassword: ownerPassword,
+		Algorithm:     normalizedEncryption(opts.Encryption),
+		Permissions:   &permissions,
+	}); err != nil {
+		_ = os.Remove(outputPath)
+		return outcome, mapProtectOpenError(inputPath, err)
+	}
+	if err := doc.Save(outputPath, pdfedit.SaveOptions{}); err != nil {
 		_ = os.Remove(outputPath)
 		return outcome, mapProtectOpenError(inputPath, err)
 	}
@@ -245,9 +292,15 @@ func DecryptPDF(ctx context.Context, inputPath, outputPath string, opts ProtectO
 		return outcome, protectPageLimitError(inputPath, pageCount)
 	}
 
-	conf := model.NewDefaultConfiguration()
-	conf.UserPW = opts.UserPassword
-	if err := api.DecryptFile(pdfCPUContext(ctx), inputPath, outputPath, conf); err != nil {
+	doc, openErr := pdfedit.OpenFile(inputPath, pdfedit.WithPassword(opts.UserPassword))
+	if openErr != nil {
+		return outcome, mapProtectOpenError(inputPath, openErr)
+	}
+	if err := doc.Decrypt(); err != nil {
+		_ = os.Remove(outputPath)
+		return outcome, mapProtectOpenError(inputPath, err)
+	}
+	if err := doc.Save(outputPath, pdfedit.SaveOptions{}); err != nil {
 		_ = os.Remove(outputPath)
 		return outcome, mapProtectOpenError(inputPath, err)
 	}
@@ -308,12 +361,19 @@ func SetPDFPermissions(ctx context.Context, inputPath, outputPath string, opts P
 		return outcome, protectPageLimitError(inputPath, pageCount)
 	}
 
-	conf := model.NewDefaultConfiguration()
-	conf.UserPW = opts.UserPassword
-	conf.OwnerPW = opts.OwnerPassword
-	conf.Permissions = PermissionFlagsFor(opts.Permissions)
-
-	if err := api.SetPermissionsFile(pdfCPUContext(ctx), inputPath, outputPath, conf); err != nil {
+	doc, openErr := pdfedit.OpenFile(inputPath, pdfedit.WithPassword(opts.OwnerPassword))
+	if openErr != nil {
+		return outcome, mapProtectOpenError(inputPath, openErr)
+	}
+	userPassword := opts.UserPassword
+	if userPassword == "" {
+		userPassword = opts.OwnerPassword
+	}
+	if err := doc.SetPermissions(protectPermissionsFor(opts.Permissions), userPassword, opts.OwnerPassword); err != nil {
+		_ = os.Remove(outputPath)
+		return outcome, mapProtectOpenError(inputPath, err)
+	}
+	if err := doc.Save(outputPath, pdfedit.SaveOptions{}); err != nil {
 		_ = os.Remove(outputPath)
 		return outcome, mapProtectOpenError(inputPath, err)
 	}
@@ -355,44 +415,43 @@ func SetPDFPermissions(ctx context.Context, inputPath, outputPath string, opts P
 // PageCountWithPassword opens inputPath with userPassword. A wrong or missing
 // password is a typed error, never a silent pass-through.
 func PageCountWithPassword(ctx context.Context, inputPath, userPassword string) (int, *PageOpError) {
-	file, err := os.Open(inputPath)
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return 0, pageOpCanceled("protect canceled", err)
+		}
+	}
+	if _, statErr := os.Stat(inputPath); statErr != nil {
+		return 0, &PageOpError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("input PDF is not accessible: %s", filepath.Base(inputPath)), Cause: statErr}
+	}
+	doc, err := pdfedit.OpenFile(inputPath, pdfedit.WithPassword(userPassword))
 	if err != nil {
-		return 0, &PageOpError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("input PDF is not accessible: %s", filepath.Base(inputPath)), Cause: err}
+		return 0, mapProtectOpenError(inputPath, err)
 	}
-	defer func() { _ = file.Close() }()
-
-	conf := model.NewDefaultConfiguration()
-	conf.UserPW = userPassword
-	readCtx, readErr := api.ReadContext(pdfCPUContext(ctx), file, conf)
-	if readErr != nil {
-		return 0, mapProtectOpenError(inputPath, readErr)
-	}
-	if validateErr := api.ValidateContext(pdfCPUContext(ctx), readCtx); validateErr != nil {
+	if validateErr := doc.Validate(); validateErr != nil {
 		return 0, mapProtectOpenError(inputPath, validateErr)
 	}
-	if readCtx == nil || readCtx.PageCount < 1 {
+	if doc.PageCount() < 1 {
 		return 0, &PageOpError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("the PDF has no pages: %s", filepath.Base(inputPath))}
 	}
 
-	return readCtx.PageCount, nil
+	return doc.PageCount(), nil
 }
 
 // PDFPermissions reads the user permission bits with userPassword.
 func PDFPermissions(ctx context.Context, inputPath, userPassword string) (int, *PageOpError) {
-	file, err := os.Open(inputPath)
-	if err != nil {
-		return 0, &PageOpError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("input PDF is not accessible: %s", filepath.Base(inputPath)), Cause: err}
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return 0, pageOpCanceled("protect canceled", err)
+		}
 	}
-	defer func() { _ = file.Close() }()
-
-	conf := model.NewDefaultConfiguration()
-	conf.UserPW = userPassword
-	value, err := api.Permissions(pdfCPUContext(ctx), file, conf)
+	doc, err := pdfedit.OpenFile(inputPath, pdfedit.WithPassword(userPassword))
 	if err != nil {
 		return 0, mapProtectOpenError(inputPath, err)
 	}
-
-	return value, nil
+	if !doc.Encrypted() {
+		return 0, nil
+	}
+	return permissionBitsFor(doc.Permissions()), nil
 }
 
 func readPDFPermissions(ctx context.Context, inputPath, userPassword string) (map[string]bool, *PageOpError) {
@@ -456,7 +515,7 @@ func verifyEncryptedOutput(ctx context.Context, outputPath string, opts ProtectO
 }
 
 func mapProtectOpenError(inputPath string, err error) *PageOpError {
-	if errors.Is(err, pdfcpu.ErrWrongPassword) || strings.Contains(strings.ToLower(err.Error()), "correct password") {
+	if errors.Is(err, pdfedit.ErrWrongPassword) || strings.Contains(strings.ToLower(err.Error()), "correct password") {
 		return &PageOpError{
 			Code:    ErrorCodeProtectWrongPassword,
 			Message: fmt.Sprintf("the password does not open %s", filepath.Base(inputPath)),

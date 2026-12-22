@@ -17,7 +17,7 @@ import (
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"fileforge-desktop/internal/testutil"
 )
 
 func writeConformanceTestPDF(t *testing.T, path string) {
@@ -41,9 +41,7 @@ func writeConformanceTestPDF(t *testing.T, path string) {
 	if err := file.Close(); err != nil {
 		t.Fatalf("close png: %v", err)
 	}
-	if err := api.ImportImagesFile(context.Background(), []string{pngPath}, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPath)
 }
 
 func conformanceRequest(inputs []string, mode string, options map[string]any) models.JobRequest {

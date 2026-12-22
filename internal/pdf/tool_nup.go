@@ -53,7 +53,7 @@ func (t *NUpTool) Manifest() models.ToolManifest {
 		SupportsBatch:    true,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"pdf"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "n-up", "booklet", "imposition", "pages"},
 		ResourceClass:    "cpu",
 	}

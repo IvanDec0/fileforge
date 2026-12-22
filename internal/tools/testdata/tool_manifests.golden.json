@@ -793,9 +793,7 @@
     "outputExtensions": [
       "json"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "pdfa",
@@ -821,9 +819,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "crop",
@@ -845,9 +841,7 @@
     "outputExtensions": [
       "json"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "einvoice",
@@ -878,9 +872,7 @@
       "tiff",
       "jp2"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "images",
@@ -903,9 +895,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "flatten",
@@ -931,9 +921,7 @@
       "pdf",
       "json"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "forms",
@@ -967,8 +955,7 @@
       "pdf"
     ],
     "runtimeDependencies": [
-      "libvips",
-      "pdfcpu"
+      "libvips"
     ],
     "tags": [
       "pdf",
@@ -993,9 +980,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "merge",
@@ -1019,9 +1004,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "n-up",
@@ -1074,9 +1057,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "optimize",
@@ -1099,9 +1080,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "encrypt",
@@ -1127,9 +1106,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "pages",
@@ -1153,9 +1130,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "reorder",
@@ -1179,9 +1154,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "rotate",
@@ -1204,9 +1177,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "split",
@@ -1229,9 +1200,7 @@
     "outputExtensions": [
       "pdf"
     ],
-    "runtimeDependencies": [
-      "pdfcpu"
-    ],
+    "runtimeDependencies": [],
     "tags": [
       "pdf",
       "stamp",

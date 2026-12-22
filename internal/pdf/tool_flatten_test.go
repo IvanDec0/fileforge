@@ -7,11 +7,6 @@ import (
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
-
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/color"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
 )
 
 func flattenToolRequest(inputs []string, options map[string]any) models.JobRequest {
@@ -28,13 +23,7 @@ func writeAnnotatedFixture(t *testing.T, path string) {
 
 	base := filepath.Join(t.TempDir(), "base.pdf")
 	writePDFFormFixture(t, base)
-	annotation := model.NewTextAnnotation(
-		*types.NewRectangle(20, 20, 80, 60), 0, "Review note", "note-1", "", 0,
-		&color.Gray, "Reviewer", nil, nil, "", "", 0, 0, 2, false, "Comment",
-	)
-	if err := api.AddAnnotationsFile(context.Background(), base, path, nil, annotation, model.NewDefaultConfiguration(), false); err != nil {
-		t.Fatalf("add annotation: %v", err)
-	}
+	addTextAnnotationForTool(t, base, path)
 }
 
 func TestFlattenToolLockPlanAndExecute(t *testing.T) {
@@ -74,7 +63,7 @@ func TestFlattenToolLockPlanAndExecute(t *testing.T) {
 	}
 }
 
-func TestFlattenToolAnnotationsPlanNeedsGhostscript(t *testing.T) {
+func TestFlattenToolAnnotationsPlanWithoutGhostscript(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "sheet.pdf")
 	writePDFFormFixture(t, input)
@@ -84,17 +73,16 @@ func TestFlattenToolAnnotationsPlanNeedsGhostscript(t *testing.T) {
 	t.Cleanup(func() { engine.GhostscriptLookPath = original })
 
 	tool := NewFlattenTool()
-	_, planErr := tool.Plan(context.Background(), flattenToolRequest([]string{input}, map[string]any{"mode": "annotations"}))
-	if planErr == nil || planErr.DetailCode != engine.ErrorCodeFlattenGhostscriptMissing {
+	plan, planErr := tool.Plan(context.Background(), flattenToolRequest([]string{input}, map[string]any{"mode": "annotations"}))
+	if planErr != nil {
 		t.Fatalf("plan error = %+v", planErr)
+	}
+	if len(plan.Outputs) != 1 {
+		t.Fatalf("outputs = %+v", plan.Outputs)
 	}
 }
 
 func TestFlattenToolBothFlattensAnnotationsAndFields(t *testing.T) {
-	if _, found := engine.ResolveGhostscriptPath(); !found {
-		t.Skip("Ghostscript is not installed")
-	}
-
 	dir := t.TempDir()
 	input := filepath.Join(dir, "annotated.pdf")
 	writeAnnotatedFixture(t, input)

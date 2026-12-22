@@ -2,7 +2,6 @@ package verify
 
 import (
 	"archive/zip"
-	"context"
 	"fmt"
 	"image"
 	"image/color"
@@ -15,8 +14,8 @@ import (
 
 	"fileforge-desktop/internal/models"
 
+	"fileforge-desktop/internal/testutil"
 	"github.com/IvanDec0/go-vips/vips"
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 func writeVerifyPNG(t *testing.T, path string, width, height int) {
@@ -99,9 +98,7 @@ func writeVerifyPDF(t *testing.T, path string, pages int) {
 		writeVerifyPNG(t, pngPath, 24, 24)
 		pngPaths = append(pngPaths, pngPath)
 	}
-	if err := api.ImportImagesFile(context.Background(), pngPaths, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPaths...)
 }
 
 // writeVerifyVideo generates a tiny H.264/AAC clip with ffmpeg so the video

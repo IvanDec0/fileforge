@@ -10,8 +10,6 @@ import (
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
-
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 // einvoiceToolXML is a minimal but complete EN 16931 CII invoice.
@@ -70,13 +68,7 @@ const einvoiceToolXML = `<?xml version="1.0" encoding="UTF-8"?>
 func attachEinvoiceToTestPDF(t *testing.T, pdfPath, name, xmlContent string) {
 	t.Helper()
 
-	attachmentPath := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(attachmentPath, []byte(xmlContent), 0o644); err != nil {
-		t.Fatalf("write attachment: %v", err)
-	}
-	if err := api.AddAttachmentsFile(context.Background(), pdfPath, pdfPath, []string{attachmentPath}, false, nil); err != nil {
-		t.Fatalf("attach %s: %v", name, err)
-	}
+	addAttachmentForTool(t, pdfPath, name, []byte(xmlContent))
 }
 
 func writeEinvoiceToolPDF(t *testing.T, path, name, xmlContent string) {

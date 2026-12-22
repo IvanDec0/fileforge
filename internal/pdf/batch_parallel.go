@@ -8,8 +8,8 @@ import (
 	"fileforge-desktop/internal/utils"
 )
 
-// pdfBatchWorkers caps concurrent PDF jobs. pdfcpu and Ghostscript each use
-// their own threads, so a small fan-out already saturates a desktop machine.
+// pdfBatchWorkers caps concurrent PDF jobs. The PDF engine and Ghostscript each
+// use their own threads, so a small fan-out already saturates a desktop machine.
 const pdfBatchWorkers = 4
 
 func pdfBatchWorkerCount() int {

@@ -18,8 +18,6 @@ import (
 	"fileforge-desktop/internal/verify"
 
 	"github.com/IvanDec0/go-pdfgen/pdfgen"
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
 // PDF → images fixtures are generated in the test temp dir: no binary assets
@@ -334,12 +332,7 @@ func TestPDFToImagesPlanRejectsEncryptedPDF(t *testing.T) {
 	writeToImagesPDF(t, plain, [][2]float64{{100, 200}})
 
 	encrypted := filepath.Join(dir, "locked.pdf")
-	config := model.NewDefaultConfiguration()
-	config.UserPW = "secret"
-	config.OwnerPW = "owner"
-	if err := api.EncryptFile(context.Background(), plain, encrypted, config); err != nil {
-		t.Fatalf("encrypt fixture: %v", err)
-	}
+	encryptPDFForTool(t, plain, encrypted, "secret", "owner")
 
 	_, planErr := NewPDFToImagesTool().Plan(context.Background(), toImagesTestRequest("single", []string{encrypted}, map[string]any{"dpi": 72}))
 	if planErr == nil {
@@ -562,9 +555,7 @@ func TestPDFToImagesRotatedPageSwapsDimensions(t *testing.T) {
 	writeToImagesPDF(t, input, [][2]float64{{100, 200}})
 
 	rotated := filepath.Join(dir, "rotated-90.pdf")
-	if err := api.RotateFile(context.Background(), input, rotated, 90, nil, model.NewDefaultConfiguration()); err != nil {
-		t.Fatalf("rotate fixture: %v", err)
-	}
+	rotatePDFForTool(t, input, rotated, 90)
 
 	req := toImagesTestRequest("single", []string{rotated}, map[string]any{"dpi": 72})
 	plan := toImagesPlan(t, req)

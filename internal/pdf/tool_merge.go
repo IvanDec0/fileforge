@@ -44,7 +44,7 @@ func (t *MergeTool) Manifest() models.ToolManifest {
 		SupportsBatch:    false,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"pdf"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "merge", "documents"},
 		ResourceClass:    "cpu",
 		MaxWorkers:       1,
@@ -131,7 +131,7 @@ func (t *MergeTool) ExecuteSingle(ctx context.Context, req models.JobRequest) (m
 
 // ExecutePlan merges exactly the resolved output and page ranges. It never
 // re-plans or re-resolves paths from req.Options: the engine owns planning.
-// pdfcpu has no page-level progress, so the engine reports honest stage names
+// The merger has no page-level progress, so the engine reports honest stage names
 // and per-input counts; no percentage is invented here.
 func (t *MergeTool) ExecutePlan(ctx context.Context, req models.JobRequest, plan models.PlanJobResponse, onProgress func(models.JobProgress)) ([]models.JobResultItem, *models.JobError) {
 	inputPath := strings.Join(req.InputPaths, ",")

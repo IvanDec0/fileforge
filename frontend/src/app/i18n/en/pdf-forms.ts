@@ -6,7 +6,7 @@ export const pdfFormsEn = {
   'pdfForms.page.titleLead': 'Read and fill',
   'pdfForms.page.titleTail': 'form fields',
   'pdfForms.page.sub':
-    'Read the AcroForm fields, fill them by name, import a pdfcpu JSON form or fill a batch from CSV, then lock the result read-only.',
+    'Read the AcroForm fields, fill them by name, import a form JSON or fill a batch from CSV, then lock the result read-only.',
   'pdfForms.output.sub':
     'Fill writes a new PDF; list writes a form JSON sidecar. The input is never modified.',
   'pdfForms.action.idle': 'Add PDFs to continue',
@@ -49,13 +49,13 @@ export const pdfFormsEn = {
 
   'pdfForms.json.title': 'Form JSON',
   'pdfForms.json.sub':
-    'Export the current values as pdfcpu form JSON, or paste a JSON document and import it into the table.',
+    'Export the current values as form JSON, or paste a JSON document and import it into the table.',
   'pdfForms.json.export': 'Export values',
   'pdfForms.json.import': 'Import values',
   'pdfForms.json.placeholder': '{"header":{},"forms":[...]}',
   'pdfForms.json.exported': 'Form JSON exported.',
   'pdfForms.json.imported': 'Imported {count} values.',
-  'pdfForms.json.invalid': 'That text is not a pdfcpu form JSON document.',
+  'pdfForms.json.invalid': 'That text is not a form JSON document.',
   'pdfForms.json.noFields': 'Read the fields before exporting values.',
 
   'pdfForms.csv.note':

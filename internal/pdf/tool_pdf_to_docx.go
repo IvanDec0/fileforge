@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/outputplan"
@@ -107,7 +107,11 @@ func (t *PDFToDOCXTool) Plan(_ context.Context, req models.JobRequest) (models.P
 		return planFailure(plan, parseErr)
 	}
 
-	pages, pageErr := api.PageCountFile(context.Background(), parsed.InputPath)
+	doc, pageErr := pdfedit.OpenFile(parsed.InputPath)
+	pages := 0
+	if pageErr == nil {
+		pages = doc.PageCount()
+	}
 	if pageErr != nil || pages <= 0 {
 		jobErr := models.NewCanonicalJobError(
 			engine.PDFToDOCXErrorInvalidInput,

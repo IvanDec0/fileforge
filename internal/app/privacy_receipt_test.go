@@ -27,7 +27,7 @@ import (
 	appweb "fileforge-desktop/internal/web"
 	webengine "fileforge-desktop/internal/web/engine"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"fileforge-desktop/internal/testutil"
 )
 
 func assertNetworkUnused(t *testing.T, result models.JobResult) {
@@ -100,9 +100,7 @@ func writePrivacyPDF(t *testing.T, path string) {
 
 	pngPath := filepath.Join(t.TempDir(), "page.png")
 	writePrivacyPNG(t, pngPath, 64, 96)
-	if err := api.ImportImagesFile(context.Background(), []string{pngPath}, path, nil, nil); err != nil {
-		t.Fatalf("create pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPath)
 }
 
 func writePrivacyClip(t *testing.T, path string) {

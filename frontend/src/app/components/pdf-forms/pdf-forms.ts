@@ -42,7 +42,7 @@ export interface FormField {
   page?: number;
 }
 
-type PdfcpuForm = {
+type FormJsonGroup = {
   textfield?: Array<{ id?: string; name?: string; value?: string }>;
   datefield?: Array<{ id?: string; name?: string; value?: string }>;
   checkbox?: Array<{ id?: string; name?: string; value?: boolean }>;
@@ -212,7 +212,7 @@ export class PdfForms extends PdfPageOpsToolPage {
       return;
     }
 
-    const form: PdfcpuForm = {
+    const form: FormJsonGroup = {
       textfield: [],
       datefield: [],
       checkbox: [],

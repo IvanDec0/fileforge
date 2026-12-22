@@ -1,11 +1,9 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -13,7 +11,7 @@ import (
 
 	"fileforge-desktop/internal/platform/fsx"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 const (
@@ -59,7 +57,7 @@ const (
 )
 
 // MergeProgressEvent is one coarse merge update. It deliberately carries no
-// percentage: pdfcpu exposes no page-level progress, so callers get honest
+// percentage: the merger exposes no page-level progress, so callers get honest
 // per-input counts and stage names instead of a fabricated number.
 type MergeProgressEvent struct {
 	Stage   string
@@ -79,7 +77,7 @@ func MergeWithPageRanges(ctx context.Context, inputPaths []string, outputPath st
 }
 
 // MergeWithPageRangesProgress is MergeWithPageRanges with optional progress.
-// pdfcpu merges in one call, so the events count the inputs as they are
+// The merge runs in one call, so the events count the inputs as they are
 // validated and prepared. The last input unit is reserved for the combine and
 // publication steps, which keeps the count monotonic and below 100 until the
 // merged file is written.
@@ -111,17 +109,10 @@ func MergeWithPageRangesProgress(ctx context.Context, inputPaths []string, outpu
 	})
 
 	ranges := normalizeMergePageRanges(pageRanges, len(inputPaths))
-	if !hasMergePageRanges(ranges) {
-		if err := api.MergeCreateFile(pdfCPUContext(ctx), inputPaths, outputPath, false, newPDFCPUConfig()); err != nil {
-			return &MergeError{Code: ErrorCodeMergeFailed, Message: "failed to merge PDF files", Cause: err}
+	if hasMergePageRanges(ranges) {
+		if rangeErr := ValidateMergePageRanges(inputPaths, ranges); rangeErr != nil {
+			return rangeErr
 		}
-
-		emitMergeDone(onProgress, len(inputPaths))
-		return nil
-	}
-
-	if rangeErr := ValidateMergePageRanges(inputPaths, ranges); rangeErr != nil {
-		return rangeErr
 	}
 
 	if mergeErr := mergeSelectedPages(ctx, inputPaths, outputPath, ranges); mergeErr != nil {
@@ -160,7 +151,7 @@ func emitMergeDone(onProgress MergeProgressFunc, inputCount int) {
 }
 
 // ValidateMergePageRanges checks every non-empty page range against its input
-// PDF. Ranges use pdfcpu page selection syntax ("1", "1-3", "1,3-5", "even").
+// PDF. Ranges use page selection syntax ("1", "1-3", "1,3-5", "even").
 // Empty entries mean "whole file" and are skipped.
 func ValidateMergePageRanges(inputPaths []string, pageRanges []string) *MergeError {
 	ranges := normalizeMergePageRanges(pageRanges, len(inputPaths))
@@ -170,7 +161,7 @@ func ValidateMergePageRanges(inputPaths []string, pageRanges []string) *MergeErr
 			continue
 		}
 
-		pageCount, err := api.PageCountFile(context.Background(), inputPath)
+		doc, err := pdfedit.OpenFile(inputPath)
 		if err != nil {
 			return &MergeError{
 				Code:    ErrorCodeInvalidInputPDF,
@@ -179,6 +170,7 @@ func ValidateMergePageRanges(inputPaths []string, pageRanges []string) *MergeErr
 				Cause:   err,
 			}
 		}
+		pageCount := doc.PageCount()
 
 		if rangeErr := validateMergePageRange(inputPath, ranges[i], pageCount); rangeErr != nil {
 			return rangeErr
@@ -205,7 +197,11 @@ func validateMergeInputs(ctx context.Context, inputPaths []string, onProgress Me
 			continue
 		}
 
-		if err := api.ValidateFile(pdfCPUContext(ctx), inputPath, newPDFCPUConfig(), nil); err != nil {
+		doc, err := pdfedit.OpenFile(inputPath)
+		if err == nil {
+			err = doc.Validate()
+		}
+		if err != nil {
 			code := classifyInputValidationError(err)
 			inputValidationErrors = append(inputValidationErrors, map[string]any{
 				"inputPath": inputPath,
@@ -216,7 +212,7 @@ func validateMergeInputs(ctx context.Context, inputPaths []string, onProgress Me
 			continue
 		}
 
-		// Validation is the per-input phase of a pdfcpu merge, which has no
+		// Validation is the per-input phase of a merge, which has no
 		// page-level hook. The last input unit is reserved for the combine step
 		// so the reported count never reaches 100 before the file is written.
 		if index < mergeCombineProgress(len(inputPaths)) {
@@ -239,82 +235,43 @@ func validateMergeInputs(ctx context.Context, inputPaths []string, onProgress Me
 func mergeSelectedPages(ctx context.Context, inputPaths []string, outputPath string, ranges []string) error {
 	trimmedOutput := strings.TrimSpace(outputPath)
 
+	docs := make([]*pdfedit.Document, 0, len(inputPaths))
+	for i, inputPath := range inputPaths {
+		if err := ctx.Err(); err != nil {
+			return &MergeError{Code: "CANCELED", Message: "merge canceled", Cause: err}
+		}
+		doc, openErr := pdfedit.OpenFile(inputPath)
+		if openErr != nil {
+			return &MergeError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("input PDF is not accessible: %s", filepath.Base(inputPath)), Cause: openErr}
+		}
+		_ = i
+		docs = append(docs, doc)
+	}
+	merged, mergeErr := pdfedit.MergeWithRanges(docs, ranges)
+	if mergeErr != nil {
+		return &MergeError{Code: ErrorCodeMergeFailed, Message: "failed to merge PDF files", Cause: mergeErr}
+	}
+	data, bytesErr := merged.Bytes(pdfedit.SaveOptions{})
+	if bytesErr != nil {
+		return &MergeError{Code: ErrorCodeMergeFailed, Message: "failed to merge PDF files", Cause: bytesErr}
+	}
+
 	outputFile, err := os.OpenFile(trimmedOutput, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		if errors.Is(err, os.ErrExist) {
 			return &MergeError{Code: ErrorCodeMergeOutputExists, Message: fmt.Sprintf("output file already exists: %s", trimmedOutput)}
 		}
-
 		return &MergeError{Code: ErrorCodeOutputDirNotWritable, Message: fmt.Sprintf("output path is not writable: %s", trimmedOutput), Cause: err}
 	}
-
-	readers := make([]io.ReadSeeker, 0, len(inputPaths))
-	openInputs := make([]*os.File, 0, len(inputPaths))
-	completed := false
-
-	defer func() {
-		for _, inputFile := range openInputs {
-			_ = inputFile.Close()
-		}
-
-		if completed {
-			return
-		}
-
+	if _, writeErr := outputFile.Write(data); writeErr != nil {
 		_ = outputFile.Close()
 		_ = os.Remove(trimmedOutput)
-	}()
-
-	for i, inputPath := range inputPaths {
-		if err := ctx.Err(); err != nil {
-			return &MergeError{Code: "CANCELED", Message: "merge canceled", Cause: err}
-		}
-
-		inputFile, openErr := os.Open(inputPath)
-		if openErr != nil {
-			return &MergeError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("input PDF is not accessible: %s", filepath.Base(inputPath)), Cause: openErr}
-		}
-
-		rangeExpr := strings.TrimSpace(ranges[i])
-		if rangeExpr == "" {
-			openInputs = append(openInputs, inputFile)
-			readers = append(readers, inputFile)
-			continue
-		}
-
-		tokens, parseErr := api.ParsePageSelection(rangeExpr)
-		if parseErr != nil || len(tokens) == 0 {
-			_ = inputFile.Close()
-			return &MergeError{
-				Code:    ErrorCodeMergePageRangeInvalid,
-				Message: fmt.Sprintf("invalid page range %q for %s", rangeExpr, filepath.Base(inputPath)),
-				Cause:   parseErr,
-			}
-		}
-
-		var collected bytes.Buffer
-		collectErr := api.Collect(pdfCPUContext(ctx), inputFile, &collected, tokens, newPDFCPUConfig())
-		_ = inputFile.Close()
-		if collectErr != nil {
-			return &MergeError{
-				Code:    ErrorCodeMergePageRangeInvalid,
-				Message: fmt.Sprintf("failed to select pages %q from %s", rangeExpr, filepath.Base(inputPath)),
-				Cause:   collectErr,
-			}
-		}
-
-		readers = append(readers, bytes.NewReader(collected.Bytes()))
+		return &MergeError{Code: ErrorCodeMergeFailed, Message: "failed to merge PDF files", Cause: writeErr}
 	}
-
-	if mergeErr := api.MergeRaw(pdfCPUContext(ctx), readers, outputFile, false, newPDFCPUConfig()); mergeErr != nil {
-		return &MergeError{Code: ErrorCodeMergeFailed, Message: "failed to merge PDF files", Cause: mergeErr}
-	}
-
 	if closeErr := outputFile.Close(); closeErr != nil {
+		_ = os.Remove(trimmedOutput)
 		return &MergeError{Code: ErrorCodeMergeFailed, Message: "failed to finalize merged PDF", Cause: closeErr}
 	}
-
-	completed = true
 	return nil
 }
 
@@ -340,17 +297,24 @@ func hasMergePageRanges(ranges []string) bool {
 func validateMergePageRange(inputPath, rangeExpr string, pageCount int) *MergeError {
 	fileName := filepath.Base(inputPath)
 
-	tokens, err := api.ParsePageSelection(rangeExpr)
-	if err != nil || len(tokens) == 0 {
+	rawTokens := strings.Split(rangeExpr, ",")
+	if len(rawTokens) == 0 {
 		return &MergeError{
 			Code:    ErrorCodeMergePageRangeInvalid,
 			Message: fmt.Sprintf("invalid page range %q for %s", rangeExpr, fileName),
 			Details: mergePageRangeDetails(inputPath, rangeExpr, pageCount),
-			Cause:   err,
 		}
 	}
-
-	for _, token := range tokens {
+	seen := make(map[int]bool)
+	for _, rawToken := range rawTokens {
+		token := strings.TrimSpace(rawToken)
+		if token == "" {
+			return &MergeError{
+				Code:    ErrorCodeMergePageRangeInvalid,
+				Message: fmt.Sprintf("invalid page range %q for %s", rangeExpr, fileName),
+				Details: mergePageRangeDetails(inputPath, rangeExpr, pageCount),
+			}
+		}
 		if tokenErr := validateMergePageRangeToken(token, pageCount); tokenErr != nil {
 			return &MergeError{
 				Code:    ErrorCodeMergePageRangeInvalid,
@@ -358,32 +322,30 @@ func validateMergePageRange(inputPath, rangeExpr string, pageCount int) *MergeEr
 				Details: mergePageRangeDetails(inputPath, rangeExpr, pageCount),
 			}
 		}
-	}
-
-	collected, err := api.PagesForPageCollection(pageCount, tokens)
-	if err != nil {
-		return &MergeError{
-			Code:    ErrorCodeMergePageRangeInvalid,
-			Message: fmt.Sprintf("invalid page range %q for %s", rangeExpr, fileName),
-			Details: mergePageRangeDetails(inputPath, rangeExpr, pageCount),
-			Cause:   err,
+		pages, parseErr := pdfedit.ParsePageSelection(token, pageCount)
+		if parseErr != nil {
+			return &MergeError{
+				Code:    ErrorCodeMergePageRangeInvalid,
+				Message: fmt.Sprintf("invalid page range %q for %s", rangeExpr, fileName),
+				Details: mergePageRangeDetails(inputPath, rangeExpr, pageCount),
+				Cause:   parseErr,
+			}
+		}
+		for _, page := range pages {
+			if seen[page] {
+				return &MergeError{
+					Code:    ErrorCodeMergePageRangeInvalid,
+					Message: fmt.Sprintf("page range %q for %s selects overlapping pages", rangeExpr, fileName),
+					Details: mergePageRangeDetails(inputPath, rangeExpr, pageCount),
+				}
+			}
+			seen[page] = true
 		}
 	}
-
-	selected, err := api.PagesForSelection(pageCount, tokens, false)
-	if err != nil {
+	if len(seen) == 0 {
 		return &MergeError{
 			Code:    ErrorCodeMergePageRangeInvalid,
-			Message: fmt.Sprintf("invalid page range %q for %s", rangeExpr, fileName),
-			Details: mergePageRangeDetails(inputPath, rangeExpr, pageCount),
-			Cause:   err,
-		}
-	}
-
-	if len(collected) != len(selected) {
-		return &MergeError{
-			Code:    ErrorCodeMergePageRangeInvalid,
-			Message: fmt.Sprintf("page range %q for %s selects overlapping pages", rangeExpr, fileName),
+			Message: fmt.Sprintf("page range %q for %s selects no pages", rangeExpr, fileName),
 			Details: mergePageRangeDetails(inputPath, rangeExpr, pageCount),
 		}
 	}

@@ -11,8 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"fileforge-desktop/internal/testutil"
+
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // writePageOpPNG writes a PNG with an exact pixel size so an imported page has
@@ -52,49 +53,26 @@ func writePageOpSizedPDF(t *testing.T, path string, sizes [][2]int) {
 		pngPaths = append(pngPaths, pngPath)
 	}
 
-	if err := api.ImportImagesFile(context.Background(), pngPaths, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPaths...)
 }
 
 // writePageOpBlankPDF builds a PDF with blank pages and no embedded images.
 func writePageOpBlankPDF(t *testing.T, path string, pages int) {
 	t.Helper()
-
-	var builder strings.Builder
-	builder.WriteString(`{"pages":{`)
-	for page := 1; page <= pages; page++ {
-		if page > 1 {
-			builder.WriteString(",")
-		}
-		fmt.Fprintf(&builder, `"%d":{"content":{}}`, page)
-	}
-	builder.WriteString(`}}`)
-
-	file, err := os.Create(path)
-	if err != nil {
-		t.Fatalf("create blank pdf: %v", err)
-	}
-	if err := api.Create(context.Background(), nil, strings.NewReader(builder.String()), file, model.NewDefaultConfiguration()); err != nil {
-		_ = file.Close()
-		t.Fatalf("create blank pdf: %v", err)
-	}
-	if err := file.Close(); err != nil {
-		t.Fatalf("close blank pdf: %v", err)
-	}
+	testutil.WriteBlankPDF(t, path, pages)
 }
 
 func pageOpTestDims(t *testing.T, path string) []string {
 	t.Helper()
 
-	dims, err := api.PageDimsFile(context.Background(), path)
+	doc, err := pdfedit.OpenFile(path)
 	if err != nil {
 		t.Fatalf("read page dims of %s: %v", filepath.Base(path), err)
 	}
-
+	dims := doc.PageInfos()
 	formatted := make([]string, 0, len(dims))
 	for _, dim := range dims {
-		formatted = append(formatted, dim.String())
+		formatted = append(formatted, fmt.Sprintf("%.6fx%.6f", dim.Width, dim.Height))
 	}
 
 	return formatted
@@ -103,20 +81,14 @@ func pageOpTestDims(t *testing.T, path string) []string {
 func pageOpTestRotations(t *testing.T, path string) []int {
 	t.Helper()
 
-	file, err := os.Open(path)
-	if err != nil {
-		t.Fatalf("open %s: %v", filepath.Base(path), err)
-	}
-	defer func() { _ = file.Close() }()
-
-	info, err := api.PDFInfo(context.Background(), file, path, nil, false, model.NewDefaultConfiguration())
+	doc, err := pdfedit.OpenFile(path)
 	if err != nil {
 		t.Fatalf("read info of %s: %v", filepath.Base(path), err)
 	}
-
-	rotations := make([]int, 0, len(info.PageBoundaries))
-	for _, boundaries := range info.PageBoundaries {
-		rotations = append(rotations, boundaries.Rot)
+	infos := doc.PageInfos()
+	rotations := make([]int, 0, len(infos))
+	for _, info := range infos {
+		rotations = append(rotations, info.Rotation)
 	}
 
 	return rotations
@@ -160,8 +132,8 @@ func TestRotateAllPagesTurnsEveryPage(t *testing.T) {
 			t.Fatalf("page %d rotation = %d, want 90", i+1, rotation)
 		}
 	}
-	if count, err := api.PageCountFile(context.Background(), output); err != nil || count != 3 {
-		t.Fatalf("page count = %d, err = %v; want 3", count, err)
+	if count := pageCountForTest(t, output); count != 3 {
+		t.Fatalf("page count = %d; want 3", count)
 	}
 }
 
@@ -234,8 +206,8 @@ func TestRemovePagesDeletesSelection(t *testing.T) {
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("remaining pages = %v, want %v", got, want)
 	}
-	if count, err := api.PageCountFile(context.Background(), output); err != nil || count != 2 {
-		t.Fatalf("page count = %d, err = %v; want 2", count, err)
+	if count := pageCountForTest(t, output); count != 2 {
+		t.Fatalf("page count = %d; want 2", count)
 	}
 }
 

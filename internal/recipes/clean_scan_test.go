@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	"fileforge-desktop/internal/jobhistory"
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf"
@@ -283,7 +281,7 @@ func TestRunCleanScanProducesSearchableOutputs(t *testing.T) {
 		t.Fatalf("unexpected outputs: %+v", result.Outputs)
 	}
 
-	pages, pageErr := api.PageCountFile(context.Background(), pdfPath)
+	pages, pageErr := pdfeditPageCount(pdfPath)
 	if pageErr != nil || pages != 2 {
 		t.Fatalf("expected 2 pages, got %d (err=%v)", pages, pageErr)
 	}

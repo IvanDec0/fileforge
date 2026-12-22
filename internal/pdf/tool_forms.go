@@ -67,7 +67,7 @@ func (t *FormsTool) Manifest() models.ToolManifest {
 		SupportsBatch:    true,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"pdf", "json"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "forms", "acroform", "fill", "lock", "csv"},
 		ResourceClass:    "cpu",
 	}

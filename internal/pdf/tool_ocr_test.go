@@ -9,8 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/testutil"
@@ -374,9 +372,9 @@ func TestOCRToolExecuteSingleWithProgress(t *testing.T) {
 		t.Fatalf("unexpected outputs: %+v", item.Outputs)
 	}
 
-	pages, pageErr := api.PageCountFile(context.Background(), pdfPath)
-	if pageErr != nil || pages != 2 {
-		t.Fatalf("expected 2 pages, got %d (err=%v)", pages, pageErr)
+	pages := pageCountForTool(t, pdfPath)
+	if pages != 2 {
+		t.Fatalf("expected 2 pages, got %d", pages)
 	}
 	if text, readErr := os.ReadFile(textPath); readErr != nil || len(strings.TrimSpace(string(text))) == 0 {
 		t.Fatalf("expected a non-empty sidecar, read err = %v", readErr)

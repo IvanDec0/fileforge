@@ -12,8 +12,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 
 	"fileforge-desktop/internal/doc"
 	docengine "fileforge-desktop/internal/doc/engine"
@@ -623,7 +622,7 @@ func verifyArchiveDocument(pdfPath, reportedHash string) (models.VerificationRep
 		return archiveFailedVerification(report, checks, archivePDFAMarkerCheck, archivePDFAMarkerFailure(part, conformance, markerErr))
 	}
 
-	pages, pageErr := api.PageCountFile(context.Background(), pdfPath)
+	pages, pageErr := pdfeditPageCount(pdfPath)
 	facts.PageCount = pages
 	pagesPassed := pageErr == nil && pages > 0
 	checks = append(checks, models.VerificationCheck{
@@ -710,26 +709,19 @@ func archivePDFVersion(header []byte) string {
 }
 
 // archivePDFAIdentification reads the XMP metadata stream and extracts the
-// PDF/A part and conformance. pdfcpu decompresses the metadata stream, so the
+// PDF/A part and conformance. The PDF reader decompresses the metadata stream, so the
 // check does not depend on Ghostscript's stream layout.
 func archivePDFAIdentification(path string) (string, string, error) {
-	file, err := os.Open(path)
+	doc, err := pdfedit.OpenFile(path)
 	if err != nil {
 		return "", "", err
 	}
-	defer func() {
-		_ = file.Close()
-	}()
-
-	var builder strings.Builder
-	if err := api.ExtractMetadata(context.Background(), file, func(metadata pdfcpu.Metadata) error {
-		_, copyErr := io.Copy(&builder, metadata)
-		return copyErr
-	}, nil); err != nil {
+	metadata, err := doc.XMP()
+	if err != nil {
 		return "", "", err
 	}
 
-	xmp := builder.String()
+	xmp := string(metadata)
 	part := ""
 	if match := archivePDFAPartPattern.FindStringSubmatch(xmp); len(match) == 2 {
 		part = strings.TrimSpace(match[1])

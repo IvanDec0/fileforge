@@ -23,7 +23,7 @@ export const pdfProtectEs = {
     'Requiere la contraseña de usuario actual. Una contraseña incorrecta es un error.',
   'pdfProtect.mode.permissions': 'Cambiar permisos',
   'pdfProtect.mode.permissions.help':
-    'Conserva las contraseñas actuales y reescribe los permisos. pdfcpu requiere la contraseña de propietario.',
+    'Conserva las contraseñas actuales y reescribe los permisos. Se requiere la contraseña de propietario.',
 
   'pdfProtect.encryption.label': 'Cifrado',
   'pdfProtect.encryption.aes256': 'AES-256',

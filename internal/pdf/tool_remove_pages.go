@@ -47,7 +47,7 @@ func (t *RemovePagesTool) Manifest() models.ToolManifest {
 		SupportsBatch:    true,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"pdf"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "pages", "delete", "remove"},
 		ResourceClass:    "cpu",
 	}

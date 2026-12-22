@@ -5,7 +5,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // ReadDocumentTitle returns the document information Title without rendering,
@@ -13,10 +13,14 @@ import (
 // is metadata, not a full integrity check. An empty title is not an error: the
 // caller falls back to another naming source.
 func ReadDocumentTitle(ctx context.Context, reader io.ReadSeeker, fileName string) (string, error) {
-	info, err := api.PDFInfo(pdfCPUContext(ctx), reader, fileName, nil, false, newPDFCPUConfig())
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+	}
+	doc, err := pdfedit.OpenReader(reader)
 	if err != nil {
 		return "", err
 	}
-
-	return strings.TrimSpace(info.Title), nil
+	return strings.TrimSpace(doc.Title()), nil
 }

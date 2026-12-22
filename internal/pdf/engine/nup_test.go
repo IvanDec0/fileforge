@@ -9,11 +9,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"fileforge-desktop/internal/testutil"
+
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 )
 
 type nupFixturePage struct {
@@ -24,32 +26,48 @@ type nupFixturePage struct {
 func writeNUpFixture(t *testing.T, path string, pages []nupFixturePage) {
 	t.Helper()
 
-	var b strings.Builder
-	b.WriteString(`{"pages":{`)
+	dir := t.TempDir()
+	imagePaths := make([]string, 0, len(pages))
 	for index, page := range pages {
-		if index > 0 {
-			b.WriteString(",")
+		img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+		fill := color.RGBA{R: 255, G: 255, B: 255, A: 255}
+		if parsed, err := parseFixtureColor(page.Color); err == nil {
+			fill = parsed
 		}
-		fields := make([]string, 0, 3)
-		if page.Paper != "" {
-			fields = append(fields, fmt.Sprintf(`"paper":%q`, page.Paper))
+		for y := 0; y < 64; y++ {
+			for x := 0; x < 64; x++ {
+				img.SetRGBA(x, y, fill)
+			}
 		}
-		if page.Color != "" {
-			fields = append(fields, fmt.Sprintf(`"bgCol":%q`, page.Color))
+		imagePath := filepath.Join(dir, fmt.Sprintf("page-%d.png", index+1))
+		f, err := os.Create(imagePath)
+		if err != nil {
+			t.Fatalf("create fixture image: %v", err)
 		}
-		fields = append(fields, `"content":{}`)
-		fmt.Fprintf(&b, `"%d":{%s}`, index+1, strings.Join(fields, ","))
+		if err := png.Encode(f, img); err != nil {
+			_ = f.Close()
+			t.Fatalf("encode fixture image: %v", err)
+		}
+		if err := f.Close(); err != nil {
+			t.Fatalf("close fixture image: %v", err)
+		}
+		imagePaths = append(imagePaths, imagePath)
 	}
-	b.WriteString(`}}`)
+	testutil.WritePDFFromImages(t, path, imagePaths...)
+}
 
-	f, err := os.Create(path)
-	if err != nil {
-		t.Fatalf("create fixture: %v", err)
+func parseFixtureColor(value string) (color.RGBA, error) {
+	value = strings.TrimPrefix(strings.TrimSpace(value), "#")
+	if len(value) != 6 {
+		return color.RGBA{}, fmt.Errorf("invalid color %q", value)
 	}
-	defer func() { _ = f.Close() }()
-	if err := api.Create(context.Background(), nil, strings.NewReader(b.String()), f, model.NewDefaultConfiguration()); err != nil {
-		t.Fatalf("create fixture pdf: %v", err)
+	r, err1 := strconv.ParseUint(value[0:2], 16, 8)
+	g, err2 := strconv.ParseUint(value[2:4], 16, 8)
+	b, err3 := strconv.ParseUint(value[4:6], 16, 8)
+	if err1 != nil || err2 != nil || err3 != nil {
+		return color.RGBA{}, fmt.Errorf("invalid color %q", value)
 	}
+	return color.RGBA{R: uint8(r), G: uint8(g), B: uint8(b), A: 255}, nil
 }
 
 func requireNUpTool(t *testing.T, name string) {
@@ -167,14 +185,11 @@ func TestNUpGridPageCountAndPaper(t *testing.T) {
 				t.Fatalf("n-up: %v", err)
 			}
 
-			count, countErr := api.PageCountFile(context.Background(), out)
-			if countErr != nil || count != testCase.want {
-				t.Fatalf("page count = %d, err = %v, want %d", count, countErr, testCase.want)
+			count := pageCountForTest(t, out)
+			if count != testCase.want {
+				t.Fatalf("page count = %d, want %d", count, testCase.want)
 			}
-			dims, dimErr := api.PageDimsFile(context.Background(), out)
-			if dimErr != nil {
-				t.Fatalf("dims: %v", dimErr)
-			}
+			dims := pageDimsForTest(t, out)
 			for index, dim := range dims {
 				if dim.Width != testCase.width || dim.Height != testCase.height {
 					t.Fatalf("page %d size = %0.0fx%0.0f, want %0.0fx%0.0f", index+1, dim.Width, dim.Height, testCase.width, testCase.height)
@@ -243,7 +258,7 @@ func TestNUpBookletOrderAndBlankPadding(t *testing.T) {
 		t.Fatalf("booklet: %v", err)
 	}
 
-	count, _ := api.PageCountFile(context.Background(), out)
+	count := pageCountForTest(t, out)
 	if count != 2 {
 		t.Fatalf("booklet page count = %d, want 2", count)
 	}
@@ -284,7 +299,7 @@ func TestNUpBookletBindingCounts(t *testing.T) {
 		}); err != nil {
 			t.Fatalf("booklet %s: %v", binding, err)
 		}
-		count, _ := api.PageCountFile(context.Background(), out)
+		count := pageCountForTest(t, out)
 		if count != NUpExpectedPageCount(8, 4, true) {
 			t.Fatalf("binding %s page count = %d", binding, count)
 		}
@@ -379,12 +394,7 @@ func TestNUpPageLimitAndProtectedInput(t *testing.T) {
 	plain := filepath.Join(dir, "plain.pdf")
 	encrypted := filepath.Join(dir, "encrypted.pdf")
 	writeNUpFixture(t, plain, []nupFixturePage{{Color: "#ffffff"}})
-	conf := model.NewDefaultConfiguration()
-	conf.UserPW = "secret"
-	conf.OwnerPW = "secret"
-	if encryptErr := api.EncryptFile(context.Background(), plain, encrypted, conf); encryptErr != nil {
-		t.Fatalf("encrypt: %v", encryptErr)
-	}
+	encryptPDFForTest(t, plain, encrypted, "secret", "secret")
 	err = NUp(context.Background(), encrypted, out, NUpOptions{PerSheet: 2, Paper: "A4", Orientation: "portrait", Binding: "long"})
 	if err == nil || err.Code != ErrorCodeProtectedInputPDF {
 		t.Fatalf("encrypted n-up error = %+v, want %s", err, ErrorCodeProtectedInputPDF)
@@ -393,22 +403,16 @@ func TestNUpPageLimitAndProtectedInput(t *testing.T) {
 
 func writeNUpLargePDF(t *testing.T, path string, pageCount int) {
 	t.Helper()
-
-	dir := t.TempDir()
-	parts := make([]string, 0, 3)
-	remaining := pageCount
-	for index := 0; remaining > 0; index++ {
-		chunk := remaining
-		if chunk > 1000 {
-			chunk = 1000
-		}
-		chunkPath := filepath.Join(dir, fmt.Sprintf("chunk-%d.pdf", index))
-		pages := make([]nupFixturePage, chunk)
-		writeNUpFixture(t, chunkPath, pages)
-		parts = append(parts, chunkPath)
-		remaining -= chunk
+	doc, err := pdfgen.New()
+	if err != nil {
+		t.Fatalf("new large fixture: %v", err)
 	}
-	if err := api.MergeCreateFile(context.Background(), parts, path, false, nil); err != nil {
-		t.Fatalf("merge large fixture: %v", err)
+	for i := 0; i < pageCount; i++ {
+		if err := doc.AddPage(); err != nil {
+			t.Fatalf("add large fixture page: %v", err)
+		}
+	}
+	if err := doc.SaveFile(path); err != nil {
+		t.Fatalf("save large fixture: %v", err)
 	}
 }

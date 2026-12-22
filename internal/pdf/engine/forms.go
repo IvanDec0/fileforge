@@ -4,26 +4,21 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/form"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/primitives"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // PDF forms: list AcroForm fields, fill them from validated values and lock
-// them read-only. pdfcpu reads and writes the field tree; the planner validates
+// them read-only. The editor reads and writes the field tree; the planner validates
 // the requested field names and value types against the real field list before
 // anything is written, and every fill is read back field by field.
 //
-// pdfcpu has no AcroForm flatten (issue #1321): locking fields is the honest
+// Locking fields is the honest
 // "make them read-only" operation. Visual flattening is a separate Ghostscript
 // pass in flatten.go.
 
@@ -33,7 +28,7 @@ const (
 	// FormMaxFieldCount bounds how many fields a single document may expose.
 	FormMaxFieldCount = 5000
 
-	// FormFieldTypeText covers pdfcpu's text and date fields. pdfcpu reports a
+	// FormFieldTypeText covers text and date fields. The reader reports a
 	// date field as a text field with a format; the UI edits both as text.
 	FormFieldTypeText     = "text"
 	FormFieldTypeCheckbox = "checkbox"
@@ -112,7 +107,7 @@ func ListFormFields(ctx context.Context, inputPath string) ([]FormField, *PageOp
 		}
 	}
 
-	fields, readErr := readPDFCPUFormFields(ctx, inputPath)
+	fields, readErr := readFormFields(ctx, inputPath)
 	if readErr != nil {
 		return nil, readErr
 	}
@@ -130,13 +125,7 @@ func ListFormFields(ctx context.Context, inputPath string) ([]FormField, *PageOp
 		}
 	}
 
-	flags := readFormFieldFlags(ctx, inputPath)
-	result := make([]FormField, 0, len(fields))
-	for _, field := range fields {
-		info := flags[field.Name]
-		result = append(result, projectFormField(field, info))
-	}
-
+	result := fields
 	sort.SliceStable(result, func(i, j int) bool {
 		if result[i].Page != result[j].Page {
 			return result[i].Page < result[j].Page
@@ -147,18 +136,28 @@ func ListFormFields(ctx context.Context, inputPath string) ([]FormField, *PageOp
 	return result, nil
 }
 
-func readPDFCPUFormFields(ctx context.Context, inputPath string) ([]form.Field, *PageOpError) {
-	file, err := os.Open(inputPath)
+func readFormFields(ctx context.Context, inputPath string) ([]FormField, *PageOpError) {
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, pageOpCanceled("list form fields canceled", err)
+		}
+	}
+	doc, err := pdfedit.OpenFile(inputPath)
 	if err != nil {
+		if pageOpErrorIsProtected(err) {
+			return nil, &PageOpError{
+				Code:    ErrorCodeProtectedInputPDF,
+				Message: fmt.Sprintf("%s is password-protected; unlock it and try again", filepath.Base(inputPath)),
+				Cause:   err,
+			}
+		}
 		return nil, &PageOpError{
 			Code:    ErrorCodeInvalidInputPDF,
-			Message: fmt.Sprintf("input PDF is not accessible: %s", filepath.Base(inputPath)),
+			Message: fmt.Sprintf("the form fields of %s could not be read", filepath.Base(inputPath)),
 			Cause:   err,
 		}
 	}
-	defer func() { _ = file.Close() }()
-
-	fields, readErr := api.FormFields(pdfCPUContext(ctx), file, newPDFCPUConfig())
+	fields, readErr := doc.FormFields()
 	if readErr != nil {
 		if pageOpErrorIsProtected(readErr) {
 			return nil, &PageOpError{
@@ -167,98 +166,28 @@ func readPDFCPUFormFields(ctx context.Context, inputPath string) ([]form.Field, 
 				Cause:   readErr,
 			}
 		}
-		message := strings.ToLower(readErr.Error())
-		if strings.Contains(message, "no form fields") || strings.Contains(message, "no form available") {
-			return nil, nil
-		}
 		return nil, &PageOpError{
 			Code:    ErrorCodeInvalidInputPDF,
 			Message: fmt.Sprintf("the form fields of %s could not be read", filepath.Base(inputPath)),
 			Cause:   readErr,
 		}
 	}
-
-	return fields, nil
-}
-
-func projectFormField(field form.Field, flags formFieldFlags) FormField {
-	projected := FormField{
-		Name:     formFieldName(field),
-		Page:     firstFieldPage(field.Pages),
-		Pages:    append([]int(nil), field.Pages...),
-		Required: flags.Required,
-		ReadOnly: flags.ReadOnly || field.Locked,
-		Locked:   field.Locked,
-	}
-
-	switch field.Typ {
-	case form.FTCheckBox:
-		projected.Type = FormFieldTypeCheckbox
-		projected.Value = field.V == "Yes"
-	case form.FTRadioButtonGroup:
-		projected.Type = FormFieldTypeRadio
-		projected.Value = field.V
-		projected.Options = splitFormOptions(field.Opts)
-	case form.FTComboBox:
-		projected.Type = FormFieldTypeCombo
-		projected.Value = field.V
-		projected.Options = splitFormOptions(field.Opts)
-	case form.FTListBox:
-		projected.Type = FormFieldTypeList
-		projected.Options = splitFormOptions(field.Opts)
-		values := splitFormOptions(field.V)
-		if len(values) <= 1 {
-			projected.Value = field.V
-		} else {
-			projected.Value = values
+	result := make([]FormField, 0, len(fields))
+	for _, field := range fields {
+		projected := FormField{
+			Name:     field.Name,
+			Type:     field.Type,
+			Value:    field.Value,
+			Options:  append([]string(nil), field.Options...),
+			Required: field.Required,
+			ReadOnly: field.ReadOnly,
+			Locked:   field.Locked,
+			Page:     field.Page,
+			Pages:    append([]int(nil), field.Pages...),
 		}
-	default:
-		projected.Type = FormFieldTypeText
-		projected.Value = field.V
+		result = append(result, projected)
 	}
-
-	return projected
-}
-
-func formFieldName(field form.Field) string {
-	if name := strings.TrimSpace(field.Name); name != "" {
-		return name
-	}
-	if name := strings.TrimSpace(field.AltName); name != "" {
-		return name
-	}
-
-	return strings.TrimSpace(field.ID)
-}
-
-func firstFieldPage(pages []int) int {
-	if len(pages) == 0 {
-		return 0
-	}
-
-	return pages[0]
-}
-
-// splitFormOptions decodes pdfcpu's comma-joined field option list. pdfcpu joins
-// options with "," when it lists fields; an option that contains a comma is not
-// representable in that list and is documented as a limitation.
-func splitFormOptions(raw string) []string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return nil
-	}
-
-	parts := strings.Split(trimmed, ",")
-	options := make([]string, 0, len(parts))
-	for _, part := range parts {
-		value := strings.TrimSpace(part)
-		if value == "" {
-			continue
-		}
-		options = append(options, value)
-	}
-
-	return options
+	return result, nil
 }
 
 // fillFormFields writes the requested values into a copy of inputPath. The
@@ -290,17 +219,43 @@ func FillFormFields(ctx context.Context, inputPath, outputPath string, values ma
 		}
 	}
 
-	// Locking is a property of every field in the output, not only of the
-	// values the request changed. Filling a locked form therefore writes every
-	// field back with its current value plus the read-only flag, in one pass.
 	assignments := requested
+	fillValues := make(map[string]any, len(requested))
+	for _, assignment := range requested {
+		fillValues[assignment.field.Name] = formAssignmentValue(assignment)
+	}
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
+		return outcome, &PageOpError{
+			Code:    ErrorCodeFormsFailed,
+			Message: fmt.Sprintf("failed to fill the form fields of %s", filepath.Base(inputPath)),
+			Cause:   openErr,
+		}
+	}
+	if fillErr := doc.FillForm(fillValues); fillErr != nil {
+		return outcome, &PageOpError{
+			Code:    ErrorCodeFormsFailed,
+			Message: fmt.Sprintf("failed to fill the form fields of %s", filepath.Base(inputPath)),
+			Cause:   fillErr,
+		}
+	}
 	if lock {
+		if _, lockErr := doc.LockFormFields(); lockErr != nil {
+			return outcome, &PageOpError{
+				Code:    ErrorCodeFormsLockFailed,
+				Message: fmt.Sprintf("failed to lock the form fields of %s", filepath.Base(inputPath)),
+				Cause:   lockErr,
+			}
+		}
 		assignments = appendMissingFieldAssignments(fields, requested)
 	}
-
-	formData := assignmentsToForm(assignments, lock)
-	if writeErr := writeFilledForm(ctx, inputPath, outputPath, formData); writeErr != nil {
-		return outcome, writeErr
+	if saveErr := doc.Save(outputPath, pdfedit.SaveOptions{}); saveErr != nil {
+		_ = os.Remove(outputPath)
+		return outcome, &PageOpError{
+			Code:    ErrorCodeFormsFailed,
+			Message: fmt.Sprintf("failed to fill the form fields of %s", filepath.Base(inputPath)),
+			Cause:   saveErr,
+		}
 	}
 
 	verified, verifyErr := verifyFilledForm(ctx, outputPath, assignments)
@@ -340,20 +295,36 @@ func LockFormFields(ctx context.Context, inputPath, outputPath string) (FormFill
 		return outcome, listErr
 	}
 
-	// An empty selection means every field to pdfcpu.
-	if err := api.LockFormFieldsFile(pdfCPUContext(ctx), inputPath, outputPath, nil, newPDFCPUConfig()); err != nil {
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
 		_ = os.Remove(outputPath)
-		if pageOpErrorIsProtected(err) {
+		if pageOpErrorIsProtected(openErr) {
 			return outcome, &PageOpError{
 				Code:    ErrorCodeProtectedInputPDF,
 				Message: fmt.Sprintf("%s is password-protected; unlock it and try again", filepath.Base(inputPath)),
-				Cause:   err,
+				Cause:   openErr,
 			}
 		}
 		return outcome, &PageOpError{
 			Code:    ErrorCodeFormsLockFailed,
 			Message: fmt.Sprintf("failed to lock the form fields of %s", filepath.Base(inputPath)),
-			Cause:   err,
+			Cause:   openErr,
+		}
+	}
+	if _, lockErr := doc.LockFormFields(); lockErr != nil {
+		_ = os.Remove(outputPath)
+		return outcome, &PageOpError{
+			Code:    ErrorCodeFormsLockFailed,
+			Message: fmt.Sprintf("failed to lock the form fields of %s", filepath.Base(inputPath)),
+			Cause:   lockErr,
+		}
+	}
+	if saveErr := doc.Save(outputPath, pdfedit.SaveOptions{}); saveErr != nil {
+		_ = os.Remove(outputPath)
+		return outcome, &PageOpError{
+			Code:    ErrorCodeFormsLockFailed,
+			Message: fmt.Sprintf("failed to lock the form fields of %s", filepath.Base(inputPath)),
+			Cause:   saveErr,
 		}
 	}
 
@@ -384,8 +355,8 @@ func LockFormFields(ctx context.Context, inputPath, outputPath string) (FormFill
 	return outcome, nil
 }
 
-// ExportFormJSON writes pdfcpu's form JSON for inputPath. The shape is the one
-// api.FillFormFile and the pdfcpu CLI read, so the sidecar round-trips.
+// ExportFormJSON writes the form JSON sidecar for inputPath, matching the
+// shape the forms tool exports and imports.
 func ExportFormJSON(ctx context.Context, inputPath, outputPath string) *PageOpError {
 	if outputPath == "" {
 		return &PageOpError{Code: ErrorCodeValidation, Message: "outputPath is required"}
@@ -397,7 +368,7 @@ func ExportFormJSON(ctx context.Context, inputPath, outputPath string) *PageOpEr
 		return &PageOpError{Code: ErrorCodeOutputCollidesInput, Message: "the form sidecar collides with the input PDF"}
 	}
 
-	file, err := os.Open(inputPath)
+	doc, err := pdfedit.OpenFile(inputPath)
 	if err != nil {
 		return &PageOpError{
 			Code:    ErrorCodeInvalidInputPDF,
@@ -405,33 +376,21 @@ func ExportFormJSON(ctx context.Context, inputPath, outputPath string) *PageOpEr
 			Cause:   err,
 		}
 	}
-	defer func() { _ = file.Close() }()
-
-	output, err := os.Create(outputPath)
-	if err != nil {
-		return &PageOpError{
-			Code:    ErrorCodeOutputDirNotWritable,
-			Message: fmt.Sprintf("the form sidecar could not be created: %s", filepath.Base(outputPath)),
-			Cause:   err,
-		}
-	}
-
-	writeErr := api.ExportFormJSON(pdfCPUContext(ctx), file, output, inputPath, newPDFCPUConfig())
-	closeErr := output.Close()
-	if writeErr != nil {
+	payload, exportErr := doc.ExportFormJSON()
+	if exportErr != nil {
 		_ = os.Remove(outputPath)
 		return &PageOpError{
 			Code:    ErrorCodeFormsFailed,
 			Message: fmt.Sprintf("the form fields of %s could not be exported", filepath.Base(inputPath)),
-			Cause:   writeErr,
+			Cause:   exportErr,
 		}
 	}
-	if closeErr != nil {
+	if writeErr := os.WriteFile(outputPath, payload, 0o644); writeErr != nil {
 		_ = os.Remove(outputPath)
 		return &PageOpError{
 			Code:    ErrorCodeOutputDirNotWritable,
 			Message: fmt.Sprintf("the form sidecar could not be written: %s", filepath.Base(outputPath)),
-			Cause:   closeErr,
+			Cause:   writeErr,
 		}
 	}
 
@@ -446,8 +405,8 @@ func ExportFormJSON(ctx context.Context, inputPath, outputPath string) *PageOpEr
 	return nil
 }
 
-// ParseFormJSON decodes a pdfcpu form JSON document into per-field values. Only
-// the first form is used, mirroring api.FillForm. Unknown keys are rejected so a
+// ParseFormJSON decodes a form JSON document into per-field values. Only
+// the first form is used. Unknown keys are rejected so a
 // typo cannot be silently ignored.
 func ParseFormJSON(raw string) (map[string]any, *PageOpError) {
 	trimmed := strings.TrimSpace(raw)
@@ -455,11 +414,27 @@ func ParseFormJSON(raw string) (map[string]any, *PageOpError) {
 		return nil, &PageOpError{Code: ErrorCodeFormsDataInvalid, Message: "formData is empty"}
 	}
 
-	var group form.FormGroup
+	type jsonField struct {
+		ID     string   `json:"id"`
+		Name   string   `json:"name"`
+		Value  any      `json:"value"`
+		Values []string `json:"values"`
+	}
+	type jsonForm struct {
+		TextFields        []*jsonField `json:"textfield"`
+		DateFields        []*jsonField `json:"datefield"`
+		CheckBoxes        []*jsonField `json:"checkbox"`
+		RadioButtonGroups []*jsonField `json:"radiobuttongroup"`
+		ComboBoxes        []*jsonField `json:"combobox"`
+		ListBoxes         []*jsonField `json:"listbox"`
+	}
+	var group struct {
+		Forms []jsonForm `json:"forms"`
+	}
 	if err := json.Unmarshal([]byte(trimmed), &group); err != nil {
 		return nil, &PageOpError{
 			Code:    ErrorCodeFormsDataInvalid,
-			Message: "formData is not a pdfcpu form JSON document",
+			Message: "formData is not a form JSON document",
 			Cause:   err,
 		}
 	}
@@ -486,45 +461,14 @@ func ParseFormJSON(raw string) (map[string]any, *PageOpError) {
 		values[key] = value
 		return nil
 	}
-
-	for _, field := range data.TextFields {
-		if field == nil {
-			continue
-		}
-		if err := add(field.Name, field.ID, field.Value); err != nil {
-			return nil, err
-		}
-	}
-	for _, field := range data.DateFields {
-		if field == nil {
-			continue
-		}
-		if err := add(field.Name, field.ID, field.Value); err != nil {
-			return nil, err
-		}
-	}
-	for _, field := range data.CheckBoxes {
-		if field == nil {
-			continue
-		}
-		if err := add(field.Name, field.ID, field.Value); err != nil {
-			return nil, err
-		}
-	}
-	for _, field := range data.RadioButtonGroups {
-		if field == nil {
-			continue
-		}
-		if err := add(field.Name, field.ID, field.Value); err != nil {
-			return nil, err
-		}
-	}
-	for _, field := range data.ComboBoxes {
-		if field == nil {
-			continue
-		}
-		if err := add(field.Name, field.ID, field.Value); err != nil {
-			return nil, err
+	for _, list := range [][]*jsonField{data.TextFields, data.DateFields, data.CheckBoxes, data.RadioButtonGroups, data.ComboBoxes} {
+		for _, field := range list {
+			if field == nil {
+				continue
+			}
+			if err := add(field.Name, field.ID, field.Value); err != nil {
+				return nil, err
+			}
 		}
 	}
 	for _, field := range data.ListBoxes {
@@ -817,144 +761,6 @@ func containsFold(values []string, want string) bool {
 	return false
 }
 
-func assignmentsToForm(assignments []formAssignment, lock bool) form.Form {
-	formData := form.Form{}
-	for _, assignment := range assignments {
-		locked := assignment.field.ReadOnly || lock
-		switch assignment.kind {
-		case FormFieldTypeCheckbox:
-			formData.CheckBoxes = append(formData.CheckBoxes, &form.CheckBox{
-				ID:     assignment.field.Name,
-				Name:   assignment.field.Name,
-				Value:  assignment.flag,
-				Locked: locked,
-			})
-		case FormFieldTypeRadio:
-			formData.RadioButtonGroups = append(formData.RadioButtonGroups, &form.RadioButtonGroup{
-				ID:      assignment.field.Name,
-				Name:    assignment.field.Name,
-				Options: assignment.field.Options,
-				Value:   assignment.text,
-				Locked:  locked,
-			})
-		case FormFieldTypeCombo:
-			formData.ComboBoxes = append(formData.ComboBoxes, &form.ComboBox{
-				ID:      assignment.field.Name,
-				Name:    assignment.field.Name,
-				Options: assignment.field.Options,
-				Value:   assignment.text,
-				Locked:  locked,
-			})
-		case FormFieldTypeList:
-			formData.ListBoxes = append(formData.ListBoxes, &form.ListBox{
-				ID:      assignment.field.Name,
-				Name:    assignment.field.Name,
-				Options: assignment.field.Options,
-				Values:  assignment.list,
-				Locked:  locked,
-			})
-		default:
-			formData.TextFields = append(formData.TextFields, &form.TextField{
-				ID:     assignment.field.Name,
-				Name:   assignment.field.Name,
-				Value:  assignment.text,
-				Locked: locked,
-			})
-		}
-	}
-
-	return formData
-}
-
-func writeFilledForm(ctx context.Context, inputPath, outputPath string, formData form.Form) *PageOpError {
-	payload, err := json.Marshal(form.FormGroup{
-		Header: form.Header{Source: filepath.Base(inputPath), Version: "pdfcpu"},
-		Forms:  []form.Form{formData},
-	})
-	if err != nil {
-		return &PageOpError{
-			Code:    ErrorCodeFormsDataInvalid,
-			Message: "the form values could not be encoded",
-			Cause:   err,
-		}
-	}
-
-	dir := filepath.Dir(outputPath)
-	temp, err := os.CreateTemp(dir, ".fileforge-form-*.json")
-	if err != nil {
-		return &PageOpError{
-			Code:    ErrorCodeOutputDirNotWritable,
-			Message: fmt.Sprintf("a temporary form file could not be created next to %s", filepath.Base(outputPath)),
-			Cause:   err,
-		}
-	}
-	tempPath := temp.Name()
-	defer func() { _ = os.Remove(tempPath) }()
-
-	if _, err := temp.Write(payload); err != nil {
-		_ = temp.Close()
-		return &PageOpError{
-			Code:    ErrorCodeFormsFailed,
-			Message: "the form values could not be staged",
-			Cause:   err,
-		}
-	}
-	if err := temp.Close(); err != nil {
-		return &PageOpError{
-			Code:    ErrorCodeFormsFailed,
-			Message: "the form values could not be staged",
-			Cause:   err,
-		}
-	}
-
-	if err := api.FillFormFile(pdfCPUContext(ctx), inputPath, tempPath, outputPath, newPDFCPUConfig()); err != nil {
-		if errors.Is(err, api.ErrNoFormFieldsAffected) {
-			// pdfcpu reports a fill that changed nothing as an error and removes
-			// its staged output. The values already match, so copy the source
-			// and let verification prove every requested value held.
-			if copyErr := copyPDFFile(inputPath, outputPath); copyErr != nil {
-				return copyErr
-			}
-			return nil
-		}
-		_ = os.Remove(outputPath)
-		if pageOpErrorIsProtected(err) {
-			return &PageOpError{
-				Code:    ErrorCodeProtectedInputPDF,
-				Message: fmt.Sprintf("%s is password-protected; unlock it and try again", filepath.Base(inputPath)),
-				Cause:   err,
-			}
-		}
-		return &PageOpError{
-			Code:    ErrorCodeFormsFailed,
-			Message: fmt.Sprintf("failed to fill the form fields of %s", filepath.Base(inputPath)),
-			Cause:   err,
-		}
-	}
-
-	return nil
-}
-
-func copyPDFFile(inputPath, outputPath string) *PageOpError {
-	data, err := os.ReadFile(inputPath)
-	if err != nil {
-		return &PageOpError{
-			Code:    ErrorCodeInvalidInputPDF,
-			Message: fmt.Sprintf("input PDF is not accessible: %s", filepath.Base(inputPath)),
-			Cause:   err,
-		}
-	}
-	if err := os.WriteFile(outputPath, data, 0o644); err != nil {
-		return &PageOpError{
-			Code:    ErrorCodeOutputDirNotWritable,
-			Message: fmt.Sprintf("output PDF could not be written: %s", filepath.Base(outputPath)),
-			Cause:   err,
-		}
-	}
-
-	return nil
-}
-
 func verifyFilledForm(ctx context.Context, outputPath string, assignments []formAssignment) ([]FormField, *PageOpError) {
 	fields, listErr := ListFormFields(ctx, outputPath)
 	if listErr != nil {
@@ -1063,117 +869,6 @@ func formAssignmentValue(assignment formAssignment) any {
 type formFieldFlags struct {
 	Required bool
 	ReadOnly bool
-}
-
-// readFormFieldFlags walks the AcroForm field tree and reads the /Ff required
-// and read-only bits per fully qualified field name. pdfcpu's public field list
-// does not expose these two flags, so the tool reads them directly. The walk is
-// best effort: an error leaves the flags false instead of failing a list.
-func readFormFieldFlags(ctx context.Context, inputPath string) map[string]formFieldFlags {
-	flags := make(map[string]formFieldFlags)
-
-	readCtx, err := api.ReadContextFile(pdfCPUContext(ctx), inputPath)
-	if err != nil || readCtx == nil {
-		return flags
-	}
-	if len(readCtx.Form) == 0 {
-		return flags
-	}
-
-	fieldsObj, found := readCtx.Form.Find("Fields")
-	if !found {
-		return flags
-	}
-	fields, err := readCtx.DereferenceArray(fieldsObj)
-	if err != nil {
-		return flags
-	}
-
-	visited := make(map[int]struct{})
-	for _, entry := range fields {
-		ref, ok := entry.(types.IndirectRef)
-		if !ok {
-			continue
-		}
-		walkFormFieldDicts(readCtx, ref, "", visited, flags)
-	}
-
-	return flags
-}
-
-func walkFormFieldDicts(ctx *model.Context, ref types.IndirectRef, prefix string, visited map[int]struct{}, flags map[string]formFieldFlags) {
-	objectNumber := ref.ObjectNumber.Value()
-	if _, seen := visited[objectNumber]; seen {
-		return
-	}
-	visited[objectNumber] = struct{}{}
-
-	dict, err := ctx.DereferenceDict(ref)
-	if err != nil || len(dict) == 0 {
-		return
-	}
-
-	name := prefix
-	if partial, _, nameErr := ctx.DereferenceStringEntry(dict, "T"); nameErr == nil && partial != nil {
-		if trimmed := strings.TrimSpace(*partial); trimmed != "" {
-			if name == "" {
-				name = trimmed
-			} else {
-				name += "." + trimmed
-			}
-		}
-	}
-
-	ff, ffErr := inheritedFormFlags(ctx, dict, 0)
-	if ffErr == nil && ff != nil && name != "" {
-		value := primitives.FieldFlags(ff.Value())
-		current := flags[name]
-		if value&primitives.FieldRequired > 0 {
-			current.Required = true
-		}
-		if value&primitives.FieldReadOnly > 0 {
-			current.ReadOnly = true
-		}
-		flags[name] = current
-	}
-
-	if kidsObj, found := dict.Find("Kids"); found {
-		kids, kidErr := ctx.DereferenceArray(kidsObj)
-		if kidErr == nil {
-			for _, kid := range kids {
-				kidRef, ok := kid.(types.IndirectRef)
-				if !ok {
-					continue
-				}
-				walkFormFieldDicts(ctx, kidRef, name, visited, flags)
-			}
-		}
-	}
-}
-
-func inheritedFormFlags(ctx *model.Context, dict types.Dict, depth int) (*types.Integer, error) {
-	if depth > 32 {
-		return nil, fmt.Errorf("form field inheritance is too deep")
-	}
-
-	ff, _, err := ctx.DereferenceIntegerEntry(dict, "Ff")
-	if err != nil {
-		return nil, err
-	}
-	if ff != nil {
-		return ff, nil
-	}
-
-	parent := dict.IndirectRefEntry("Parent")
-	if parent == nil {
-		return nil, nil
-	}
-	parentDict, err := ctx.DereferenceDict(*parent)
-	if err != nil {
-		return nil, err
-	}
-
-	return inheritedFormFlags(ctx, parentDict, depth+1)
 }
 
 // FormValueIsEmpty reports whether a CSV cell leaves a field untouched.

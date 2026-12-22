@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -9,7 +8,7 @@ import (
 	"testing"
 
 	"fileforge-desktop/internal/testutil"
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 func writeMultiPagePDF(t *testing.T, path string, pages int) {
@@ -30,12 +29,12 @@ func writeMultiPagePDF(t *testing.T, path string, pages int) {
 func pdfPageCount(t *testing.T, path string) int {
 	t.Helper()
 
-	dims, err := api.PageDimsFile(context.Background(), path)
+	doc, err := pdfedit.OpenFile(path)
 	if err != nil {
 		t.Fatalf("read page dimensions from %s: %v", path, err)
 	}
 
-	return len(dims)
+	return doc.PageCount()
 }
 
 func TestValidatePageSelection(t *testing.T) {

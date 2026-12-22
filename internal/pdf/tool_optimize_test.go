@@ -8,8 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
@@ -24,21 +23,32 @@ func optimizeTestRequest(mode string, inputPaths []string, options map[string]an
 	}
 }
 
-func readPDFInfo(t *testing.T, path string) *pdfcpu.PDFInfo {
+type pdfInfo struct {
+	Title    string
+	Author   string
+	Subject  string
+	Creator  string
+	Keywords []string
+}
+
+func readPDFInfo(t *testing.T, path string) pdfInfo {
 	t.Helper()
 
-	file, err := os.Open(path)
+	doc, err := pdfedit.OpenFile(path)
 	if err != nil {
 		t.Fatalf("open pdf: %v", err)
 	}
-	defer file.Close()
-
-	info, err := api.PDFInfo(context.Background(), file, filepath.Base(path), nil, false, nil)
+	meta, err := doc.Metadata()
 	if err != nil {
 		t.Fatalf("read pdf info: %v", err)
 	}
-
-	return info
+	var keywords []string
+	for _, part := range strings.Split(meta.Keywords, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			keywords = append(keywords, trimmed)
+		}
+	}
+	return pdfInfo{Title: meta.Title, Author: meta.Author, Subject: meta.Subject, Creator: meta.Creator, Keywords: keywords}
 }
 
 func TestOptimizeToolManifest(t *testing.T) {
@@ -251,12 +261,10 @@ func TestOptimizeToolExecuteSingleCompresses(t *testing.T) {
 	if want := filepath.Join(dir, "notes_optimized.pdf"); output != want {
 		t.Fatalf("expected output %q, got %q", want, output)
 	}
-	if err := api.ValidateFile(context.Background(), output, nil, nil); err != nil {
-		t.Fatalf("expected a valid output PDF: %v", err)
-	}
-	count, countErr := api.PageCountFile(context.Background(), output)
-	if countErr != nil || count != 1 {
-		t.Fatalf("expected 1 page, got count=%d err=%v", count, countErr)
+	validatePDFForTool(t, output)
+	count := pageCountForTool(t, output)
+	if count != 1 {
+		t.Fatalf("expected 1 page, got %d", count)
 	}
 }
 
@@ -539,9 +547,7 @@ func TestOptimizeToolExecuteLargeTargetReportsMet(t *testing.T) {
 	if !strings.Contains(item.Message, "target of 100.0 MB met") {
 		t.Fatalf("expected a met-target message, got %q", item.Message)
 	}
-	if err := api.ValidateFile(context.Background(), item.Outputs[0], nil, nil); err != nil {
-		t.Fatalf("expected a valid output PDF: %v", err)
-	}
+	validatePDFForTool(t, item.Outputs[0])
 }
 
 func TestOptimizeToolExecuteTinyTargetReportsNotMet(t *testing.T) {
@@ -565,9 +571,7 @@ func TestOptimizeToolExecuteTinyTargetReportsNotMet(t *testing.T) {
 	if !strings.Contains(item.Message, "1 B") {
 		t.Fatalf("expected the target in the message, got %q", item.Message)
 	}
-	if err := api.ValidateFile(context.Background(), item.Outputs[0], nil, nil); err != nil {
-		t.Fatalf("expected a valid output PDF: %v", err)
-	}
+	validatePDFForTool(t, item.Outputs[0])
 }
 
 func TestOptimizeToolExecuteMissingGhostscriptWarns(t *testing.T) {
@@ -600,14 +604,12 @@ func TestOptimizeToolExecuteMissingGhostscriptWarns(t *testing.T) {
 		"targetSizeBytes": 1,
 	}))
 	if itemErr != nil {
-		t.Fatalf("expected the pdfcpu best effort to succeed, got %v", itemErr)
+		t.Fatalf("expected the native best effort to succeed, got %v", itemErr)
 	}
 	if !strings.Contains(item.Message, "Ghostscript is not available") {
 		t.Fatalf("expected a clear missing-Ghostscript message, got %q", item.Message)
 	}
-	if err := api.ValidateFile(context.Background(), item.Outputs[0], nil, nil); err != nil {
-		t.Fatalf("expected a valid pdfcpu output: %v", err)
-	}
+	validatePDFForTool(t, item.Outputs[0])
 }
 
 func TestOptimizeToolExecuteTargetKeepsMetadata(t *testing.T) {

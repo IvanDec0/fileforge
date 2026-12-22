@@ -12,9 +12,9 @@ import (
 
 	"fileforge-desktop/internal/platform/fsx"
 
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 	"github.com/IvanDec0/go-pdfgen/pdfgen"
 	"github.com/IvanDec0/go-vips/vips"
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 // Images-to-PDF public values. Page sizes are the portrait dimensions in
@@ -859,7 +859,7 @@ func imagesDecodeError(inputPath string, cause error) *ImagesError {
 }
 
 // publishImagesPDF writes the document to a temp file in the destination
-// directory, verifies it with pdfcpu, makes it world-readable and renames it
+// directory, verifies it with the PDF reader, makes it world-readable and renames it
 // into place. The temp file is removed on every failure path.
 func publishImagesPDF(ctx context.Context, pdf *pdfgen.Document, outputPath string, pageCount, imageCount int, pageWidthMM, pageHeightMM float64) (ImagesResult, *ImagesError) {
 	outputDir := filepath.Dir(outputPath)
@@ -939,10 +939,11 @@ func publishImagesPDF(ctx context.Context, pdf *pdfgen.Document, outputPath stri
 // verifyImagesPDF checks the page count and the first page dimensions before
 // the temp file replaces the destination.
 func verifyImagesPDF(ctx context.Context, pdfPath string, expectedPages int, expectedWidthMM, expectedHeightMM float64) *ImagesError {
-	dimensions, dimsErr := api.PageDimsFile(pdfCPUContext(ctx), pdfPath)
+	doc, dimsErr := pdfedit.OpenFile(pdfPath)
 	if dimsErr != nil {
 		return &ImagesError{Code: ImagesErrorVerifyFailed, Message: "failed to read the generated PDF", Cause: dimsErr}
 	}
+	dimensions := doc.PageInfos()
 	if len(dimensions) != expectedPages {
 		return &ImagesError{
 			Code:    ImagesErrorVerifyFailed,

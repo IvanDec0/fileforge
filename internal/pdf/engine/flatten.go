@@ -6,27 +6,20 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"strings"
 
-	"fileforge-desktop/internal/platform/execx"
-
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // PDF flatten. Two honest operations:
 //
-//   - lock: pdfcpu LockFormFields marks every AcroForm field read-only. The
-//     fields stay interactive containers; they just cannot be edited.
-//   - annotations: Ghostscript runs the page through pdfwrite with
-//     -dPreserveAnnots=false. Ghostscript's documentation says this inserts all
-//     annotations into the page content stream instead of preserving them;
-//     Link and Widget annotations are not preserved as annotations at all.
-//     The result is a visual/print flatten: the marks are page content and the
-//     annotation objects are gone. It is not an AcroForm "flatten" in the
-//     Acrobat sense because pdfcpu has no such operation (issue #1321).
+//   - lock: marks every AcroForm field read-only. The fields stay interactive
+//     containers; they just cannot be edited.
+//   - annotations: draws annotation and widget appearances into the page
+//     content and removes the annotation objects and the AcroForm. It is a
+//     visual/print flatten: the marks become page content.
 //
-// both runs lock first, then the Ghostscript pass. The final document has no
-// interactive fields and no annotation objects.
+// both locks first, then performs the visual flatten. The final document has
+// no interactive fields and no annotation objects.
 
 const (
 	FlattenModeLock        = "lock"
@@ -34,8 +27,8 @@ const (
 	FlattenModeBoth        = "both"
 
 	FlattenMethodLock            = "lock"
-	FlattenMethodGhostscript     = "ghostscript"
-	FlattenMethodLockThenFlatten = "lock+ghostscript"
+	FlattenMethodNative          = "native"
+	FlattenMethodLockThenFlatten = "lock+native"
 	FlattenMaxPageCount          = 2000
 )
 
@@ -55,13 +48,11 @@ type FlattenOptions struct {
 
 // FlattenOutcome reports what the output actually contains.
 type FlattenOutcome struct {
-	PageCount       int
-	AnnotationCount int
-	FieldCount      int
-	Method          string
-	Visual          bool
-	// ContentDigestChanged reports whether the page content streams changed.
-	// A visual flatten must change them; lock does not have to.
+	PageCount            int
+	AnnotationCount      int
+	FieldCount           int
+	Method               string
+	Visual               bool
 	ContentDigestChanged bool
 }
 
@@ -76,42 +67,6 @@ func ValidateFlattenOptions(opts FlattenOptions) *PageOpError {
 			Message: "mode must be lock, annotations or both",
 		}
 	}
-}
-
-// FlattenGhostscriptRunner runs the pdfwrite flatten pass. It is a package
-// variable so tests can replace the external binary with a deterministic stub.
-var FlattenGhostscriptRunner = runGhostscriptFlatten
-
-func runGhostscriptFlatten(ctx context.Context, inputPath, outputPath string) error {
-	binaryPath, found := ResolveGhostscriptPath()
-	if !found {
-		return fmt.Errorf("ghostscript binary not found (tried %s)", strings.Join(GhostscriptBinaryNames, ", "))
-	}
-
-	command := execx.CommandContext(
-		ctx,
-		binaryPath,
-		"-sDEVICE=pdfwrite",
-		"-dCompatibilityLevel=1.7",
-		"-dNOPAUSE",
-		"-dQUIET",
-		"-dBATCH",
-		"-dSAFER",
-		"-dAutoRotatePages=/None",
-		"-dPreserveAnnots=false",
-		"-sOutputFile="+outputPath,
-		inputPath,
-	)
-	output, err := command.CombinedOutput()
-	if err != nil {
-		message := strings.TrimSpace(string(output))
-		if message == "" {
-			return fmt.Errorf("ghostscript flatten failed: %w", err)
-		}
-		return fmt.Errorf("ghostscript flatten failed: %w: %s", err, message)
-	}
-
-	return nil
 }
 
 // FlattenPDF writes the requested flattening of inputPath to outputPath.
@@ -143,44 +98,43 @@ func FlattenPDF(ctx context.Context, inputPath, outputPath string, opts FlattenO
 		return flattenByLock(ctx, inputPath, outputPath, pageCount)
 	}
 
-	if !GhostscriptLookPath() {
-		return outcome, &PageOpError{
-			Code:    ErrorCodeFlattenGhostscriptMissing,
-			Message: "Ghostscript is required to flatten annotations; install ghostscript and try again",
-		}
-	}
-
-	source := inputPath
-	cleanup := func() {}
-	if opts.Mode == FlattenModeBoth {
-		if fields, fieldErr := ListFormFields(ctx, inputPath); fieldErr == nil && len(fields) > 0 {
-			lockedPath, tempErr := temporaryPDFPath(outputPath)
-			if tempErr != nil {
-				return outcome, tempErr
-			}
-			if _, lockErr := LockFormFields(ctx, inputPath, lockedPath); lockErr != nil {
-				_ = os.Remove(lockedPath)
-				return outcome, lockErr
-			}
-			source = lockedPath
-			cleanup = func() { _ = os.Remove(lockedPath) }
-		}
-	}
-	defer cleanup()
-
-	if err := FlattenGhostscriptRunner(ctx, source, outputPath); err != nil {
-		_ = os.Remove(outputPath)
-		if strings.Contains(strings.ToLower(err.Error()), "ghostscript binary not found") {
-			return outcome, &PageOpError{
-				Code:    ErrorCodeFlattenGhostscriptMissing,
-				Message: "Ghostscript is required to flatten annotations; install ghostscript and try again",
-				Cause:   err,
-			}
-		}
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
 		return outcome, &PageOpError{
 			Code:    ErrorCodeFlattenFailed,
-			Message: fmt.Sprintf("failed to flatten %s with Ghostscript", filepath.Base(inputPath)),
-			Cause:   err,
+			Message: fmt.Sprintf("failed to open %s for flattening", filepath.Base(inputPath)),
+			Cause:   openErr,
+		}
+	}
+	if opts.Mode == FlattenModeBoth {
+		if _, lockErr := doc.LockFormFields(); lockErr != nil {
+			return outcome, &PageOpError{
+				Code:    ErrorCodeFlattenFailed,
+				Message: fmt.Sprintf("failed to lock the form fields of %s", filepath.Base(inputPath)),
+				Cause:   lockErr,
+			}
+		}
+	}
+	if flattenErr := doc.FlattenForm(); flattenErr != nil {
+		return outcome, &PageOpError{
+			Code:    ErrorCodeFlattenFailed,
+			Message: fmt.Sprintf("failed to flatten the form widgets of %s", filepath.Base(inputPath)),
+			Cause:   flattenErr,
+		}
+	}
+	if flattenErr := doc.FlattenAnnotations(); flattenErr != nil {
+		return outcome, &PageOpError{
+			Code:    ErrorCodeFlattenFailed,
+			Message: fmt.Sprintf("failed to flatten the annotations of %s", filepath.Base(inputPath)),
+			Cause:   flattenErr,
+		}
+	}
+	if saveErr := doc.Save(outputPath, pdfedit.SaveOptions{}); saveErr != nil {
+		_ = os.Remove(outputPath)
+		return outcome, &PageOpError{
+			Code:    ErrorCodeFlattenFailed,
+			Message: fmt.Sprintf("failed to flatten %s", filepath.Base(inputPath)),
+			Cause:   saveErr,
 		}
 	}
 
@@ -194,7 +148,7 @@ func FlattenPDF(ctx context.Context, inputPath, outputPath string, opts FlattenO
 	if opts.Mode == FlattenModeBoth {
 		outcome.Method = FlattenMethodLockThenFlatten
 	} else {
-		outcome.Method = FlattenMethodGhostscript
+		outcome.Method = FlattenMethodNative
 	}
 	outcome.Visual = true
 
@@ -249,26 +203,33 @@ type flattenVerification struct {
 func verifyFlattenOutput(ctx context.Context, inputPath, outputPath string, wantPages int, expectNoAnnotations bool) (flattenVerification, *PageOpError) {
 	verified := flattenVerification{}
 
-	gotPages, pageErr := api.PageCountFile(pdfCPUContext(ctx), outputPath)
-	if pageErr != nil || gotPages != wantPages {
+	outDoc, pageErr := pdfedit.OpenFile(outputPath)
+	if pageErr != nil {
 		return verified, &PageOpError{
 			Code:    ErrorCodeFlattenVerifyFailed,
-			Message: fmt.Sprintf("the flattened output has %d pages; expected %d", gotPages, wantPages),
+			Message: fmt.Sprintf("the flattened output could not be read back"),
 			Cause:   pageErr,
-			Details: map[string]any{"expected": wantPages, "actual": gotPages},
 		}
 	}
-	verified.PageCount = gotPages
+	if outDoc.PageCount() != wantPages {
+		return verified, &PageOpError{
+			Code:    ErrorCodeFlattenVerifyFailed,
+			Message: fmt.Sprintf("the flattened output has %d pages; expected %d", outDoc.PageCount(), wantPages),
+			Details: map[string]any{"expected": wantPages, "actual": outDoc.PageCount()},
+		}
+	}
+	verified.PageCount = outDoc.PageCount()
 
-	inputDims, inputErr := api.PageDimsFile(pdfCPUContext(ctx), inputPath)
-	outputDims, outputErr := api.PageDimsFile(pdfCPUContext(ctx), outputPath)
-	if inputErr != nil || outputErr != nil {
+	inDoc, inputErr := pdfedit.OpenFile(inputPath)
+	if inputErr != nil {
 		return verified, &PageOpError{
 			Code:    ErrorCodeFlattenVerifyFailed,
 			Message: "the page dimensions could not be read back",
 			Cause:   inputErr,
 		}
 	}
+	inputDims := inDoc.PageInfos()
+	outputDims := outDoc.PageInfos()
 	if len(inputDims) != len(outputDims) {
 		return verified, &PageOpError{
 			Code:    ErrorCodeFlattenVerifyFailed,
@@ -326,7 +287,12 @@ func verifyFlattenOutput(ctx context.Context, inputPath, outputPath string, want
 }
 
 func countPDFAnnotations(ctx context.Context, path string) (int, *PageOpError) {
-	file, err := os.Open(path)
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return 0, pageOpCanceled("flatten canceled", err)
+		}
+	}
+	doc, err := pdfedit.OpenFile(path)
 	if err != nil {
 		return 0, &PageOpError{
 			Code:    ErrorCodeInvalidInputPDF,
@@ -334,31 +300,12 @@ func countPDFAnnotations(ctx context.Context, path string) (int, *PageOpError) {
 			Cause:   err,
 		}
 	}
-	defer func() { _ = file.Close() }()
-
-	annotations, annotErr := api.Annotations(pdfCPUContext(ctx), file, nil, newPDFCPUConfig())
-	if annotErr != nil {
-		return 0, &PageOpError{
-			Code:    ErrorCodeFlattenVerifyFailed,
-			Message: fmt.Sprintf("the annotations of %s could not be read back", filepath.Base(path)),
-			Cause:   annotErr,
-		}
-	}
-
-	count := 0
-	for _, pageAnnots := range annotations {
-		for _, annot := range pageAnnots {
-			if annot.IndRefs != nil {
-				count += len(*annot.IndRefs)
-			}
-		}
-	}
-
-	return count, nil
+	return doc.AnnotationCount(), nil
 }
 
 func temporaryPDFPath(outputPath string) (string, *PageOpError) {
-	file, err := os.CreateTemp(filepath.Dir(outputPath), ".fileforge-flatten-*.pdf")
+	dir := filepath.Dir(outputPath)
+	temp, err := os.CreateTemp(dir, ".fileforge-flatten-*.pdf")
 	if err != nil {
 		return "", &PageOpError{
 			Code:    ErrorCodeOutputDirNotWritable,
@@ -366,23 +313,14 @@ func temporaryPDFPath(outputPath string) (string, *PageOpError) {
 			Cause:   err,
 		}
 	}
-	path := file.Name()
-	if err := file.Close(); err != nil {
+	path := temp.Name()
+	if closeErr := temp.Close(); closeErr != nil {
 		_ = os.Remove(path)
 		return "", &PageOpError{
 			Code:    ErrorCodeOutputDirNotWritable,
-			Message: fmt.Sprintf("a temporary file could not be created next to %s", filepath.Base(outputPath)),
-			Cause:   err,
+			Message: fmt.Sprintf("a temporary file could not be prepared next to %s", filepath.Base(outputPath)),
+			Cause:   closeErr,
 		}
 	}
-	// pdfcpu validates its output does not exist; CreateTemp already created it.
-	if err := os.Remove(path); err != nil {
-		return "", &PageOpError{
-			Code:    ErrorCodeOutputDirNotWritable,
-			Message: "a temporary file could not be prepared",
-			Cause:   err,
-		}
-	}
-
 	return path, nil
 }

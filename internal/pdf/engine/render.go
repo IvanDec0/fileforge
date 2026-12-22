@@ -16,8 +16,7 @@ import (
 	"fileforge-desktop/internal/platform/execx"
 	"fileforge-desktop/internal/platform/fsx"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // PDF → images rendering. poppler's pdftoppm renders one page per invocation
@@ -177,60 +176,47 @@ func NormalizeRenderOptions(options RenderOptions) (RenderOptions, *PageOpError)
 // with the canonical protected-input code, so the plan fails before poppler is
 // ever started.
 func ReadRenderDocument(ctx context.Context, inputPath, pageSelection string) (RenderDocument, *PageOpError) {
-	ctx = pdfCPUContext(ctx)
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	trimmed := strings.TrimSpace(inputPath)
 	if trimmed == "" {
 		return RenderDocument{}, &PageOpError{Code: ErrorCodeValidation, Message: "inputPath is required"}
 	}
+	if err := ctx.Err(); err != nil {
+		return RenderDocument{}, &PageOpError{Code: "CANCELED", Message: "render canceled", Cause: err}
+	}
 
-	file, openErr := os.Open(trimmed)
+	doc, openErr := pdfedit.OpenFile(trimmed)
 	if openErr != nil {
-		return RenderDocument{}, &PageOpError{
-			Code:    ErrorCodeRenderInputReadFailed,
-			Message: fmt.Sprintf("unable to open %s", filepath.Base(trimmed)),
-			Cause:   openErr,
-		}
+		return RenderDocument{}, renderDocumentError(trimmed, openErr)
 	}
-	defer func() {
-		_ = file.Close()
-	}()
-
-	info, infoErr := api.PDFInfo(ctx, file, trimmed, nil, false, model.NewDefaultConfiguration())
-	if infoErr != nil {
-		return RenderDocument{}, renderDocumentError(trimmed, infoErr)
-	}
-	if info.PageCount < 1 {
+	pageCount := doc.PageCount()
+	if pageCount < 1 {
 		return RenderDocument{}, &PageOpError{
 			Code:    ErrorCodeRenderInputReadFailed,
 			Message: fmt.Sprintf("%s has no pages", filepath.Base(trimmed)),
 		}
 	}
 
-	numbers, selectionErr := renderSelectedPageNumbers(pageSelection, info.PageCount)
+	numbers, selectionErr := renderSelectedPageNumbers(pageSelection, pageCount)
 	if selectionErr != nil {
 		return RenderDocument{}, selectionErr
 	}
 
 	pages := make([]RenderPage, 0, len(numbers))
 	for _, number := range numbers {
-		if number < 1 || number > len(info.PageBoundaries) {
+		page, err := doc.Page(number)
+		if err != nil {
 			return RenderDocument{}, &PageOpError{
 				Code:    ErrorCodeRenderInputReadFailed,
 				Message: fmt.Sprintf("page %d of %s could not be read", number, filepath.Base(trimmed)),
+				Cause:   err,
 			}
 		}
-
-		boundaries := info.PageBoundaries[number-1]
-		box := boundaries.CropBox()
-		if box == nil {
-			return RenderDocument{}, &PageOpError{
-				Code:    ErrorCodeRenderInputReadFailed,
-				Message: fmt.Sprintf("page %d of %s has no page box", number, filepath.Base(trimmed)),
-			}
-		}
-
+		box := page.CropBox
 		widthPT, heightPT := box.Width(), box.Height()
-		rotation := boundaries.Rot % 360
+		rotation := page.Rotation % 360
 		if rotation < 0 {
 			rotation += 360
 		}
@@ -243,11 +229,10 @@ func ReadRenderDocument(ctx context.Context, inputPath, pageSelection string) (R
 				Message: fmt.Sprintf("page %d of %s has an empty page box", number, filepath.Base(trimmed)),
 			}
 		}
-
 		pages = append(pages, RenderPage{Number: number, WidthPT: widthPT, HeightPT: heightPT})
 	}
 
-	return RenderDocument{PageCount: info.PageCount, Pages: pages}, nil
+	return RenderDocument{PageCount: pageCount, Pages: pages}, nil
 }
 
 // RenderPageSize returns the pixel size pdftoppm produces for one page box.
@@ -282,7 +267,9 @@ func EstimateRender(pages []RenderPage, dpi int) RenderEstimate {
 // and only then renamed into place, so a failed or cancelled page never leaves
 // a partial image behind.
 func RenderPageTo(ctx context.Context, inputPath string, page RenderPage, options RenderOptions, outputPath string) (RenderResult, *PageOpError) {
-	ctx = pdfCPUContext(ctx)
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return RenderResult{}, pageOpCanceled("render canceled", ctxErr)
 	}

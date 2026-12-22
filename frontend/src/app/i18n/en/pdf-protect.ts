@@ -22,7 +22,7 @@ export const pdfProtectEn = {
   'pdfProtect.mode.decrypt.help': 'Requires the current user password. A wrong password is an error.',
   'pdfProtect.mode.permissions': 'Change permissions',
   'pdfProtect.mode.permissions.help':
-    'Keeps the current passwords and rewrites the permission flags. pdfcpu requires the owner password.',
+    'Keeps the current passwords and rewrites the permission flags. The owner password is required.',
 
   'pdfProtect.encryption.label': 'Encryption',
   'pdfProtect.encryption.aes256': 'AES-256',

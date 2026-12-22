@@ -19,8 +19,8 @@ import (
 
 	"fileforge-desktop/internal/models"
 
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 	"github.com/IvanDec0/go-vips/vips"
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 	_ "golang.org/x/image/webp"
 )
 
@@ -145,11 +145,11 @@ func InspectFile(path string) models.FileInfo {
 	if info.Kind == kindPDF {
 		// One validated read gives both the page count and the dimensions.
 		// PageCountFile plus PageDimsFile parsed the same document twice.
-		if pdfCtx, ctxErr := api.ReadContextFile(context.Background(), info.Path); ctxErr == nil {
-			info.PageCount = pdfCtx.PageCount
-			if dims, dimsErr := pdfCtx.PageDims(context.Background()); dimsErr == nil && len(dims) > 0 {
-				info.PageWidthPoints = dims[0].Width
-				info.PageHeightPoints = dims[0].Height
+		if doc, openErr := pdfedit.OpenFile(info.Path); openErr == nil {
+			info.PageCount = doc.PageCount()
+			if infos := doc.PageInfos(); len(infos) > 0 {
+				info.PageWidthPoints = infos[0].Width
+				info.PageHeightPoints = infos[0].Height
 			}
 		}
 	}

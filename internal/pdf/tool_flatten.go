@@ -22,8 +22,8 @@ const (
 )
 
 // FlattenTool offers the two honest flattening operations PDFs allow here:
-// locking form fields read-only, and a Ghostscript print flatten that draws
-// annotation appearances into the page and removes the annotation objects.
+// locking form fields read-only, and a native print flatten that draws
+// annotation and widget appearances into the page and removes them.
 type FlattenTool struct{}
 
 func NewFlattenTool() *FlattenTool {
@@ -50,7 +50,7 @@ func (t *FlattenTool) Manifest() models.ToolManifest {
 		SupportsBatch:    true,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"pdf"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "flatten", "lock", "annotations", "forms"},
 		ResourceClass:    "cpu",
 	}
@@ -66,21 +66,13 @@ func (t *FlattenTool) Validate(ctx context.Context, req models.JobRequest) *mode
 }
 
 // Plan resolves `<stem>_flattened.pdf` and, for lock, proves the input has form
-// fields. Annotation modes need Ghostscript; a missing binary is a typed
-// dependency error before anything is written.
+// fields.
 func (t *FlattenTool) Plan(ctx context.Context, req models.JobRequest) (models.PlanJobResponse, *models.JobError) {
 	plan := models.PlanJobResponse{Outputs: []models.PlannedOutput{}}
 
 	parsed, parseErr := flattenReqFields(req)
 	if parseErr != nil {
 		return planFailure(plan, parseErr)
-	}
-
-	if parsed.Options.Mode != engine.FlattenModeLock && !engine.GhostscriptLookPath() {
-		return planFailure(plan, mapPageOpError(&engine.PageOpError{
-			Code:    engine.ErrorCodeFlattenGhostscriptMissing,
-			Message: "Ghostscript is required for the annotations and both modes; install ghostscript and try again",
-		}))
 	}
 
 	for _, inputPath := range parsed.InputPaths {
@@ -136,7 +128,7 @@ func (t *FlattenTool) Plan(ctx context.Context, req models.JobRequest) (models.P
 	}
 
 	if parsed.Options.Mode != engine.FlattenModeLock {
-		warnings = append(warnings, "Ghostscript redraws the page: annotation appearances become page content and annotation objects are removed. This is a visual/print flatten, not an Acrobat AcroForm flatten.")
+		warnings = append(warnings, "Annotation and widget appearances become page content and the annotation objects are removed. This is a visual/print flatten, not an editable AcroForm flatten.")
 	}
 
 	plan.Success = true

@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"fileforge-desktop/internal/testutil"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 	"github.com/IvanDec0/go-pdfgen/pdfgen"
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 // ocrTestLanguage returns the recommended installed language and skips the
@@ -290,10 +290,11 @@ func TestConvertProducesSearchablePDFAndSidecar(t *testing.T) {
 		t.Fatalf("expected no warnings on a clean run, got %v", result.Warnings)
 	}
 
-	pages, pageErr := api.PageCountFile(context.Background(), outputPDF)
+	doc, pageErr := pdfedit.OpenFile(outputPDF)
 	if pageErr != nil {
 		t.Fatalf("read output page count: %v", pageErr)
 	}
+	pages := doc.PageCount()
 	if pages != 2 {
 		t.Fatalf("expected the output to keep 2 pages, got %d", pages)
 	}

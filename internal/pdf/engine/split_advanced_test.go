@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
+	"fileforge-desktop/internal/testutil"
+
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 func writeMultiPageTestPDF(t *testing.T, path string, pages int) {
@@ -23,19 +24,28 @@ func writeMultiPageTestPDF(t *testing.T, path string, pages int) {
 		images = append(images, pngPath)
 	}
 
-	if err := api.ImportImagesFile(context.Background(), images, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, images...)
 }
 
-func writeBookmarkedTestPDF(t *testing.T, path string, pages int, bookmarks []pdfcpu.Bookmark) {
+func writeBookmarkedTestPDF(t *testing.T, path string, pages int, bookmarks []splitBookmark) {
 	t.Helper()
 
 	plain := filepath.Join(t.TempDir(), "plain.pdf")
 	writeMultiPageTestPDF(t, plain, pages)
 
-	if err := api.AddBookmarksFile(context.Background(), plain, path, bookmarks, true, nil); err != nil {
+	doc, err := pdfedit.OpenFile(plain)
+	if err != nil {
+		t.Fatalf("open plain PDF: %v", err)
+	}
+	outline := make([]pdfedit.Bookmark, 0, len(bookmarks))
+	for _, bookmark := range bookmarks {
+		outline = append(outline, pdfedit.Bookmark{Title: bookmark.Title, Page: bookmark.PageFrom, Open: true})
+	}
+	if err := doc.SetBookmarks(outline); err != nil {
 		t.Fatalf("add bookmarks: %v", err)
+	}
+	if err := doc.Save(path, pdfedit.SaveOptions{}); err != nil {
+		t.Fatalf("save bookmarked PDF: %v", err)
 	}
 }
 
@@ -67,10 +77,7 @@ func TestSplitAdvancedPagesPerFilePlan(t *testing.T) {
 			t.Fatalf("expected output %d %q, got %q", i, want, output)
 		}
 
-		count, countErr := api.PageCountFile(context.Background(), output)
-		if countErr != nil {
-			t.Fatalf("page count of %q: %v", output, countErr)
-		}
+		count := pageCountForTest(t, output)
 		if count != wantPages[i] {
 			t.Fatalf("expected output %d to have %d pages, got %d", i, wantPages[i], count)
 		}
@@ -151,7 +158,7 @@ func TestSplitAdvancedBookmarksPlanAndExecute(t *testing.T) {
 	if err := os.MkdirAll(outputDir, 0o755); err != nil {
 		t.Fatalf("create output dir: %v", err)
 	}
-	writeBookmarkedTestPDF(t, input, 11, []pdfcpu.Bookmark{
+	writeBookmarkedTestPDF(t, input, 11, []splitBookmark{
 		{Title: "Chapter One", PageFrom: 1},
 		{Title: "Chapter Two", PageFrom: 6},
 		{Title: "Appendix", PageFrom: 9},
@@ -176,10 +183,7 @@ func TestSplitAdvancedBookmarksPlanAndExecute(t *testing.T) {
 			t.Fatalf("expected output %d %q, got %q", i, want, output)
 		}
 
-		count, countErr := api.PageCountFile(context.Background(), output)
-		if countErr != nil {
-			t.Fatalf("page count of %q: %v", output, countErr)
-		}
+		count := pageCountForTest(t, output)
 		if count != wantPages[i] {
 			t.Fatalf("expected output %d to have %d pages, got %d", i, wantPages[i], count)
 		}
@@ -187,7 +191,7 @@ func TestSplitAdvancedBookmarksPlanAndExecute(t *testing.T) {
 }
 
 func TestDeriveBookmarkRanges(t *testing.T) {
-	ranges, splitErr := deriveBookmarkRanges([]pdfcpu.Bookmark{
+	ranges, splitErr := deriveBookmarkRanges([]splitBookmark{
 		{Title: "Intro", PageFrom: 1},
 		{Title: "Body", PageFrom: 3},
 		{Title: "Appendix", PageFrom: 8, PageThru: 9},
@@ -210,7 +214,7 @@ func TestDeriveBookmarkRanges(t *testing.T) {
 		}
 	}
 
-	lastRanges, lastErr := deriveBookmarkRanges([]pdfcpu.Bookmark{
+	lastRanges, lastErr := deriveBookmarkRanges([]splitBookmark{
 		{Title: "Only", PageFrom: 4},
 	}, 10)
 	if lastErr != nil {
@@ -222,7 +226,7 @@ func TestDeriveBookmarkRanges(t *testing.T) {
 }
 
 func TestDeriveBookmarkRangesSkipsUnusableBookmarks(t *testing.T) {
-	ranges, splitErr := deriveBookmarkRanges([]pdfcpu.Bookmark{
+	ranges, splitErr := deriveBookmarkRanges([]splitBookmark{
 		{Title: "Broken", PageFrom: 0},
 		{Title: "Valid", PageFrom: 2},
 	}, 5)
@@ -233,11 +237,11 @@ func TestDeriveBookmarkRangesSkipsUnusableBookmarks(t *testing.T) {
 		t.Fatalf("expected only the valid bookmark, got %+v", ranges)
 	}
 
-	if _, allBrokenErr := deriveBookmarkRanges([]pdfcpu.Bookmark{{Title: "Broken", PageFrom: 0}}, 5); !IsSplitErrorCode(allBrokenErr, ErrorCodeSplitNoBookmarks) {
+	if _, allBrokenErr := deriveBookmarkRanges([]splitBookmark{{Title: "Broken", PageFrom: 0}}, 5); !IsSplitErrorCode(allBrokenErr, ErrorCodeSplitNoBookmarks) {
 		t.Fatalf("expected %s when no bookmark is usable, got %v", ErrorCodeSplitNoBookmarks, allBrokenErr)
 	}
 
-	if _, outOfBoundsErr := deriveBookmarkRanges([]pdfcpu.Bookmark{{Title: "Far", PageFrom: 9}}, 5); !IsSplitErrorCode(outOfBoundsErr, ErrorCodeSplitBookmarksInvalid) {
+	if _, outOfBoundsErr := deriveBookmarkRanges([]splitBookmark{{Title: "Far", PageFrom: 9}}, 5); !IsSplitErrorCode(outOfBoundsErr, ErrorCodeSplitBookmarksInvalid) {
 		t.Fatalf("expected %s for an out-of-bounds bookmark, got %v", ErrorCodeSplitBookmarksInvalid, outOfBoundsErr)
 	}
 

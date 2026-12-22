@@ -18,16 +18,14 @@ import (
 	"fileforge-desktop/internal/platform/execx"
 	"fileforge-desktop/internal/platform/fsx"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // PDF/A and PDF/UA conformance inspection.
 //
 // The built-in mode is a readiness check, never a certificate: it reads the
 // document catalog and the XMP identification packet, and it says "unknown"
-// whenever pdfcpu cannot answer a question. Authoritative validation is only
+// whenever the document model cannot answer a question. Authoritative validation is only
 // performed by a detected veraPDF CLI; this package never downloads or embeds
 // one.
 
@@ -239,56 +237,42 @@ func buildReadinessReport(ctx context.Context, inputPath string, profile Conform
 		FailedRules: []ConformanceFailedRule{},
 	}
 
-	file, err := os.Open(strings.TrimSpace(inputPath))
-	if err != nil {
-		return report, &PageOpError{
-			Code:    ErrorCodeInvalidInputPDF,
-			Message: fmt.Sprintf("input PDF is not accessible: %s", filepath.Base(strings.TrimSpace(inputPath))),
-			Cause:   err,
-		}
-	}
-	defer func() { _ = file.Close() }()
-
-	conf := model.NewDefaultConfiguration()
-	conf.ValidationMode = model.ValidationRelaxed
-	pdfCtx, readErr := api.ReadContext(pdfCPUContext(ctx), file, conf)
-	if readErr != nil {
-		if pageOpErrorIsProtected(readErr) {
+	doc, openErr := pdfedit.OpenFile(strings.TrimSpace(inputPath))
+	if openErr != nil {
+		if pageOpErrorIsProtected(openErr) {
 			return report, &PageOpError{
 				Code:    ErrorCodeProtectedInputPDF,
 				Message: fmt.Sprintf("%s is password-protected; unlock it before checking conformance", filepath.Base(strings.TrimSpace(inputPath))),
-				Cause:   readErr,
+				Cause:   openErr,
 			}
 		}
 		return report, &PageOpError{
 			Code:    ErrorCodeInvalidInputPDF,
 			Message: fmt.Sprintf("the PDF structure of %s could not be read", filepath.Base(strings.TrimSpace(inputPath))),
-			Cause:   readErr,
+			Cause:   openErr,
 		}
 	}
 
-	catalog, catErr := pdfCtx.Catalog()
-	if catErr != nil {
-		return report, &PageOpError{
-			Code:    ErrorCodeInvalidInputPDF,
-			Message: fmt.Sprintf("the document catalog of %s could not be read", filepath.Base(strings.TrimSpace(inputPath))),
-			Cause:   catErr,
-		}
+	xmpBytes, xmpErr := doc.XMP()
+	xmp := string(xmpBytes)
+	xmpProblem := ""
+	if xmpErr != nil {
+		xmpProblem = "the catalog Metadata stream could not be decoded"
+	} else if strings.TrimSpace(xmp) == "" {
+		xmpProblem = "the document has no XMP metadata stream"
 	}
-
-	xmp, xmpProblem := readCatalogXMP(pdfCtx, catalog)
 	report.Checks = append(report.Checks, identificationCheck(profile, xmp, xmpProblem))
-	report.Checks = append(report.Checks, outputIntentCheck(pdfCtx, catalog, profile))
-	report.Checks = append(report.Checks, fontEmbeddingCheck(ctx, inputPath))
+	report.Checks = append(report.Checks, outputIntentCheck(doc, profile))
+	report.Checks = append(report.Checks, fontEmbeddingCheck(doc))
 	report.Checks = append(report.Checks, ConformanceCheck{
 		ID:     "encryption",
 		Label:  "Not encrypted",
 		Status: ConformanceStatusPass,
 		Reason: "the PDF opened without a password, so it is not encrypted",
 	})
-	report.Checks = append(report.Checks, taggedStructureCheck(pdfCtx, catalog, profile))
-	report.Checks = append(report.Checks, languageCheck(pdfCtx, catalog, profile))
-	report.Checks = append(report.Checks, figureAltTextCheck(pdfCtx, catalog, profile))
+	report.Checks = append(report.Checks, taggedStructureCheck(doc, profile))
+	report.Checks = append(report.Checks, languageCheck(doc, profile))
+	report.Checks = append(report.Checks, figureAltTextCheck(doc, profile))
 
 	return finalizeConformanceReport(report), nil
 }
@@ -320,27 +304,6 @@ func finalizeConformanceReport(report ConformanceReport) ConformanceReport {
 	report.Summary = summary
 
 	return report
-}
-
-// readCatalogXMP decodes the catalog Metadata stream. The second result is a
-// human reason when no XMP text can be inspected.
-func readCatalogXMP(pdfCtx *model.Context, catalog types.Dict) (string, string) {
-	raw, found := catalog["Metadata"]
-	if !found || raw == nil {
-		return "", "the document has no XMP metadata stream"
-	}
-	stream, _, err := pdfCtx.DereferenceStreamDict(raw)
-	if err != nil || stream == nil {
-		return "", "the catalog Metadata stream could not be resolved"
-	}
-	if err := pdfCtx.DecodeStream(stream); err != nil {
-		return "", "the catalog Metadata stream could not be decoded"
-	}
-	if strings.TrimSpace(string(stream.Content)) == "" {
-		return "", "the catalog Metadata stream is empty"
-	}
-
-	return string(stream.Content), ""
 }
 
 var (
@@ -429,30 +392,21 @@ func firstMatch(pattern *regexp.Regexp, text string) string {
 	return strings.TrimSpace(match[1])
 }
 
-func outputIntentCheck(pdfCtx *model.Context, catalog types.Dict, profile ConformanceProfile) ConformanceCheck {
+func outputIntentCheck(doc *pdfedit.Document, profile ConformanceProfile) ConformanceCheck {
 	check := ConformanceCheck{ID: "output-intent", Label: "Output intent with ICC profile"}
-	intents, reason := conformanceOutputIntents(pdfCtx, catalog)
+	intents := doc.OutputIntents()
 	if len(intents) == 0 {
 		if profile.PDFUA {
 			check.Status = ConformanceStatusWarn
-			check.Reason = "PDF/UA-1 does not require an output intent; " + reason
+			check.Reason = "PDF/UA-1 does not require an output intent; the catalog has no OutputIntents array"
 			return check
 		}
 		check.Status = ConformanceStatusFail
-		check.Reason = reason
+		check.Reason = "the catalog has no OutputIntents array"
 		return check
 	}
-
 	for index, intent := range intents {
-		profileStream, found := intent["DestOutputProfile"]
-		if !found || profileStream == nil {
-			continue
-		}
-		stream, _, err := pdfCtx.DereferenceStreamDict(profileStream)
-		if err != nil || stream == nil {
-			continue
-		}
-		if len(stream.Raw) == 0 && len(stream.Content) == 0 {
+		if !intent.HasDestProfile {
 			continue
 		}
 		if len(intents) > 1 {
@@ -463,7 +417,6 @@ func outputIntentCheck(pdfCtx *model.Context, catalog types.Dict, profile Confor
 		check.Status = ConformanceStatusPass
 		return check
 	}
-
 	if profile.PDFUA {
 		check.Status = ConformanceStatusWarn
 		check.Reason = "PDF/UA-1 does not require an output intent, and the present intent has no readable ICC profile"
@@ -475,67 +428,23 @@ func outputIntentCheck(pdfCtx *model.Context, catalog types.Dict, profile Confor
 	return check
 }
 
-// conformanceOutputIntents dereferences the catalog OutputIntents array to a
-// list of dictionaries; a missing or malformed entry becomes a reason.
-func conformanceOutputIntents(pdfCtx *model.Context, catalog types.Dict) ([]types.Dict, string) {
-	raw, found := catalog["OutputIntents"]
-	if !found || raw == nil {
-		return nil, "the catalog has no OutputIntents array"
-	}
-	resolved, err := pdfCtx.Dereference(raw)
-	if err != nil {
-		return nil, "the catalog OutputIntents entry could not be resolved"
-	}
-	array, ok := resolved.(types.Array)
-	if !ok {
-		return nil, "the catalog OutputIntents entry is not an array"
-	}
-
-	intents := make([]types.Dict, 0, len(array))
-	for _, entry := range array {
-		item, err := pdfCtx.Dereference(entry)
-		if err != nil || item == nil {
-			continue
-		}
-		if dict, ok := item.(types.Dict); ok {
-			intents = append(intents, dict)
-		}
-	}
-	if len(intents) == 0 {
-		return nil, "the catalog OutputIntents array has no readable output intent"
-	}
-
-	return intents, ""
-}
-
-func fontEmbeddingCheck(ctx context.Context, inputPath string) ConformanceCheck {
+func fontEmbeddingCheck(doc *pdfedit.Document) ConformanceCheck {
 	check := ConformanceCheck{ID: "fonts-embedded", Label: "Fonts embedded"}
-	file, err := os.Open(inputPath)
-	if err != nil {
-		check.Status = ConformanceStatusUnknown
-		check.Reason = "pdfcpu could not open the PDF to enumerate its fonts"
-		return check
-	}
-	defer func() { _ = file.Close() }()
-
-	info, infoErr := api.PDFInfo(pdfCPUContext(ctx), file, filepath.Base(inputPath), nil, true, nil)
-	if infoErr != nil {
-		check.Status = ConformanceStatusUnknown
-		check.Reason = "pdfcpu could not enumerate the document fonts, so embedding cannot be proven"
-		return check
-	}
-	if len(info.Fonts) == 0 {
+	fonts := doc.Fonts()
+	if len(fonts) == 0 {
 		check.Status = ConformanceStatusPass
 		check.Reason = "the document uses no fonts"
 		return check
 	}
-
 	missing := make([]string, 0)
-	for _, font := range info.Fonts {
+	for _, font := range fonts {
 		if font.Embedded {
 			continue
 		}
-		name := strings.TrimSpace(font.Name)
+		name := strings.TrimSpace(font.BaseFont)
+		if name == "" {
+			name = strings.TrimSpace(font.Name)
+		}
 		if name == "" {
 			name = "unnamed font"
 		}
@@ -543,38 +452,29 @@ func fontEmbeddingCheck(ctx context.Context, inputPath string) ConformanceCheck 
 	}
 	if len(missing) == 0 {
 		check.Status = ConformanceStatusPass
-		check.Reason = fmt.Sprintf("all %d font(s) are embedded", len(info.Fonts))
+		check.Reason = fmt.Sprintf("all %d font(s) are embedded", len(fonts))
 		return check
 	}
-
 	sort.Strings(missing)
 	check.Status = ConformanceStatusFail
-	check.Reason = fmt.Sprintf("%d of %d font(s) are not embedded: %s", len(missing), len(info.Fonts), strings.Join(missing, ", "))
+	check.Reason = fmt.Sprintf("%d of %d font(s) are not embedded: %s", len(missing), len(fonts), strings.Join(missing, ", "))
 	return check
 }
 
-func taggedStructureCheck(pdfCtx *model.Context, catalog types.Dict, profile ConformanceProfile) ConformanceCheck {
+func taggedStructureCheck(doc *pdfedit.Document, profile ConformanceProfile) ConformanceCheck {
 	check := ConformanceCheck{ID: "tagged-structure", Label: "StructTreeRoot and MarkInfo/Marked"}
 	missing := make([]string, 0)
-
-	if _, err := pdfCtx.DereferenceDictEntry(catalog, "StructTreeRoot"); err != nil {
+	if !doc.HasStructTreeRoot() {
 		missing = append(missing, "StructTreeRoot")
 	}
-	markInfoRaw, err := pdfCtx.DereferenceDictEntry(catalog, "MarkInfo")
-	if err != nil {
-		missing = append(missing, "MarkInfo")
-	} else if markInfo, dictErr := pdfCtx.DereferenceDict(markInfoRaw); dictErr != nil {
-		missing = append(missing, "MarkInfo")
-	} else if !dictBoolEntry(markInfo, "Marked") {
+	if !doc.Marked() {
 		missing = append(missing, "MarkInfo/Marked=true")
 	}
-
 	if len(missing) == 0 {
 		check.Status = ConformanceStatusPass
 		check.Reason = "the catalog has a structure tree and MarkInfo/Marked is true"
 		return check
 	}
-
 	check.Reason = "missing " + strings.Join(missing, ", ")
 	if profile.PDFUA {
 		check.Status = ConformanceStatusFail
@@ -585,21 +485,14 @@ func taggedStructureCheck(pdfCtx *model.Context, catalog types.Dict, profile Con
 	return check
 }
 
-func languageCheck(pdfCtx *model.Context, catalog types.Dict, profile ConformanceProfile) ConformanceCheck {
+func languageCheck(doc *pdfedit.Document, profile ConformanceProfile) ConformanceCheck {
 	check := ConformanceCheck{ID: "language", Label: "Document language (/Lang)"}
-	raw, found := catalog["Lang"]
-	if !found || raw == nil {
-		check.Reason = "the catalog has no /Lang entry"
-	} else {
-		resolved, err := pdfCtx.Dereference(raw)
-		if err == nil && strings.TrimSpace(literalString(resolved)) != "" {
-			check.Status = ConformanceStatusPass
-			check.Reason = fmt.Sprintf("the catalog declares /Lang=%s", strings.TrimSpace(literalString(resolved)))
-			return check
-		}
-		check.Reason = "the catalog /Lang entry is empty or unreadable"
+	if lang, ok := doc.Language(); ok {
+		check.Status = ConformanceStatusPass
+		check.Reason = fmt.Sprintf("the catalog declares /Lang=%s", strings.TrimSpace(lang))
+		return check
 	}
-
+	check.Reason = "the catalog has no /Lang entry"
 	if profile.PDFUA {
 		check.Status = ConformanceStatusFail
 	} else {
@@ -609,154 +502,33 @@ func languageCheck(pdfCtx *model.Context, catalog types.Dict, profile Conformanc
 	return check
 }
 
-func literalString(obj types.Object) string {
-	switch value := obj.(type) {
-	case types.StringLiteral:
-		return string(value)
-	case types.HexLiteral:
-		return string(value)
-	default:
-		return ""
-	}
-}
-
-func dictBoolEntry(dict types.Dict, key string) bool {
-	raw, found := dict[key]
-	if !found || raw == nil {
-		return false
-	}
-	switch value := raw.(type) {
-	case types.Boolean:
-		return bool(value)
-	default:
-		return false
-	}
-}
-
-func figureAltTextCheck(pdfCtx *model.Context, catalog types.Dict, profile ConformanceProfile) ConformanceCheck {
+func figureAltTextCheck(doc *pdfedit.Document, profile ConformanceProfile) ConformanceCheck {
 	check := ConformanceCheck{ID: "figure-alt-text", Label: "Tagged figures with /Alt"}
-
-	raw, found := catalog["StructTreeRoot"]
-	if !found || raw == nil {
+	if !doc.HasStructTreeRoot() {
 		check.Status = ConformanceStatusUnknown
 		check.Reason = "the document is not tagged, so tagged figures and their /Alt text could not be checked"
 		return check
 	}
-	root, err := pdfCtx.DereferenceDict(raw)
-	if err != nil || root == nil {
-		check.Status = ConformanceStatusUnknown
-		check.Reason = "the structure tree root could not be read, so figure alt text could not be checked"
-		return check
+	figures := doc.StructureFigures()
+	missing := 0
+	for _, figure := range figures {
+		if !figure.HasAlt {
+			missing++
+		}
 	}
-
-	figures, missing, ok := walkStructureFigures(pdfCtx, root)
-	if !ok {
-		check.Status = ConformanceStatusUnknown
-		check.Reason = "the structure tree could not be walked completely, so figure alt text cannot be proven"
-		return check
-	}
-
 	limit := "Best effort: only structure elements with /S /Figure are counted; figures drawn inside form XObjects or untagged content are not visible to this check."
 	if missing == 0 {
 		check.Status = ConformanceStatusPass
-		check.Reason = fmt.Sprintf("%d tagged figure(s) checked, all have /Alt. %s", figures, limit)
+		check.Reason = fmt.Sprintf("%d tagged figure(s) checked, all have /Alt. %s", len(figures), limit)
 		return check
 	}
-
 	if profile.PDFUA {
 		check.Status = ConformanceStatusFail
 	} else {
 		check.Status = ConformanceStatusWarn
 	}
-	check.Reason = fmt.Sprintf("%d of %d tagged figure(s) have no /Alt text. %s", missing, figures, limit)
+	check.Reason = fmt.Sprintf("%d of %d tagged figure(s) have no /Alt text. %s", missing, len(figures), limit)
 	return check
-}
-
-// walkStructureFigures traverses K recursively, dereferencing indirect entries.
-// It returns the tagged figure count, how many lack /Alt, and whether the whole
-// tree was readable.
-func walkStructureFigures(pdfCtx *model.Context, root types.Dict) (int, int, bool) {
-	figures := 0
-	missing := 0
-	visited := make(map[string]struct{})
-	queue := []types.Object{root}
-	ok := true
-	nodes := 0
-
-	for len(queue) > 0 {
-		nodes++
-		if nodes > conformanceMaxStructureNodes {
-			return figures, missing, false
-		}
-
-		current := queue[0]
-		queue = queue[1:]
-		if current == nil {
-			continue
-		}
-		if ref, isRef := current.(types.IndirectRef); isRef {
-			key := fmt.Sprintf("%d-%d", ref.ObjectNumber.Value(), ref.GenerationNumber.Value())
-			if _, seen := visited[key]; seen {
-				continue
-			}
-			visited[key] = struct{}{}
-		}
-		resolved, err := pdfCtx.Dereference(current)
-		if err != nil {
-			ok = false
-			continue
-		}
-		if resolved == nil {
-			continue
-		}
-
-		switch value := resolved.(type) {
-		case types.Array:
-			for _, child := range value {
-				queue = append(queue, child)
-			}
-			continue
-		case types.Dict:
-			kind := nameEntry(value, "S")
-			if strings.EqualFold(kind, "Figure") {
-				figures++
-				if strings.TrimSpace(dictTextEntry(pdfCtx, value, "Alt")) == "" {
-					missing++
-				}
-			}
-			if kids, found := value["K"]; found && kids != nil {
-				queue = append(queue, kids)
-			}
-		}
-	}
-
-	return figures, missing, ok
-}
-
-func nameEntry(dict types.Dict, key string) string {
-	raw, found := dict[key]
-	if !found || raw == nil {
-		return ""
-	}
-	switch value := raw.(type) {
-	case types.Name:
-		return string(value)
-	default:
-		return ""
-	}
-}
-
-func dictTextEntry(pdfCtx *model.Context, dict types.Dict, key string) string {
-	raw, found := dict[key]
-	if !found || raw == nil {
-		return ""
-	}
-	resolved, err := pdfCtx.Dereference(raw)
-	if err != nil {
-		return ""
-	}
-
-	return literalString(resolved)
 }
 
 // WriteConformanceReport publishes the JSON report atomically.

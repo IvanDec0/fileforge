@@ -9,12 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // minimalValidPDF returns a small but structurally valid one-page PDF. It
-// keeps Ghostscript candidates smaller than a pdfcpu-optimized image import so
+// keeps Ghostscript candidates smaller than a native-optimized image import so
 // tests can exercise candidate selection deterministically.
 func minimalValidPDF() []byte {
 	var builder strings.Builder
@@ -61,31 +60,39 @@ func writeStubBytes(t *testing.T, path, content string) error {
 	return os.WriteFile(path, []byte(content), 0o644)
 }
 
-func readPDFInfoForTest(t *testing.T, path string) *pdfcpu.PDFInfo {
+type pdfInfoForTest struct {
+	Title    string
+	Keywords []string
+}
+
+func readPDFInfoForTest(t *testing.T, path string) pdfInfoForTest {
 	t.Helper()
 
-	file, err := os.Open(path)
+	doc, err := pdfedit.OpenFile(path)
 	if err != nil {
 		t.Fatalf("open pdf: %v", err)
 	}
-	defer file.Close()
-
-	info, err := api.PDFInfo(context.Background(), file, filepath.Base(path), nil, false, nil)
+	meta, err := doc.Metadata()
 	if err != nil {
 		t.Fatalf("read pdf info: %v", err)
 	}
-
-	return info
+	var keywords []string
+	for _, part := range strings.Split(meta.Keywords, ",") {
+		if trimmed := strings.TrimSpace(part); trimmed != "" {
+			keywords = append(keywords, trimmed)
+		}
+	}
+	return pdfInfoForTest{Title: meta.Title, Keywords: keywords}
 }
 
-func TestOptimizeWithOptionsLargeTargetKeepsPDFCPUOutput(t *testing.T) {
+func TestOptimizeWithOptionsLargeTargetKeepsNativeOutput(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "input.pdf")
 	output := filepath.Join(dir, "output.pdf")
 	writeTestPDF(t, input)
 
 	stubGhostscript(t, true, func(context.Context, string, string, string) error {
-		t.Fatal("ghostscript must not run when the pdfcpu output already meets the target")
+		t.Fatal("ghostscript must not run when the native output already meets the target")
 		return nil
 	})
 
@@ -102,10 +109,10 @@ func TestOptimizeWithOptionsLargeTargetKeepsPDFCPUOutput(t *testing.T) {
 	if outcome.UsedGhostscript {
 		t.Fatal("expected Ghostscript to be skipped for a large target")
 	}
-	if outcome.Strategy != OptimizeStrategyPDFCPU {
-		t.Fatalf("expected pdfcpu strategy, got %q", outcome.Strategy)
+	if outcome.Strategy != OptimizeStrategyNative {
+		t.Fatalf("expected native strategy, got %q", outcome.Strategy)
 	}
-	if err := api.ValidateFile(context.Background(), output, nil, nil); err != nil {
+	if err := validatePDFForTest(output); err != nil {
 		t.Fatalf("expected a valid output PDF: %v", err)
 	}
 }
@@ -192,7 +199,7 @@ func TestOptimizeWithOptionsStopsWhenEbookMeetsTarget(t *testing.T) {
 	}
 }
 
-func TestOptimizeWithOptionsMissingGhostscriptKeepsPDFCPUBestEffort(t *testing.T) {
+func TestOptimizeWithOptionsMissingGhostscriptKeepsNativeBestEffort(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "input.pdf")
 	output := filepath.Join(dir, "output.pdf")
@@ -208,19 +215,19 @@ func TestOptimizeWithOptionsMissingGhostscriptKeepsPDFCPUBestEffort(t *testing.T
 		TargetSizeBytes: 1,
 	})
 	if err != nil {
-		t.Fatalf("expected the pdfcpu best effort to succeed, got %v", err)
+		t.Fatalf("expected the native best effort to succeed, got %v", err)
 	}
 	if outcome.GhostscriptAvailable {
 		t.Fatal("expected Ghostscript to be reported as unavailable")
 	}
 	if outcome.UsedGhostscript {
-		t.Fatal("expected the pdfcpu output to be kept")
+		t.Fatal("expected the native output to be kept")
 	}
 	if outcome.TargetMet {
 		t.Fatalf("expected a tiny target to be impossible without gs, got %+v", outcome)
 	}
-	if err := api.ValidateFile(context.Background(), output, nil, nil); err != nil {
-		t.Fatalf("expected a valid pdfcpu output: %v", err)
+	if err := validatePDFForTest(output); err != nil {
+		t.Fatalf("expected a valid native output: %v", err)
 	}
 }
 
@@ -235,7 +242,7 @@ func TestOptimizeWithOptionsAppliesMetadataAfterGhostscript(t *testing.T) {
 	if err := os.WriteFile(tinyPath, tinyPDF, 0o644); err != nil {
 		t.Fatalf("write tiny pdf: %v", err)
 	}
-	if err := api.ValidateFile(context.Background(), tinyPath, nil, nil); err != nil {
+	if err := validatePDFForTest(tinyPath); err != nil {
 		t.Fatalf("expected the minimal fixture to be valid: %v", err)
 	}
 
@@ -268,8 +275,15 @@ func TestOptimizeWithOptionsReplacesKeywords(t *testing.T) {
 	output := filepath.Join(dir, "output.pdf")
 	writeTestPDF(t, input)
 
-	if err := api.AddKeywordsFile(context.Background(), input, seeded, []string{"legacy"}, nil); err != nil {
+	seedDoc, seedErr := pdfedit.OpenFile(input)
+	if seedErr != nil {
+		t.Fatalf("open seed input: %v", seedErr)
+	}
+	if err := seedDoc.AddKeywords([]string{"legacy"}); err != nil {
 		t.Fatalf("seed keywords: %v", err)
+	}
+	if err := seedDoc.Save(seeded, pdfedit.SaveOptions{}); err != nil {
+		t.Fatalf("save seeded pdf: %v", err)
 	}
 
 	if _, err := OptimizeWithOptions(context.Background(), seeded, output, OptimizeOptions{

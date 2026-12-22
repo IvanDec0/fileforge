@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
+	"fileforge-desktop/internal/testutil"
 	"github.com/IvanDec0/go-vips/vips"
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 func writeTestPNG(t *testing.T, path string, width, height int) {
@@ -74,9 +74,7 @@ func writeTestPDF(t *testing.T, path string, pageCount int) {
 		pngPaths = append(pngPaths, pngPath)
 	}
 
-	if err := api.ImportImagesFile(context.Background(), pngPaths, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPaths...)
 }
 
 func TestInspectFileImage(t *testing.T) {

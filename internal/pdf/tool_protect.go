@@ -60,7 +60,7 @@ func (t *ProtectTool) Manifest() models.ToolManifest {
 		SupportsBatch:    true,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"pdf"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "encrypt", "decrypt", "password", "permissions", "aes"},
 		ResourceClass:    "cpu",
 	}

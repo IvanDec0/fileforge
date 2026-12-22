@@ -209,7 +209,7 @@ describe('PdfForms', () => {
     expect(component.canRun()).toBe(true);
   });
 
-  it('exports the values in the pdfcpu form JSON shape and imports them back', () => {
+  it('exports the values in the form JSON shape and imports them back', () => {
     component.fields.set([
       { name: 'name', type: 'text', value: 'Alice' },
       { name: 'agree', type: 'checkbox', value: true },
@@ -319,7 +319,7 @@ describe('PdfForms', () => {
       component.jsonText.set(input);
       expect(() => component.importValues()).not.toThrow();
       expect(component.actionMessage()).toBe(
-        'That text is not a pdfcpu form JSON document.',
+        'That text is not a form JSON document.',
       );
       expect(component.values()).toEqual({ existing: 'keep' });
     }
@@ -353,7 +353,7 @@ describe('PdfForms', () => {
       component.jsonText.set(input);
       expect(() => component.importValues()).not.toThrow();
       expect(component.actionMessage()).toBe(
-        'That text is not a pdfcpu form JSON document.',
+        'That text is not a form JSON document.',
       );
       expect(component.values()).toEqual({ existing: 'keep' });
     }

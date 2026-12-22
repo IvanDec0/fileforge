@@ -14,8 +14,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
 )
@@ -99,7 +97,7 @@ func TestImagesToolManifest(t *testing.T) {
 	if got := strings.Join(manifest.OutputExtensions, ","); got != "pdf" {
 		t.Fatalf("unexpected output extensions: %q", got)
 	}
-	if got := strings.Join(manifest.RuntimeDeps, ","); got != "libvips,pdfcpu" {
+	if got := strings.Join(manifest.RuntimeDeps, ","); got != "libvips" {
 		t.Fatalf("unexpected runtime dependencies: %q", got)
 	}
 	if got := strings.Join(manifest.Tags, ","); got != "pdf,images,layout,grid,album" {
@@ -567,10 +565,7 @@ func TestImagesToolExecuteSingleSuccess(t *testing.T) {
 		t.Fatalf("unexpected success message: %q", item.Message)
 	}
 
-	pageCount, pageErr := api.PageCountFile(context.Background(), outputPath)
-	if pageErr != nil {
-		t.Fatalf("read generated page count: %v", pageErr)
-	}
+	pageCount := pageCountForTool(t, outputPath)
 	if pageCount != 1 {
 		t.Fatalf("expected 1 page, got %d", pageCount)
 	}
@@ -731,9 +726,9 @@ func TestImagesToolPlanThenExecuteUsesPlannedPath(t *testing.T) {
 		t.Fatalf("expected the planned path %q, got %+v", plannedPath, item)
 	}
 
-	pageCount, pageErr := api.PageCountFile(context.Background(), plannedPath)
-	if pageErr != nil || pageCount != 1 {
-		t.Fatalf("expected 1 page, got %d (err=%v)", pageCount, pageErr)
+	pageCount := pageCountForTool(t, plannedPath)
+	if pageCount != 1 {
+		t.Fatalf("expected 1 page, got %d", pageCount)
 	}
 
 	content, readErr := os.ReadFile(naturalPath)

@@ -3,7 +3,6 @@ package pdf
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,30 +10,11 @@ import (
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
-
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
 func writePDFFormFixture(t *testing.T, path string) {
 	t.Helper()
-
-	dir := t.TempDir()
-	source := `{"pages":{"1":{"content":{
-		"text":[{"value":"FORM","pos":[40,780],"font":{"name":"Helvetica","size":14}}],
-		"textfield":[{"id":"name","value":"Alice","pos":[40,700],"width":200,"height":20,"font":{"name":"Helvetica","size":12}}],
-		"checkbox":[{"id":"agree","value":true,"pos":[40,660],"width":14}],
-		"radiobuttongroup":[{"id":"color","value":"red","pos":[40,620],"width":150,"buttons":{"values":["red","blue"],"label":{"value":"%s","pos":"right","width":60,"font":{"name":"Helvetica","size":10}}}}],
-		"combobox":[{"id":"city","value":"Paris","options":["Paris","Rome"],"pos":[40,570],"width":150,"height":20,"font":{"name":"Helvetica","size":12}}]
-	}}}}`
-
-	jsonPath := filepath.Join(dir, "form.json")
-	if err := os.WriteFile(jsonPath, []byte(source), 0o644); err != nil {
-		t.Fatalf("write form json: %v", err)
-	}
-	if err := api.CreateFile(context.Background(), "", jsonPath, path, model.NewDefaultConfiguration()); err != nil {
-		t.Fatalf("create form pdf: %v", err)
-	}
+	writeFormPDFForTool(t, path, 0)
 }
 
 func formsToolRequest(mode string, inputs []string, options map[string]any) models.JobRequest {
@@ -348,22 +328,7 @@ func TestFormsPlanRejectsPageAndFieldLimits(t *testing.T) {
 		dir := t.TempDir()
 		input := filepath.Join(dir, "many.pdf")
 
-		var builder strings.Builder
-		builder.WriteString(`{"pages":{"1":{"content":{"textfield":[`)
-		for index := 0; index <= engine.FormMaxFieldCount; index++ {
-			if index > 0 {
-				builder.WriteString(",")
-			}
-			fmt.Fprintf(&builder, `{"id":"f%d","pos":[10,%d],"width":10,"height":10,"font":{"name":"Helvetica","size":6}}`, index, 20+(index%700))
-		}
-		builder.WriteString(`]}}}}`)
-		jsonPath := filepath.Join(dir, "many.json")
-		if err := os.WriteFile(jsonPath, []byte(builder.String()), 0o644); err != nil {
-			t.Fatalf("write many json: %v", err)
-		}
-		if err := api.CreateFile(context.Background(), "", jsonPath, input, model.NewDefaultConfiguration()); err != nil {
-			t.Fatalf("create many-field pdf: %v", err)
-		}
+		writeFormPDFForTool(t, input, engine.FormMaxFieldCount+1)
 
 		tool := NewFormsTool()
 		_, planErr := tool.Plan(context.Background(), formsToolRequest("single", []string{input}, map[string]any{"mode": "list"}))

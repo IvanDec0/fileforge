@@ -9,33 +9,69 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/primitives"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+	"fileforge-desktop/internal/testutil"
+
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 )
 
 // writeFormFixturePDF creates a one-page AcroForm with one field of each type
 // the forms tool supports: text, checkbox, radio, combo and list.
 func writeFormFixturePDF(t *testing.T, path string) {
 	t.Helper()
+	writeFormFixturePDFWithFlags(t, path, false, false)
+}
 
-	dir := t.TempDir()
-	source := `{"pages":{"1":{"content":{
-		"text":[{"value":"FORM FIXTURE","pos":[40,780],"font":{"name":"Helvetica","size":14}}],
-		"textfield":[{"id":"name","value":"Alice","pos":[40,700],"width":200,"height":20,"font":{"name":"Helvetica","size":12}}],
-		"checkbox":[{"id":"agree","value":true,"pos":[40,660],"width":14}],
-		"radiobuttongroup":[{"id":"color","value":"red","pos":[40,620],"width":150,"buttons":{"values":["red","blue"],"label":{"value":"%s","pos":"right","width":60,"font":{"name":"Helvetica","size":10}}}}],
-		"combobox":[{"id":"city","value":"Paris","options":["Paris","Rome"],"pos":[40,570],"width":150,"height":20,"font":{"name":"Helvetica","size":12}}],
-		"listbox":[{"id":"tags","multi":true,"options":["alpha","beta","gamma"],"pos":[40,480],"width":120,"height":50,"font":{"name":"Helvetica","size":12}}]
-	}}}}`
+func writeFormFixturePDFWithFlags(t *testing.T, path string, nameRequired, nameReadOnly bool) {
+	t.Helper()
 
-	jsonPath := filepath.Join(dir, "form.json")
-	if err := os.WriteFile(jsonPath, []byte(source), 0o644); err != nil {
-		t.Fatalf("write form json: %v", err)
+	doc, err := pdfgen.New(pdfgen.WithUnit(pdfgen.UnitPoint))
+	if err != nil {
+		t.Fatalf("new form fixture: %v", err)
 	}
-	if err := api.CreateFile(context.Background(), "", jsonPath, path, model.NewDefaultConfiguration()); err != nil {
-		t.Fatalf("create form pdf: %v", err)
+	if err := doc.SetFont("Helvetica", "", 12); err != nil {
+		t.Fatalf("set fixture font: %v", err)
+	}
+	if err := doc.AddPage(); err != nil {
+		t.Fatalf("add fixture page: %v", err)
+	}
+	doc.Text(40, 40, "FORM FIXTURE")
+	if err := doc.AddFormField(pdfgen.FormField{
+		Name: "name", Type: pdfgen.FormFieldText, X: 40, Y: 700, Width: 200, Height: 20,
+		Value: "Alice", Required: nameRequired, ReadOnly: nameReadOnly,
+	}); err != nil {
+		t.Fatalf("text field: %v", err)
+	}
+	if err := doc.AddFormField(pdfgen.FormField{
+		Name: "agree", Type: pdfgen.FormFieldCheckbox, X: 40, Y: 660, Width: 14, Height: 14, Checked: true,
+	}); err != nil {
+		t.Fatalf("checkbox field: %v", err)
+	}
+	if err := doc.AddFormField(pdfgen.FormField{
+		Name: "color", Type: pdfgen.FormFieldRadio, Option: "red", Checked: true,
+		X: 40, Y: 620, Width: 14, Height: 14,
+	}); err != nil {
+		t.Fatalf("radio red field: %v", err)
+	}
+	if err := doc.AddFormField(pdfgen.FormField{
+		Name: "color", Type: pdfgen.FormFieldRadio, Option: "blue",
+		X: 60, Y: 620, Width: 14, Height: 14,
+	}); err != nil {
+		t.Fatalf("radio blue field: %v", err)
+	}
+	if err := doc.AddFormField(pdfgen.FormField{
+		Name: "city", Type: pdfgen.FormFieldDropdown, X: 40, Y: 570, Width: 150, Height: 20,
+		Options: []string{"Paris", "Rome"}, Value: "Paris",
+	}); err != nil {
+		t.Fatalf("combo field: %v", err)
+	}
+	if err := doc.AddFormField(pdfgen.FormField{
+		Name: "tags", Type: pdfgen.FormFieldListBox, X: 40, Y: 480, Width: 120, Height: 50,
+		Options: []string{"alpha", "beta", "gamma"}, Multi: true,
+	}); err != nil {
+		t.Fatalf("list field: %v", err)
+	}
+	if err := doc.SaveFile(path); err != nil {
+		t.Fatalf("save form fixture: %v", err)
 	}
 }
 
@@ -79,9 +115,7 @@ func TestListFormFieldsReportsEveryType(t *testing.T) {
 func TestListFormFieldsReadsRequiredAndReadOnlyFlags(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "form.pdf")
-	writeFormFixturePDF(t, input)
-
-	setFormFieldFlags(t, input, "name", primitives.FieldRequired|primitives.FieldReadOnly)
+	writeFormFixturePDFWithFlags(t, input, true, true)
 
 	fields, listErr := ListFormFields(context.Background(), input)
 	if listErr != nil {
@@ -90,48 +124,6 @@ func TestListFormFieldsReadsRequiredAndReadOnlyFlags(t *testing.T) {
 	field := FormFieldByName(fields)["name"]
 	if !field.Required || !field.ReadOnly {
 		t.Fatalf("flags = %+v, want required and read-only", field)
-	}
-}
-
-// setFormFieldFlags rewrites one terminal field's /Ff entry. pdfcpu's create
-// JSON cannot express the required bit, so the test sets it directly.
-func setFormFieldFlags(t *testing.T, path, name string, flags primitives.FieldFlags) {
-	t.Helper()
-
-	ctx, err := api.ReadContextFile(context.Background(), path)
-	if err != nil {
-		t.Fatalf("read context: %v", err)
-	}
-	fieldsObj, ok := ctx.Form.Find("Fields")
-	if !ok {
-		t.Fatal("fixture has no form fields")
-	}
-	fields, err := ctx.DereferenceArray(fieldsObj)
-	if err != nil {
-		t.Fatalf("dereference fields: %v", err)
-	}
-	found := false
-	for _, entry := range fields {
-		ref, ok := entry.(types.IndirectRef)
-		if !ok {
-			continue
-		}
-		dict, err := ctx.DereferenceDict(ref)
-		if err != nil {
-			continue
-		}
-		fieldName, _, err := ctx.DereferenceStringEntry(dict, "T")
-		if err != nil || fieldName == nil || *fieldName != name {
-			continue
-		}
-		dict["Ff"] = types.Integer(flags)
-		found = true
-	}
-	if !found {
-		t.Fatalf("field %q not found", name)
-	}
-	if err := api.WriteContextFile(context.Background(), ctx, path); err != nil {
-		t.Fatalf("write context: %v", err)
 	}
 }
 
@@ -296,10 +288,7 @@ func TestFormsRejectEncryptedInput(t *testing.T) {
 	encrypted := filepath.Join(dir, "encrypted.pdf")
 	writeFormFixturePDF(t, plain)
 
-	conf := model.NewAESConfiguration("secret", "secret", 256)
-	if err := api.EncryptFile(context.Background(), plain, encrypted, conf); err != nil {
-		t.Fatalf("encrypt: %v", err)
-	}
+	encryptPDFForTest(t, plain, encrypted, "secret", "secret")
 
 	_, listErr := ListFormFields(context.Background(), encrypted)
 	if listErr == nil || listErr.Code != ErrorCodeProtectedInputPDF {
@@ -342,46 +331,7 @@ func TestDecodeFormValuesCSV(t *testing.T) {
 
 func writeBlankPagesPDF(t *testing.T, path string, pages int) {
 	t.Helper()
-
-	dir := t.TempDir()
-	parts := make([]string, 0, 3)
-	remaining := pages
-	for index := 0; remaining > 0; index++ {
-		chunk := remaining
-		if chunk > 1000 {
-			chunk = 1000
-		}
-		var builder strings.Builder
-		builder.WriteString(`{"pages":{`)
-		for page := 1; page <= chunk; page++ {
-			if page > 1 {
-				builder.WriteString(",")
-			}
-			fmt.Fprintf(&builder, `"%d":{"content":{}}`, page)
-		}
-		builder.WriteString("}}")
-
-		jsonPath := filepath.Join(dir, fmt.Sprintf("pages-%d.json", index))
-		if err := os.WriteFile(jsonPath, []byte(builder.String()), 0o644); err != nil {
-			t.Fatalf("write pages json: %v", err)
-		}
-		part := filepath.Join(dir, fmt.Sprintf("pages-%d.pdf", index))
-		if err := api.CreateFile(context.Background(), "", jsonPath, part, model.NewDefaultConfiguration()); err != nil {
-			t.Fatalf("create pages pdf: %v", err)
-		}
-		parts = append(parts, part)
-		remaining -= chunk
-	}
-
-	if len(parts) == 1 {
-		if err := os.Rename(parts[0], path); err != nil {
-			t.Fatalf("move pages pdf: %v", err)
-		}
-		return
-	}
-	if err := api.MergeCreateFile(context.Background(), parts, path, false, nil); err != nil {
-		t.Fatalf("merge pages pdf: %v", err)
-	}
+	testutil.WriteBlankPDF(t, path, pages)
 }
 
 func TestFormPageLimitIsEnforced(t *testing.T) {
@@ -399,24 +349,26 @@ func TestFormFieldLimitIsEnforced(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "many.pdf")
 
-	var builder strings.Builder
-	builder.WriteString(`{"pages":{"1":{"content":{"textfield":[`)
+	doc, err := pdfgen.New(pdfgen.WithUnit(pdfgen.UnitPoint))
+	if err != nil {
+		t.Fatalf("new many-field document: %v", err)
+	}
+	if err := doc.SetFont("Helvetica", "", 6); err != nil {
+		t.Fatalf("set many-field font: %v", err)
+	}
+	if err := doc.AddPage(); err != nil {
+		t.Fatalf("add many-field page: %v", err)
+	}
 	for index := 0; index <= FormMaxFieldCount; index++ {
-		if index > 0 {
-			builder.WriteString(",")
+		if err := doc.AddFormField(pdfgen.FormField{
+			Name: fmt.Sprintf("f%d", index), Type: pdfgen.FormFieldText,
+			X: 10, Y: 20 + float64(index%700), Width: 10, Height: 10,
+		}); err != nil {
+			t.Fatalf("add form field %d: %v", index, err)
 		}
-		fmt.Fprintf(&builder,
-			`{"id":"f%d","pos":[10,%d],"width":10,"height":10,"font":{"name":"Helvetica","size":6}}`,
-			index, 20+(index%700))
 	}
-	builder.WriteString(`]}}}}`)
-
-	jsonPath := filepath.Join(dir, "many.json")
-	if err := os.WriteFile(jsonPath, []byte(builder.String()), 0o644); err != nil {
-		t.Fatalf("write many json: %v", err)
-	}
-	if err := api.CreateFile(context.Background(), "", jsonPath, path, model.NewDefaultConfiguration()); err != nil {
-		t.Fatalf("create many-field pdf: %v", err)
+	if err := doc.SaveFile(path); err != nil {
+		t.Fatalf("save many-field pdf: %v", err)
 	}
 
 	_, listErr := ListFormFields(context.Background(), path)

@@ -13,8 +13,7 @@ import (
 	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/toolchain"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 const (
@@ -29,7 +28,7 @@ const (
 
 	// Optimize strategy identifiers reported in OptimizeOutcome.Strategy.
 	OptimizeStrategyCopy        = "copy"
-	OptimizeStrategyPDFCPU      = "pdfcpu"
+	OptimizeStrategyNative      = "native"
 	OptimizeStrategyGhostscript = "ghostscript"
 	OptimizeStrategyNone        = ""
 )
@@ -65,7 +64,7 @@ var GhostscriptLookPath = func() bool {
 }
 
 // OptimizeOptions describe one optimize run. TargetSizeBytes enables the
-// best-effort pdfcpu → Ghostscript pipeline; zero means no target.
+// best-effort native → Ghostscript pipeline; zero means no target.
 type OptimizeOptions struct {
 	Compress        bool
 	Properties      map[string]string
@@ -207,7 +206,7 @@ func ValidateOptimizeRequest(inputPath, outputPath string) *OptimizeError {
 }
 
 // OptimizeWithOptions runs the best-effort compression pipeline. With a
-// target, pdfcpu output is compared against Ghostscript's /ebook and /screen
+// target, native output is compared against Ghostscript's /ebook and /screen
 // presets and the smallest candidate is published. Metadata is applied after
 // the chosen compression so Ghostscript cannot drop it, and the final file is
 // moved into place atomically.
@@ -242,10 +241,17 @@ func OptimizeWithOptions(ctx context.Context, inputPath, outputPath string, opti
 	}
 
 	if options.Compress {
-		if optimizeErr := api.OptimizeFile(pdfCPUContext(ctx), inputPath, stagedPath, newPDFCPUConfig(), nil); optimizeErr != nil {
+		doc, openErr := pdfedit.OpenFile(inputPath)
+		if openErr != nil {
+			return outcome, &OptimizeError{Code: ErrorCodeOptimizeFailed, Message: "failed to optimize PDF", Cause: openErr}
+		}
+		if _, optimizeErr := doc.Optimize(); optimizeErr != nil {
 			return outcome, &OptimizeError{Code: ErrorCodeOptimizeFailed, Message: "failed to optimize PDF", Cause: optimizeErr}
 		}
-		outcome.Strategy = OptimizeStrategyPDFCPU
+		if saveErr := doc.Save(stagedPath, pdfedit.SaveOptions{}); saveErr != nil {
+			return outcome, &OptimizeError{Code: ErrorCodeOptimizeFailed, Message: "failed to optimize PDF", Cause: saveErr}
+		}
+		outcome.Strategy = OptimizeStrategyNative
 	} else {
 		if copyErr := copyFileContents(inputPath, stagedPath); copyErr != nil {
 			return outcome, &OptimizeError{Code: ErrorCodeOptimizeFailed, Message: "failed to copy PDF for metadata update", Cause: copyErr}
@@ -307,7 +313,7 @@ func OptimizeWithOptions(ctx context.Context, inputPath, outputPath string, opti
 	}
 
 	// CreateTemp uses 0600; publish a file with the input's permissions instead
-	// so the output matches what a normal pdfcpu write would produce.
+	// so the output matches what a normal write would produce.
 	if chmodErr := os.Chmod(publishPath, outputFilePermissions(inputPath)); chmodErr != nil {
 		return outcome, &OptimizeError{Code: ErrorCodeOptimizeFailed, Message: "failed to prepare the optimized output", Cause: chmodErr}
 	}
@@ -330,52 +336,36 @@ func OptimizeWithOptions(ctx context.Context, inputPath, outputPath string, opti
 }
 
 // writeOptimizeMetadata writes inputPath to outputPath with the requested info
-// dictionary values applied. pdfcpu v0.16 no longer accepts "Keywords" as a
-// document property, so keyword updates go through the dedicated keyword API;
-// the list is replaced, which is what the optimize tool always did.
+// dictionary values applied. Keyword updates replace the list through the
+// dedicated keyword API, which is what the optimize tool always did.
 func writeOptimizeMetadata(ctx context.Context, inputPath, outputPath string, properties map[string]string) error {
-	keywords, hasKeywords := properties["Keywords"]
-	rest := make(map[string]string, len(properties))
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
+		return openErr
+	}
+	if keywords, hasKeywords := properties["Keywords"]; hasKeywords {
+		if err := doc.SetKeywords(splitOptimizeKeywords(keywords)); err != nil {
+			return err
+		}
+	}
 	for key, value := range properties {
 		if key == "Keywords" {
 			continue
 		}
-		rest[key] = value
-	}
-
-	source, openErr := os.Open(inputPath)
-	if openErr != nil {
-		return openErr
-	}
-	defer func() {
-		_ = source.Close()
-	}()
-
-	pdfCtx, readErr := api.ReadValidateAndOptimize(pdfCPUContext(ctx), source, newPDFCPUConfig(), nil)
-	if readErr != nil {
-		return readErr
-	}
-
-	if hasKeywords {
-		if _, removeErr := pdfcpu.KeywordsRemove(pdfCPUContext(ctx), pdfCtx, nil); removeErr != nil {
-			return removeErr
-		}
-		if addErr := pdfcpu.KeywordsAdd(pdfCPUContext(ctx), pdfCtx, splitOptimizeKeywords(keywords)); addErr != nil {
-			return addErr
+		if err := doc.AddProperty(key, value); err != nil {
+			return err
 		}
 	}
-
-	if len(rest) > 0 {
-		if addErr := pdfcpu.PropertiesAdd(pdfCPUContext(ctx), pdfCtx, rest); addErr != nil {
-			return addErr
-		}
-	}
-
-	return api.WriteContextFile(pdfCPUContext(ctx), pdfCtx, outputPath)
+	return doc.Save(outputPath, pdfedit.SaveOptions{})
 }
 
 // splitOptimizeKeywords splits the tool-facing keyword string the same way
-// pdfcpu parses an info dictionary keyword value.
+// splitOptimizeKeywords splits a keyword value into individual keywords.
 func splitOptimizeKeywords(raw string) []string {
 	fields := strings.FieldsFunc(raw, func(r rune) bool {
 		return r == ',' || r == ';' || r == '\r'

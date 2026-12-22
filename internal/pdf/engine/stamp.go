@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,19 +8,15 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
 	"strings"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/color"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // PDF stamp: page numbers, Bates numbering, text/image watermarks and image
-// stamps. pdfcpu's AddWatermarksMap applies one watermark per page in a single
-// read/write pass, so per-page text is exact without an overlay document.
+// stamps. The editor applies one stamp per page in a single read/write pass,
+// so per-page text is exact without an overlay document.
 //
 // Verification is structural: page count and dimensions must not change and
 // the page content streams must differ. The tool never claims the text is
@@ -125,7 +120,7 @@ func ValidateStampOptions(opts StampOptions) *PageOpError {
 		}
 	}
 
-	if _, err := types.ParseAnchor(opts.Anchor); err != nil {
+	if !isValidStampAnchor(opts.Anchor) {
 		return &PageOpError{
 			Code:    ErrorCodeStampAnchorInvalid,
 			Message: fmt.Sprintf("anchor must be one of tl, tc, tr, l, c, r, bl, bc, br; got %q", opts.Anchor),
@@ -145,13 +140,7 @@ func ValidateStampOptions(opts StampOptions) *PageOpError {
 			Details: map[string]any{"opacity": opts.Opacity},
 		}
 	}
-	if !strings.HasPrefix(opts.Color, "#") {
-		return &PageOpError{
-			Code:    ErrorCodeStampColorInvalid,
-			Message: fmt.Sprintf("color must be a hex value such as #000000; got %q", opts.Color),
-		}
-	}
-	if _, err := color.ParseColor(opts.Color); err != nil {
+	if !isValidStampColor(opts.Color) {
 		return &PageOpError{
 			Code:    ErrorCodeStampColorInvalid,
 			Message: fmt.Sprintf("color must be a hex value such as #000000; got %q", opts.Color),
@@ -413,27 +402,53 @@ func Stamp(ctx context.Context, inputPath, outputPath string, opts StampOptions,
 }
 
 func applyStamp(ctx context.Context, inputPath, outputPath string, opts StampOptions, firstNumber int, pages []int, pageCount int) *PageOpError {
-	conf := newPDFCPUConfig()
-
-	if opts.Mode == StampModeWatermark && opts.Repeat {
-		sliceMap, buildErr := stampRepeatedWatermarks(ctx, inputPath, opts, pages, pageCount)
-		if buildErr != nil {
-			return buildErr
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return pageOpCanceled("stamp canceled", err)
 		}
-		if err := api.AddWatermarksSliceMapFile(pdfCPUContext(ctx), inputPath, outputPath, sliceMap, conf); err != nil {
-			return mapStampExecutionError(inputPath, err)
+	}
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
+		return mapStampInputReadError(inputPath, openErr)
+	}
+	var imageData []byte
+	if opts.ImagePath != "" {
+		data, readErr := os.ReadFile(opts.ImagePath)
+		if readErr != nil {
+			return &PageOpError{Code: ErrorCodeStampImageInvalid, Message: fmt.Sprintf("stamp image could not be read: %s", filepath.Base(opts.ImagePath)), Cause: readErr}
 		}
-		return nil
+		imageData = data
 	}
-
-	watermarks, buildErr := stampWatermarkMap(ctx, inputPath, opts, firstNumber, pages, pageCount)
-	if buildErr != nil {
-		return buildErr
+	stampOpts := pdfedit.StampOptions{
+		Mode:          opts.Mode,
+		PageSelection: opts.PageSelection,
+		Anchor:        opts.Anchor,
+		FontSize:      float64(opts.FontSize),
+		Color:         opts.Color,
+		Opacity:       opts.Opacity,
+		Margin:        opts.Margin,
+		TextFormat:    opts.TextFormat,
+		StartNumber:   opts.StartNumber,
+		Prefix:        opts.Prefix,
+		Suffix:        opts.Suffix,
+		Separator:     opts.Separator,
+		Padding:       opts.Padding,
+		Text:          opts.Text,
+		ImageData:     imageData,
+		Rotation:      opts.Rotation,
+		Diagonal:      opts.Diagonal,
+		Repeat:        opts.Repeat,
+		OnTop:         opts.OnTop,
+		X:             opts.X,
+		Y:             opts.Y,
+		Scale:         opts.Scale,
 	}
-	if err := api.AddWatermarksMapFile(pdfCPUContext(ctx), inputPath, outputPath, watermarks, conf); err != nil {
-		return mapStampExecutionError(inputPath, err)
+	if _, stampErr := doc.Stamp(stampOpts, firstNumber); stampErr != nil {
+		return mapStampExecutionError(inputPath, stampErr)
 	}
-
+	if saveErr := doc.Save(outputPath, pdfedit.SaveOptions{}); saveErr != nil {
+		return mapStampExecutionError(inputPath, saveErr)
+	}
 	return nil
 }
 
@@ -469,246 +484,6 @@ func mapStampExecutionError(inputPath string, err error) *PageOpError {
 		Message: fmt.Sprintf("failed to stamp %s", filepath.Base(inputPath)),
 		Cause:   err,
 	}
-}
-
-// stampWatermarkMap builds one watermark per selected page. pdfcpu applies the
-// map in one pass and requires every entry to agree on placement and opacity.
-func stampWatermarkMap(ctx context.Context, inputPath string, opts StampOptions, firstNumber int, pages []int, pageCount int) (map[int]*model.Watermark, *PageOpError) {
-	if opts.Mode == StampModeImageStamp {
-		return stampImageMap(ctx, inputPath, opts, pages)
-	}
-
-	var imageData []byte
-	if opts.ImagePath != "" {
-		data, readErr := os.ReadFile(opts.ImagePath)
-		if readErr != nil {
-			return nil, &PageOpError{Code: ErrorCodeStampImageInvalid, Message: fmt.Sprintf("stamp image could not be read: %s", filepath.Base(opts.ImagePath)), Cause: readErr}
-		}
-		imageData = data
-	}
-
-	fillColor, _ := color.ParseColor(opts.Color)
-	anchor, _ := types.ParseAnchor(opts.Anchor)
-	result := make(map[int]*model.Watermark, len(pages))
-	sequence := firstNumber
-	if sequence < 1 {
-		sequence = opts.StartNumber
-	}
-
-	for index, page := range pages {
-		number := opts.StartNumber + index
-		if opts.Mode == StampModeBates {
-			number = sequence + index
-		}
-		var wm *model.Watermark
-		switch opts.Mode {
-		case StampModePageNumbers:
-			wm = stampTextWatermark(stampPageNumberText(opts.TextFormat, number, pageCount), anchor, fillColor, opts)
-		case StampModeBates:
-			wm = stampTextWatermark(stampBatesText(opts, number), anchor, fillColor, opts)
-		case StampModeWatermark:
-			if len(imageData) > 0 {
-				wm = stampImageWatermark(imageData, opts)
-			} else {
-				wm = stampBigTextWatermark(opts)
-			}
-		}
-		result[page] = wm
-	}
-
-	return result, nil
-}
-
-func stampTextWatermark(text string, anchor types.Anchor, fillColor color.SimpleColor, opts StampOptions) *model.Watermark {
-	wm := model.DefaultWatermarkConfig()
-	wm.Mode = model.WMText
-	wm.TextString = text
-	wm.Pos = anchor
-	wm.FontSize = opts.FontSize
-	wm.FillColor = fillColor
-	wm.Color = fillColor
-	wm.Opacity = opts.Opacity
-	wm.OnTop = opts.OnTop
-	// Absolute scale 1 keeps FontSize meaningful. The relative default would
-	// blow a short page number up to half the page height.
-	wm.ScaleAbs = true
-	wm.Scale = 1
-	wm.Diagonal = model.NoDiagonal
-	wm.Rotation = 0
-	wm.UserRotOrDiagonal = true
-	wm.InpUnit = types.POINTS
-	wm.Dx, wm.Dy = stampAnchorOffsets(anchor, opts.Margin)
-
-	return wm
-}
-
-func stampBigTextWatermark(opts StampOptions) *model.Watermark {
-	wm := model.DefaultWatermarkConfig()
-	wm.Mode = model.WMText
-	wm.TextString = opts.Text
-	wm.Pos = types.Center
-	wm.FontSize = opts.FontSize
-	fillColor, _ := color.ParseColor(opts.Color)
-	wm.FillColor = fillColor
-	wm.Color = fillColor
-	wm.Opacity = opts.Opacity
-	wm.OnTop = opts.OnTop
-	wm.ScaleAbs = false
-	wm.Scale = 0.5
-	if opts.Diagonal {
-		wm.Diagonal = model.DiagonalLLToUR
-		wm.Rotation = 0
-	} else {
-		wm.Diagonal = model.NoDiagonal
-		wm.Rotation = opts.Rotation
-	}
-	wm.UserRotOrDiagonal = true
-	wm.InpUnit = types.POINTS
-
-	return wm
-}
-
-func stampImageWatermark(imageData []byte, opts StampOptions) *model.Watermark {
-	wm := model.DefaultWatermarkConfig()
-	wm.Mode = model.WMImage
-	wm.Image = bytes.NewReader(imageData)
-	wm.Pos = types.Center
-	wm.Opacity = opts.Opacity
-	wm.OnTop = opts.OnTop
-	wm.ScaleAbs = false
-	wm.Scale = 0.5
-	if opts.Diagonal {
-		wm.Diagonal = model.DiagonalLLToUR
-		wm.Rotation = 0
-	} else {
-		wm.Diagonal = model.NoDiagonal
-		wm.Rotation = opts.Rotation
-	}
-	wm.UserRotOrDiagonal = true
-	wm.InpUnit = types.POINTS
-
-	return wm
-}
-
-func stampImageMap(ctx context.Context, inputPath string, opts StampOptions, pages []int) (map[int]*model.Watermark, *PageOpError) {
-	data, readErr := os.ReadFile(opts.ImagePath)
-	if readErr != nil {
-		return nil, &PageOpError{Code: ErrorCodeStampImageInvalid, Message: fmt.Sprintf("stamp image could not be read: %s", filepath.Base(opts.ImagePath)), Cause: readErr}
-	}
-
-	dims, dimErr := api.PageDimsFile(pdfCPUContext(ctx), inputPath)
-	if dimErr != nil {
-		return nil, &PageOpError{
-			Code:    ErrorCodeStampFailed,
-			Message: fmt.Sprintf("the page dimensions of %s could not be read", filepath.Base(inputPath)),
-			Cause:   dimErr,
-		}
-	}
-
-	result := make(map[int]*model.Watermark, len(pages))
-	for _, page := range pages {
-		if page < 1 || page > len(dims) {
-			return nil, &PageOpError{
-				Code:    ErrorCodeStampPageSelectionBounds,
-				Message: fmt.Sprintf("page %d is outside the document", page),
-			}
-		}
-		dim := dims[page-1]
-		wm := model.DefaultWatermarkConfig()
-		wm.Mode = model.WMImage
-		wm.Image = bytes.NewReader(data)
-		wm.Pos = types.BottomLeft
-		wm.Opacity = opts.Opacity
-		wm.OnTop = true
-		wm.ScaleAbs = false
-		wm.Scale = opts.Scale
-		wm.Diagonal = model.NoDiagonal
-		wm.Rotation = 0
-		wm.UserRotOrDiagonal = true
-		wm.InpUnit = types.POINTS
-		wm.Dx = opts.X * dim.Width
-		wm.Dy = opts.Y * dim.Height
-		result[page] = wm
-	}
-
-	return result, nil
-}
-
-func stampRepeatedWatermarks(ctx context.Context, inputPath string, opts StampOptions, pages []int, pageCount int) (map[int][]*model.Watermark, *PageOpError) {
-	// The 3x3 grid is positioned from each page's real dimensions.
-	_ = pageCount
-	dims, dimErr := api.PageDimsFile(pdfCPUContext(ctx), inputPath)
-	if dimErr != nil {
-		return nil, &PageOpError{
-			Code:    ErrorCodeStampFailed,
-			Message: fmt.Sprintf("the page dimensions of %s could not be read", filepath.Base(inputPath)),
-			Cause:   dimErr,
-		}
-	}
-	fillColor, _ := color.ParseColor(opts.Color)
-	result := make(map[int][]*model.Watermark, len(pages))
-	for _, page := range pages {
-		if page < 1 || page > len(dims) {
-			return nil, &PageOpError{
-				Code:    ErrorCodeStampPageSelectionBounds,
-				Message: fmt.Sprintf("page %d is outside the document", page),
-			}
-		}
-		dim := dims[page-1]
-		copies := make([]*model.Watermark, 0, 9)
-		for row := 0; row < 3; row++ {
-			for col := 0; col < 3; col++ {
-				wm := model.DefaultWatermarkConfig()
-				wm.Mode = model.WMText
-				wm.TextString = opts.Text
-				wm.Pos = types.BottomLeft
-				wm.FontSize = opts.FontSize
-				wm.FillColor = fillColor
-				wm.Color = fillColor
-				wm.Opacity = opts.Opacity
-				wm.OnTop = opts.OnTop
-				wm.ScaleAbs = true
-				wm.Scale = 1
-				wm.Diagonal = model.NoDiagonal
-				wm.Rotation = 0
-				wm.UserRotOrDiagonal = true
-				wm.InpUnit = types.POINTS
-				wm.Dx = (float64(col) + 0.5) / 3 * dim.Width
-				wm.Dy = (float64(row) + 0.5) / 3 * dim.Height
-				copies = append(copies, wm)
-			}
-		}
-		result[page] = copies
-	}
-
-	return result, nil
-}
-
-// stampAnchorOffsets moves the mark inward from the page edge by the margin.
-func stampAnchorOffsets(anchor types.Anchor, margin float64) (float64, float64) {
-	if margin <= 0 {
-		return 0, 0
-	}
-
-	var dx, dy float64
-	switch anchor {
-	case types.TopLeft, types.Left, types.BottomLeft:
-		dx = margin
-	case types.TopCenter, types.Center, types.BottomCenter:
-		dx = 0
-	case types.TopRight, types.Right, types.BottomRight:
-		dx = -margin
-	}
-	switch anchor {
-	case types.TopLeft, types.TopCenter, types.TopRight:
-		dy = -margin
-	case types.Left, types.Center, types.Right:
-		dy = 0
-	case types.BottomLeft, types.BottomCenter, types.BottomRight:
-		dy = margin
-	}
-
-	return dx, dy
 }
 
 func stampSelectedPages(pageSelection string, pageCount int) ([]int, *PageOpError) {
@@ -761,26 +536,23 @@ func stampBatesText(opts StampOptions, number int) string {
 }
 
 func verifyStampGeometry(ctx context.Context, inputPath, outputPath string, wantPages int) *PageOpError {
-	gotPages, err := api.PageCountFile(pdfCPUContext(ctx), outputPath)
+	outDoc, err := pdfedit.OpenFile(outputPath)
 	if err != nil {
 		return &PageOpError{Code: ErrorCodeStampVerifyFailed, Message: fmt.Sprintf("the output PDF could not be read back: %s", filepath.Base(outputPath)), Cause: err}
 	}
-	if gotPages != wantPages {
+	if outDoc.PageCount() != wantPages {
 		return &PageOpError{
 			Code:    ErrorCodeStampVerifyFailed,
-			Message: fmt.Sprintf("the output has %d page(s); expected %d", gotPages, wantPages),
-			Details: map[string]any{"expected": wantPages, "actual": gotPages},
+			Message: fmt.Sprintf("the output has %d page(s); expected %d", outDoc.PageCount(), wantPages),
+			Details: map[string]any{"expected": wantPages, "actual": outDoc.PageCount()},
 		}
 	}
-
-	inputDims, inputErr := api.PageDimsFile(pdfCPUContext(ctx), inputPath)
+	inDoc, inputErr := pdfedit.OpenFile(inputPath)
 	if inputErr != nil {
 		return &PageOpError{Code: ErrorCodeStampVerifyFailed, Message: "the input page dimensions could not be read back", Cause: inputErr}
 	}
-	outputDims, outputErr := api.PageDimsFile(pdfCPUContext(ctx), outputPath)
-	if outputErr != nil {
-		return &PageOpError{Code: ErrorCodeStampVerifyFailed, Message: "the output page dimensions could not be read back", Cause: outputErr}
-	}
+	inputDims := inDoc.PageInfos()
+	outputDims := outDoc.PageInfos()
 	if len(inputDims) != len(outputDims) {
 		return &PageOpError{Code: ErrorCodeStampVerifyFailed, Message: "the output page count changed"}
 	}
@@ -799,46 +571,61 @@ func verifyStampGeometry(ctx context.Context, inputPath, outputPath string, want
 	return nil
 }
 
-// pdfContentDigest hashes the extracted page content streams. It produces the
+// pdfContentDigest hashes the decoded page content streams. It produces the
 // structural change proof the stamp verification reports: page count and
 // dimensions stay fixed, content changes.
 func pdfContentDigest(ctx context.Context, path string) (string, error) {
-	dir, err := os.MkdirTemp(filepath.Dir(path), ".fileforge-content-")
-	if err != nil {
-		return "", err
-	}
-	defer func() {
-		_ = os.RemoveAll(dir)
-	}()
-
-	if err := api.ExtractContentFile(pdfCPUContext(ctx), path, dir, nil, nil); err != nil {
-		return "", err
-	}
-
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return "", err
-	}
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			names = append(names, entry.Name())
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return "", err
 		}
 	}
-	if len(names) == 0 {
-		return "", fmt.Errorf("no content streams were extracted")
+	doc, err := pdfedit.OpenFile(path)
+	if err != nil {
+		return "", err
 	}
-	sort.Strings(names)
-
 	hash := sha256.New()
-	for _, name := range names {
-		data, readErr := os.ReadFile(filepath.Join(dir, name))
-		if readErr != nil {
-			return "", readErr
+	for page := 1; page <= doc.PageCount(); page++ {
+		data, contentErr := doc.PageContent(page)
+		if contentErr != nil {
+			return "", contentErr
 		}
-		_, _ = fmt.Fprintf(hash, "%s:%d:", name, len(data))
+		_, _ = fmt.Fprintf(hash, "%d:%d:", page, len(data))
 		_, _ = hash.Write(data)
 	}
-
+	if doc.PageCount() == 0 {
+		return "", fmt.Errorf("no content streams were extracted")
+	}
 	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func isValidStampAnchor(value string) bool {
+	normalized := strings.ToLower(strings.TrimSpace(value))
+	normalized = strings.ReplaceAll(normalized, "-", "")
+	normalized = strings.ReplaceAll(normalized, "_", "")
+	switch normalized {
+	case "tl", "topleft", "tc", "topcenter", "tr", "topright",
+		"l", "left", "c", "center", "r", "right",
+		"bl", "bottomleft", "bc", "bottomcenter", "br", "bottomright":
+		return true
+	default:
+		return false
+	}
+}
+
+func isValidStampColor(value string) bool {
+	if !strings.HasPrefix(value, "#") {
+		return false
+	}
+	hexPart := value[1:]
+	if len(hexPart) != 3 && len(hexPart) != 6 {
+		return false
+	}
+	for i := 0; i < len(hexPart); i++ {
+		c := hexPart[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return false
+		}
+	}
+	return true
 }

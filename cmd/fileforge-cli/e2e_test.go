@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"fileforge-desktop/internal/testutil"
 )
 
 // TestRunToolMergeEndToEnd merges two generated PDFs through the real CLI
@@ -231,9 +231,7 @@ func writeTwoPagePDFFixture(t *testing.T, path string) {
 		pngPaths = append(pngPaths, pngPath)
 	}
 
-	if err := api.ImportImagesFile(context.Background(), pngPaths, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPaths...)
 }
 
 // writePDFFixture creates a valid one-page PDF from a generated PNG.
@@ -260,7 +258,5 @@ func writePDFFixture(t *testing.T, path string) {
 		t.Fatalf("close png: %v", err)
 	}
 
-	if err := api.ImportImagesFile(context.Background(), []string{pngPath}, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPath)
 }

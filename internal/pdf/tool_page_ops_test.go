@@ -15,8 +15,7 @@ import (
 	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/verify"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 func writeGeometryPagePNG(t *testing.T, path string, width, height int) {
@@ -45,56 +44,21 @@ func writeGeometryPagePNG(t *testing.T, path string, width, height int) {
 // writeGeometryPDFFixture builds a PDF whose page sizes identify each page.
 func writeGeometryPDFFixture(t *testing.T, path string, sizes [][2]int) {
 	t.Helper()
-
-	pngPaths := make([]string, 0, len(sizes))
-	for i, size := range sizes {
-		pngPath := filepath.Join(t.TempDir(), fmt.Sprintf("page-%d.png", i+1))
-		writeGeometryPagePNG(t, pngPath, size[0], size[1])
-		pngPaths = append(pngPaths, pngPath)
-	}
-
-	if err := api.ImportImagesFile(context.Background(), pngPaths, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	writeSizedImagePagesPDFForTool(t, path, sizes)
 }
 
 func writeBlankPDFFixture(t *testing.T, path string, pages int) {
 	t.Helper()
-
-	var builder strings.Builder
-	builder.WriteString(`{"pages":{`)
-	for page := 1; page <= pages; page++ {
-		if page > 1 {
-			builder.WriteString(",")
-		}
-		fmt.Fprintf(&builder, `"%d":{"content":{}}`, page)
-	}
-	builder.WriteString(`}}`)
-
-	file, err := os.Create(path)
-	if err != nil {
-		t.Fatalf("create blank pdf: %v", err)
-	}
-	if err := api.Create(context.Background(), nil, strings.NewReader(builder.String()), file, model.NewDefaultConfiguration()); err != nil {
-		_ = file.Close()
-		t.Fatalf("create blank pdf: %v", err)
-	}
-	if err := file.Close(); err != nil {
-		t.Fatalf("close blank pdf: %v", err)
-	}
+	writeBlankPDFForTool(t, path, pages)
 }
 
 func pageOpDims(t *testing.T, path string) []string {
 	t.Helper()
 
-	dims, err := api.PageDimsFile(context.Background(), path)
-	if err != nil {
-		t.Fatalf("read page dims of %s: %v", filepath.Base(path), err)
-	}
-
+	dims := pageDimsForTool(t, path)
 	formatted := make([]string, 0, len(dims))
 	for _, dim := range dims {
-		formatted = append(formatted, dim.String())
+		formatted = append(formatted, fmt.Sprintf("%.6fx%.6f", dim.Width, dim.Height))
 	}
 
 	return formatted
@@ -103,20 +67,14 @@ func pageOpDims(t *testing.T, path string) []string {
 func pageOpRotations(t *testing.T, path string) []int {
 	t.Helper()
 
-	file, err := os.Open(path)
-	if err != nil {
-		t.Fatalf("open %s: %v", filepath.Base(path), err)
-	}
-	defer func() { _ = file.Close() }()
-
-	info, err := api.PDFInfo(context.Background(), file, path, nil, false, model.NewDefaultConfiguration())
+	doc, err := pdfedit.OpenFile(path)
 	if err != nil {
 		t.Fatalf("read info of %s: %v", filepath.Base(path), err)
 	}
-
-	rotations := make([]int, 0, len(info.PageBoundaries))
-	for _, boundaries := range info.PageBoundaries {
-		rotations = append(rotations, boundaries.Rot)
+	infos := doc.PageInfos()
+	rotations := make([]int, 0, len(infos))
+	for _, info := range infos {
+		rotations = append(rotations, info.Rotation)
 	}
 
 	return rotations
@@ -125,10 +83,7 @@ func pageOpRotations(t *testing.T, path string) []int {
 func assertPageCount(t *testing.T, path string, want int) {
 	t.Helper()
 
-	count, err := api.PageCountFile(context.Background(), path)
-	if err != nil {
-		t.Fatalf("read page count of %s: %v", filepath.Base(path), err)
-	}
+	count := pageCountForTool(t, path)
 	if count != want {
 		t.Fatalf("%s has %d pages, want %d", filepath.Base(path), count, want)
 	}

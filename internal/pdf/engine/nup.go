@@ -8,12 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
-// PDF n-up and booklet imposition. The engine wraps pdfcpu's NUpFile and
+// PDF n-up and booklet imposition. The engine uses the pdfedit imposition and
 // BookletFile, validates the supported grid/paper set and re-reads the output
 // to prove the page count and page size before reporting success.
 
@@ -39,7 +37,7 @@ const (
 )
 
 // NUpPerSheetValues is the supported grid size set. Booklet imposition uses the
-// subset pdfcpu supports for a folded signature.
+// subset supported for a folded signature.
 var NUpPerSheetValues = []int{2, 4, 6, 8, 9, 16}
 
 // NUpBookletPerSheetValues is the booklet subset.
@@ -122,16 +120,11 @@ func NUpExpectedPageCount(pageCount, perSheet int, booklet bool) int {
 // NUpPaperDimensions returns the point dimensions of paper in the requested
 // orientation.
 func NUpPaperDimensions(paper, orientation string) (float64, float64, bool) {
-	dim := types.PaperSize[normalizePaperName(paper)]
-	if dim == nil {
+	normalized := normalizePaperName(paper)
+	if normalized == "" {
 		return 0, 0, false
 	}
-	width, height := dim.Width, dim.Height
-	if strings.ToLower(strings.TrimSpace(orientation)) == NUpOrientationLandscape {
-		width, height = height, width
-	}
-
-	return width, height, true
+	return pdfedit.NUpPaperDimensions(normalized, orientation)
 }
 
 // NUp validates the request, imposes the pages and verifies the output.
@@ -144,10 +137,11 @@ func NUp(ctx context.Context, inputPath, outputPath string, opts NUpOptions) *Pa
 		return optionErr
 	}
 
-	pageCount, countErr := PageOpPageCount(inputPath)
-	if countErr != nil {
-		return countErr
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
+		return mapNUpExecutionError(inputPath, openErr)
 	}
+	pageCount := doc.PageCount()
 	if pageCount > NUpPageLimit {
 		return &PageOpError{
 			Code:    ErrorCodeNUpPageLimit,
@@ -160,34 +154,19 @@ func NUp(ctx context.Context, inputPath, outputPath string, opts NUpOptions) *Pa
 		return outputErr
 	}
 
-	conf := newPDFCPUConfig()
-	pageSize := orientPaperName(opts.Paper, opts.Orientation)
-	desc := "papersize:" + pageSize
-
-	var runErr error
-	if opts.Booklet {
-		nup, buildErr := api.PDFBookletConfig(opts.PerSheet, desc, conf)
-		if buildErr != nil {
-			return &PageOpError{Code: ErrorCodeNUpFailed, Message: "the booklet configuration was rejected", Cause: buildErr}
-		}
-		// Booklets use fold/cut guides; grid mode uses cell borders.
-		nup.BookletGuides = opts.Border
-		if strings.ToLower(strings.TrimSpace(opts.Binding)) == NUpBindingShort {
-			nup.BookletBinding = model.ShortEdge
-		} else {
-			nup.BookletBinding = model.LongEdge
-		}
-		runErr = api.BookletFile(pdfCPUContext(ctx), []string{inputPath}, outputPath, nil, nup, conf)
-	} else {
-		nup, buildErr := api.PDFNUpConfig(opts.PerSheet, desc, conf)
-		if buildErr != nil {
-			return &PageOpError{Code: ErrorCodeNUpFailed, Message: "the n-up configuration was rejected", Cause: buildErr}
-		}
-		nup.Border = opts.Border
-		runErr = api.NUpFile(pdfCPUContext(ctx), []string{inputPath}, outputPath, nil, nup, conf)
+	imposed, imposeErr := doc.NUp(pdfedit.NUpOptions{
+		PerSheet:    opts.PerSheet,
+		Paper:       opts.Paper,
+		Orientation: opts.Orientation,
+		Border:      opts.Border,
+		Booklet:     opts.Booklet,
+		Binding:     opts.Binding,
+	})
+	if imposeErr != nil {
+		return mapNUpExecutionError(inputPath, imposeErr)
 	}
-	if runErr != nil {
-		return mapNUpExecutionError(inputPath, runErr)
+	if saveErr := imposed.Save(outputPath, pdfedit.SaveOptions{}); saveErr != nil {
+		return mapNUpExecutionError(inputPath, saveErr)
 	}
 
 	if verifyErr := verifyNUpOutput(ctx, outputPath, pageCount, opts); verifyErr != nil {
@@ -217,10 +196,11 @@ func mapNUpExecutionError(inputPath string, err error) *PageOpError {
 
 func verifyNUpOutput(ctx context.Context, outputPath string, sourcePages int, opts NUpOptions) *PageOpError {
 	wantPages := NUpExpectedPageCount(sourcePages, opts.PerSheet, opts.Booklet)
-	gotPages, err := api.PageCountFile(pdfCPUContext(ctx), outputPath)
-	if err != nil {
-		return &PageOpError{Code: ErrorCodeNUpVerifyFailed, Message: fmt.Sprintf("the output PDF could not be read back: %s", filepath.Base(outputPath)), Cause: err}
+	doc, openErr := pdfedit.OpenFile(outputPath)
+	if openErr != nil {
+		return &PageOpError{Code: ErrorCodeNUpVerifyFailed, Message: fmt.Sprintf("the output PDF could not be read back: %s", filepath.Base(outputPath)), Cause: openErr}
 	}
+	gotPages := doc.PageCount()
 	if gotPages != wantPages {
 		return &PageOpError{
 			Code:    ErrorCodeNUpVerifyFailed,
@@ -233,10 +213,7 @@ func verifyNUpOutput(ctx context.Context, outputPath string, sourcePages int, op
 	if !ok {
 		return &PageOpError{Code: ErrorCodeNUpPaperInvalid, Message: fmt.Sprintf("paper %q is not supported", opts.Paper)}
 	}
-	dims, dimErr := api.PageDimsFile(pdfCPUContext(ctx), outputPath)
-	if dimErr != nil {
-		return &PageOpError{Code: ErrorCodeNUpVerifyFailed, Message: "the output page dimensions could not be read back", Cause: dimErr}
-	}
+	dims := doc.PageInfos()
 	if len(dims) != gotPages {
 		return &PageOpError{Code: ErrorCodeNUpVerifyFailed, Message: "the output page dimensions are incomplete"}
 	}
@@ -262,15 +239,6 @@ func normalizePaperName(paper string) string {
 	}
 
 	return ""
-}
-
-func orientPaperName(paper, orientation string) string {
-	name := normalizePaperName(paper)
-	if strings.ToLower(strings.TrimSpace(orientation)) == NUpOrientationLandscape {
-		return name + "L"
-	}
-
-	return name + "P"
 }
 
 func intMember(value int, values []int) bool {

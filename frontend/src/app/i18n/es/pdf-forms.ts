@@ -6,7 +6,7 @@ export const pdfFormsEs = {
   'pdfForms.page.titleLead': 'Leer y rellenar',
   'pdfForms.page.titleTail': 'campos de formulario',
   'pdfForms.page.sub':
-    'Lee los campos AcroForm, rellénalos por nombre, importa un formulario JSON de pdfcpu o rellena un lote desde CSV, y luego bloquea el resultado como solo lectura.',
+    'Lee los campos AcroForm, rellénalos por nombre, importa un formulario JSON o rellena un lote desde CSV, y luego bloquea el resultado como solo lectura.',
   'pdfForms.output.sub':
     'Rellenar crea un PDF nuevo; listar escribe un archivo JSON auxiliar. El PDF original nunca se modifica.',
   'pdfForms.action.idle': 'Agrega PDFs para continuar',
@@ -50,13 +50,13 @@ export const pdfFormsEs = {
 
   'pdfForms.json.title': 'JSON del formulario',
   'pdfForms.json.sub':
-    'Exporta los valores actuales como JSON de formulario de pdfcpu, o pega un documento JSON e impórtalo en la tabla.',
+    'Exporta los valores actuales como JSON de formulario, o pega un documento JSON e impórtalo en la tabla.',
   'pdfForms.json.export': 'Exportar valores',
   'pdfForms.json.import': 'Importar valores',
   'pdfForms.json.placeholder': '{"header":{},"forms":[...]}',
   'pdfForms.json.exported': 'JSON del formulario exportado.',
   'pdfForms.json.imported': 'Se importaron {count} valores.',
-  'pdfForms.json.invalid': 'Ese texto no es un documento JSON de formulario de pdfcpu.',
+  'pdfForms.json.invalid': 'Ese texto no es un documento JSON de formulario.',
   'pdfForms.json.noFields': 'Lee los campos antes de exportar valores.',
 
   'pdfForms.csv.note':

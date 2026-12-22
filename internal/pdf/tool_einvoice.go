@@ -51,7 +51,7 @@ func (t *EinvoiceTool) Manifest() models.ToolManifest {
 		SupportsBatch:    true,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"json"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "einvoice", "factur-x", "zugferd", "cii", "en16931"},
 		ResourceClass:    "cpu",
 	}

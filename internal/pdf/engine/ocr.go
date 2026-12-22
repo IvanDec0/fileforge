@@ -18,7 +18,7 @@ import (
 	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/utils"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // OCR pipeline constants. The defaults match the plan shown to the user: every
@@ -59,7 +59,7 @@ const (
 	// OCRWarningNoText is added when pdftotext cannot extract any text from the
 	// published PDF, which means the scan is not searchable.
 	OCRWarningNoText = "No text was recognized."
-	// OCRWarningOptimizeFailed keeps the merged OCR PDF when pdfcpu refuses to
+	// OCRWarningOptimizeFailed keeps the merged OCR PDF when optimization fails
 	// optimize it.
 	OCRWarningOptimizeFailed = "PDF optimization failed; the merged OCR file is used."
 	// OCRWarningPDFToTextUnavailable falls back to the sidecar text when
@@ -480,14 +480,15 @@ func convertWithCapabilities(ctx context.Context, runner CommandRunner, capabili
 	}
 
 	inputPath := strings.TrimSpace(req.InputPath)
-	sourcePages, err := api.PageCountFile(pdfCPUContext(ctx), inputPath)
-	if err != nil {
+	sourceDoc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
 		return OCRResult{}, &OCRError{
 			Code:    ErrorCodeInvalidInputPDF,
 			Message: fmt.Sprintf("failed to read the PDF page count: %s", filepath.Base(inputPath)),
-			Cause:   err,
+			Cause:   openErr,
 		}
 	}
+	sourcePages := sourceDoc.PageCount()
 	if sourcePages <= 0 {
 		return OCRResult{}, &OCRError{Code: ErrorCodeValidation, Message: "the PDF has no pages"}
 	}
@@ -606,21 +607,40 @@ func convertWithCapabilities(ctx context.Context, runner CommandRunner, capabili
 	}
 
 	mergedPath := filepath.Join(tempDir, "merged.pdf")
-	if mergeErr := api.MergeCreateFile(pdfCPUContext(ctx), pagePDFs, mergedPath, false, newPDFCPUConfig()); mergeErr != nil {
+	pageDocs := make([]*pdfedit.Document, 0, len(pagePDFs))
+	for _, pagePDF := range pagePDFs {
+		pageDoc, pageErr := pdfedit.OpenFile(pagePDF)
+		if pageErr != nil {
+			return OCRResult{}, &OCRError{Code: OCRCodeMergeFailed, Message: "failed to merge the recognized pages", Cause: pageErr}
+		}
+		pageDocs = append(pageDocs, pageDoc)
+	}
+	mergedDoc, mergeErr := pdfedit.Merge(pageDocs)
+	if mergeErr != nil {
 		return OCRResult{}, &OCRError{Code: OCRCodeMergeFailed, Message: "failed to merge the recognized pages", Cause: mergeErr}
+	}
+	if saveErr := mergedDoc.Save(mergedPath, pdfedit.SaveOptions{}); saveErr != nil {
+		return OCRResult{}, &OCRError{Code: OCRCodeMergeFailed, Message: "failed to merge the recognized pages", Cause: saveErr}
 	}
 
 	warnings := make([]string, 0, 3)
 	chosenPath := mergedPath
 	optimized := false
 	optimizedPath := filepath.Join(tempDir, "optimized.pdf")
-	if optimizeErr := api.OptimizeFile(pdfCPUContext(ctx), mergedPath, optimizedPath, newPDFCPUConfig(), nil); optimizeErr != nil {
+	optimizedDoc, optOpenErr := pdfedit.OpenFile(mergedPath)
+	var optimizeErr error
+	if optOpenErr != nil {
+		optimizeErr = optOpenErr
+	} else if _, optimizeErr = optimizedDoc.Optimize(); optimizeErr == nil {
+		optimizeErr = optimizedDoc.Save(optimizedPath, pdfedit.SaveOptions{})
+	}
+	if optimizeErr != nil {
 		warnings = append(warnings, OCRWarningOptimizeFailed)
 	} else {
 		chosenPath = optimizedPath
 		optimized = true
 
-		// pdfcpu normally preserves the invisible text layer. When it does not,
+		// Optimization normally preserves the invisible text layer. When it does not,
 		// prefer the merged Tesseract PDF: a searchable result matters more than
 		// the size win.
 		if capabilities.PDFToText && sidecarCharacters > 0 {
@@ -797,10 +817,11 @@ func collectOCRPageImages(dir string) ([]string, error) {
 }
 
 func verifyOCRPageCount(ctx context.Context, pdfPath string, expectedPages int) *OCRError {
-	pages, err := api.PageCountFile(pdfCPUContext(ctx), pdfPath)
+	doc, err := pdfedit.OpenFile(pdfPath)
 	if err != nil {
 		return &OCRError{Code: OCRCodeVerifyFailed, Message: "failed to verify the searchable PDF page count", Cause: err}
 	}
+	pages := doc.PageCount()
 	if pages != expectedPages {
 		return &OCRError{
 			Code:    OCRCodeVerifyFailed,

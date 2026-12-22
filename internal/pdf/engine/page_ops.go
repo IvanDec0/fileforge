@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -15,18 +14,17 @@ import (
 	"fileforge-desktop/internal/outputplan"
 	"fileforge-desktop/internal/platform/fsx"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // PDF page operations: rotate, remove pages, reorder and extract images.
 // Every operation validates the page selection against the real page count,
-// writes through pdfcpu's staged output where available, and reads the result
-// back before reporting success.
+// writes through a staged output, and reads the result back before reporting
+// success.
 
 const (
-	// RotateAngleCW90 etc. are the supported clockwise rotation steps. pdfcpu
-	// accepts any multiple of 90; the product only exposes these three.
+	// RotateAngleCW90 etc. are the supported clockwise rotation steps. The
+	// product only exposes these three.
 	RotateAngleCW90  = 90
 	RotateAngleCW180 = 180
 	RotateAngleCW270 = 270
@@ -138,7 +136,11 @@ func ValidatePageOpDestination(dir string) *PageOpError {
 // PageOpPageCount returns the page count of inputPath, or a PDF_INVALID_INPUT
 // error when the document cannot be read.
 func PageOpPageCount(inputPath string) (int, *PageOpError) {
-	count, err := api.PageCountFile(context.Background(), strings.TrimSpace(inputPath))
+	doc, err := pdfedit.OpenFile(strings.TrimSpace(inputPath))
+	count := 0
+	if err == nil {
+		count = doc.PageCount()
+	}
 	if err != nil {
 		if pageOpErrorIsProtected(err) {
 			return 0, &PageOpError{
@@ -161,7 +163,7 @@ func PageOpPageCount(inputPath string) (int, *PageOpError) {
 	return count, nil
 }
 
-// pageOpErrorIsProtected recognizes pdfcpu's encryption-related failures so an
+// pageOpErrorIsProtected recognizes encryption-related failures so an
 // encrypted input reaches the canonical protected-input code instead of a
 // generic invalid-input error.
 func pageOpErrorIsProtected(err error) bool {
@@ -415,7 +417,19 @@ func Rotate(ctx context.Context, inputPath, outputPath, pageSelection string, an
 		return outputErr
 	}
 
-	if err := api.RotateFile(pdfCPUContext(ctx), inputPath, outputPath, angle, selection, newPDFCPUConfig()); err != nil {
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
+		return &PageOpError{Code: ErrorCodeRotateFailed, Message: fmt.Sprintf("failed to rotate %s", filepath.Base(inputPath)), Cause: openErr}
+	}
+	pages, parseErr := pdfedit.ParsePageSelection(pageSelection, pageCount)
+	if parseErr != nil {
+		return &PageOpError{Code: ErrorCodeRotateFailed, Message: fmt.Sprintf("failed to rotate %s", filepath.Base(inputPath)), Cause: parseErr}
+	}
+	_ = selection
+	if err := doc.RotatePages(pages, angle); err != nil {
+		return &PageOpError{Code: ErrorCodeRotateFailed, Message: fmt.Sprintf("failed to rotate %s", filepath.Base(inputPath)), Cause: err}
+	}
+	if err := doc.Save(outputPath, pdfedit.SaveOptions{}); err != nil {
 		return &PageOpError{Code: ErrorCodeRotateFailed, Message: fmt.Sprintf("failed to rotate %s", filepath.Base(inputPath)), Cause: err}
 	}
 
@@ -452,7 +466,19 @@ func RemovePages(ctx context.Context, inputPath, outputPath, pageSelection strin
 		return outputErr
 	}
 
-	if err := api.RemovePagesFile(pdfCPUContext(ctx), inputPath, outputPath, selection, newPDFCPUConfig()); err != nil {
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
+		return &PageOpError{Code: ErrorCodeRemovePagesFailed, Message: fmt.Sprintf("failed to remove pages from %s", filepath.Base(inputPath)), Cause: openErr}
+	}
+	pages, parseErr := pdfedit.ParsePageSelection(pageSelection, pageCount)
+	if parseErr != nil {
+		return &PageOpError{Code: ErrorCodeRemovePagesFailed, Message: fmt.Sprintf("failed to remove pages from %s", filepath.Base(inputPath)), Cause: parseErr}
+	}
+	_ = selection
+	if err := doc.RemovePages(pages); err != nil {
+		return &PageOpError{Code: ErrorCodeRemovePagesFailed, Message: fmt.Sprintf("failed to remove pages from %s", filepath.Base(inputPath)), Cause: err}
+	}
+	if err := doc.Save(outputPath, pdfedit.SaveOptions{}); err != nil {
 		return &PageOpError{Code: ErrorCodeRemovePagesFailed, Message: fmt.Sprintf("failed to remove pages from %s", filepath.Base(inputPath)), Cause: err}
 	}
 
@@ -487,12 +513,14 @@ func Reorder(ctx context.Context, inputPath, outputPath, order string) error {
 		return outputErr
 	}
 
-	selection := make([]string, 0, len(pages))
-	for _, page := range pages {
-		selection = append(selection, strconv.Itoa(page))
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
+		return &PageOpError{Code: ErrorCodeReorderFailed, Message: fmt.Sprintf("failed to reorder %s", filepath.Base(inputPath)), Cause: openErr}
 	}
-
-	if err := api.CollectFile(pdfCPUContext(ctx), inputPath, outputPath, selection, newPDFCPUConfig()); err != nil {
+	if err := doc.ReorderPages(pages); err != nil {
+		return &PageOpError{Code: ErrorCodeReorderFailed, Message: fmt.Sprintf("failed to reorder %s", filepath.Base(inputPath)), Cause: err}
+	}
+	if err := doc.Save(outputPath, pdfedit.SaveOptions{}); err != nil {
 		return &PageOpError{Code: ErrorCodeReorderFailed, Message: fmt.Sprintf("failed to reorder %s", filepath.Base(inputPath)), Cause: err}
 	}
 
@@ -514,7 +542,7 @@ type ExtractImagesResult struct {
 
 // ExtractImages writes every embedded image of the selected pages into
 // outputDir. The directory must not exist yet: the caller plans a collision-safe
-// name. The count returned by pdfcpu is compared with the files actually
+// name. The count returned by the extractor is compared with the files actually
 // written, and a mismatch fails instead of reporting a partial extraction.
 func ExtractImages(ctx context.Context, inputPath, outputDir, pageSelection string) (ExtractImagesResult, error) {
 	result := ExtractImagesResult{}
@@ -552,18 +580,36 @@ func ExtractImages(ctx context.Context, inputPath, outputDir, pageSelection stri
 		return result, dirErr
 	}
 
-	source, openErr := os.Open(inputPath)
+	doc, openErr := pdfedit.OpenFile(inputPath)
 	if openErr != nil {
 		return result, &PageOpError{Code: ErrorCodeExtractImagesFailed, Message: fmt.Sprintf("failed to open the PDF: %s", filepath.Base(inputPath)), Cause: openErr}
 	}
-	defer source.Close()
-
-	images, extractErr := api.ExtractImagesRaw(pdfCPUContext(ctx), source, selection, newPDFCPUConfig())
+	allImages, extractErr := doc.ExtractImages()
 	if extractErr != nil {
 		return result, &PageOpError{Code: ErrorCodeExtractImagesFailed, Message: fmt.Sprintf("failed to extract images from %s", filepath.Base(inputPath)), Cause: extractErr}
 	}
+	selectedPages := make(map[int]bool)
+	if len(selection) == 0 {
+		for page := 1; page <= pageCount; page++ {
+			selectedPages[page] = true
+		}
+	} else {
+		pages, parseErr := pdfedit.ParsePageSelection(pageSelection, pageCount)
+		if parseErr != nil {
+			return result, &PageOpError{Code: ErrorCodeExtractImagesSelectionBad, Message: parseErr.Error(), Cause: parseErr}
+		}
+		for _, page := range pages {
+			selectedPages[page] = true
+		}
+	}
+	images := make([]pdfedit.ExtractedImage, 0, len(allImages))
+	for _, image := range allImages {
+		if selectedPages[image.Page] {
+			images = append(images, image)
+		}
+	}
 
-	expected := countExtractedImages(images)
+	expected := len(images)
 	if expected == 0 {
 		return result, &PageOpError{
 			Code:    ErrorCodeExtractImagesNone,
@@ -585,35 +631,18 @@ func ExtractImages(ctx context.Context, inputPath, outputDir, pageSelection stri
 		_ = os.Remove(outputDir)
 	}
 
-	for _, pageImages := range images {
-		objNrs := make([]int, 0, len(pageImages))
-		for objNr := range pageImages {
-			objNrs = append(objNrs, objNr)
+	for _, img := range images {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			cleanup()
+			return result, pageOpCanceled("extract images canceled", ctxErr)
 		}
-		sort.Ints(objNrs)
-
-		for _, objNr := range objNrs {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				cleanup()
-				return result, pageOpCanceled("extract images canceled", ctxErr)
-			}
-
-			img := pageImages[objNr]
-			if img.Reader == nil {
-				cleanup()
-				return result, &PageOpError{Code: ErrorCodeExtractImagesFailed, Message: fmt.Sprintf("page %d image %d has no data", img.PageNr, objNr)}
-			}
-
-			base := fmt.Sprintf("%s_p%d_%s", stem, img.PageNr, imageNameSlug(img.Name))
-			outputPath, _ := outputplan.UniqueFilePath(outputDir, base, imageFileType(img.FileType), used)
-
-			if writeErr := writeExtractedImage(outputPath, img.Reader); writeErr != nil {
-				cleanup()
-				return result, &PageOpError{Code: ErrorCodeExtractImagesFailed, Message: fmt.Sprintf("failed to write an extracted image from %s", filepath.Base(inputPath)), Cause: writeErr}
-			}
-
-			files = append(files, outputPath)
+		base := fmt.Sprintf("%s_p%d_%s", stem, img.Page, imageNameSlug(img.Name))
+		outputPath, _ := outputplan.UniqueFilePath(outputDir, base, imageFileType(img.Format), used)
+		if writeErr := os.WriteFile(outputPath, img.Data, 0o644); writeErr != nil {
+			cleanup()
+			return result, &PageOpError{Code: ErrorCodeExtractImagesFailed, Message: fmt.Sprintf("failed to write an extracted image from %s", filepath.Base(inputPath)), Cause: writeErr}
 		}
+		files = append(files, outputPath)
 	}
 
 	if countErr := verifyExtractedImages(outputDir, files, expected); countErr != nil {
@@ -624,37 +653,8 @@ func ExtractImages(ctx context.Context, inputPath, outputDir, pageSelection stri
 	return ExtractImagesResult{OutputDir: outputDir, Files: files, Count: len(files)}, nil
 }
 
-func countExtractedImages(images []map[int]model.Image) int {
-	total := 0
-	for _, pageImages := range images {
-		total += len(pageImages)
-	}
-
-	return total
-}
-
-func writeExtractedImage(outputPath string, reader io.Reader) error {
-	file, err := os.Create(outputPath)
-	if err != nil {
-		return err
-	}
-
-	if _, copyErr := io.Copy(file, reader); copyErr != nil {
-		_ = file.Close()
-		_ = os.Remove(outputPath)
-		return copyErr
-	}
-
-	if closeErr := file.Close(); closeErr != nil {
-		_ = os.Remove(outputPath)
-		return closeErr
-	}
-
-	return nil
-}
-
 // verifyExtractedImages reads the written files back: the count must match the
-// images pdfcpu reported and every file must be non-empty.
+// images the extractor reported and every file must be non-empty.
 func verifyExtractedImages(outputDir string, files []string, expected int) *PageOpError {
 	if len(files) != expected {
 		return &PageOpError{
@@ -779,10 +779,11 @@ func validatePageOpFileOutput(inputPath, outputPath string) *PageOpError {
 }
 
 func verifyPageOpPageCount(ctx context.Context, outputPath string, want int, code string) *PageOpError {
-	got, err := api.PageCountFile(pdfCPUContext(ctx), outputPath)
+	doc, err := pdfedit.OpenFile(outputPath)
 	if err != nil {
 		return &PageOpError{Code: code, Message: fmt.Sprintf("the output PDF could not be read back: %s", filepath.Base(outputPath)), Cause: err}
 	}
+	got := doc.PageCount()
 	if got != want {
 		return &PageOpError{
 			Code:    code,
@@ -794,7 +795,7 @@ func verifyPageOpPageCount(ctx context.Context, outputPath string, want int, cod
 	return nil
 }
 
-// resolvePageSelection parses a selection and returns pdfcpu-ready tokens plus
+// resolvePageSelection parses a selection and returns selection tokens plus
 // the resolved ranges. An empty selection returns nil tokens, meaning "all
 // pages" for the operations that allow it. A positive pageCount rejects ranges
 // beyond the document; a zero pageCount means the count is unknown and the

@@ -44,7 +44,7 @@ const (
 	stampOptionScale         = "scale"
 )
 
-// StampTool writes page furniture onto PDF pages in a single pdfcpu pass.
+// StampTool writes page furniture onto PDF pages in a single editing pass.
 type StampTool struct{}
 
 func NewStampTool() *StampTool {
@@ -71,7 +71,7 @@ func (t *StampTool) Manifest() models.ToolManifest {
 		SupportsBatch:    true,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"pdf"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "stamp", "watermark", "bates", "page numbers"},
 		ResourceClass:    "cpu",
 	}

@@ -9,10 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/netguard"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 func writeDocFixture(t *testing.T, path, content string) {
@@ -320,10 +319,11 @@ func TestMDExecuteSingleDefaultPageIsA4Portrait(t *testing.T) {
 		t.Fatalf("expected execution to succeed, got %v", itemErr)
 	}
 
-	dims, dimsErr := api.PageDimsFile(context.Background(), item.OutputPath)
+	doc, dimsErr := pdfedit.OpenFile(item.OutputPath)
 	if dimsErr != nil {
 		t.Fatalf("read rendered page dimensions: %v", dimsErr)
 	}
+	dims := doc.PageInfos()
 	if len(dims) != 1 {
 		t.Fatalf("expected 1 rendered page, got %d", len(dims))
 	}
@@ -356,10 +356,11 @@ func TestMDExecuteSingleLetterLandscapeProducesLandscapePage(t *testing.T) {
 		t.Fatalf("expected execution to succeed, got %v", itemErr)
 	}
 
-	dims, dimsErr := api.PageDimsFile(context.Background(), item.OutputPath)
+	doc, dimsErr := pdfedit.OpenFile(item.OutputPath)
 	if dimsErr != nil {
 		t.Fatalf("read rendered page dimensions: %v", dimsErr)
 	}
+	dims := doc.PageInfos()
 	if len(dims) != 1 {
 		t.Fatalf("expected 1 rendered page, got %d", len(dims))
 	}
@@ -450,10 +451,11 @@ func TestMDExecuteSingleKeepsHeaderFooterWithCustomPageSetup(t *testing.T) {
 		t.Fatalf("expected execution to succeed, got %v", itemErr)
 	}
 
-	dims, dimsErr := api.PageDimsFile(context.Background(), item.OutputPath)
+	doc, dimsErr := pdfedit.OpenFile(item.OutputPath)
 	if dimsErr != nil {
 		t.Fatalf("read rendered page dimensions: %v", dimsErr)
 	}
+	dims := doc.PageInfos()
 	if len(dims) != 1 {
 		t.Fatalf("expected 1 rendered page, got %d", len(dims))
 	}

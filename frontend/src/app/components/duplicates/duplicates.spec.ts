@@ -935,7 +935,7 @@ describe('Duplicates', () => {
             kind: 'pdf',
             sizeBytes: 1024,
             reason: 'pdf_invalid',
-            message: 'pdfcpu: invalid header',
+            message: 'invalid PDF header',
           },
         ],
       }),

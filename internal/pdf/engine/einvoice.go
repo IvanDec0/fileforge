@@ -17,8 +17,7 @@ import (
 
 	"fileforge-desktop/internal/platform/fsx"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // Factur-X / ZUGFeRD invoice inspection.
@@ -158,35 +157,23 @@ func AnalyzeEinvoice(ctx context.Context, inputPath string) (EinvoiceReport, *Pa
 		Note:   EinvoiceNote,
 	}
 
-	file, err := os.Open(strings.TrimSpace(inputPath))
-	if err != nil {
-		return report, &PageOpError{
-			Code:    ErrorCodeInvalidInputPDF,
-			Message: fmt.Sprintf("input PDF is not accessible: %s", filepath.Base(strings.TrimSpace(inputPath))),
-			Cause:   err,
-		}
-	}
-	defer func() { _ = file.Close() }()
-
-	conf := model.NewDefaultConfiguration()
-	conf.ValidationMode = model.ValidationRelaxed
-	pdfCtx, readErr := api.ReadValidateAndOptimize(pdfCPUContext(ctx), file, conf, nil)
-	if readErr != nil {
-		if pageOpErrorIsProtected(readErr) {
+	doc, openErr := pdfedit.OpenFile(strings.TrimSpace(inputPath))
+	if openErr != nil {
+		if pageOpErrorIsProtected(openErr) {
 			return report, &PageOpError{
 				Code:    ErrorCodeProtectedInputPDF,
 				Message: fmt.Sprintf("%s is password-protected; unlock it before inspecting its e-invoice data", filepath.Base(strings.TrimSpace(inputPath))),
-				Cause:   readErr,
+				Cause:   openErr,
 			}
 		}
 		return report, &PageOpError{
 			Code:    ErrorCodeInvalidInputPDF,
 			Message: fmt.Sprintf("the PDF structure of %s could not be read", filepath.Base(strings.TrimSpace(inputPath))),
-			Cause:   readErr,
+			Cause:   openErr,
 		}
 	}
 
-	stubs, listErr := pdfCtx.ListAttachments(pdfCPUContext(ctx))
+	rawAttachments, listErr := doc.Attachments()
 	if listErr != nil {
 		return report, &PageOpError{
 			Code:    ErrorCodeInvalidInputPDF,
@@ -194,37 +181,22 @@ func AnalyzeEinvoice(ctx context.Context, inputPath string) (EinvoiceReport, *Pa
 			Cause:   listErr,
 		}
 	}
-	if len(stubs) == 0 {
+	if len(rawAttachments) == 0 {
 		return report, &PageOpError{
 			Code:    ErrorCodeEinvoiceNotFound,
 			Message: fmt.Sprintf("%s has no embedded files, so there is no Factur-X or ZUGFeRD invoice to inspect", filepath.Base(strings.TrimSpace(inputPath))),
 			Details: map[string]any{"attachments": []string{}},
 		}
 	}
-
-	contents, extractErr := pdfCtx.ExtractAttachments(pdfCPUContext(ctx), nil)
-	if extractErr != nil {
-		return report, &PageOpError{
-			Code:    ErrorCodeInvalidInputPDF,
-			Message: fmt.Sprintf("the embedded files of %s could not be extracted", filepath.Base(strings.TrimSpace(inputPath))),
-			Cause:   extractErr,
-		}
-	}
-	byID := make(map[string]EinvoiceAttachment, len(contents))
-	names := make([]string, 0, len(stubs))
-	for _, stub := range stubs {
-		names = append(names, stub.FileName)
-	}
-	for _, attachment := range contents {
-		payload, readErr := io.ReadAll(attachment)
-		if readErr != nil {
-			continue
-		}
-		byID[attachment.ID] = EinvoiceAttachment{Name: attachment.FileName, Content: payload}
+	attachments := make([]EinvoiceAttachment, 0, len(rawAttachments))
+	names := make([]string, 0, len(rawAttachments))
+	for _, attachment := range rawAttachments {
+		names = append(names, attachment.Name)
+		attachments = append(attachments, EinvoiceAttachment{Name: attachment.Name, Content: attachment.Data})
 	}
 	sort.Strings(names)
 
-	candidate, candidateErr := pickEinvoiceAttachment(stubs, byID)
+	candidate, candidateErr := pickEinvoiceAttachment(attachments)
 	if candidateErr != nil {
 		candidateErr.Details = map[string]any{"attachments": names}
 		return report, candidateErr
@@ -246,19 +218,14 @@ func AnalyzeEinvoice(ctx context.Context, inputPath string) (EinvoiceReport, *Pa
 
 	// The catalog is read after the XML so a file without XMP metadata still
 	// gets its invoice report; PDF/A-3 is a warning, not a failure.
-	catalog, catalogErr := pdfCtx.Catalog()
-	if catalogErr != nil {
-		report.Checks = append(report.Checks, EinvoiceCheck{
-			ID:     "pdfa3-wrapper",
-			Label:  "PDF/A-3 wrapper (pdfaid:part=3)",
-			Status: EinvoiceStatusWarn,
-			Reason: "the document catalog could not be read, so the PDF/A-3 wrapper could not be checked",
-		})
-	} else {
-		xmp, xmpProblem := readCatalogXMP(pdfCtx, catalog)
-		report.PDFA3 = pdfA3WrapperPresent(xmp, xmpProblem)
-		report.Checks = append(report.Checks, pdfA3Check(xmp, xmpProblem))
+	xmpBytes, xmpErr := doc.XMP()
+	xmpProblem := ""
+	if xmpErr != nil {
+		xmpProblem = xmpErr.Error()
 	}
+	xmp := string(xmpBytes)
+	report.PDFA3 = pdfA3WrapperPresent(xmp, xmpProblem)
+	report.Checks = append(report.Checks, pdfA3Check(xmp, xmpProblem))
 
 	report.Checks = append(report.Checks, requiredIdentifierCheck(report.Invoice, profileID))
 	report.Checks = append(report.Checks, lineTotalCheck(parsed))
@@ -281,26 +248,20 @@ type EinvoiceAttachment struct {
 // pickEinvoiceAttachment prefers a well-known file name, then falls back to any
 // attachment whose XML root is CrossIndustryInvoice. A name is a hint; the root
 // decides.
-func pickEinvoiceAttachment(stubs []model.Attachment, byID map[string]EinvoiceAttachment) (EinvoiceAttachment, *PageOpError) {
-	for _, stub := range stubs {
-		if !isEinvoiceAttachmentName(stub.FileName) && !isEinvoiceAttachmentName(stub.ID) {
-			continue
+func pickEinvoiceAttachment(attachments []EinvoiceAttachment) (EinvoiceAttachment, *PageOpError) {
+	for _, attachment := range attachments {
+		if isEinvoiceAttachmentName(attachment.Name) {
+			return validateEinvoiceAttachment(attachment)
 		}
-		attachment, found := byID[stub.ID]
-		if !found {
-			continue
-		}
-		return validateEinvoiceAttachment(attachment)
 	}
 
 	scanned := 0
-	for _, stub := range stubs {
+	for _, attachment := range attachments {
 		if scanned >= einvoiceMaxScannedAttachments {
 			break
 		}
 		scanned++
-		attachment, found := byID[stub.ID]
-		if !found || len(attachment.Content) == 0 {
+		if len(attachment.Content) == 0 {
 			continue
 		}
 		root, wellFormed := xmlRootLocalName(attachment.Content)
@@ -358,7 +319,7 @@ func isEinvoiceAttachmentName(name string) bool {
 	if trimmed == "" {
 		return false
 	}
-	// pdfcpu stores the base name, but a writer can keep a path in /F.
+	// The attachment name is usually a base name, but a writer can keep a path in /F.
 	trimmed = strings.ToLower(filepath.Base(trimmed))
 	for _, known := range einvoiceAttachmentNames {
 		if trimmed == known {

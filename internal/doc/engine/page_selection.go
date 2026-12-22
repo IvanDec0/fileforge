@@ -9,14 +9,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 
 	"fileforge-desktop/internal/platform/fsx"
 )
 
-// pageSelectionTokenRegexp mirrors pdfcpu's intended page selection grammar.
-// pdfcpu's ParsePageSelection anchors each alternative separately, so malformed
+// pageSelectionTokenRegexp mirrors the page selection grammar accepted by the
+// PDF engine. A strict token check rejects malformed
 // expressions like "1,,3" or "1-2-3" slip through. The strict token check below
 // closes that gap before the selection reaches CollectFile.
 var pageSelectionTokenRegexp = regexp.MustCompile(`^(even|odd|[!n]?((-\d+)|(\d+(-(\d+)?)?)|((\d+)?-l(-\d+)?)|(l(-(\d+)-?)?)))$`)
@@ -63,7 +62,7 @@ func NormalizePageSelection(selection string) string {
 	return strings.Join(parts, ",")
 }
 
-// ValidatePageSelection checks pdfcpu page selection syntax ("1-3,5"). An empty
+// ValidatePageSelection checks page selection syntax ("1-3,5"). An empty
 // selection means "all pages" and is valid.
 func ValidatePageSelection(selection string) error {
 	trimmed := NormalizePageSelection(selection)
@@ -71,10 +70,7 @@ func ValidatePageSelection(selection string) error {
 		return nil
 	}
 
-	tokens, err := api.ParsePageSelection(trimmed)
-	if err != nil {
-		return err
-	}
+	tokens := strings.Split(trimmed, ",")
 	if len(tokens) == 0 {
 		return fmt.Errorf("page selection is empty")
 	}
@@ -109,16 +105,21 @@ func ApplyPageSelectionContext(ctx context.Context, inputPath, outputPath, selec
 		ctx = context.Background()
 	}
 
-	pageCount, countErr := api.PageCountFile(ctx, outputPath)
-	if countErr != nil {
+	if err := ctx.Err(); err != nil {
+		_ = os.Remove(outputPath)
+		return &PageSelectionError{InputPath: inputPath, OutputPath: outputPath, Selection: trimmed, Cause: err}
+	}
+	doc, openErr := pdfedit.OpenFile(outputPath)
+	if openErr != nil {
 		_ = os.Remove(outputPath)
 		return &PageSelectionError{
 			InputPath:  inputPath,
 			OutputPath: outputPath,
 			Selection:  trimmed,
-			Cause:      fmt.Errorf("read page count: %w", countErr),
+			Cause:      fmt.Errorf("read page count: %w", openErr),
 		}
 	}
+	pageCount := doc.PageCount()
 	if rangeErr := validateSelectionForPageCount(trimmed, pageCount); rangeErr != nil {
 		_ = os.Remove(outputPath)
 		return &PageSelectionError{
@@ -127,6 +128,14 @@ func ApplyPageSelectionContext(ctx context.Context, inputPath, outputPath, selec
 			Selection:  trimmed,
 			Cause:      rangeErr,
 		}
+	}
+	selected, selectionErr := pdfedit.ParsePageSelectionLenient(trimmed, pageCount)
+	if selectionErr != nil || len(selected) == 0 {
+		if selectionErr == nil {
+			selectionErr = fmt.Errorf("page selection matched no pages")
+		}
+		_ = os.Remove(outputPath)
+		return &PageSelectionError{InputPath: inputPath, OutputPath: outputPath, Selection: trimmed, Cause: selectionErr}
 	}
 
 	tempFile, err := os.CreateTemp(filepath.Dir(outputPath), ".fileforge-pages-*.pdf")
@@ -162,13 +171,17 @@ func ApplyPageSelectionContext(ctx context.Context, inputPath, outputPath, selec
 	}
 	defer func() { _ = os.Remove(tempPath) }()
 
-	if collectErr := api.CollectFile(ctx, outputPath, tempPath, []string{trimmed}, model.NewDefaultConfiguration()); collectErr != nil {
+	extracted, extractErr := doc.ExtractPages(selected)
+	if extractErr == nil {
+		extractErr = extracted.Save(tempPath, pdfedit.SaveOptions{})
+	}
+	if extractErr != nil {
 		_ = os.Remove(outputPath)
 		return &PageSelectionError{
 			InputPath:  inputPath,
 			OutputPath: outputPath,
 			Selection:  trimmed,
-			Cause:      collectErr,
+			Cause:      extractErr,
 		}
 	}
 
@@ -186,8 +199,8 @@ func ApplyPageSelectionContext(ctx context.Context, inputPath, outputPath, selec
 }
 
 // validateSelectionForPageCount rejects selections that cannot select any page
-// of the rendered document before pdfcpu extracts anything. pdfcpu clamps
-// ranges, so a check performed only by CollectFile would accept a selection such
+// of the rendered document before pages are extracted. The engine clamps
+// ranges, so a check performed only at extraction would accept a selection such
 // as "9-12" on a two-page document and produce an empty result.
 func validateSelectionForPageCount(selection string, pageCount int) error {
 	if pageCount < 1 {

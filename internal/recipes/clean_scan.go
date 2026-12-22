@@ -9,8 +9,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/outputplan"
 	"fileforge-desktop/internal/pdf"
@@ -107,7 +105,7 @@ func (s *Service) resolveCleanScan(recipe *models.Recipe, req models.RecipeReque
 		return nil, languageErr
 	}
 
-	sourcePages, pagesErr := api.PageCountFile(context.Background(), sourcePath)
+	sourcePages, pagesErr := pdfeditPageCount(sourcePath)
 	if pagesErr != nil || sourcePages <= 0 {
 		return nil, newRecipeError(
 			"RECIPE_INPUT_UNREADABLE",
@@ -521,7 +519,7 @@ func buildCleanScanReport(ctx context.Context, scan *cleanScanResolution, pdfPat
 	report := verify.VerifyPaths(cleanScanStepOutputs(pdfPath, textPath))
 	failed := false
 
-	finalPages, pageErr := api.PageCountFile(context.Background(), pdfPath)
+	finalPages, pageErr := pdfeditPageCount(pdfPath)
 	pagePassed := pageErr == nil && finalPages == scan.SourcePageCount
 	pageDetail := ""
 	if !pagePassed {

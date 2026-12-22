@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	"fileforge-desktop/internal/inspect"
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/outputplan"
@@ -659,7 +657,7 @@ func (s *Service) runScanToPDFOCRStep(ctx context.Context, tracked *recipeJob, s
 func buildScanToPDFReport(scan *scanToPDFResolution) models.VerificationReport {
 	report := verify.VerifyPaths([]string{scan.PDFPath})
 
-	pages, pageErr := api.PageCountFile(context.Background(), scan.PDFPath)
+	pages, pageErr := pdfeditPageCount(scan.PDFPath)
 	passed := pageErr == nil && pages == scan.PageCount
 	detail := ""
 	if !passed {

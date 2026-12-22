@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 )
 
 type stampFixturePage struct {
@@ -24,37 +24,32 @@ type stampFixturePage struct {
 func writeStampFixture(t *testing.T, path string, pages []stampFixturePage) {
 	t.Helper()
 
-	var b strings.Builder
-	b.WriteString(`{"pages":{`)
-	for i, page := range pages {
-		if i > 0 {
-			b.WriteString(",")
-		}
-		fmt.Fprintf(&b, `"%d":{`, i+1)
-		fields := make([]string, 0, 2)
-		if page.Paper != "" {
-			fields = append(fields, fmt.Sprintf(`"paper":%q`, page.Paper))
-		}
-		if page.Color != "" {
-			fields = append(fields, fmt.Sprintf(`"bgCol":%q`, page.Color))
-		}
-		if page.Text == "" {
-			fields = append(fields, `"content":{}`)
-		} else {
-			fields = append(fields, fmt.Sprintf(`"content":{"text":[{"value":%q,"pos":[40,760],"font":{"name":"Helvetica","size":18}}]}`, page.Text))
-		}
-		b.WriteString(strings.Join(fields, ","))
-		b.WriteString("}")
-	}
-	b.WriteString(`}}`)
-
-	f, err := os.Create(path)
+	doc, err := pdfgen.New(pdfgen.WithUnit(pdfgen.UnitPoint))
 	if err != nil {
-		t.Fatalf("create fixture: %v", err)
+		t.Fatalf("create fixture document: %v", err)
 	}
-	defer func() { _ = f.Close() }()
-	if err := api.Create(context.Background(), nil, strings.NewReader(b.String()), f, model.NewDefaultConfiguration()); err != nil {
-		t.Fatalf("create fixture pdf: %v", err)
+	if err := doc.SetFont("Helvetica", "", 18); err != nil {
+		t.Fatalf("set fixture font: %v", err)
+	}
+	for _, page := range pages {
+		size := pdfgen.Size{Width: 595.28, Height: 841.89}
+		switch strings.ToUpper(strings.TrimSpace(page.Paper)) {
+		case "A5":
+			size = pdfgen.Size{Width: 420.94, Height: 595.28}
+		case "LETTER":
+			size = pdfgen.Size{Width: 612, Height: 792}
+		case "A3":
+			size = pdfgen.Size{Width: 841.89, Height: 1190.55}
+		}
+		if err := doc.AddPageFormat(pdfgen.Portrait, size); err != nil {
+			t.Fatalf("add fixture page: %v", err)
+		}
+		if page.Text != "" {
+			doc.Text(40, 40, page.Text)
+		}
+	}
+	if err := doc.SaveFile(path); err != nil {
+		t.Fatalf("save fixture pdf: %v", err)
 	}
 }
 
@@ -133,9 +128,9 @@ func TestStampPageNumbersStartOffsetAndRange(t *testing.T) {
 		t.Fatalf("stamped pages = %d, want 2", stamped)
 	}
 
-	count, countErr := api.PageCountFile(context.Background(), out)
-	if countErr != nil || count != 12 {
-		t.Fatalf("page count = %d, err = %v, want 12", count, countErr)
+	count := pageCountForTest(t, out)
+	if count != 12 {
+		t.Fatalf("page count = %d, want 12", count)
 	}
 	requirePageTextAbsent(t, out, 1, "NUM-")
 	requirePageText(t, out, 2, "NUM-100")
@@ -216,11 +211,8 @@ func TestStampKeepsMixedPageSizes(t *testing.T) {
 		t.Fatalf("stamp: %v", err)
 	}
 
-	want, _ := api.PageDimsFile(context.Background(), in)
-	got, err := api.PageDimsFile(context.Background(), out)
-	if err != nil {
-		t.Fatalf("read dims: %v", err)
-	}
+	want := pageDimsForTest(t, in)
+	got := pageDimsForTest(t, out)
 	if len(got) != len(want) {
 		t.Fatalf("dims count = %d, want %d", len(got), len(want))
 	}
@@ -238,8 +230,15 @@ func TestStampRotatedPageStaysUpright(t *testing.T) {
 	rotated := filepath.Join(dir, "rotated.pdf")
 	out := filepath.Join(dir, "out.pdf")
 	writeStampPages(t, base, 1)
-	if err := api.RotateFile(context.Background(), base, rotated, 90, nil, nil); err != nil {
+	baseDoc, openErr := pdfedit.OpenFile(base)
+	if openErr != nil {
+		t.Fatalf("open base: %v", openErr)
+	}
+	if err := baseDoc.RotatePages([]int{1}, 90); err != nil {
 		t.Fatalf("rotate: %v", err)
+	}
+	if err := baseDoc.Save(rotated, pdfedit.SaveOptions{}); err != nil {
+		t.Fatalf("save rotated: %v", err)
 	}
 
 	before := renderExperimentPage(t, rotated)
@@ -271,17 +270,16 @@ func TestStampWatermarkBehindAndStampInFront(t *testing.T) {
 	writeStampFixture(t, in, []stampFixturePage{{Text: "SOURCE-01"}})
 
 	extract := func(path string) string {
-		pageDir := t.TempDir()
-		if err := api.ExtractContentFile(context.Background(), path, pageDir, nil, nil); err != nil {
-			t.Fatalf("extract content: %v", err)
+		doc, openErr := pdfedit.OpenFile(path)
+		if openErr != nil {
+			t.Fatalf("open content PDF: %v", openErr)
 		}
-		entries, _ := os.ReadDir(pageDir)
-		if len(entries) == 0 {
+		data, contentErr := doc.PageContent(1)
+		if contentErr != nil {
+			t.Fatalf("read content: %v", contentErr)
+		}
+		if len(data) == 0 {
 			t.Fatal("no content stream extracted")
-		}
-		data, readErr := os.ReadFile(filepath.Join(pageDir, entries[0].Name()))
-		if readErr != nil {
-			t.Fatalf("read content: %v", readErr)
 		}
 		return string(data)
 	}
@@ -356,27 +354,21 @@ func TestStampImageStampPlacement(t *testing.T) {
 	}
 }
 
-// writeStampLargePDF merges blank chunks because pdfcpu's JSON create caps one
+// writeStampLargePDF creates a blank fixture directly because large chunk
 // document at 1000 pages.
 func writeStampLargePDF(t *testing.T, path string, pageCount int) {
 	t.Helper()
-
-	dir := t.TempDir()
-	parts := make([]string, 0, 3)
-	remaining := pageCount
-	for index := 0; remaining > 0; index++ {
-		chunk := remaining
-		if chunk > 1000 {
-			chunk = 1000
-		}
-		chunkPath := filepath.Join(dir, fmt.Sprintf("chunk-%d.pdf", index))
-		blank := make([]stampFixturePage, chunk)
-		writeStampFixture(t, chunkPath, blank)
-		parts = append(parts, chunkPath)
-		remaining -= chunk
+	doc, err := pdfgen.New()
+	if err != nil {
+		t.Fatalf("new large fixture: %v", err)
 	}
-	if err := api.MergeCreateFile(context.Background(), parts, path, false, nil); err != nil {
-		t.Fatalf("merge large fixture: %v", err)
+	for i := 0; i < pageCount; i++ {
+		if err := doc.AddPage(); err != nil {
+			t.Fatalf("add large fixture page: %v", err)
+		}
+	}
+	if err := doc.SaveFile(path); err != nil {
+		t.Fatalf("save large fixture: %v", err)
 	}
 }
 
@@ -402,12 +394,7 @@ func TestStampProtectedInputIsTyped(t *testing.T) {
 	out := filepath.Join(dir, "out.pdf")
 	writeStampPages(t, in, 1)
 
-	conf := model.NewDefaultConfiguration()
-	conf.UserPW = "secret"
-	conf.OwnerPW = "secret"
-	if err := api.EncryptFile(context.Background(), in, encrypted, conf); err != nil {
-		t.Fatalf("encrypt: %v", err)
-	}
+	encryptPDFForTest(t, in, encrypted, "secret", "secret")
 
 	opts := stampPageNumbersOptions("bc", "%p", 1)
 	_, err := Stamp(context.Background(), encrypted, out, opts, 1)

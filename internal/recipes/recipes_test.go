@@ -12,8 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	"fileforge-desktop/internal/doc"
 	"fileforge-desktop/internal/image"
 	"fileforge-desktop/internal/jobhistory"
@@ -335,7 +333,7 @@ func TestRunEmailPDFMergesMultipleInputs(t *testing.T) {
 		t.Fatalf("expected output %q, got %+v", wantOutput, result.Outputs)
 	}
 
-	pageCount, err := api.PageCountFile(context.Background(), wantOutput)
+	pageCount, err := pdfeditPageCount(wantOutput)
 	if err != nil {
 		t.Fatalf("read merged page count: %v", err)
 	}

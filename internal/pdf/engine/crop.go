@@ -6,14 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"fileforge-desktop/internal/platform/fsx"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 const (
@@ -126,82 +123,88 @@ func Crop(ctx context.Context, inputPath, outputPath, pageSelection, preset stri
 		return &CropError{Code: "CANCELED", Message: "crop canceled", Cause: err}
 	}
 
-	selectedPages, box, validationErr := buildCropPlan(inputPath, outputPath, pageSelection, preset, margins)
+	selectedPages, resolvedMargins, validationErr := buildCropPlan(inputPath, outputPath, pageSelection, preset, margins)
 	if validationErr != nil {
 		return validationErr
 	}
 
-	if err := api.CropFile(pdfCPUContext(ctx), inputPath, outputPath, selectedPages, box, newPDFCPUConfig()); err != nil {
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
+		return &CropError{Code: ErrorCodeCropFailed, Message: "failed to crop PDF", Cause: openErr}
+	}
+	pages := selectedPages
+	if len(pages) == 0 {
+		pages = make([]int, doc.PageCount())
+		for i := range pages {
+			pages[i] = i + 1
+		}
+	}
+	if err := doc.CropMargins(pages, resolvedMargins.Left, resolvedMargins.Top, resolvedMargins.Right, resolvedMargins.Bottom); err != nil {
+		return &CropError{Code: ErrorCodeCropFailed, Message: "failed to crop PDF", Cause: err}
+	}
+	if err := doc.Save(outputPath, pdfedit.SaveOptions{}); err != nil {
 		return &CropError{Code: ErrorCodeCropFailed, Message: "failed to crop PDF", Cause: err}
 	}
 
 	return nil
 }
 
-func buildCropPlan(inputPath, outputPath, pageSelection, preset string, margins *CropMargins) ([]string, *model.Box, *CropError) {
+func buildCropPlan(inputPath, outputPath, pageSelection, preset string, margins *CropMargins) ([]int, CropMargins, *CropError) {
 	return buildCropPlanWithOptions(inputPath, outputPath, pageSelection, preset, margins, true)
 }
 
-func buildCropPlanWithOptions(inputPath, outputPath, pageSelection, preset string, margins *CropMargins, requireOutputNotExists bool) ([]string, *model.Box, *CropError) {
+func buildCropPlanWithOptions(inputPath, outputPath, pageSelection, preset string, margins *CropMargins, requireOutputNotExists bool) ([]int, CropMargins, *CropError) {
 	inputPath = strings.TrimSpace(inputPath)
 	if inputPath == "" {
-		return nil, nil, &CropError{Code: ErrorCodeValidation, Message: "inputPath is required"}
+		return nil, CropMargins{}, &CropError{Code: ErrorCodeValidation, Message: "inputPath is required"}
 	}
 
 	if !isPDFPath(inputPath) {
-		return nil, nil, &CropError{Code: ErrorCodeValidation, Message: fmt.Sprintf("input file must be .pdf: %s", inputPath)}
+		return nil, CropMargins{}, &CropError{Code: ErrorCodeValidation, Message: fmt.Sprintf("input file must be .pdf: %s", inputPath)}
 	}
 
 	outputPath = strings.TrimSpace(outputPath)
 	if outputPath == "" {
-		return nil, nil, &CropError{Code: ErrorCodeValidation, Message: "outputPath is required"}
+		return nil, CropMargins{}, &CropError{Code: ErrorCodeValidation, Message: "outputPath is required"}
 	}
 
 	if !isPDFPath(outputPath) {
-		return nil, nil, &CropError{Code: ErrorCodeValidation, Message: "outputPath must use .pdf extension"}
+		return nil, CropMargins{}, &CropError{Code: ErrorCodeValidation, Message: "outputPath must use .pdf extension"}
 	}
 
 	if fsx.NormalizePathKey(inputPath) == fsx.NormalizePathKey(outputPath) {
-		return nil, nil, &CropError{Code: ErrorCodeOutputCollidesInput, Message: fmt.Sprintf("outputPath collides with input path: %s", inputPath)}
+		return nil, CropMargins{}, &CropError{Code: ErrorCodeOutputCollidesInput, Message: fmt.Sprintf("outputPath collides with input path: %s", inputPath)}
 	}
 
 	if validationErr := validateOutputDir(outputPath); validationErr != nil {
-		return nil, nil, &CropError{Code: validationErr.Code, Message: validationErr.Message, Cause: validationErr.Cause}
+		return nil, CropMargins{}, &CropError{Code: validationErr.Code, Message: validationErr.Message, Cause: validationErr.Cause}
 	}
 
 	if requireOutputNotExists {
 		if _, statErr := os.Stat(outputPath); statErr == nil {
-			return nil, nil, &CropError{Code: ErrorCodeCropOutputExists, Message: fmt.Sprintf("output already exists: %s", outputPath)}
+			return nil, CropMargins{}, &CropError{Code: ErrorCodeCropOutputExists, Message: fmt.Sprintf("output already exists: %s", outputPath)}
 		} else if !os.IsNotExist(statErr) {
-			return nil, nil, &CropError{Code: ErrorCodeOutputDirNotWritable, Message: fmt.Sprintf("output path is not accessible: %s", outputPath), Cause: statErr}
+			return nil, CropMargins{}, &CropError{Code: ErrorCodeOutputDirNotWritable, Message: fmt.Sprintf("output path is not accessible: %s", outputPath), Cause: statErr}
 		}
 	}
 
-	if err := api.ValidateFile(context.Background(), inputPath, newPDFCPUConfig(), nil); err != nil {
-		return nil, nil, &CropError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("invalid PDF input: %s", filepath.Base(inputPath)), Cause: err}
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
+		return nil, CropMargins{}, &CropError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("invalid PDF input: %s", filepath.Base(inputPath)), Cause: openErr}
 	}
-
-	pageCount, pageErr := api.PageCountFile(context.Background(), inputPath)
-	if pageErr != nil {
-		return nil, nil, &CropError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("unable to determine page count for: %s", filepath.Base(inputPath)), Cause: pageErr}
-	}
+	pageCount := doc.PageCount()
 
 	selectedPages, selectionErr := parseCropPageSelectionWithinPageCount(pageSelection, pageCount)
 	if selectionErr != nil {
-		return nil, nil, selectionErr
+		return nil, CropMargins{}, selectionErr
 	}
 
 	resolvedMargins, marginsErr := resolveCropMargins(strings.TrimSpace(preset), margins)
 	if marginsErr != nil {
-		return nil, nil, marginsErr
+		return nil, CropMargins{}, marginsErr
 	}
 
-	box, parseErr := model.ParseBox(formatMarginsAsBoxString(resolvedMargins), types.POINTS)
-	if parseErr != nil {
-		return nil, nil, &CropError{Code: ErrorCodeCropMarginsInvalid, Message: "invalid crop margins", Cause: parseErr}
-	}
-
-	return selectedPages, box, nil
+	return selectedPages, resolvedMargins, nil
 }
 
 func parseCropPageSelectionSyntax(pageSelection string) ([]SplitPageRange, *CropError) {
@@ -221,7 +224,7 @@ func parseCropPageSelectionSyntax(pageSelection string) ([]SplitPageRange, *Crop
 	return ranges, nil
 }
 
-func parseCropPageSelectionWithinPageCount(pageSelection string, pageCount int) ([]string, *CropError) {
+func parseCropPageSelectionWithinPageCount(pageSelection string, pageCount int) ([]int, *CropError) {
 	ranges, selectionErr := parseCropPageSelectionSyntax(pageSelection)
 	if selectionErr != nil {
 		return nil, selectionErr
@@ -236,13 +239,11 @@ func parseCropPageSelectionWithinPageCount(pageSelection string, pageCount int) 
 		}
 	}
 
-	result := make([]string, 0, len(ranges))
+	result := make([]int, 0, len(ranges))
 	for _, r := range ranges {
-		if r.Start == r.End {
-			result = append(result, strconv.Itoa(r.Start))
-			continue
+		for page := r.Start; page <= r.End; page++ {
+			result = append(result, page)
 		}
-		result = append(result, fmt.Sprintf("%d-%d", r.Start, r.End))
 	}
 
 	return result, nil
@@ -284,8 +285,4 @@ func validateMargins(m CropMargins) string {
 	}
 
 	return ""
-}
-
-func formatMarginsAsBoxString(m CropMargins) string {
-	return fmt.Sprintf("%.2f %.2f %.2f %.2f", m.Top, m.Right, m.Bottom, m.Left)
 }

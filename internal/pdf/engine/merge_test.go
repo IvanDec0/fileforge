@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"fileforge-desktop/internal/testutil"
 )
 
 func writeTestMultiPagePDF(t *testing.T, path string, pageCount int) {
@@ -22,9 +22,7 @@ func writeTestMultiPagePDF(t *testing.T, path string, pageCount int) {
 		pngPaths = append(pngPaths, pngPath)
 	}
 
-	if err := api.ImportImagesFile(context.Background(), pngPaths, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPaths...)
 }
 
 func TestMergeRefusesToOverwriteExistingOutput(t *testing.T) {
@@ -111,10 +109,7 @@ func TestMergeWithPageRangesSelectsPagesPerInput(t *testing.T) {
 		t.Fatalf("expected merge with ranges to succeed, got %v", err)
 	}
 
-	pageCount, err := api.PageCountFile(context.Background(), outputPath)
-	if err != nil {
-		t.Fatalf("read merged page count: %v", err)
-	}
+	pageCount := pageCountForTest(t, outputPath)
 	if pageCount != 3 {
 		t.Fatalf("expected 3 merged pages (1 + 2), got %d", pageCount)
 	}
@@ -132,10 +127,7 @@ func TestMergeWithPageRangesTreatsMissingRangesAsWholeFile(t *testing.T) {
 		t.Fatalf("expected merge with partial ranges to succeed, got %v", err)
 	}
 
-	pageCount, err := api.PageCountFile(context.Background(), outputPath)
-	if err != nil {
-		t.Fatalf("read merged page count: %v", err)
-	}
+	pageCount := pageCountForTest(t, outputPath)
 	if pageCount != 3 {
 		t.Fatalf("expected 3 merged pages (1 selected + 2 whole), got %d", pageCount)
 	}
@@ -153,10 +145,7 @@ func TestMergeWithPageRangesEmptyRangesKeepExistingBehavior(t *testing.T) {
 		t.Fatalf("expected merge with empty ranges to succeed, got %v", err)
 	}
 
-	pageCount, err := api.PageCountFile(context.Background(), outputPath)
-	if err != nil {
-		t.Fatalf("read merged page count: %v", err)
-	}
+	pageCount := pageCountForTest(t, outputPath)
 	if pageCount != 4 {
 		t.Fatalf("expected 4 merged pages, got %d", pageCount)
 	}

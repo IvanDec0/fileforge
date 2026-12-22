@@ -30,9 +30,9 @@ export const FLATTEN_MODES: readonly FlattenMode[] = [
 ];
 
 /**
- * PDF flatten. "lock" marks fields read-only with pdfcpu; "annotations" runs
- * Ghostscript with -dPreserveAnnots=false and draws annotation appearances into
- * the page; "both" locks first. The page states exactly which one it ran.
+ * PDF flatten. "lock" marks fields read-only; "annotations" draws annotation
+ * and widget appearances into the page; "both" locks first. The page states
+ * exactly which one it ran.
  */
 @Component({
   selector: 'app-pdf-flatten',
@@ -81,10 +81,10 @@ export class PdfFlatten extends PdfPageOpsToolPage {
     const methodKey =
       method === 'lock'
         ? 'pdfFlatten.result.method.lock'
-        : method === 'ghostscript'
-          ? 'pdfFlatten.result.method.ghostscript'
-          : method === 'lock+ghostscript'
-            ? 'pdfFlatten.result.method.lock+ghostscript'
+        : method === 'native'
+          ? 'pdfFlatten.result.method.native'
+          : method === 'lock+native'
+            ? 'pdfFlatten.result.method.lock+native'
             : '';
     if (!methodKey) {
       return '';

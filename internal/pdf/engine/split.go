@@ -12,9 +12,8 @@ import (
 	"unicode"
 
 	"fileforge-desktop/internal/platform/fsx"
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 const (
@@ -49,6 +48,13 @@ type SplitBookmarkRange struct {
 	Title string
 	Start int
 	End   int
+}
+
+// splitBookmark is the outline projection used by bookmark splitting.
+type splitBookmark struct {
+	Title    string
+	PageFrom int
+	PageThru int
 }
 
 type SplitError struct {
@@ -133,12 +139,12 @@ func ValidateSplitDestination(dir string) *SplitError {
 // SplitPageCount returns the number of pages of a PDF, or 0 when the document
 // cannot be read. Planning uses 0 to mean "unknown count".
 func SplitPageCount(inputPath string) int {
-	count, err := api.PageCountFile(context.Background(), strings.TrimSpace(inputPath))
+	doc, err := pdfedit.OpenFile(strings.TrimSpace(inputPath))
 	if err != nil {
 		return 0
 	}
 
-	return count
+	return doc.PageCount()
 }
 
 // SplitPagesPerFileChunkCount returns the number of outputs a pages_per_file
@@ -165,20 +171,19 @@ func SplitBookmarkPageRanges(inputPath string) ([]SplitBookmarkRange, *SplitErro
 		return nil, &SplitError{Code: ErrorCodeValidation, Message: fmt.Sprintf("input file must be .pdf: %s", inputPath)}
 	}
 
-	pageCount, pageCountErr := api.PageCountFile(context.Background(), inputPath)
-	if pageCountErr != nil {
-		return nil, &SplitError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("unable to determine page count for: %s", filepath.Base(inputPath)), Cause: pageCountErr}
-	}
-
-	file, openErr := os.Open(inputPath)
+	doc, openErr := pdfedit.OpenFile(inputPath)
 	if openErr != nil {
 		return nil, &SplitError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("input PDF is not accessible: %s", filepath.Base(inputPath)), Cause: openErr}
 	}
-	defer file.Close()
+	pageCount := doc.PageCount()
 
-	bookmarks, bookmarksErr := api.Bookmarks(context.Background(), file, newPDFCPUConfig())
+	tree, bookmarksErr := doc.Bookmarks()
 	if bookmarksErr != nil {
 		return nil, &SplitError{Code: ErrorCodeSplitFailed, Message: fmt.Sprintf("failed to read PDF bookmarks: %s", filepath.Base(inputPath)), Cause: bookmarksErr}
+	}
+	bookmarks := make([]splitBookmark, 0, len(tree))
+	for _, bookmark := range tree {
+		bookmarks = append(bookmarks, splitBookmark{Title: bookmark.Title, PageFrom: bookmark.Page})
 	}
 
 	return deriveBookmarkRanges(bookmarks, pageCount)
@@ -188,7 +193,7 @@ func SplitBookmarkPageRanges(inputPath string) ([]SplitBookmarkRange, *SplitErro
 // without PageThru ends before the next usable bookmark, or on the last page.
 // Bookmarks whose page is unusable or whose span is empty are skipped; a
 // document left without any usable span reports PDF_SPLIT_NO_BOOKMARKS.
-func deriveBookmarkRanges(bookmarks []pdfcpu.Bookmark, pageCount int) ([]SplitBookmarkRange, *SplitError) {
+func deriveBookmarkRanges(bookmarks []splitBookmark, pageCount int) ([]SplitBookmarkRange, *SplitError) {
 	if len(bookmarks) == 0 {
 		return nil, &SplitError{Code: ErrorCodeSplitNoBookmarks, Message: "PDF has no bookmarks to split by"}
 	}
@@ -232,7 +237,7 @@ func deriveBookmarkRanges(bookmarks []pdfcpu.Bookmark, pageCount int) ([]SplitBo
 
 // bookmarkRangeEnd derives the last page of a bookmark from the next usable
 // top-level bookmark, falling back to the last page of the document.
-func bookmarkRangeEnd(remaining []pdfcpu.Bookmark, start, pageCount int) int {
+func bookmarkRangeEnd(remaining []splitBookmark, start, pageCount int) int {
 	for _, next := range remaining {
 		if next.PageFrom >= start {
 			return next.PageFrom - 1
@@ -274,14 +279,11 @@ func buildSplitPlanWithAdvancedOptions(inputPath, outputDir, strategy, rangesExp
 		return nil, validationErr
 	}
 
-	if err := api.ValidateFile(context.Background(), inputPath, newPDFCPUConfig(), nil); err != nil {
-		return nil, &SplitError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("invalid PDF input: %s", filepath.Base(inputPath)), Cause: err}
+	doc, openErr := pdfedit.OpenFile(inputPath)
+	if openErr != nil {
+		return nil, &SplitError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("invalid PDF input: %s", filepath.Base(inputPath)), Cause: openErr}
 	}
-
-	pageCount, pageCountErr := api.PageCountFile(context.Background(), inputPath)
-	if pageCountErr != nil {
-		return nil, &SplitError{Code: ErrorCodeInvalidInputPDF, Message: fmt.Sprintf("unable to determine page count for: %s", filepath.Base(inputPath)), Cause: pageCountErr}
-	}
+	pageCount := doc.PageCount()
 
 	planned := make([]splitPlannedOutput, 0)
 	switch strategy {
@@ -451,20 +453,11 @@ func validateRangesWithinPageCount(ranges []SplitPageRange, pageCount int) *Spli
 }
 
 func executeSplitPlan(ctx context.Context, inputPath string, planned []splitPlannedOutput) ([]string, error) {
-	// Read and validate the source once. api.TrimFile would re-parse the whole
-	// document for every selection, which turns an every-page split into an
-	// O(pages²) operation.
-	source, openErr := os.Open(inputPath)
+	// Read and validate the source once so an every-page split never re-parses
+	// the whole document for each selection.
+	source, openErr := pdfedit.OpenFile(inputPath)
 	if openErr != nil {
 		return nil, &SplitError{Code: ErrorCodeSplitFailed, Message: fmt.Sprintf("failed to open the PDF: %s", filepath.Base(inputPath)), Cause: openErr}
-	}
-	defer source.Close()
-
-	conf := newPDFCPUConfig()
-	conf.Cmd = model.TRIM
-	sourceCtx, readErr := api.ReadValidateAndOptimize(pdfCPUContext(ctx), source, conf, nil)
-	if readErr != nil {
-		return nil, &SplitError{Code: ErrorCodeSplitFailed, Message: fmt.Sprintf("failed to read the PDF: %s", filepath.Base(inputPath)), Cause: readErr}
 	}
 
 	outputs := make([]string, 0, len(planned))
@@ -477,21 +470,16 @@ func executeSplitPlan(ctx context.Context, inputPath string, planned []splitPlan
 			return nil, &SplitError{Code: ErrorCodeOutputDirNotWritable, Message: fmt.Sprintf("output directory is not writable: %s", filepath.Dir(entry.Output)), Cause: err}
 		}
 
-		selected, selectionErr := api.PagesForSelection(sourceCtx.PageCount, []string{entry.Selection}, false)
+		pageNumbers, selectionErr := pdfedit.ParsePageSelection(entry.Selection, source.PageCount())
 		if selectionErr != nil {
 			return nil, &SplitError{Code: ErrorCodeSplitFailed, Message: fmt.Sprintf("failed to resolve selection %s", entry.Selection), Cause: selectionErr}
 		}
-		pageNumbers := make([]int, 0, len(selected))
-		for page := range selected {
-			pageNumbers = append(pageNumbers, page)
-		}
-		sort.Ints(pageNumbers)
 
-		destCtx, extractErr := pdfcpu.ExtractPages(pdfCPUContext(ctx), sourceCtx, pageNumbers, false)
+		extracted, extractErr := source.ExtractPages(pageNumbers)
 		if extractErr != nil {
 			return nil, &SplitError{Code: ErrorCodeSplitFailed, Message: fmt.Sprintf("failed to split PDF for selection %s", entry.Selection), Cause: extractErr}
 		}
-		if writeErr := api.WriteContextFile(pdfCPUContext(ctx), destCtx, entry.Output); writeErr != nil {
+		if writeErr := extracted.Save(entry.Output, pdfedit.SaveOptions{}); writeErr != nil {
 			return nil, &SplitError{Code: ErrorCodeSplitFailed, Message: fmt.Sprintf("failed to split PDF for selection %s", entry.Selection), Cause: writeErr}
 		}
 

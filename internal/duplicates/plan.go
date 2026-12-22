@@ -188,7 +188,7 @@ func Plan(request models.DuplicateScanRequest) models.DuplicateScanPlanResponse 
 		)
 	case models.ScanModeBrokenFiles:
 		plan.Warnings = append(plan.Warnings,
-			"Every candidate is decoded: images through libvips, PDFs through pdfcpu and media through ffprobe.",
+			"Every candidate is decoded: images through the image engine, PDFs through go-pdfgen and media through ffprobe.",
 		)
 	case models.ScanModeExact:
 		plan.Warnings = append(plan.Warnings, "Exact mode hashes full contents and writes nothing.")

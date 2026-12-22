@@ -57,7 +57,7 @@ func (t *ConformanceTool) Manifest() models.ToolManifest {
 		SupportsBatch:    true,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"json"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "pdfa", "pdfua", "conformance", "accessibility", "verapdf"},
 		ResourceClass:    "cpu",
 	}

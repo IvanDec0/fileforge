@@ -48,7 +48,7 @@ func (t *OptimizeTool) Manifest() models.ToolManifest {
 		SupportsBatch:    true,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"pdf"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "optimize", "compress", "metadata"},
 	}
 }
@@ -325,7 +325,7 @@ type optimizeMetadata struct {
 }
 
 // properties maps the tool-facing metadata keys to the PDF info dictionary
-// keys pdfcpu expects. Empty values are omitted.
+// keys the metadata updater expects. Empty values are omitted.
 func (m optimizeMetadata) properties() map[string]string {
 	properties := make(map[string]string)
 	for key, value := range m.effective() {
@@ -691,7 +691,7 @@ func optimizeTargetWarnings(parsed optimizeRequestFields) []string {
 		fmt.Sprintf("Compression to %s is best effort; the target may not be reachable without rasterizing pages.", formatByteSize(parsed.TargetSizeBytes)),
 	}
 	if !engine.GhostscriptLookPath() {
-		warnings = append(warnings, "Ghostscript is not available; only pdfcpu compression will be tried.")
+		warnings = append(warnings, "Ghostscript is not available; only native compression will be tried.")
 	}
 
 	return warnings

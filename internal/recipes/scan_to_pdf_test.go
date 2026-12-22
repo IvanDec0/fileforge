@@ -6,8 +6,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	"fileforge-desktop/internal/jobhistory"
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf"
@@ -236,7 +234,7 @@ func TestRunScanToPDFProducesSearchablePages(t *testing.T) {
 	if len(result.Outputs) != 1 || result.Outputs[0] != output {
 		t.Fatalf("expected output %q, got %+v", output, result.Outputs)
 	}
-	pages, err := api.PageCountFile(context.Background(), output)
+	pages, err := pdfeditPageCount(output)
 	if err != nil {
 		t.Fatalf("read page count: %v", err)
 	}

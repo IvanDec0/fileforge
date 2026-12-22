@@ -12,8 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 func conformanceGhostscript(t *testing.T) string {
@@ -391,9 +390,16 @@ func TestConformanceRejectsEncryptedInput(t *testing.T) {
 	encrypted := filepath.Join(dir, "encrypted.pdf")
 	writeTestPDF(t, plain)
 
-	conf := model.NewAESConfiguration("secret", "secret", 256)
-	if err := api.EncryptFile(context.Background(), plain, encrypted, conf); err != nil {
+	doc, openErr := pdfedit.OpenFile(plain)
+	if openErr != nil {
+		t.Fatalf("open fixture: %v", openErr)
+	}
+	permissions := pdfedit.DefaultPermissions()
+	if err := doc.Encrypt(pdfedit.EncryptionOptions{UserPassword: "secret", OwnerPassword: "secret", Algorithm: "aes-256", Permissions: &permissions}); err != nil {
 		t.Fatalf("encrypt: %v", err)
+	}
+	if err := doc.Save(encrypted, pdfedit.SaveOptions{}); err != nil {
+		t.Fatalf("save encrypted: %v", err)
 	}
 
 	_, err := AnalyzeConformance(context.Background(), encrypted, ConformanceProfilePDFA2B, ConformanceModeReadiness)

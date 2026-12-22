@@ -15,8 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	_ "fileforge-desktop/internal/audio"
 	_ "fileforge-desktop/internal/doc"
 	_ "fileforge-desktop/internal/image"
@@ -25,6 +23,7 @@ import (
 	"fileforge-desktop/internal/recipes"
 	"fileforge-desktop/internal/registry"
 	"fileforge-desktop/internal/services"
+	"fileforge-desktop/internal/testutil"
 	_ "fileforge-desktop/internal/video"
 )
 
@@ -160,9 +159,7 @@ func writePDFFixture(t *testing.T, path string) {
 		t.Fatalf("close png: %v", err)
 	}
 
-	if err := api.ImportImagesFile(context.Background(), []string{pngPath}, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPath)
 }
 
 func mergeInputs(t *testing.T, dir string) (string, string) {

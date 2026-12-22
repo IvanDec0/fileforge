@@ -111,7 +111,7 @@ export function nupOutputPageCount(
 }
 
 /**
- * N-up and booklet imposition. The grid is one of the pdfcpu-supported tile
+ * N-up and booklet imposition. The grid is one of the supported tile
  * counts, the paper set is fixed so the output size is verifiable, and the
  * booklet mode adds page reordering and blank padding.
  */

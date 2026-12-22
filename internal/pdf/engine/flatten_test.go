@@ -6,10 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/color"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/types"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // writeAnnotatedFormFixture adds one sticky-note annotation to the form
@@ -20,27 +17,15 @@ func writeAnnotatedFormFixture(t *testing.T, path string) {
 	base := filepath.Join(t.TempDir(), "base.pdf")
 	writeFormFixturePDF(t, base)
 
-	annotation := model.NewTextAnnotation(
-		*types.NewRectangle(20, 20, 80, 60),
-		0,
-		"Review note",
-		"note-1",
-		"",
-		0,
-		&color.Gray,
-		"Reviewer",
-		nil,
-		nil,
-		"",
-		"",
-		0,
-		0,
-		2,
-		false,
-		"Comment",
-	)
-	if err := api.AddAnnotationsFile(context.Background(), base, path, nil, annotation, model.NewDefaultConfiguration(), false); err != nil {
+	doc, openErr := pdfedit.OpenFile(base)
+	if openErr != nil {
+		t.Fatalf("open base PDF: %v", openErr)
+	}
+	if err := doc.AddTextAnnotation(1, pdfedit.Rect{X1: 20, Y1: 20, X2: 80, Y2: 60}, "Review note", pdfedit.TextAnnotationOptions{Author: "Reviewer", Subject: "Comment"}); err != nil {
 		t.Fatalf("add annotation: %v", err)
+	}
+	if err := doc.Save(path, pdfedit.SaveOptions{}); err != nil {
+		t.Fatalf("save annotated PDF: %v", err)
 	}
 }
 
@@ -73,10 +58,6 @@ func TestFlattenLockMakesFieldsReadOnly(t *testing.T) {
 }
 
 func TestFlattenAnnotationsRemovesAnnotationObjects(t *testing.T) {
-	if _, found := ResolveGhostscriptPath(); !found {
-		t.Skip("Ghostscript is not installed")
-	}
-
 	dir := t.TempDir()
 	input := filepath.Join(dir, "annotated.pdf")
 	output := filepath.Join(dir, "annotated_flat.pdf")
@@ -94,7 +75,7 @@ func TestFlattenAnnotationsRemovesAnnotationObjects(t *testing.T) {
 	if flattenErr != nil {
 		t.Fatalf("flatten annotations: %v", flattenErr)
 	}
-	if outcome.Method != FlattenMethodGhostscript || !outcome.Visual {
+	if outcome.Method != FlattenMethodNative || !outcome.Visual {
 		t.Fatalf("outcome = %+v", outcome)
 	}
 	if outcome.AnnotationCount != 0 {
@@ -109,10 +90,6 @@ func TestFlattenAnnotationsRemovesAnnotationObjects(t *testing.T) {
 }
 
 func TestFlattenBothLocksThenFlattens(t *testing.T) {
-	if _, found := ResolveGhostscriptPath(); !found {
-		t.Skip("Ghostscript is not installed")
-	}
-
 	dir := t.TempDir()
 	input := filepath.Join(dir, "annotated.pdf")
 	output := filepath.Join(dir, "annotated_flat.pdf")
@@ -143,7 +120,7 @@ func TestFlattenBothLocksThenFlattens(t *testing.T) {
 	}
 }
 
-func TestFlattenRequiresGhostscript(t *testing.T) {
+func TestFlattenAnnotationsDoesNotRequireGhostscript(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "form.pdf")
 	writeFormFixturePDF(t, input)
@@ -152,9 +129,12 @@ func TestFlattenRequiresGhostscript(t *testing.T) {
 	GhostscriptLookPath = func() bool { return false }
 	t.Cleanup(func() { GhostscriptLookPath = original })
 
-	_, flattenErr := FlattenPDF(context.Background(), input, filepath.Join(dir, "out.pdf"), FlattenOptions{Mode: FlattenModeAnnotations})
-	if flattenErr == nil || flattenErr.Code != ErrorCodeFlattenGhostscriptMissing {
-		t.Fatalf("error = %+v, want %s", flattenErr, ErrorCodeFlattenGhostscriptMissing)
+	outcome, flattenErr := FlattenPDF(context.Background(), input, filepath.Join(dir, "out.pdf"), FlattenOptions{Mode: FlattenModeAnnotations})
+	if flattenErr != nil {
+		t.Fatalf("flatten annotations: %v", flattenErr)
+	}
+	if outcome.Method != FlattenMethodNative {
+		t.Fatalf("method = %q", outcome.Method)
 	}
 }
 

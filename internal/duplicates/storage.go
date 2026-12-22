@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/platform/execx"
@@ -364,15 +364,21 @@ func isStrictImageExtension(path string) bool {
 }
 
 func probePDF(ctx context.Context, file fileCandidate, broken func(string, string) *models.DuplicateScanBrokenFile) *models.DuplicateScanBrokenFile {
-	if err := api.ValidateFile(ctx, file.path, nil, nil); err != nil {
-		lower := strings.ToLower(err.Error())
-		if strings.Contains(lower, "password") || strings.Contains(lower, "encrypt") {
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return broken(reasonPDFInvalid, err.Error())
+		}
+	}
+	doc, err := pdfedit.OpenFile(file.path)
+	if err != nil {
+		if errors.Is(err, pdfedit.ErrEncrypted) || errors.Is(err, pdfedit.ErrWrongPassword) {
 			return broken(reasonPDFEncrypted, err.Error())
 		}
-
 		return broken(reasonPDFInvalid, err.Error())
 	}
-
+	if err := doc.Validate(); err != nil {
+		return broken(reasonPDFInvalid, err.Error())
+	}
 	return nil
 }
 

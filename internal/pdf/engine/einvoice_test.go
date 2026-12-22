@@ -2,13 +2,11 @@ package engine
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 // einvoiceFixtureTemplate is a two-line EN 16931 CII invoice. The prefixes are
@@ -168,12 +166,15 @@ func writeEinvoicePDF(t *testing.T, dir, base, name, xmlContent string) string {
 func attachEinvoiceXML(t *testing.T, pdfPath, name, xmlContent string) {
 	t.Helper()
 
-	attachmentPath := filepath.Join(t.TempDir(), name)
-	if err := os.WriteFile(attachmentPath, []byte(xmlContent), 0o644); err != nil {
-		t.Fatalf("write attachment: %v", err)
+	doc, openErr := pdfedit.OpenFile(pdfPath)
+	if openErr != nil {
+		t.Fatalf("open PDF for attachment: %v", openErr)
 	}
-	if err := api.AddAttachmentsFile(context.Background(), pdfPath, pdfPath, []string{attachmentPath}, false, newPDFCPUConfig()); err != nil {
-		t.Fatalf("attach %s: %v", name, err)
+	if addErr := doc.AddAttachment(pdfedit.Attachment{Name: name, MIMEType: "application/xml", Data: []byte(xmlContent)}); addErr != nil {
+		t.Fatalf("attach %s: %v", name, addErr)
+	}
+	if saveErr := doc.Save(pdfPath, pdfedit.SaveOptions{}); saveErr != nil {
+		t.Fatalf("save attached PDF: %v", saveErr)
 	}
 }
 
@@ -443,9 +444,16 @@ func TestEinvoiceRejectsEncryptedInput(t *testing.T) {
 	encrypted := filepath.Join(dir, "encrypted.pdf")
 	writeTestPDF(t, plain)
 
-	conf := model.NewAESConfiguration("secret", "secret", 256)
-	if err := api.EncryptFile(context.Background(), plain, encrypted, conf); err != nil {
+	doc, openErr := pdfedit.OpenFile(plain)
+	if openErr != nil {
+		t.Fatalf("open fixture: %v", openErr)
+	}
+	permissions := pdfedit.DefaultPermissions()
+	if err := doc.Encrypt(pdfedit.EncryptionOptions{UserPassword: "secret", OwnerPassword: "secret", Algorithm: "aes-256", Permissions: &permissions}); err != nil {
 		t.Fatalf("encrypt: %v", err)
+	}
+	if err := doc.Save(encrypted, pdfedit.SaveOptions{}); err != nil {
+		t.Fatalf("save encrypted: %v", err)
 	}
 
 	_, err := AnalyzeEinvoice(context.Background(), encrypted)

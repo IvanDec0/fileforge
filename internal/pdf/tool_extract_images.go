@@ -49,7 +49,7 @@ func (t *ExtractImagesTool) Manifest() models.ToolManifest {
 		SupportsBatch:    true,
 		InputExtensions:  []string{"pdf"},
 		OutputExtensions: []string{"png", "jpg", "jpeg", "tif", "tiff", "jp2"},
-		RuntimeDeps:      []string{"pdfcpu"},
+		RuntimeDeps:      []string{},
 		Tags:             []string{"pdf", "images", "extract"},
 		ResourceClass:    "cpu",
 	}

@@ -17,8 +17,7 @@ import (
 	"fileforge-desktop/internal/pdf"
 	"fileforge-desktop/internal/registry"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
+	"github.com/IvanDec0/go-pdfgen/pdfgen"
 )
 
 // sentinelPassword is the value every surface is grepped for after a full
@@ -59,15 +58,19 @@ func (e *capturingEmitter) payloads() [][]byte {
 
 func writeHygieneFixture(t *testing.T, path string) {
 	t.Helper()
-
-	dir := t.TempDir()
-	source := `{"pages":{"1":{"content":{"text":[{"value":"SECRET TEST","pos":[40,760],"font":{"name":"Helvetica","size":14}}]}}}}`
-	jsonPath := filepath.Join(dir, "src.json")
-	if err := os.WriteFile(jsonPath, []byte(source), 0o644); err != nil {
-		t.Fatalf("write json: %v", err)
+	doc, err := pdfgen.New(pdfgen.WithUnit(pdfgen.UnitPoint))
+	if err != nil {
+		t.Fatalf("new hygiene PDF: %v", err)
 	}
-	if err := api.CreateFile(context.Background(), "", jsonPath, path, model.NewDefaultConfiguration()); err != nil {
-		t.Fatalf("create pdf: %v", err)
+	if err := doc.SetFont("Helvetica", "", 14); err != nil {
+		t.Fatalf("set hygiene font: %v", err)
+	}
+	if err := doc.AddPage(); err != nil {
+		t.Fatalf("add hygiene page: %v", err)
+	}
+	doc.Text(40, 40, "SECRET TEST")
+	if err := doc.SaveFile(path); err != nil {
+		t.Fatalf("save hygiene PDF: %v", err)
 	}
 }
 

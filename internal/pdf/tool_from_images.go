@@ -54,7 +54,7 @@ func (t *ImagesToPDFTool) Manifest() models.ToolManifest {
 		SupportsBatch:    false,
 		InputExtensions:  []string{"jpg", "jpeg", "png", "gif", "webp", "bmp", "tiff", "tif"},
 		OutputExtensions: []string{"pdf"},
-		RuntimeDeps:      []string{"libvips", "pdfcpu"},
+		RuntimeDeps:      []string{"libvips"},
 		Tags:             []string{"pdf", "images", "layout", "grid", "album"},
 	}
 }

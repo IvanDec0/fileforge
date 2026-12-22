@@ -2,40 +2,16 @@ package pdf
 
 import (
 	"context"
-	"fmt"
-	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
-
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
 func writeNUpToolFixture(t *testing.T, path string, pages int) {
 	t.Helper()
-
-	var b strings.Builder
-	b.WriteString(`{"pages":{`)
-	for i := 1; i <= pages; i++ {
-		if i > 1 {
-			b.WriteString(",")
-		}
-		fmt.Fprintf(&b, `"%d":{"content":{}}`, i)
-	}
-	b.WriteString(`}}`)
-
-	f, err := os.Create(path)
-	if err != nil {
-		t.Fatalf("create fixture: %v", err)
-	}
-	defer func() { _ = f.Close() }()
-	if err := api.Create(context.Background(), nil, strings.NewReader(b.String()), f, model.NewDefaultConfiguration()); err != nil {
-		t.Fatalf("create fixture pdf: %v", err)
-	}
+	writeBlankPDFForTool(t, path, pages)
 }
 
 func nupToolRequest(mode string, inputs []string, options map[string]any) models.JobRequest {
@@ -105,9 +81,9 @@ func TestNUpExecuteGridAndBooklet(t *testing.T) {
 			if !item.Success {
 				t.Fatalf("item failed: %s", item.Message)
 			}
-			count, countErr := api.PageCountFile(context.Background(), plan.Outputs[0].OutputPath)
-			if countErr != nil || count != testCase.want {
-				t.Fatalf("output pages = %d, err = %v, want %d", count, countErr, testCase.want)
+			count := pageCountForTool(t, plan.Outputs[0].OutputPath)
+			if count != testCase.want {
+				t.Fatalf("output pages = %d, want %d", count, testCase.want)
 			}
 		})
 	}
@@ -135,7 +111,7 @@ func TestNUpBatchImposesEveryInput(t *testing.T) {
 	}
 	wantPages := []int{1, 2}
 	for index := range items {
-		count, _ := api.PageCountFile(context.Background(), plan.Outputs[index].OutputPath)
+		count := pageCountForTool(t, plan.Outputs[index].OutputPath)
 		if count != wantPages[index] {
 			t.Fatalf("output %d pages = %d, want %d", index, count, wantPages[index])
 		}
@@ -176,12 +152,7 @@ func TestNUpPlanRejectsEncryptedInput(t *testing.T) {
 	encrypted := filepath.Join(dir, "encrypted.pdf")
 	writeNUpToolFixture(t, plain, 2)
 
-	conf := model.NewDefaultConfiguration()
-	conf.UserPW = "secret"
-	conf.OwnerPW = "secret"
-	if err := api.EncryptFile(context.Background(), plain, encrypted, conf); err != nil {
-		t.Fatalf("encrypt: %v", err)
-	}
+	encryptPDFForTool(t, plain, encrypted, "secret", "secret")
 
 	tool := NewNUpTool()
 	_, planErr := tool.Plan(context.Background(), nupToolRequest("single", []string{encrypted}, map[string]any{}))
@@ -192,39 +163,8 @@ func TestNUpPlanRejectsEncryptedInput(t *testing.T) {
 
 func TestNUpPlanRejectsPageOverLimit(t *testing.T) {
 	dir := t.TempDir()
-	parts := make([]string, 0, 3)
-	remaining := engine.NUpPageLimit + 1
-	for index := 0; remaining > 0; index++ {
-		chunk := remaining
-		if chunk > 1000 {
-			chunk = 1000
-		}
-		path := filepath.Join(dir, fmt.Sprintf("chunk-%d.pdf", index))
-		var b strings.Builder
-		b.WriteString(`{"pages":{`)
-		for page := 1; page <= chunk; page++ {
-			if page > 1 {
-				b.WriteString(",")
-			}
-			fmt.Fprintf(&b, `"%d":{"content":{}}`, page)
-		}
-		b.WriteString(`}}`)
-		f, err := os.Create(path)
-		if err != nil {
-			t.Fatalf("create chunk: %v", err)
-		}
-		createErr := api.Create(context.Background(), nil, strings.NewReader(b.String()), f, model.NewDefaultConfiguration())
-		_ = f.Close()
-		if createErr != nil {
-			t.Fatalf("create chunk pdf: %v", createErr)
-		}
-		parts = append(parts, path)
-		remaining -= chunk
-	}
 	large := filepath.Join(dir, "large.pdf")
-	if err := api.MergeCreateFile(context.Background(), parts, large, false, nil); err != nil {
-		t.Fatalf("merge large: %v", err)
-	}
+	writeLargeBlankPDFForTool(t, large, engine.NUpPageLimit+1)
 
 	tool := NewNUpTool()
 	_, planErr := tool.Plan(context.Background(), nupToolRequest("single", []string{large}, map[string]any{}))

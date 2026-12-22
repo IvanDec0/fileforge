@@ -90,20 +90,20 @@ var transientDetailCodesByTool = map[string]map[string]struct{}{
 	"tool.image.resize": {
 		"IMAGE_RESIZE_EXECUTION": {},
 	},
-	// pdfcpu read/merge/write failures are transient; input validation and
+	// PDF read/merge/write failures are transient; input validation and
 	// protected-file codes are not.
 	"tool.pdf.merge": {
-		"PDF_MERGE_FAILED": {}, // pdfcpu read/merge/write failure
+		"PDF_MERGE_FAILED": {}, // PDF read/merge/write failure
 	},
-	// pdfcpu read/split/write failures; strategy and range validation are not.
+	// PDF read/split/write failures; strategy and range validation are not.
 	"tool.pdf.split": {
-		"PDF_SPLIT_FAILED": {}, // pdfcpu read/split/write failure
+		"PDF_SPLIT_FAILED": {}, // PDF read/split/write failure
 	},
-	// pdfcpu read/crop/write failures; margins and page selection are not.
+	// PDF read/crop/write failures; margins and page selection are not.
 	"tool.pdf.crop": {
-		"PDF_CROP_FAILED": {}, // pdfcpu read/crop/write failure
+		"PDF_CROP_FAILED": {}, // PDF read/crop/write failure
 	},
-	// pdfcpu read/rotate/write failures; angle and selection codes are not.
+	// PDF read/rotate/write failures; angle and selection codes are not.
 	"tool.pdf.rotate": {
 		"PDF_ROTATE_FAILED": {},
 	},
@@ -112,28 +112,28 @@ var transientDetailCodesByTool = map[string]map[string]struct{}{
 	"tool.pdf.to_images": {
 		"PDF_TO_IMAGES_RENDER_FAILED": {},
 	},
-	// pdfcpu read/stamp/write failures; option and selection validation stay out.
+	// PDF read/stamp/write failures; option and selection validation stay out.
 	"tool.pdf.stamp": {
 		"PDF_STAMP_FAILED": {},
 	},
-	// pdfcpu read/impose/write failures; grid, paper and binding validation stay out.
+	// PDF read/impose/write failures; grid, paper and binding validation stay out.
 	"tool.pdf.nup": {
 		"PDF_NUP_FAILED": {},
 	},
-	// pdfcpu read/remove/write failures; selection and all-pages codes are not.
+	// PDF read/remove/write failures; selection and all-pages codes are not.
 	"tool.pdf.remove_pages": {
 		"PDF_REMOVE_PAGES_FAILED": {},
 	},
-	// pdfcpu read/collect/write failures; order coverage codes are not.
+	// PDF read/collect/write failures; order coverage codes are not.
 	"tool.pdf.reorder": {
 		"PDF_REORDER_FAILED": {},
 	},
-	// pdfcpu read/extract/write failures; a document without images and a
+	// PDF read/extract/write failures; a document without images and a
 	// count mismatch are deterministic and stay out.
 	"tool.pdf.extract_images": {
 		"PDF_EXTRACT_IMAGES_FAILED": {},
 	},
-	// PDF_OPTIMIZE_FAILED covers the pdfcpu/Ghostscript execution and output
+	// PDF_OPTIMIZE_FAILED covers the PDF engine/Ghostscript execution and output
 	// write. Target, metadata and output-exists codes are deterministic.
 	"tool.pdf.optimize": {
 		"PDF_OPTIMIZE_FAILED": {},

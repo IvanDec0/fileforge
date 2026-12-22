@@ -18,8 +18,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 	"github.com/IvanDec0/go-vips/vips"
-	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 
 // imagesTestPointsPerMM maps a millimetre position to points. A 72 DPI
@@ -247,10 +247,11 @@ func imagesTestCellCenter(layout ImagesLayout, pageWidthMM, pageHeightMM float64
 func assertImagesTestPDFPages(t *testing.T, pdfPath string, expectedPages int, pageWidthMM, pageHeightMM float64) {
 	t.Helper()
 
-	dimensions, dimsErr := api.PageDimsFile(context.Background(), pdfPath)
+	doc, dimsErr := pdfedit.OpenFile(pdfPath)
 	if dimsErr != nil {
 		t.Fatalf("read page dimensions of %s: %v", pdfPath, dimsErr)
 	}
+	dimensions := doc.PageInfos()
 	if len(dimensions) != expectedPages {
 		t.Fatalf("expected %d page(s), got %d", expectedPages, len(dimensions))
 	}

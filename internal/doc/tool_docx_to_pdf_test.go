@@ -13,12 +13,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	"fileforge-desktop/internal/doc/engine"
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/testutil"
 	"fileforge-desktop/internal/toolchain"
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 type stubDOCXRenderer struct {
@@ -67,12 +66,12 @@ func writeDOCXPDFFixture(t *testing.T, path string, pages int) {
 func docxPDFPageCount(t *testing.T, path string) int {
 	t.Helper()
 
-	dims, err := api.PageDimsFile(context.Background(), path)
+	doc, err := pdfedit.OpenFile(path)
 	if err != nil {
 		t.Fatalf("read page dimensions from %s: %v", path, err)
 	}
 
-	return len(dims)
+	return doc.PageCount()
 }
 
 func newPDFRenderer(t *testing.T, pages int) stubDOCXRenderer {

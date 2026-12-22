@@ -10,9 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-
 	"fileforge-desktop/internal/models"
+	"fileforge-desktop/internal/testutil"
 )
 
 func mergeTestRequest(inputPaths []string, options map[string]any) models.JobRequest {
@@ -201,9 +200,7 @@ func writeMultiPagePDFFixture(t *testing.T, path string, pageCount int) {
 		pngPaths = append(pngPaths, pngPath)
 	}
 
-	if err := api.ImportImagesFile(context.Background(), pngPaths, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPaths...)
 }
 
 func writePDFFixturePagePNG(t *testing.T, path string) {
@@ -371,10 +368,7 @@ func TestMergeToolExecutePlanHonorsResolvedPlan(t *testing.T) {
 		t.Fatalf("expected the request-resolved output %q to be unused, got stat error %v", requestOutput, statErr)
 	}
 
-	pageCount, err := api.PageCountFile(context.Background(), plannedOutput)
-	if err != nil {
-		t.Fatalf("read merged page count: %v", err)
-	}
+	pageCount := pageCountForTool(t, plannedOutput)
 	if pageCount != 2 {
 		t.Fatalf("expected 2 merged pages from the planned ranges, got %d", pageCount)
 	}
@@ -400,10 +394,7 @@ func TestMergeToolExecuteSingleWithPageRanges(t *testing.T) {
 		t.Fatalf("expected successful item, got %q", item.Message)
 	}
 
-	pageCount, err := api.PageCountFile(context.Background(), item.OutputPath)
-	if err != nil {
-		t.Fatalf("read merged page count: %v", err)
-	}
+	pageCount := pageCountForTool(t, item.OutputPath)
 	if pageCount != 3 {
 		t.Fatalf("expected 3 merged pages (1 + 2), got %d", pageCount)
 	}

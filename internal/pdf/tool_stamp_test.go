@@ -11,32 +11,11 @@ import (
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf/engine"
-
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
 func writeStampToolFixture(t *testing.T, path string, pages int) {
 	t.Helper()
-
-	var b strings.Builder
-	b.WriteString(`{"pages":{`)
-	for i := 1; i <= pages; i++ {
-		if i > 1 {
-			b.WriteString(",")
-		}
-		fmt.Fprintf(&b, `"%d":{"content":{"text":[{"value":"SOURCE-%02d","pos":[40,760],"font":{"name":"Helvetica","size":18}}]}}`, i, i)
-	}
-	b.WriteString(`}}`)
-
-	f, err := os.Create(path)
-	if err != nil {
-		t.Fatalf("create fixture: %v", err)
-	}
-	defer func() { _ = f.Close() }()
-	if err := api.Create(context.Background(), nil, strings.NewReader(b.String()), f, model.NewDefaultConfiguration()); err != nil {
-		t.Fatalf("create fixture pdf: %v", err)
-	}
+	writeTextPagesPDFForTool(t, path, pages)
 }
 
 func stampToolRequest(mode string, inputs []string, options map[string]any) models.JobRequest {
@@ -246,12 +225,7 @@ func TestStampPlanRejectsEncryptedInput(t *testing.T) {
 	encrypted := filepath.Join(dir, "encrypted.pdf")
 	writeStampToolFixture(t, plain, 1)
 
-	conf := model.NewDefaultConfiguration()
-	conf.UserPW = "secret"
-	conf.OwnerPW = "secret"
-	if err := api.EncryptFile(context.Background(), plain, encrypted, conf); err != nil {
-		t.Fatalf("encrypt: %v", err)
-	}
+	encryptPDFForTool(t, plain, encrypted, "secret", "secret")
 
 	tool := NewStampTool()
 	_, planErr := tool.Plan(context.Background(), stampToolRequest("single", []string{encrypted}, map[string]any{"mode": "pageNumbers"}))
@@ -262,39 +236,8 @@ func TestStampPlanRejectsEncryptedInput(t *testing.T) {
 
 func TestStampPlanRejectsPageOverLimit(t *testing.T) {
 	dir := t.TempDir()
-	parts := make([]string, 0, 3)
-	remaining := engine.StampMaxPageCount + 1
-	for index := 0; remaining > 0; index++ {
-		chunk := remaining
-		if chunk > 1000 {
-			chunk = 1000
-		}
-		path := filepath.Join(dir, fmt.Sprintf("chunk-%d.pdf", index))
-		var b strings.Builder
-		b.WriteString(`{"pages":{`)
-		for page := 1; page <= chunk; page++ {
-			if page > 1 {
-				b.WriteString(",")
-			}
-			fmt.Fprintf(&b, `"%d":{"content":{}}`, page)
-		}
-		b.WriteString(`}}`)
-		f, err := os.Create(path)
-		if err != nil {
-			t.Fatalf("create chunk: %v", err)
-		}
-		createErr := api.Create(context.Background(), nil, strings.NewReader(b.String()), f, model.NewDefaultConfiguration())
-		_ = f.Close()
-		if createErr != nil {
-			t.Fatalf("create chunk pdf: %v", createErr)
-		}
-		parts = append(parts, path)
-		remaining -= chunk
-	}
 	large := filepath.Join(dir, "large.pdf")
-	if err := api.MergeCreateFile(context.Background(), parts, large, false, nil); err != nil {
-		t.Fatalf("merge large: %v", err)
-	}
+	writeLargeBlankPDFForTool(t, large, engine.StampMaxPageCount+1)
 
 	tool := NewStampTool()
 	_, planErr := tool.Plan(context.Background(), stampToolRequest("single", []string{large}, map[string]any{"mode": "pageNumbers"}))

@@ -10,10 +10,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
-	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu"
-
 	"fileforge-desktop/internal/models"
+	"fileforge-desktop/internal/testutil"
 )
 
 func writePDFFixture(t *testing.T, path string) {
@@ -39,20 +37,15 @@ func writePDFFixture(t *testing.T, path string) {
 		t.Fatalf("close png: %v", err)
 	}
 
-	if err := api.ImportImagesFile(context.Background(), []string{pngPath}, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
-	}
+	testutil.WritePDFFromImages(t, path, pngPath)
 }
 
-func writeBookmarkedPDFFixture(t *testing.T, path string, pages int, bookmarks []pdfcpu.Bookmark) {
+func writeBookmarkedPDFFixture(t *testing.T, path string, pages int, bookmarks []struct {
+	Title string
+	Page  int
+}) {
 	t.Helper()
-
-	plain := filepath.Join(t.TempDir(), "plain.pdf")
-	writeMultiPagePDFFixture(t, plain, pages)
-
-	if err := api.AddBookmarksFile(context.Background(), plain, path, bookmarks, true, nil); err != nil {
-		t.Fatalf("add bookmarks: %v", err)
-	}
+	writeBookmarkedPDFForTool(t, path, pages, bookmarks)
 }
 
 func splitTestRequest(mode string, inputPaths []string, options map[string]any) models.JobRequest {
@@ -529,10 +522,13 @@ func TestSplitToolPagesPerFileRejectsInvalidValues(t *testing.T) {
 func TestSplitToolBookmarksPlanAndExecute(t *testing.T) {
 	dir := t.TempDir()
 	input := filepath.Join(dir, "guide.pdf")
-	writeBookmarkedPDFFixture(t, input, 11, []pdfcpu.Bookmark{
-		{Title: "Chapter One", PageFrom: 1},
-		{Title: "Chapter Two", PageFrom: 6},
-		{Title: "Appendix", PageFrom: 9},
+	writeBookmarkedPDFFixture(t, input, 11, []struct {
+		Title string
+		Page  int
+	}{
+		{Title: "Chapter One", Page: 1},
+		{Title: "Chapter Two", Page: 6},
+		{Title: "Appendix", Page: 9},
 	})
 
 	tool := NewSplitTool()

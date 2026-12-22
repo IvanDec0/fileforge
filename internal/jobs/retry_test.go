@@ -116,7 +116,7 @@ func TestIsRetryableErrorMatchesEmittedDetailCodes(t *testing.T) {
 		{name: "image watermark single execution", toolID: "tool.image.watermark", detailCode: "IMAGE_WATERMARK_EXECUTION", want: true},
 		{name: "image watermark batch item", toolID: "tool.image.watermark", detailCode: "IMAGE_WATERMARK_BATCH_ITEM", want: true},
 
-		// pdf.optimize: pdfcpu/Ghostscript execution and output write.
+		// pdf.optimize: PDF engine/Ghostscript execution and output write.
 		{name: "pdf optimize", toolID: "tool.pdf.optimize", detailCode: "PDF_OPTIMIZE_FAILED", want: true},
 
 		// pdf.ocr: OCR process failures and output I/O.
@@ -129,7 +129,7 @@ func TestIsRetryableErrorMatchesEmittedDetailCodes(t *testing.T) {
 		{name: "pdf images decode", toolID: "tool.pdf.images", detailCode: "PDF_IMAGES_DECODE_FAILED", want: true},
 		{name: "pdf images write", toolID: "tool.pdf.images", detailCode: "PDF_IMAGES_WRITE_FAILED", want: true},
 
-		// pdf.rotate/remove_pages/reorder/extract_images: pdfcpu execution.
+		// pdf.rotate/remove_pages/reorder/extract_images: PDF engine execution.
 		{name: "pdf rotate", toolID: "tool.pdf.rotate", detailCode: "PDF_ROTATE_FAILED", want: true},
 		{name: "pdf remove pages", toolID: "tool.pdf.remove_pages", detailCode: "PDF_REMOVE_PAGES_FAILED", want: true},
 		{name: "pdf reorder", toolID: "tool.pdf.reorder", detailCode: "PDF_REORDER_FAILED", want: true},

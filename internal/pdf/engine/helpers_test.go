@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"image"
 	"image/color"
 	"image/png"
@@ -9,7 +8,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"fileforge-desktop/internal/testutil"
+
+	"github.com/IvanDec0/go-pdfgen/pdfedit"
 )
 
 func writeTestPNG(t *testing.T, path string) {
@@ -41,7 +42,51 @@ func writeTestPDF(t *testing.T, path string) {
 	pngPath := filepath.Join(t.TempDir(), "page.png")
 	writeTestPNG(t, pngPath)
 
-	if err := api.ImportImagesFile(context.Background(), []string{pngPath}, path, nil, nil); err != nil {
-		t.Fatalf("import images into pdf: %v", err)
+	testutil.WritePDFFromImages(t, path, pngPath)
+}
+
+func pageCountForTest(t *testing.T, path string) int {
+	t.Helper()
+	doc, err := pdfedit.OpenFile(path)
+	if err != nil {
+		t.Fatalf("open PDF %s: %v", filepath.Base(path), err)
 	}
+	return doc.PageCount()
+}
+
+func validatePDFForTest(path string) error {
+	doc, err := pdfedit.OpenFile(path)
+	if err != nil {
+		return err
+	}
+	return doc.Validate()
+}
+
+func encryptPDFForTest(t *testing.T, plainPath, encryptedPath, userPassword, ownerPassword string) {
+	t.Helper()
+	doc, err := pdfedit.OpenFile(plainPath)
+	if err != nil {
+		t.Fatalf("open plain PDF: %v", err)
+	}
+	permissions := pdfedit.DefaultPermissions()
+	if err := doc.Encrypt(pdfedit.EncryptionOptions{
+		UserPassword:  userPassword,
+		OwnerPassword: ownerPassword,
+		Algorithm:     "aes-256",
+		Permissions:   &permissions,
+	}); err != nil {
+		t.Fatalf("encrypt PDF: %v", err)
+	}
+	if err := doc.Save(encryptedPath, pdfedit.SaveOptions{}); err != nil {
+		t.Fatalf("save encrypted PDF: %v", err)
+	}
+}
+
+func pageDimsForTest(t *testing.T, path string) []pdfedit.PageInfo {
+	t.Helper()
+	doc, err := pdfedit.OpenFile(path)
+	if err != nil {
+		t.Fatalf("open PDF %s: %v", filepath.Base(path), err)
+	}
+	return doc.PageInfos()
 }

@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 	"github.com/pdfcpu/pdfcpu/pkg/api"
 )
 

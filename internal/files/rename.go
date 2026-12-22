@@ -20,7 +20,7 @@ import (
 	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/verify"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 	"golang.org/x/text/unicode/norm"
 )
 

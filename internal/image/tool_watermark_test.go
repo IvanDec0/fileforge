@@ -14,7 +14,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 func watermarkTestRequest(mode string, inputPaths []string, options map[string]any) models.JobRequest {

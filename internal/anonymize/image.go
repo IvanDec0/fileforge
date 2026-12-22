@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 // Supported image inputs. Animated GIF and BMP are deliberately excluded:

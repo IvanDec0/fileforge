@@ -18,7 +18,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
 )

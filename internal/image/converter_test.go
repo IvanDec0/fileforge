@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 func readFixtureBytes(t *testing.T, path string) []byte {
@@ -102,7 +102,13 @@ func TestSupportedFormatsAreSortedAndIncludeNewFormats(t *testing.T) {
 func TestValidateOutputFormatAcceptsTIFFAndAVIF(t *testing.T) {
 	converter := NewImageConverter()
 
-	for _, format := range []string{"tiff", "TIF", "avif", "AVIF", "jpg"} {
+	formats := []string{"tiff", "TIF", "jpg"}
+	if CanWriteAVIF() {
+		formats = append(formats, "avif", "AVIF")
+	} else if err := converter.validateOutputFormat("avif"); err == nil {
+		t.Fatal("expected avif to be rejected when no AV1 encoder is available")
+	}
+	for _, format := range formats {
 		if err := converter.validateOutputFormat(format); err != nil {
 			t.Fatalf("expected %q to validate, got %v", format, err)
 		}

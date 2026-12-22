@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 const (

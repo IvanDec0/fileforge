@@ -8,7 +8,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 // FormatSupport is the runtime answer for the formats that depend on how

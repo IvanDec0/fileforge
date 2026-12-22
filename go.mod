@@ -5,7 +5,7 @@ go 1.26.1
 require (
 	github.com/IvanDec0/go-docx v0.3.1
 	github.com/IvanDec0/go-pdfgen v0.2.0
-	github.com/IvanDec0/go-vips v0.1.0
+	github.com/IvanDec0/go-vips v0.3.1
 	github.com/dgraph-io/ristretto/v2 v2.4.2
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/godbus/dbus/v5 v5.2.4

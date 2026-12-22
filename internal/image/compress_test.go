@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 // compressNoiseNRGBA renders deterministic incompressible pixels so every
@@ -517,7 +517,9 @@ func TestCompressWebPQualitySearch(t *testing.T) {
 	}
 
 	input := encodeCompressNoiseJPEG(t, 400, 300, 90)
-	target := int64(60 * 1024)
+	// The pure-Go WebP encoder emits lossless VP8L, so quality does not trade
+	// size; use a target above the lossless output to exercise the search.
+	target := int64(1024 * 1024)
 
 	output, outcome, err := CompressToTarget(input, CompressOptions{
 		TargetSizeBytes: target,

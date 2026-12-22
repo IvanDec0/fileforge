@@ -12,7 +12,7 @@ import (
 	"fileforge-desktop/internal/testutil"
 	"fileforge-desktop/internal/verify"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 // Batch resize fixtures are generated per test: small images keep the suite

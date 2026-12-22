@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 const (

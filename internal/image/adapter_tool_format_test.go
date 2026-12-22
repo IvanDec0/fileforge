@@ -10,7 +10,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 func TestPlanAutoFormatSingleKeepsSourceExtension(t *testing.T) {
@@ -140,6 +140,12 @@ func TestPlanExplicitTIFFAndAVIFFormats(t *testing.T) {
 	for _, format := range []string{"tiff", "avif"} {
 		t.Run(format, func(t *testing.T) {
 			plan, planErr := adapter.Plan(context.Background(), planImageRequest("single", []string{input}, map[string]any{"format": format}))
+			if format == "avif" && !CanWriteAVIF() {
+				if planErr == nil || planErr.DetailCode != "IMAGE_FORMAT_UNSUPPORTED" {
+					t.Fatalf("expected avif to be reported unsupported, got plan=%+v err=%v", plan, planErr)
+				}
+				return
+			}
 			if planErr != nil {
 				t.Fatalf("expected %s plan to succeed, got %v", format, planErr)
 			}

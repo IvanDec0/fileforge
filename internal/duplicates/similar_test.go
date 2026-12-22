@@ -41,14 +41,18 @@ func TestSimilarImagesGroupAResizedRecompressedCopy(t *testing.T) {
 	if contains(paths, unrelated) {
 		t.Fatalf("unrelated gradient was grouped: %v", paths)
 	}
-	if group.Representative != original {
-		t.Fatalf("representative = %s, want the largest file %s", group.Representative, original)
+	representative, duplicate := original, copyPath
+	if fileSize(t, copyPath) > fileSize(t, original) {
+		representative, duplicate = copyPath, original
+	}
+	if group.Representative != representative {
+		t.Fatalf("representative = %s, want the largest file %s", group.Representative, representative)
 	}
 	if group.Members[0].Distance != 0 {
 		t.Fatalf("representative distance = %d, want 0", group.Members[0].Distance)
 	}
-	if group.WastedBytes != fileSize(t, copyPath) {
-		t.Fatalf("wasted = %d, want the copy size %d", group.WastedBytes, fileSize(t, copyPath))
+	if group.WastedBytes != fileSize(t, duplicate) {
+		t.Fatalf("wasted = %d, want the duplicate size %d", group.WastedBytes, fileSize(t, duplicate))
 	}
 	if result.Totals.Groups != 1 {
 		t.Fatalf("totals groups = %d, want 1", result.Totals.Groups)

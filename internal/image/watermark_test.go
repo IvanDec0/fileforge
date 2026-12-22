@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 // watermarkTextOptions is the shared valid text baseline for engine tests.

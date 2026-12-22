@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 type stubExecRunner struct {

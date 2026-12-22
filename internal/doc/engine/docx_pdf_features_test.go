@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	docx "github.com/IvanDec0/go-docx/docx"
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 func renderDOCXDocumentFixture(t *testing.T, doc *docx.Document) (string, string) {

@@ -17,7 +17,7 @@ import (
 	"fileforge-desktop/internal/outputplan"
 	"fileforge-desktop/internal/utils"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 )
 
 const ToolIDImageWatermark = "tool.image.watermark"

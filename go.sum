@@ -4,8 +4,8 @@ github.com/IvanDec0/go-docx v0.3.1 h1:ogcQKfXp1aoiqtA9DNYjuviQKxQ9aQtRIAegTuXIud
 github.com/IvanDec0/go-docx v0.3.1/go.mod h1:chQqhi548380X0pidJ0SLNo4ZM6+1/IF8Vp1A08chCY=
 github.com/IvanDec0/go-pdfgen v0.2.0 h1:T96TuQ2LJV3/Cjr+jH6nVv66WQiu+iBFTlv3zLkl87M=
 github.com/IvanDec0/go-pdfgen v0.2.0/go.mod h1:m7CZoBOOQcO4SuFzNOXJ3LkXBGAr+mUkOLdXpGb3OP8=
-github.com/IvanDec0/go-vips v0.1.0 h1:CytYKO1VU9E4Qzgyx21gdaHm3FAhF9NHXXT8L9kIA+w=
-github.com/IvanDec0/go-vips v0.1.0/go.mod h1:k5H9WWESWICjNB9PQdq+Byv5L6ElMx+dB7PJQ9RiFd4=
+github.com/IvanDec0/go-vips v0.3.1 h1:eQ8duYBGYNm+fSYHLITH/1Tx2tQUylQr632idITFC7I=
+github.com/IvanDec0/go-vips v0.3.1/go.mod h1:bad6hFp74t7YzUoM1Xtkh+9yICRRuifWo3gu3jY1JZQ=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
 github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
 github.com/clipperhouse/uax29/v2 v2.7.0 h1:+gs4oBZ2gPfVrKPthwbMzWZDaAFPGYK72F0NJv2v7Vk=

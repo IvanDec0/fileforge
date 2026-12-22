@@ -13,7 +13,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/IvanDec0/go-vips"
+	"github.com/IvanDec0/go-vips/vips"
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/testutil"

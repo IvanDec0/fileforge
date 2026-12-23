@@ -227,17 +227,10 @@ Section "FileForge Desktop" SecApp
     !insertmacro wails.files
 
     # wails.files copies only the desktop exe, so the headless CLI is added
-    # explicitly. It lands in $INSTDIR beside the app and shares the bundled
-    # libvips DLLs; the uninstaller removes $INSTDIR recursively.
+    # explicitly. It lands in $INSTDIR beside the app; the uninstaller removes
+    # $INSTDIR recursively.
     !ifdef FILEFORGE_CLI_BINARY
         File "/oname=fileforge-cli.exe" "${FILEFORGE_CLI_BINARY}"
-    !endif
-
-    # Bundle the libvips runtime next to the executable. bimg links it at
-    # startup, so this cannot be installed later by the in-app toolchain.
-    !ifdef LIBVIPS_DIR
-        DetailPrint "Installing the local image engine (libvips)..."
-        File /r "${LIBVIPS_DIR}/*.dll"
     !endif
 
     DetailPrint "Registering file types and the uninstaller..."

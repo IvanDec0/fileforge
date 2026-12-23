@@ -17,25 +17,21 @@ The Windows task runs `scripts/build-windows.sh`, which performs the complete
 pipeline:
 
 1. Checks the cross-build tools (`go`, `node`, `npm`, `wails3`, `makensis`,
-   `mingw-w64`, `pkg-config`, `curl`, `python3`, `zip`).
-2. Downloads and prepares the pinned **libvips 8.18.7** Windows x64 package.
-3. Builds the Angular frontend.
-4. Generates the Windows resources (`.syso`) and cross-compiles the `.exe` with
-   cgo enabled.
-5. Builds the headless CLI (`fileforge-cli.exe`) with the same cross environment
-   and stages it next to the desktop executable.
-6. Computes the libvips DLL closure from the executable and copies only the
-   reachable DLLs next to it (`scripts/prune-windows-dlls.py`); the
-   `vips-modules-*` directories are not bundled.
-7. Signs the staged desktop and CLI executables with `scripts/sign-windows.sh`
+   `python3`, `zip`).
+2. Builds the Angular frontend.
+3. Generates the Windows resources (`.syso`) and cross-compiles the `.exe` with
+   `CGO_ENABLED=0` (FileForge and go-vips are pure Go).
+4. Builds the headless CLI (`fileforge-cli.exe`) with the same CGO-free cross
+   environment and stages it next to the desktop executable.
+5. Signs the staged desktop and CLI executables with `scripts/sign-windows.sh`
    when a certificate is configured. Without one the step warns and continues,
    so the build stays usable for local testing.
-8. Generates the WebView2 bootstrapper when missing and builds the NSIS
+6. Generates the WebView2 bootstrapper when missing and builds the NSIS
    installer with the committed branded bitmaps. The installer packages the
    already-signed executables.
-9. Signs the generated installer, then creates a portable ZIP with the same
-   signed executables and DLLs (`zip -9`). The ZIP itself is not signed.
-10. `task package-windows` regenerates `bin/SHA256SUMS` as its last step.
+7. Signs the generated installer, then creates a portable ZIP with the same
+   signed executables (`zip -9`). The ZIP itself is not signed.
+8. `task package-windows` regenerates `bin/SHA256SUMS` as its last step.
 
 Artifacts:
 
@@ -50,21 +46,17 @@ Linux AppImage. Generate it with `task checksums` **after** signing: signing
 rewrites the file bytes, so a checksum taken before signing is wrong. The
 `bin/` directory is gitignored; checksums are release output, not source.
 
-The staged bundle is about 83 MiB: the desktop executable, the 20.4 MiB CLI and
-48 libvips DLLs (29.8 MiB). The sizes above are the optimized ones: the
+The staged bundle contains only the desktop executable and the CLI; the
 installer uses a 64 MB LZMA dictionary and the ZIP is written with maximum
-deflate. The ZIP contains a `FileForge Desktop/` folder with both executables
-and the pruned DLL set. The optional libvips modules are not bundled because the
-app only uses the core loaders (JPEG, PNG, WebP, GIF, TIFF, BMP); JXL,
-ImageMagick, Poppler and OpenSlide are unnecessary. The version metadata comes
+deflate. Both executables are CGO-free and need no bundled DLLs. The version metadata comes
 from `build/windows/info.json` and the `INFO_PRODUCTVERSION` define in
 `build/windows/nsis/project.nsi`; the running binary's identity is injected from
 `git describe` by `scripts/versionflags` (see the README's version identity
 section). That helper falls back to `wails.json` in a source tarball, so keep
 `wails.json`, `build/config.yml`, `build/windows/info.json`,
 `build/linux/nfpm/nfpm.yaml` and `build/windows/nsis/project.nsi` on the same
-version; `task deploy` bumps all five and the version tests enforce it. The libvips
-cache lives in `~/.cache/fileforge-windows`; override it with
+version; `task deploy` bumps all five and the version tests enforce it. The
+staging cache lives in `~/.cache/fileforge-windows`; override it with
 `FILEFORGE_WINDOWS_CACHE`. The Wails CLI is resolved from `PATH`, then
 `$HOME/go/bin/wails3`; override it with `WAILS3_BIN`.
 
@@ -73,32 +65,23 @@ The installer bitmaps under `build/windows/nsis/assets/` are generated from
 They are committed, so the Windows build never needs ImageMagick; rerun the
 script only when the artwork or the installer copy changes.
 
-### Bundle pruning
+### Bundle
 
-`scripts/prune-windows-dlls.py` parses the PE import tables with
-`x86_64-w64-mingw32-objdump` (falling back to `objdump`), walks the transitive
-DLL closure from the staged `.exe`, and copies only the reachable DLLs from the
-libvips `bin` directory. It fails when a non-system import is missing from the
-source. The current closure keeps 48 of 61 DLLs (29.8 MiB) and drops the 13
-unreachable ones (11.7 MiB): JXL, ImageMagick, Poppler, OpenSlide, sqlite,
-brotli, dicom and libvips-cpp.
+The pure-Go executables need no libvips or MinGW DLLs; the portable ZIP only
+carries the desktop and CLI executables.
 
-## Why cgo and libvips are required
+
+## Why the build is CGO-free
 
 The image tools and the images-to-PDF renderer use the standalone
-`github.com/IvanDec0/go-vips` package, which links libvips through cgo. The
-Windows package ships the modern libvips headers it needs, so no deprecated
-`vips7compat` headers or compatibility shim are required. The Windows build therefore cannot
-use `CGO_ENABLED=0`. The exe loads `libvips-42.dll` at startup, so the DLLs must
-sit next to the executable.
-The in-app toolchain cannot install libvips retroactively because the process
-has already loaded its imports.
+`github.com/IvanDec0/go-vips` package, which is now pure Go (no libvips, no CGo).
+The Windows build therefore cross-compiles with `CGO_ENABLED=0` and the
+executables do not load any libvips DLLs.
 
 The installer bundles:
 
 - `fileforge-desktop.exe`
 - `fileforge-cli.exe` (the headless CLI, installed in the same folder)
-- libvips DLLs (the pruned set reachable from the exe)
 - the WebView2 bootstrapper
 - shortcuts and the uninstaller
 
@@ -112,24 +95,18 @@ The supported and tested path is the Linux cross-build above. A native Windows
 build is also possible with:
 
 - Go (matching `go.mod`), Node/npm, the Wails v3 CLI.
-- `vips-dev-x64-all-8.18.7` extracted on the machine, with
-  `PKG_CONFIG_PATH` pointing at its `lib/pkgconfig` directory.
-- MinGW-w64 and NSIS (`makensis`) on `PATH`.
-- `CGO_ENABLED=1` and `GOOS=windows`/`GOARCH=amd64`.
+- NSIS (`makensis`) on `PATH`.
+- `CGO_ENABLED=0` and `GOOS=windows`/`GOARCH=amd64`.
 - `build/windows/info.json`, `build/windows/wails.exe.manifest` and
   `build/windows/nsis/project.nsi` from this repository.
 
 Build the frontend, generate the `.syso`, run `go build -tags production` with
-the libvips cgo flags, build `./cmd/fileforge-cli` into `bin/fileforge-cli.exe`
-with the same environment, run `scripts/prune-windows-dlls.py` to stage the
-reachable DLLs, generate the WebView2 bootstrapper and run `makensis` with
-`-DLIBVIPS_DIR=<pruned stage>` and `-DFILEFORGE_CLI_BINARY=<cli exe>`. The script
-contains the exact commands and is the reference implementation; the native
-`build/windows/Taskfile.yml` performs the same two `go build` steps so
-`task package-native` on Windows also produces an installer with the CLI.
-
-Do **not** run `wails3 update build-assets` without re-applying the NSIS
-changes: it regenerates template files and would drop the libvips bundling.
+`CGO_ENABLED=0`, build `./cmd/fileforge-cli` into `bin/fileforge-cli.exe`,
+generate the WebView2 bootstrapper and run `makensis` with
+`-DFILEFORGE_CLI_BINARY=<cli exe>`. The script contains the exact commands and
+is the reference implementation; the native `build/windows/Taskfile.yml`
+performs the same two `go build` steps so `task package-native` on Windows also
+produces an installer with the CLI.
 
 ## Code signing
 
@@ -281,7 +258,6 @@ The NSIS installer defaults to a per-machine install:
 %ProgramFiles%\FileForge\FileForge Desktop\
   fileforge-desktop.exe
   fileforge-cli.exe
-  libvips-42.dll + dependencies
   uninstall.exe
 ```
 
@@ -442,7 +418,7 @@ Uninstall from **Settings → Apps → Installed apps → FileForge Desktop** or
 following data for the current Windows user is removed:
 
 ```text
-%ProgramFiles%\FileForge\FileForge Desktop\    app, CLI, libvips DLLs, uninstaller
+%ProgramFiles%\FileForge\FileForge Desktop\    app, CLI, uninstaller
 %LOCALAPPDATA%\FileForge                        managed toolchain and models
 %LOCALAPPDATA%\fileforge                        local cache fallback
 %APPDATA%\fileforge                             settings, job history, automation, trash
@@ -464,13 +440,11 @@ close it before continuing.
 
 ## Troubleshooting
 
-- **The exe does not start / missing libvips DLL**: use the installer or the
-  portable ZIP, not the bare `fileforge-desktop.exe`. The DLLs must be in the
-  same folder.
-- **`fileforge-cli.exe` does not start / missing libvips DLL**: run it from the
-  install folder or the extracted portable ZIP. It links the same libvips stack
-  and loads `libvips-42.dll` from its own folder, so it cannot be copied out on
-  its own.
+- **The exe does not start**: use the installer or the portable ZIP, not the
+  bare `fileforge-desktop.exe`. The executables are pure Go and need no extra
+  DLLs.
+- **`fileforge-cli.exe` does not start**: run it from the install folder or the
+  extracted portable ZIP.
 - **WebView2 missing**: the installer runs the WebView2 bootstrapper. On an
   offline machine, install the Evergreen WebView2 Runtime first.
 - **OCR fails with a merge error**: open Settings → Tools & Models and run

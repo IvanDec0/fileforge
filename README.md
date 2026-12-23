@@ -186,10 +186,9 @@ the terminal can, and clients must be restarted to reload grants. See
 [docs/mcp.md](docs/mcp.md) for client configuration, the grant schema, progress
 and cancellation, and the limitations.
 
-The Windows build stages the exe and copies only the libvips DLLs reachable
-from it (`scripts/prune-windows-dlls.py`), writes the portable ZIP with maximum
-deflate and uses a 64 MB LZMA dictionary for the installer. The CLI is built in
-`scripts/build-windows.sh` with the same mingw + libvips cross environment,
+The Windows build cross-compiles the pure-Go desktop exe and CLI with
+`CGO_ENABLED=0` (no libvips or MinGW toolchain), writes the portable ZIP with
+maximum deflate, and uses a 64 MB LZMA dictionary for the installer. The CLI is
 staged next to the desktop exe, installed by NSIS into the same folder and
 picked up by the portable ZIP. The Linux build post-processes the generated
 AppImage (`scripts/optimize-appimage.sh`): it removes the unused GTK3/WebKit2GTK

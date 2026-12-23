@@ -2226,6 +2226,39 @@ func (r *docxPDFRenderer) tableColumnWidths(table *docx.Table) []float64 {
 			sum += widths[i]
 		}
 	}
+
+	// Word stores the preferred table width separately from the grid column
+	// widths. A 100% table (for example a one-cell callout box) can carry a
+	// small default grid width, so scale the grid to the requested width.
+	target := 0.0
+	if table.Properties.HasWidth {
+		switch table.Properties.Width.Type {
+		case docx.WidthPct:
+			if percent := table.Properties.Width.Percent.Float(); percent > 0 {
+				target = r.contentWidth * percent / 100
+			}
+		case docx.WidthDxa:
+			if twips := table.Properties.Width.Twips; twips > 0 {
+				target = twipsToPoints(twips)
+			}
+		}
+		if target <= 0 && table.Properties.Width.Value50th > 0 {
+			target = r.contentWidth * float64(table.Properties.Width.Value50th) / 5000
+		}
+	}
+	if target > 0 {
+		if sum <= 0 {
+			for i := range widths {
+				widths[i] = target / float64(count)
+			}
+			return widths
+		}
+		scale := target / sum
+		for i := range widths {
+			widths[i] *= scale
+		}
+		return widths
+	}
 	if sum <= 0 {
 		for i := range widths {
 			widths[i] = r.contentWidth / float64(count)
@@ -2260,7 +2293,12 @@ func (r *docxPDFRenderer) measureCell(cell *docx.TableCell, width float64) (floa
 			if b == nil {
 				continue
 			}
+			// Measure against the cell's usable width, not the page width;
+			// otherwise wrapped cell text overflows the computed row height.
+			savedWidth := r.contentWidth
+			r.contentWidth = width
 			layout, err := r.layoutParagraph(b)
+			r.contentWidth = savedWidth
 			if err != nil {
 				return 0, err
 			}

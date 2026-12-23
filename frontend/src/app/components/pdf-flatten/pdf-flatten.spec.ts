@@ -163,7 +163,7 @@ describe('PdfFlatten', () => {
 
     component.selectMode('annotations');
     detectChanges(fixture);
-    expect(help.textContent).toContain('-dPreserveAnnots=false');
+    expect(help.textContent).toContain('widget appearances');
     expect(help.textContent).toContain('visual/print flatten');
 
     component.selectMode('both');

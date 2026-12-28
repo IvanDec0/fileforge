@@ -409,4 +409,4 @@ wails3 generate bindings -clean=true -ts -i -names
 
 ## License
 
-See the repository for licensing information.
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 IvanDec0.

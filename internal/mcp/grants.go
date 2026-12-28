@@ -16,8 +16,9 @@ type GrantsConfig struct {
 }
 
 // DefaultGrants is the shipped grant set. It mirrors the five domains the
-// server has always exposed, denies the whole tool.files domain and denies
-// tool.pdf.protect so an agent cannot encrypt a document.
+// server has always exposed, denies the whole tool.files domain, and denies
+// tool.pdf.protect and tool.pdf.sign so an agent cannot encrypt or sign a
+// document with local key material.
 func DefaultGrants() GrantsConfig {
 	return GrantsConfig{
 		Allow: []string{
@@ -30,6 +31,7 @@ func DefaultGrants() GrantsConfig {
 		Deny: []string{
 			"tool.files.",
 			"tool.pdf.protect",
+			"tool.pdf.sign",
 		},
 	}
 }

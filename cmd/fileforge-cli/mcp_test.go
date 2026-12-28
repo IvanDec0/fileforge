@@ -104,7 +104,7 @@ func TestMCPToolGrantCommandsPersistAndList(t *testing.T) {
 	if code := run(context.Background(), []string{"mcp", "list", "tools"}, &stdout, &stderr); code != exitSuccess {
 		t.Fatalf("expected list tools to exit 0, got %d (stderr=%s)", code, stderr.String())
 	}
-	for _, want := range []string{"allow\ttool.pdf.", "deny\ttool.pdf.protect", "deny\ttool.files."} {
+	for _, want := range []string{"allow\ttool.pdf.", "deny\ttool.pdf.protect", "deny\ttool.pdf.sign", "deny\ttool.files."} {
 		if !strings.Contains(stdout.String(), want) {
 			t.Fatalf("default grants %q must contain %q", stdout.String(), want)
 		}

@@ -11,7 +11,7 @@ Insights, the dashboard in the navigation rail, reads a bounded local aggregate 
 | Domain | Tools |
 | --- | --- |
 | Image | Convert (PNG/JPG/WebP/AVIF; reads HEIC/HEIF), Crop, Annotate (text, arrow, box, blur, redact), Compress to target size (AVIF output; HEIC input), Resize (presets, percent, exact; AVIF output; HEIC input), Watermark (text/logo), OCR, Remove background, Upscale 2x/4x, Anonymize faces (blur/mosaic) — single and batch |
-| PDF | Merge (explicit order), Split (pages, ranges, page count or bookmarks), Crop (presets or margins), Optimize (compression + metadata), OCR (searchable PDF + text sidecar), Stamp (page numbers, Bates, watermark, image), N-up and booklet imposition, Forms (list/fill/lock, JSON and CSV), Protect (AES-128/256, decrypt, permissions), Flatten (field lock, visual annotation flatten), Conformance (PDF/A and PDF/UA readiness, optional veraPDF), PDF/A Converter (PDF/A-1b/2b/3b via Ghostscript, validated with readiness and veraPDF), Repair (bounded go-pdfgen recovery with optional Ghostscript fallback), E-Invoice (Factur-X/ZUGFeRD CII profile and arithmetic), Images → PDF, PDF → DOCX, Pages → PNG/JPEG (72–600 DPI) |
+| PDF | Merge (explicit order), Split (pages, ranges, page count or bookmarks), Crop (presets or margins), Optimize (compression + metadata), OCR (searchable PDF + text sidecar), Stamp (page numbers, Bates, watermark, image), N-up and booklet imposition, Forms (list/fill/lock, JSON and CSV), Protect (AES-128/256, decrypt, permissions), Flatten (field lock, visual annotation flatten), Conformance (PDF/A and PDF/UA readiness, optional veraPDF), PDF/A Converter (PDF/A-1b/2b/3b via Ghostscript, validated with readiness and veraPDF), Repair (bounded go-pdfgen recovery with optional Ghostscript fallback), E-Invoice (Factur-X/ZUGFeRD CII profile and arithmetic), Sign (PAdES B-B with a local PKCS#12 or PEM certificate, invisible or visible), Verify Signature (per-signature validity, coverage, warnings and optional trust bundle), Images → PDF, PDF → DOCX, Pages → PNG/JPEG (72–600 DPI) |
 | Documents | Markdown → PDF (GFM tables, optional header/footer, single and batch), DOCX → PDF (bundled pure-Go renderer, single and batch), Document → Markdown (DOCX/PDF/HTML/EPUB/TXT with a per-feature fidelity report) |
 | Files | Checksums (SHA-256, SHA-1, MD5: write `sha256sum`-compatible sidecars or verify files against them), Batch rename (template + counter + metadata tokens, in-place with preview and undo), Create archive (ZIP/TAR/TAR.GZ natively; 7z and AES-256 with 7-Zip), Extract archive (content-detected ZIP/TAR/TAR.GZ natively; 7z/RAR/split volumes with 7-Zip; integrity test) |
 | Library | Exact duplicates (SHA-256), Similar images and videos (64-bit dHash + Hamming threshold), Big files (top N + folder rollup), Broken files (image/PDF/media decode probes) — all read-only folder scans |
@@ -60,6 +60,20 @@ profile, parses the parties, lines, tax breakdown and totals, and re-adds the
 arithmetic. It is a structural and arithmetic inspection, not an EN 16931 or
 Schematron certification, and it never rewrites the PDF. See
 [docs/einvoice.md](docs/einvoice.md).
+
+PDF Sign adds a PAdES B-B detached CMS signature with a local PKCS#12/PFX or
+PEM certificate and private key, invisible or with a simple visible signature
+box. The produced bytes are verified before publishing and the input PDF is
+never modified. Passwords are used for the run only and never reach the plan,
+results, events, history, logs or MCP audit. PAdES B-B has no trusted timestamp,
+countersigning, certification signatures or network revocation check.
+
+PDF Verify Signature inspects every signature in a PDF and writes a JSON report
+next to it: signer subject and issuer, serial, signing time, digest algorithm,
+SubFilter, signature and digest validity, signed attributes, certificate
+validity at signing time, document coverage and trailing changes, structured
+warnings, and chain trust against an optional PEM trust bundle. It never
+rewrites the input PDF.
 
 ## Background tasks
 
@@ -192,8 +206,8 @@ fileforge-cli mcp deny tool.pdf.protect       # deny a tool or domain
 ```
 
 An empty allowlist denies everything, paths are resolved through symlinks before
-the check, a deny entry wins over an allow entry, and `tool.files.*` plus
-`tool.pdf.protect` are denied by default. Every run is appended to
+the check, a deny entry wins over an allow entry, and `tool.files.*`,
+`tool.pdf.protect` plus `tool.pdf.sign` are denied by default. Every run is appended to
 `mcp_audit.log` without option values. No MCP tool can grant permissions; only
 the terminal can, and clients must be restarted to reload grants. See
 [docs/mcp.md](docs/mcp.md) for client configuration, the grant schema, progress

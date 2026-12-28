@@ -15,6 +15,7 @@ require (
 	golang.org/x/net v0.65.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.45.0
+	software.sslmate.com/src/go-pkcs12 v0.8.0
 )
 
 require (
@@ -24,5 +25,6 @@ require (
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/ebitengine/purego v0.11.1 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
+	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/term v0.49.0 // indirect
 )

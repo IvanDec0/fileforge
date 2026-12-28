@@ -1212,6 +1212,32 @@
     "resourceClass": "cpu"
   },
   {
+    "toolId": "tool.pdf.sign",
+    "name": "PDF Sign",
+    "description": "Sign PDFs with a local PKCS#12 or PEM certificate, invisible or with a visible signature box",
+    "domain": "pdf",
+    "capability": "tool.pdf.sign",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "pdf"
+    ],
+    "outputExtensions": [
+      "pdf"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "pdf",
+      "sign",
+      "signature",
+      "pades",
+      "certificate",
+      "pkcs12"
+    ],
+    "resourceClass": "cpu"
+  },
+  {
     "toolId": "tool.pdf.split",
     "name": "PDF Split",
     "description": "Split a PDF into pages, page ranges, page chunks, or bookmarks",
@@ -1315,6 +1341,31 @@
     ],
     "resourceClass": "cpu",
     "maxWorkers": 2
+  },
+  {
+    "toolId": "tool.pdf.verify_signature",
+    "name": "PDF Verify Signature",
+    "description": "Inspect PDF signatures: signer, validity, document coverage, warnings and optional trust bundle",
+    "domain": "pdf",
+    "capability": "tool.pdf.verify_signature",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "pdf"
+    ],
+    "outputExtensions": [
+      "json"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "pdf",
+      "signature",
+      "verify",
+      "pades",
+      "certificate"
+    ],
+    "resourceClass": "cpu"
   },
   {
     "toolId": "tool.video.anonymize",

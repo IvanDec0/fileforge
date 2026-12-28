@@ -250,6 +250,16 @@ export const toolsEn = {
   'tools.tool.pdf.einvoice.description':
     'Inspect the Factur-X or ZUGFeRD invoice XML inside a PDF: profile, parties, totals and arithmetic.',
 
+  'tools.tool.pdf.sign.name': 'PDF Sign',
+  'tools.tool.pdf.sign.navName': 'Sign',
+  'tools.tool.pdf.sign.description':
+    'Sign PDFs with a local PKCS#12 or PEM certificate, invisible or with a visible signature box.',
+
+  'tools.tool.pdf.verify_signature.name': 'PDF Verify Signature',
+  'tools.tool.pdf.verify_signature.navName': 'Verify signature',
+  'tools.tool.pdf.verify_signature.description':
+    'Inspect PDF signatures: signer, validity, document coverage, warnings and optional trust bundle.',
+
   'tools.system.status.name': 'System Status',
   'tools.system.status.navName': 'Status',
   'tools.system.status.description':

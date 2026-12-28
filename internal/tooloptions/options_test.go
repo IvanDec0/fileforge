@@ -14,6 +14,53 @@ func TestProtectIsNotRemembered(t *testing.T) {
 	}
 }
 
+func TestSignIsNotRememberedAndAcceptsItsOptions(t *testing.T) {
+	if RememberOptions("tool.pdf.sign") {
+		t.Fatal("tool.pdf.sign must never have its options persisted")
+	}
+	if !RememberOptions("tool.pdf.verify_signature") {
+		t.Fatal("tool.pdf.verify_signature options are safe to remember")
+	}
+
+	options := map[string]any{
+		"outputDir":       "/tmp",
+		"certificatePath": "/tmp/cert.p12",
+		"privateKeyPath":  "/tmp/key.pem",
+		"password":        "secret",
+		"reason":          "Approval",
+		"location":        "Buenos Aires",
+		"name":            "Ada",
+		"contactInfo":     "ada@example.test",
+		"visible":         true,
+		"page":            1,
+		"x":               10,
+		"y":               10,
+		"width":           200,
+		"height":          60,
+		"fontSize":        10,
+	}
+	unknown, keys, found := UnknownKey("tool.pdf.sign", options)
+	if !found {
+		t.Fatal("tool.pdf.sign is not catalogued")
+	}
+	if unknown != "" {
+		t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+	}
+	if unknown, _, _ := UnknownKey("tool.pdf.sign", map[string]any{"mode": "sign"}); unknown != "mode" {
+		t.Fatalf("unknown key = %q, want mode", unknown)
+	}
+
+	if unknown, keys, found := UnknownKey("tool.pdf.verify_signature", map[string]any{
+		"outputDir":       "/tmp",
+		"trustBundlePath": "/tmp/roots.pem",
+	}); !found || unknown != "" {
+		t.Fatalf("verify_signature options: found=%v unknown=%q keys=%v", found, unknown, keys)
+	}
+	if !IsPasswordKey("password") {
+		t.Fatal("password must remain a secret option key")
+	}
+}
+
 func TestConformanceAcceptsOnlyItsOptions(t *testing.T) {
 	options := map[string]any{
 		"outputDir": "/tmp",

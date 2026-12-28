@@ -175,6 +175,18 @@ var transientDetailCodesByTool = map[string]map[string]struct{}{
 	"tool.pdf.repair": {
 		"PDF_REPAIR_FAILED": {},
 	},
+	// Signing writes a staged file and verifies it before publishing. The
+	// generic failure covers transient I/O; certificate, password, option and
+	// verification failures stay deterministic and out.
+	"tool.pdf.sign": {
+		"PDF_SIGN_FAILED": {},
+	},
+	// Report I/O failures are transient; document-level invalid, encrypted
+	// and trust-bundle errors stay deterministic and out.
+	"tool.pdf.verify_signature": {
+		"PDF_VERIFY_FAILED":              {},
+		"PDF_VERIFY_REPORT_WRITE_FAILED": {},
+	},
 	// Report I/O and batch orchestration are transient. A missing or malformed
 	// invoice, a non-CII attachment and an unknown profile are deterministic.
 	"tool.pdf.einvoice": {

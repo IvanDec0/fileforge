@@ -141,6 +141,21 @@ describe('LastRequestService', () => {
     expect(service.get('tool.image.compress')).toBeNull();
   });
 
+  it('never stores the submitted request for a signing tool', () => {
+    const service = TestBed.inject(LastRequestService);
+    service.save(
+      request({
+        toolId: 'tool.pdf.sign',
+        inputPaths: ['/tmp/doc.pdf'],
+        options: { certificatePath: '/tmp/cert.p12', password: 'sentinel' },
+      }),
+    );
+
+    expect(service.get('tool.pdf.sign')).toBeNull();
+    expect(localStorage.getItem('ff-last-request:tool.pdf.sign')).toBeNull();
+    expect(JSON.stringify(localStorage)).not.toContain('sentinel');
+  });
+
   it('clears one tool without touching another', () => {
     const service = TestBed.inject(LastRequestService);
     service.save(request());

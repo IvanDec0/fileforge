@@ -24,4 +24,6 @@ func init() {
 	registry.GetGlobalRegistry().SafeRegisterTool(NewEinvoiceTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewPDFATool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewRepairTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewSignTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewVerifySignatureTool())
 }

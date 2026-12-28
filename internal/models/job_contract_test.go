@@ -398,6 +398,34 @@ func TestCanonicalErrorCodeClassifiesFormsProtectAndFlattenCodes(t *testing.T) {
 	})
 }
 
+func TestCanonicalErrorCodeClassifiesSignAndVerifyCodes(t *testing.T) {
+	assertCanonicalCodes(t, map[string]string{
+		"PDF_SIGN_CERTIFICATE_MISSING":        ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_PRIVATE_KEY_MISSING":        ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_CERT_LOAD_FAILED":           ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_KEY_LOAD_FAILED":            ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_INVALID_CERTIFICATE":        ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_INVALID_PASSWORD":           ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_INVALID_OPTIONS":            ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_INVALID_PAGE":               ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_INVALID_RECT":               ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_ENCRYPTED":                  ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_ALREADY_SIGNED":             ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_SIGNATURE_TOO_LARGE":        ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_UNSUPPORTED_DIGEST":         ErrorCodeValidationInvalidInput,
+		"PDF_SIGN_FAILED":                     ErrorCodeExecIOTransient,
+		"PDF_SIGN_EXECUTION_MISSING_RESULT":   ErrorCodeExecIOTransient,
+		"PDF_SIGN_VERIFY_FAILED":              ErrorCodeUnclassified,
+		"PDF_VERIFY_INVALID_OPTIONS":          ErrorCodeValidationInvalidInput,
+		"PDF_VERIFY_TRUST_BUNDLE_LOAD_FAILED": ErrorCodeValidationInvalidInput,
+		"PDF_VERIFY_TRUST_BUNDLE_INVALID":     ErrorCodeValidationInvalidInput,
+		"PDF_VERIFY_FAILED":                   ErrorCodeExecIOTransient,
+		"PDF_VERIFY_REPORT_WRITE_FAILED":      ErrorCodeExecIOTransient,
+		"PDF_VERIFY_EXECUTION_MISSING_RESULT": ErrorCodeExecIOTransient,
+		"PDF_VERIFY_REPORT_VERIFY_FAILED":     ErrorCodeUnclassified,
+	})
+}
+
 func TestCanonicalErrorCodeClassifiesConformanceCodes(t *testing.T) {
 	assertCanonicalCodes(t, map[string]string{
 		"CONFORMANCE_PROFILE_INVALID":     ErrorCodeValidationInvalidInput,

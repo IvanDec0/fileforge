@@ -171,6 +171,26 @@ describe('createToolOptions', () => {
     });
   });
 
+  it('never stores or restores options for non-remembered tools', () => {
+    const signStore = createToolOptions<Record<string, unknown>>(
+      TestBed.inject(PreferencesService),
+      {
+        toolId: 'tool.pdf.sign',
+        schemaVersion: 1,
+        defaults: () => ({ certificatePath: '/tmp/cert.p12', password: '' }),
+      },
+    );
+    signStore.save({
+      certificatePath: '/tmp/cert.p12',
+      password: 'sentinel-password',
+    });
+    expect(localStorage.getItem('ff-tool-options:tool.pdf.sign')).toBeNull();
+    expect(signStore.restore()).toEqual({
+      certificatePath: '/tmp/cert.p12',
+      password: '',
+    });
+  });
+
   it('keeps each tool isolated and clears only its own document', () => {
     const first = store('tool.a');
     const second = store('tool.b');

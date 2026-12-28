@@ -238,7 +238,7 @@ export const DUPLICATES_TOOL: ToolDefinition = {
   ],
 };
 
-/** The thirty conversion tools. Ids mirror the backend toolId contract. */
+/** The fifty-four conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -1030,6 +1030,48 @@ export const TOOLS: readonly ToolDefinition[] = [
     ],
   },
   {
+    id: 'tool.pdf.sign',
+    name: 'PDF Sign',
+    navName: 'Sign',
+    description:
+      'Sign PDFs with a local PKCS#12 or PEM certificate, invisible or with a visible signature box.',
+    route: '/pdf-sign',
+    category: 'pdf',
+    icon: FilePen,
+    formats: ['PDF'],
+    keywords: [
+      'pdf',
+      'sign',
+      'signature',
+      'signing',
+      'certificate',
+      'p12',
+      'pfx',
+      'pem',
+      'pades',
+    ],
+  },
+  {
+    id: 'tool.pdf.verify_signature',
+    name: 'PDF Verify Signature',
+    navName: 'Verify signature',
+    description:
+      'Inspect PDF signatures: signer, validity, document coverage, warnings and optional trust bundle.',
+    route: '/pdf-verify-signature',
+    category: 'pdf',
+    icon: ShieldCheck,
+    formats: ['PDF', 'JSON'],
+    keywords: [
+      'pdf',
+      'signature',
+      'verify',
+      'validate',
+      'certificate',
+      'trust',
+      'pades',
+    ],
+  },
+  {
     id: 'tool.files.rename',
     name: 'Batch Rename',
     navName: 'Rename',
@@ -1117,7 +1159,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 51-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 61-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

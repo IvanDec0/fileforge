@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestDefaultGrantsExposeFiveDomainsAndDenyFilesAndProtect(t *testing.T) {
+func TestDefaultGrantsExposeFiveDomainsAndDenySensitiveTools(t *testing.T) {
 	policy := NewGrantPolicy(DefaultGrants())
 
 	allowed := []string{
@@ -16,6 +16,7 @@ func TestDefaultGrantsExposeFiveDomainsAndDenyFilesAndProtect(t *testing.T) {
 		"tool.doc.md_to_pdf",
 		"tool.image.convert",
 		"tool.pdf.merge",
+		"tool.pdf.verify_signature",
 		"tool.video.trim",
 	}
 	for _, toolID := range allowed {
@@ -28,6 +29,7 @@ func TestDefaultGrantsExposeFiveDomainsAndDenyFilesAndProtect(t *testing.T) {
 		"tool.files.checksum",
 		"tool.files.archive",
 		"tool.pdf.protect",
+		"tool.pdf.sign",
 		"tool.web.download",
 		"tool.automation.run",
 	}
@@ -295,6 +297,18 @@ func TestListToolsCatalogAndRunJobAgreeOnGrants(t *testing.T) {
 			grants:  nil,
 			toolID:  "tool.pdf.protect",
 			allowed: false,
+		},
+		{
+			name:    "defaults deny sign",
+			grants:  nil,
+			toolID:  "tool.pdf.sign",
+			allowed: false,
+		},
+		{
+			name:    "defaults allow verify_signature",
+			grants:  nil,
+			toolID:  "tool.pdf.verify_signature",
+			allowed: true,
 		},
 		{
 			name:    "defaults allow merge",

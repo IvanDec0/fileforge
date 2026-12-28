@@ -272,7 +272,7 @@ output directory and path-valued option in a request must resolve, after
 symbolic links, inside an allowed root. An empty allowlist denies everything.
 Each catalog tool must also be granted; a deny entry always wins over an allow
 entry. Defaults allow tool.audio., tool.doc., tool.image., tool.pdf. and
-tool.video., and deny tool.files. and tool.pdf.protect.
+tool.video., and deny tool.files., tool.pdf.protect and tool.pdf.sign.
 
 No MCP tool can add, remove or list grants; only these commands can. Restart the
 MCP client after changing grants so the server reloads them.

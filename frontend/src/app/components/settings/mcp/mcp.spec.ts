@@ -27,7 +27,7 @@ describe('SettingsMCP', () => {
         configPath: '/home/tester/.config/fileforge/mcp.json',
         allowedRoots: ['/home/tester/Exports'],
         allow: ['tool.audio.', 'tool.pdf.merge'],
-        deny: ['tool.files.', 'tool.pdf.protect'],
+        deny: ['tool.files.', 'tool.pdf.protect', 'tool.pdf.sign'],
         defaults: {
           allow: [
             'tool.audio.',
@@ -36,7 +36,7 @@ describe('SettingsMCP', () => {
             'tool.pdf.',
             'tool.video.',
           ],
-          deny: ['tool.files.', 'tool.pdf.protect'],
+          deny: ['tool.files.', 'tool.pdf.protect', 'tool.pdf.sign'],
         },
         serveCommand: 'fileforge-cli mcp serve',
       },

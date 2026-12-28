@@ -44,6 +44,7 @@ export interface ToolOptionsDefinition<T extends Record<string, unknown>> {
  */
 export const NON_REMEMBERED_TOOL_IDS: ReadonlySet<string> = new Set([
   'tool.pdf.protect',
+  'tool.pdf.sign',
   'tool.files.archive',
   'tool.files.extract',
 ]);

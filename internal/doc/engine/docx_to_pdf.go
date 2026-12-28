@@ -7,10 +7,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
+	pdfengine "fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/platform/execx"
 	"fileforge-desktop/internal/platform/fsx"
 	"fileforge-desktop/internal/toolchain"
@@ -208,55 +208,43 @@ func ConvertDOCX(ctx context.Context, renderer DOCXRenderer, runner CommandRunne
 	return result, nil
 }
 
-// applyPDFA distills a rendered PDF into PDF/A-2 with Ghostscript. Missing gs is
-// reported as a dependency error with install guidance; every other failure is
-// an explicit PDF/A error. Neither path falls back to a plain PDF.
+// applyPDFA distills a rendered PDF into PDF/A-2 with the shared Ghostscript
+// PDF/A helper. Missing gs is reported as a dependency error with install
+// guidance; every other failure is an explicit PDF/A error. Neither path falls
+// back to a plain PDF.
 func applyPDFA(ctx context.Context, runner CommandRunner, inputPath, outputPath string) error {
 	binary, found := resolveGhostscriptBinary()
 	if !found {
 		return ghostscriptMissingError(nil)
 	}
-
-	args := []string{
-		"-q",
-		"-dPDFA=2",
-		"-dBATCH",
-		"-dNOPAUSE",
-		"-sDEVICE=pdfwrite",
-		"-dPDFACompatibilityPolicy=1",
-		"-sOutputFile=" + outputPath,
-		inputPath,
+	if runner == nil {
+		runner = &ExecCommandRunner{}
 	}
 
-	result, err := runner.Run(ctx, binary.Path, args...)
-	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return ctxErr
-		}
-		if errors.Is(err, exec.ErrNotFound) {
-			return ghostscriptMissingError(err)
-		}
-		return &DOCXError{
-			Code:    ErrorCodeDocxPDFAUnsupported,
-			Message: "Ghostscript could not produce the requested PDF/A file",
-			Cause:   err,
-			Details: map[string]any{"runtime": binary.Name, "stderr": strings.TrimSpace(result.Stderr)},
-		}
+	conversionErr := pdfengine.RunPDFAGhostscript(ctx, inputPath, outputPath, pdfengine.PDFAOptions{
+		Profile:    pdfengine.PDFAProfile2B,
+		BinaryPath: binary.Path,
+		Runner: func(runCtx context.Context, binaryPath string, args []string) (string, error) {
+			result, err := runner.Run(runCtx, binaryPath, args...)
+			return result.Stderr, err
+		},
+	})
+	if conversionErr == nil {
+		return nil
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(conversionErr, ctxErr) {
+		return ctxErr
+	}
+	if conversionErr.Code == pdfengine.ErrorCodePDFAGhostscriptMissing {
+		return ghostscriptMissingError(conversionErr)
 	}
 
-	if info, statErr := os.Stat(outputPath); statErr != nil || info.Size() == 0 {
-		if statErr == nil {
-			statErr = errors.New("ghostscript produced an empty file")
-		}
-		return &DOCXError{
-			Code:    ErrorCodeDocxPDFAUnsupported,
-			Message: "Ghostscript did not produce a PDF/A file",
-			Cause:   statErr,
-			Details: map[string]any{"runtime": binary.Name, "stderr": strings.TrimSpace(result.Stderr)},
-		}
+	return &DOCXError{
+		Code:    ErrorCodeDocxPDFAUnsupported,
+		Message: "Ghostscript could not produce the requested PDF/A file",
+		Cause:   conversionErr,
+		Details: map[string]any{"runtime": binary.Name},
 	}
-
-	return nil
 }
 
 // ghostscriptMissingError keeps the canonical dependency code while naming

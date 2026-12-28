@@ -217,8 +217,11 @@ func TestDetectTranscriptionCapabilitiesReportsRuntime(t *testing.T) {
 	if capabilities.ModelSizeBytes != 5 {
 		t.Fatalf("expected 5 model bytes, got %d", capabilities.ModelSizeBytes)
 	}
-	if strings.Join(capabilities.Languages, ",") != "auto,en,es" {
-		t.Fatalf("unexpected languages: %v", capabilities.Languages)
+	if len(capabilities.Languages) != 101 || capabilities.Languages[0] != TranscribeLanguageAuto {
+		t.Fatalf("expected 101 languages with auto first, got %v", capabilities.Languages)
+	}
+	if !hasString(capabilities.Languages, "fr") || !hasString(capabilities.Languages, "yue") {
+		t.Fatalf("expected the full whisper.cpp language set, got %v", capabilities.Languages)
 	}
 	if capabilities.DefaultLanguage != TranscribeLanguageAuto {
 		t.Fatalf("expected auto as the default language, got %q", capabilities.DefaultLanguage)
@@ -721,8 +724,8 @@ func TestValidateTranscribeRequestRejectsInvalidRequests(t *testing.T) {
 		},
 		{
 			name: "invalid language",
-			edit: func(request *TranscribeRequest) { request.Language = "fr" },
-			want: "language must be auto, en, or es",
+			edit: func(request *TranscribeRequest) { request.Language = "xx" },
+			want: "unsupported transcription language",
 		},
 		{
 			name: "no outputs",
@@ -768,6 +771,70 @@ func TestValidateTranscribeRequestRejectsInvalidRequests(t *testing.T) {
 				t.Fatalf("expected message containing %q, got %q", testCase.want, validationErr.Error())
 			}
 		})
+	}
+}
+
+func TestSupportedTranscriptionLanguages(t *testing.T) {
+	languages := SupportedTranscriptionLanguages()
+	if len(languages) != 101 {
+		t.Fatalf("expected auto plus 100 whisper.cpp languages, got %d", len(languages))
+	}
+	if languages[0] != TranscribeLanguageAuto {
+		t.Fatalf("expected auto first, got %q", languages[0])
+	}
+
+	seen := make(map[string]struct{}, len(languages))
+	for _, language := range languages {
+		if language != strings.ToLower(language) {
+			t.Fatalf("expected a lowercase language code, got %q", language)
+		}
+		if _, duplicate := seen[language]; duplicate {
+			t.Fatalf("duplicate language code %q", language)
+		}
+		seen[language] = struct{}{}
+	}
+
+	languages[0] = "mutated"
+	if SupportedTranscriptionLanguages()[0] != TranscribeLanguageAuto {
+		t.Fatal("expected SupportedTranscriptionLanguages to return a copy")
+	}
+}
+
+func TestNormalizeTranscriptionLanguage(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{name: "empty defaults to auto", raw: "", want: TranscribeLanguageAuto},
+		{name: "explicit auto", raw: " auto ", want: TranscribeLanguageAuto},
+		{name: "english uppercase", raw: "EN", want: TranscribeLanguageEnglish},
+		{name: "spanish padded", raw: " es ", want: TranscribeLanguageSpanish},
+		{name: "extended whisper language", raw: "FR", want: "fr"},
+		{name: "upstream last language", raw: "yue", want: "yue"},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			got, validationErr := NormalizeTranscriptionLanguage(testCase.raw)
+			if validationErr != nil {
+				t.Fatalf("unexpected validation error: %v", validationErr)
+			}
+			if got != testCase.want {
+				t.Fatalf("expected %q, got %q", testCase.want, got)
+			}
+		})
+	}
+
+	got, validationErr := NormalizeTranscriptionLanguage("xx")
+	if validationErr == nil {
+		t.Fatalf("expected a validation error, got %q", got)
+	}
+	if validationErr.Code != ErrorCodeTranscribeValidation {
+		t.Fatalf("expected %s, got %s", ErrorCodeTranscribeValidation, validationErr.Code)
+	}
+	if !strings.Contains(validationErr.Message, "unsupported transcription language") {
+		t.Fatalf("unexpected message: %q", validationErr.Message)
 	}
 }
 

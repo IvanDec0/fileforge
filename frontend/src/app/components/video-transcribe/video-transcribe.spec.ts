@@ -61,7 +61,7 @@ describe('VideoTranscribe', () => {
       modelPresent: true,
       modelName: 'ggml-base',
       modelSizeBytes: 142 * 1024 * 1024,
-      languages: ['auto', 'en', 'es'],
+      languages: ['auto', 'en', 'es', 'fr', 'ja'],
       defaultLanguage: 'auto',
       ...overrides,
     };
@@ -270,13 +270,20 @@ describe('VideoTranscribe', () => {
     expect(component.language()).toBe('en');
     expect(component.formats()).toEqual(['srt', 'vtt', 'txt']);
     expect(component.modelSummary()).toBe(
-      'Whisper ready · ggml-base · 142 MB · Auto/English/Spanish',
+      'Whisper ready · ggml-base · 142 MB · 4 languages',
     );
 
     const select = query<HTMLSelectElement>('#video-transcribe-language');
     expect(select).not.toBeNull();
     expect(select?.value).toBe('en');
-    expect(select?.options.length).toBe(3);
+    expect(
+      Array.from(select?.options ?? []).map((option) => option.value),
+    ).toEqual(['auto', 'en', 'es', 'fr', 'ja']);
+    expect(
+      Array.from(select?.options ?? []).map((option) =>
+        option.textContent?.trim(),
+      ),
+    ).toEqual(['Auto', 'English', 'Spanish', 'French', 'Japanese']);
 
     expect(
       (
@@ -404,7 +411,7 @@ describe('VideoTranscribe', () => {
     ]);
     expect(component.primaryLabel()).toBe('Transcribe 1 file');
 
-    component.onLanguageChange({ target: { value: 'es' } } as unknown as Event);
+    component.onLanguageChange({ target: { value: 'fr' } } as unknown as Event);
     component.onFormatToggle('txt', {
       target: { checked: false },
     } as unknown as Event);
@@ -414,7 +421,7 @@ describe('VideoTranscribe', () => {
 
     request = vi.mocked(wailsSpy.planJob).mock.lastCall![0] as JobRequest;
     expect(request.options).toEqual({
-      language: 'es',
+      language: 'fr',
       formats: ['srt', 'vtt'],
       whisperPath: '/opt/whisper-cli',
       modelPath: '/models/ggml-base.bin',
@@ -676,6 +683,10 @@ describe('VideoTranscribe', () => {
         ?.textContent,
     ).toContain('Inglés');
     expect(
+      element.querySelector('#video-transcribe-language option[value="fr"]')
+        ?.textContent,
+    ).toContain('Francés');
+    expect(
       element.querySelector('.toolbar .btn-secondary')?.textContent,
     ).toContain('Elegir archivos');
   });
@@ -687,6 +698,26 @@ describe('VideoTranscribe', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(component.language()).toBe('es');
+    expect(component.formats()).toEqual(['txt']);
+  });
+
+  it('restores a remembered language from the expanded Whisper list', async () => {
+    seedOptions({ language: 'fr', formats: ['txt'] });
+
+    create();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(component.language()).toBe('fr');
+    expect(component.formats()).toEqual(['txt']);
+  });
+
+  it('falls back gracefully when a remembered language is not offered', async () => {
+    seedOptions({ language: 'xx', formats: ['txt'] });
+
+    create();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(component.language()).toBe('auto');
     expect(component.formats()).toEqual(['txt']);
   });
 

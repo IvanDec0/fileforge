@@ -69,6 +69,8 @@ export const settingsEs = {
   'settings.transcription.modelInfo': '{name} · {size}',
   'settings.transcription.languagesNone': 'Idiomas: no informados',
   'settings.transcription.languages': 'Idiomas: {languages}',
+  'settings.transcription.languagesMore':
+    'Idiomas: {languages} · +{count} más',
   'settings.transcription.installHelp':
     'Instala whisper.cpp y elige un archivo de modelo ggml. FileForge nunca descarga modelos automáticamente.',
   'settings.capabilities.title': 'Capacidades locales',

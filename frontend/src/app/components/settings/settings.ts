@@ -41,6 +41,7 @@ import {
   Wails,
 } from '../../services/wails';
 import { formatBytes } from '../../utils/format';
+import { languageDisplayName } from '../../utils/language-labels';
 import { SettingsUpdates } from './settings-updates/settings-updates';
 import { SettingsPrivacy } from './privacy/privacy';
 import { SettingsMCP } from './mcp/mcp';
@@ -54,6 +55,8 @@ const TOOLCHAIN_MODELS = ['medium', 'small', 'large-v3'] as const;
 const TOOLCHAIN_OCR_LANGUAGES = ['eng', 'spa'] as const;
 
 const DEFAULT_OCR_LANGUAGES = ['eng', 'spa'];
+
+const MAX_INLINE_TRANSCRIPTION_LANGUAGES = 6;
 
 /** Export ranges mirror `insights.ParseRange`; the labels live in the i18n dictionary. */
 const INSIGHTS_RANGES: ReadonlyArray<{
@@ -745,6 +748,13 @@ export class Settings implements OnInit {
     const labels = languages.map((language) =>
       this.transcriptionLanguageLabel(language),
     );
+    if (languages.length > MAX_INLINE_TRANSCRIPTION_LANGUAGES) {
+      const shown = labels.slice(0, MAX_INLINE_TRANSCRIPTION_LANGUAGES);
+      return this.i18n.t('settings.transcription.languagesMore', {
+        languages: shown.join(' · '),
+        count: languages.length - shown.length,
+      });
+    }
     return this.i18n.t('settings.transcription.languages', {
       languages: labels.join(' · '),
     });
@@ -828,7 +838,7 @@ export class Settings implements OnInit {
       case 'es':
         return this.i18n.t('settings.languageName.spanish');
       default:
-        return language.toUpperCase();
+        return languageDisplayName(language, this.i18n.locale());
     }
   }
 

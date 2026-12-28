@@ -228,7 +228,7 @@ const TRANSCRIPTION: TranscriptionCapabilitiesResponse = {
   modelPresent: true,
   modelName: 'ggml-base',
   modelSizeBytes: 142 * 1024 * 1024,
-  languages: ['auto', 'en', 'es'],
+  languages: ['auto', 'en', 'es', 'fr'],
   defaultLanguage: 'auto',
 };
 
@@ -687,7 +687,7 @@ describe('Settings', () => {
     expect(text).toContain('Whisper');
     expect(text).toContain('Ready');
     expect(text).toContain('ggml-base · 142 MB');
-    expect(text).toContain('Languages: Auto · English · Spanish');
+    expect(text).toContain('Languages: Auto · English · Spanish · French');
     expect(
       element().querySelector('.settings-whisper-path')?.textContent,
     ).toContain('/fileforge/whisper/whisper-cli');
@@ -700,6 +700,23 @@ describe('Settings', () => {
         ?.getAttribute('data-state'),
     ).toBe('success');
     expect(button('.settings-use-detected-whisper').disabled).toBe(true);
+  });
+
+  it('summarizes the full Whisper language list when it is long', async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+
+    wailsSpy.getTranscriptionCapabilities.mockResolvedValue({
+      ...TRANSCRIPTION,
+      languages: ['auto', 'en', 'es', 'fr', 'de', 'ja', 'pt', 'ru'],
+    });
+    button('.settings-refresh-transcription').click();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+
+    expect(element().textContent ?? '').toContain(
+      'Languages: Auto · English · Spanish · French · German · Japanese · +2 more',
+    );
   });
 
   it('persists chosen whisper files and refreshes the status', async () => {

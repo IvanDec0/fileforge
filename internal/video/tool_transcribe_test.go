@@ -224,12 +224,12 @@ func TestTranscribePlanRejectsUnknownLanguage(t *testing.T) {
 
 	tool := NewTranscribeToolWithDeps(nil, newStubTranscribeCapabilities(binaryPath, modelPath, true, true))
 	_, planErr := tool.Plan(context.Background(), videoToolRequest(ToolIDVideoTranscribe, "single", []string{inputPath}, map[string]any{
-		"language": "fr",
+		"language": "xx",
 	}))
 	if planErr == nil || planErr.Code != models.ErrorCodeValidationInvalidInput {
 		t.Fatalf("expected a validation error, got %v", planErr)
 	}
-	if !strings.Contains(planErr.Message, "auto, en, or es") {
+	if !strings.Contains(planErr.Message, "unsupported transcription language") {
 		t.Fatalf("unexpected message: %q", planErr.Message)
 	}
 }
@@ -823,7 +823,10 @@ func TestTranscriptionCapabilitiesReportsProvidedRuntime(t *testing.T) {
 	if response.ModelSizeBytes != 5 {
 		t.Fatalf("unexpected model size: %d", response.ModelSizeBytes)
 	}
-	if strings.Join(response.Languages, ",") != "auto,en,es" {
+	if len(response.Languages) != 101 || response.Languages[0] != engine.TranscribeLanguageAuto {
+		t.Fatalf("expected 101 languages with auto first, got %v", response.Languages)
+	}
+	if !hasString(response.Languages, "fr") || !hasString(response.Languages, "yue") {
 		t.Fatalf("unexpected languages: %v", response.Languages)
 	}
 	if response.DefaultLanguage != "auto" {

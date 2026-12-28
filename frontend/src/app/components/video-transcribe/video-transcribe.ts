@@ -40,7 +40,7 @@ import {
 } from '../../utils/format';
 import { createToolOptions } from '../../utils/tool-options';
 import { ToolRunController } from '../../utils/tool-run-controller';
-import type { TranslationKey } from '../../i18n';
+import { languageDisplayName } from '../../utils/language-labels';
 
 const TRANSCRIBE_TOOL_ID = 'tool.video.transcribe';
 const TRANSCRIBE_ROUTE = '/video-transcribe';
@@ -64,14 +64,8 @@ const ACCEPTED_EXTENSIONS = new Set([
   'flac',
 ]);
 
-const LANGUAGE_OPTIONS: readonly {
-  value: string;
-  labelKey: TranslationKey;
-}[] = [
-  { value: 'auto', labelKey: 'videoTranscribe.language.auto' },
-  { value: 'en', labelKey: 'videoTranscribe.language.en' },
-  { value: 'es', labelKey: 'videoTranscribe.language.es' },
-];
+/** Options shown before capabilities load or when they cannot be read. */
+const FALLBACK_LANGUAGE_CODES = ['auto', 'en', 'es'] as const;
 
 type CapabilityStatus = 'loading' | 'ok' | 'error';
 
@@ -79,8 +73,6 @@ type TranscribeOptions = {
   language: string;
   formats: string[];
 };
-
-const LANGUAGE_VALUES = new Set(LANGUAGE_OPTIONS.map((option) => option.value));
 
 function defaultOptions(): TranscribeOptions {
   return { language: 'auto', formats: [...DEFAULT_FORMATS] };
@@ -92,8 +84,11 @@ function normalizeOptions(
   const result: Partial<TranscribeOptions> = {};
 
   const language = stored['language'];
-  if (typeof language === 'string' && LANGUAGE_VALUES.has(language)) {
-    result.language = language;
+  if (typeof language === 'string') {
+    const normalized = language.trim().toLowerCase();
+    if (normalized) {
+      result.language = normalized;
+    }
   }
 
   const rawFormats = stored['formats'];
@@ -210,12 +205,6 @@ export class VideoTranscribe implements OnDestroy, OnInit {
     .map((extension) => `.${extension}`)
     .join(',');
 
-  readonly languageOptions = computed(() =>
-    LANGUAGE_OPTIONS.map((option) => ({
-      value: option.value,
-      label: this.i18n.t(option.labelKey),
-    })),
-  );
   readonly formatOptions = [
     { id: 'srt', label: 'SRT' },
     { id: 'vtt', label: 'VTT' },
@@ -251,6 +240,27 @@ export class VideoTranscribe implements OnDestroy, OnInit {
     signal<TranscriptionCapabilitiesResponse | null>(null);
   readonly capabilitiesStatus = signal<CapabilityStatus>('loading');
 
+  private readonly offeredLanguages = computed<readonly string[]>(() => {
+    const capabilities = this.capabilities();
+    if (capabilities?.success) {
+      const offered = (capabilities.languages ?? [])
+        .map((language) => language.trim().toLowerCase())
+        .filter((language) => language.length > 0);
+      const unique = Array.from(new Set(offered));
+      if (unique.length > 0) {
+        return unique;
+      }
+    }
+    return [...FALLBACK_LANGUAGE_CODES];
+  });
+
+  readonly languageOptions = computed(() =>
+    this.offeredLanguages().map((value) => ({
+      value,
+      label: this.languageLabel(value),
+    })),
+  );
+
   readonly transcribeAvailable = computed(() => {
     const capabilities = this.capabilities();
     return !!capabilities && capabilities.success && capabilities.available;
@@ -281,11 +291,16 @@ export class VideoTranscribe implements OnDestroy, OnInit {
     ) {
       parts.push(formatBytes(capabilities.modelSizeBytes));
     }
-    parts.push(
-      this.languageOptions()
-        .map((option) => option.label)
-        .join('/'),
-    );
+    const languageCount = this.languageOptions().filter(
+      (option) => option.value !== 'auto',
+    ).length;
+    if (languageCount > 0) {
+      parts.push(
+        this.i18n.t('videoTranscribe.model.languages', {
+          count: languageCount,
+        }),
+      );
+    }
     return parts.join(' · ');
   });
 
@@ -530,11 +545,17 @@ export class VideoTranscribe implements OnDestroy, OnInit {
     const options = this.settings.restore();
     this.language.set(options.language);
     this.formats.set([...options.formats]);
+    if (this.capabilitiesStatus() === 'ok') {
+      this.reconcileLanguage();
+    }
   }
 
   private applyRequestOptions(options: Record<string, unknown>): void {
     const stored = normalizeOptions(options);
-    if (stored.language) {
+    if (
+      stored.language &&
+      this.offeredLanguages().includes(stored.language)
+    ) {
       this.language.set(stored.language);
     }
     if (stored.formats) {
@@ -552,23 +573,64 @@ export class VideoTranscribe implements OnDestroy, OnInit {
       );
       this.capabilities.set(response);
       this.capabilitiesStatus.set(response.success ? 'ok' : 'error');
-
-      if (response.success) {
-        const offered = this.languageOptions().map(
-          (option) => option.value,
-        );
-        const defaultLanguage = response.defaultLanguage?.trim() ?? '';
-        if (
-          this.language() === 'auto' &&
-          defaultLanguage &&
-          offered.includes(defaultLanguage)
-        ) {
-          this.language.set(defaultLanguage);
-        }
-      }
+      this.reconcileLanguage(response.success);
     } catch {
       this.capabilities.set(null);
       this.capabilitiesStatus.set('error');
+      this.reconcileLanguage();
+    }
+  }
+
+  private reconcileLanguage(applyDefault = false): void {
+    const offered = this.offeredLanguages();
+    const current = this.language();
+    if (!offered.includes(current)) {
+      this.language.set(this.fallbackLanguage(offered));
+      return;
+    }
+    if (!applyDefault) {
+      return;
+    }
+
+    const defaultLanguage = (
+      this.capabilities()?.defaultLanguage ?? ''
+    )
+      .trim()
+      .toLowerCase();
+    if (
+      current === 'auto' &&
+      defaultLanguage &&
+      offered.includes(defaultLanguage)
+    ) {
+      this.language.set(defaultLanguage);
+    }
+  }
+
+  private fallbackLanguage(offered: readonly string[]): string {
+    const defaultLanguage = (
+      this.capabilities()?.defaultLanguage ?? ''
+    )
+      .trim()
+      .toLowerCase();
+    if (defaultLanguage && offered.includes(defaultLanguage)) {
+      return defaultLanguage;
+    }
+    if (offered.includes('auto')) {
+      return 'auto';
+    }
+    return offered[0] ?? 'auto';
+  }
+
+  private languageLabel(value: string): string {
+    switch (value) {
+      case 'auto':
+        return this.i18n.t('videoTranscribe.language.auto');
+      case 'en':
+        return this.i18n.t('videoTranscribe.language.en');
+      case 'es':
+        return this.i18n.t('videoTranscribe.language.es');
+      default:
+        return languageDisplayName(value, this.i18n.locale());
     }
   }
 

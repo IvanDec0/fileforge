@@ -69,7 +69,114 @@ const TranscriptionWarningNoSpeech = "No speech was recognized."
 var (
 	transcriptionInputExtensions = []string{"mp4", "mov", "mkv", "webm", "avi", "mp3", "m4a", "wav", "ogg", "flac"}
 	transcriptionFormats         = []string{TranscribeFormatSRT, TranscribeFormatVTT, TranscribeFormatTXT}
-	transcriptionLanguages       = []string{TranscribeLanguageAuto, TranscribeLanguageEnglish, TranscribeLanguageSpanish}
+
+	// transcriptionLanguages is the full language set accepted by the pinned
+	// whisper.cpp runtime (WhisperReleaseTag b5454, src/whisper.cpp g_lang).
+	// "auto" comes first, followed by the upstream language ids 0..99 so the
+	// capability response and UI options stay deterministic.
+	transcriptionLanguages = []string{
+		TranscribeLanguageAuto,
+		TranscribeLanguageEnglish,
+		"zh",
+		"de",
+		TranscribeLanguageSpanish,
+		"ru",
+		"ko",
+		"fr",
+		"ja",
+		"pt",
+		"tr",
+		"pl",
+		"ca",
+		"nl",
+		"ar",
+		"sv",
+		"it",
+		"id",
+		"hi",
+		"fi",
+		"vi",
+		"he",
+		"uk",
+		"el",
+		"ms",
+		"cs",
+		"ro",
+		"da",
+		"hu",
+		"ta",
+		"no",
+		"th",
+		"ur",
+		"hr",
+		"bg",
+		"lt",
+		"la",
+		"mi",
+		"ml",
+		"cy",
+		"sk",
+		"te",
+		"fa",
+		"lv",
+		"bn",
+		"sr",
+		"az",
+		"sl",
+		"kn",
+		"et",
+		"mk",
+		"br",
+		"eu",
+		"is",
+		"hy",
+		"ne",
+		"mn",
+		"bs",
+		"kk",
+		"sq",
+		"sw",
+		"gl",
+		"mr",
+		"pa",
+		"si",
+		"km",
+		"sn",
+		"yo",
+		"so",
+		"af",
+		"oc",
+		"ka",
+		"be",
+		"tg",
+		"sd",
+		"gu",
+		"am",
+		"yi",
+		"lo",
+		"uz",
+		"fo",
+		"ht",
+		"ps",
+		"tk",
+		"nn",
+		"mt",
+		"sa",
+		"lb",
+		"my",
+		"bo",
+		"tl",
+		"mg",
+		"as",
+		"tt",
+		"haw",
+		"ln",
+		"ha",
+		"ba",
+		"jw",
+		"su",
+		"yue",
+	}
 
 	// The directory probes are package variables so tests can simulate a
 	// machine without the installed binary or model.
@@ -108,7 +215,8 @@ func SupportedTranscriptionFormats() []string {
 }
 
 // SupportedTranscriptionLanguages lists the language values accepted by the
-// pipeline. The installed model is multilingual.
+// pipeline, with "auto" first and the whisper.cpp language codes in upstream
+// id order. The installed model is multilingual.
 func SupportedTranscriptionLanguages() []string {
 	return append([]string{}, transcriptionLanguages...)
 }
@@ -446,7 +554,7 @@ func NormalizeTranscriptionLanguage(rawLanguage string) (string, *TranscriptionE
 
 	return "", &TranscriptionError{
 		Code:    ErrorCodeTranscribeValidation,
-		Message: "language must be auto, en, or es",
+		Message: fmt.Sprintf("unsupported transcription language: %s", language),
 	}
 }
 

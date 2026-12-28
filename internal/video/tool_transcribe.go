@@ -527,7 +527,7 @@ func transcribeReqFields(req models.JobRequest) (transcribeRequestFields, *model
 
 	language, languageErr := engine.NormalizeTranscriptionLanguage(optionString(req.Options, "language"))
 	if languageErr != nil {
-		return transcribeRequestFields{}, transcriptionValidationError("options.language must be auto, en, or es")
+		return transcribeRequestFields{}, transcriptionValidationError("options.language: " + languageErr.Message)
 	}
 
 	formats, formatsErr := transcribeOptionFormats(req.Options)

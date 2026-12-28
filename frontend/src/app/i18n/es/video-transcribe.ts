@@ -20,6 +20,7 @@ export const videoTranscribeEs = {
   'videoTranscribe.capability.notFound': 'no encontrado',
   'videoTranscribe.capability.choosePaths': 'Elegir rutas en Ajustes',
   'videoTranscribe.model.ready': 'Whisper listo',
+  'videoTranscribe.model.languages': '{count} idiomas',
   'videoTranscribe.intake.title': 'Vídeo o audio',
   'videoTranscribe.intake.sub':
     'Suelta archivos o elígelos desde tu equipo.',
@@ -36,7 +37,7 @@ export const videoTranscribeEs = {
     'Elige el idioma hablado, las salidas y dónde se guardan.',
   'videoTranscribe.settings.language': 'Idioma',
   'videoTranscribe.settings.languageHelp':
-    'Automático detecta el idioma hablado. El modelo admite inglés y español.',
+    'Automático detecta el idioma hablado. Elige un idioma concreto si lo conoces.',
   'videoTranscribe.settings.outputFolder': 'Carpeta de salida',
   'videoTranscribe.settings.chooseFolder': 'Elegir carpeta',
   'videoTranscribe.settings.outputHelp':

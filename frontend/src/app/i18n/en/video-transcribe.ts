@@ -20,6 +20,7 @@ export const videoTranscribeEn = {
   'videoTranscribe.capability.notFound': 'not found',
   'videoTranscribe.capability.choosePaths': 'Choose paths in Settings',
   'videoTranscribe.model.ready': 'Whisper ready',
+  'videoTranscribe.model.languages': '{count} languages',
   'videoTranscribe.intake.title': 'Video or audio',
   'videoTranscribe.intake.sub':
     'Drop files or choose them from your computer.',
@@ -36,7 +37,7 @@ export const videoTranscribeEn = {
     'Pick the spoken language, the outputs and where they go.',
   'videoTranscribe.settings.language': 'Language',
   'videoTranscribe.settings.languageHelp':
-    'Auto detects the spoken language. The model supports English and Spanish.',
+    'Auto detects the spoken language. Pick a specific language when you know it.',
   'videoTranscribe.settings.outputFolder': 'Output folder',
   'videoTranscribe.settings.chooseFolder': 'Choose folder',
   'videoTranscribe.settings.outputHelp':

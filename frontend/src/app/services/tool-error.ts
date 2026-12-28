@@ -230,7 +230,7 @@ function seedForCode(code: string): ToolErrorSeed | null {
   if (matchesAny(code, UNCLASSIFIED_CODES)) {
     return UNCLASSIFIED;
   }
-  if (matchesAny(code, ['*PROTECTED*'])) {
+  if (matchesAny(code, ['*PROTECTED*', '*ENCRYPTED*'])) {
     return PROTECTED_INPUT;
   }
   if (matchesAny(code, OUTPUT_EXISTS_CODES)) {

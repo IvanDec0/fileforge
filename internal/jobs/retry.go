@@ -169,6 +169,12 @@ var transientDetailCodesByTool = map[string]map[string]struct{}{
 	"tool.pdf.pdfa": {
 		"PDF_PDFA_FAILED": {},
 	},
+	// PDF repair write failures are transient; unrepairable, encrypted,
+	// zero-page, missing-Ghostscript and verification failures are
+	// deterministic and stay out.
+	"tool.pdf.repair": {
+		"PDF_REPAIR_FAILED": {},
+	},
 	// Report I/O and batch orchestration are transient. A missing or malformed
 	// invoice, a non-CII attachment and an unknown profile are deterministic.
 	"tool.pdf.einvoice": {

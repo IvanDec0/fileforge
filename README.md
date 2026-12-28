@@ -11,7 +11,7 @@ Insights, the dashboard in the navigation rail, reads a bounded local aggregate 
 | Domain | Tools |
 | --- | --- |
 | Image | Convert (PNG/JPG/WebP/AVIF; reads HEIC/HEIF), Crop, Annotate (text, arrow, box, blur, redact), Compress to target size (AVIF output; HEIC input), Resize (presets, percent, exact; AVIF output; HEIC input), Watermark (text/logo), OCR, Remove background, Upscale 2x/4x, Anonymize faces (blur/mosaic) — single and batch |
-| PDF | Merge (explicit order), Split (pages, ranges, page count or bookmarks), Crop (presets or margins), Optimize (compression + metadata), OCR (searchable PDF + text sidecar), Stamp (page numbers, Bates, watermark, image), N-up and booklet imposition, Forms (list/fill/lock, JSON and CSV), Protect (AES-128/256, decrypt, permissions), Flatten (field lock, visual annotation flatten), Conformance (PDF/A and PDF/UA readiness, optional veraPDF), E-Invoice (Factur-X/ZUGFeRD CII profile and arithmetic), Images → PDF, PDF → DOCX, Pages → PNG/JPEG (72–600 DPI) |
+| PDF | Merge (explicit order), Split (pages, ranges, page count or bookmarks), Crop (presets or margins), Optimize (compression + metadata), OCR (searchable PDF + text sidecar), Stamp (page numbers, Bates, watermark, image), N-up and booklet imposition, Forms (list/fill/lock, JSON and CSV), Protect (AES-128/256, decrypt, permissions), Flatten (field lock, visual annotation flatten), Conformance (PDF/A and PDF/UA readiness, optional veraPDF), PDF/A Converter (PDF/A-1b/2b/3b via Ghostscript, validated with readiness and veraPDF), Repair (bounded go-pdfgen recovery with optional Ghostscript fallback), E-Invoice (Factur-X/ZUGFeRD CII profile and arithmetic), Images → PDF, PDF → DOCX, Pages → PNG/JPEG (72–600 DPI) |
 | Documents | Markdown → PDF (GFM tables, optional header/footer, single and batch), DOCX → PDF (bundled pure-Go renderer, single and batch), Document → Markdown (DOCX/PDF/HTML/EPUB/TXT with a per-feature fidelity report) |
 | Files | Checksums (SHA-256, SHA-1, MD5: write `sha256sum`-compatible sidecars or verify files against them), Batch rename (template + counter + metadata tokens, in-place with preview and undo), Create archive (ZIP/TAR/TAR.GZ natively; 7z and AES-256 with 7-Zip), Extract archive (content-detected ZIP/TAR/TAR.GZ natively; 7z/RAR/split volumes with 7-Zip; integrity test) |
 | Library | Exact duplicates (SHA-256), Similar images and videos (64-bit dHash + Hamming threshold), Big files (top N + folder rollup), Broken files (image/PDF/media decode probes) — all read-only folder scans |
@@ -41,6 +41,19 @@ built-in readiness check reports the XMP identifier, output intent, embedded
 fonts, tagging, language and figure alt text, and veraPDF authoritative
 validation runs the reference validator when it is installed. The built-in
 result is not a certificate. See [docs/conformance.md](docs/conformance.md).
+
+PDF/A Converter writes a new archival copy with Ghostscript for PDF/A-1b,
+PDF/A-2b or PDF/A-3b, embedding an sRGB output intent, and validates the staged
+result before publishing it: built-in readiness checks always run and veraPDF
+authoritative validation runs when it is installed. Missing Ghostscript and
+non-conformant output are typed failures; the input PDF is never modified.
+
+PDF Repair opens readable files and copies them unchanged, recovers damaged
+files with go-pdfgen's bounded repair parser and reports recovered pages,
+objects and warnings, and falls back to a Ghostscript `pdfwrite` rewrite only
+when native repair fails and Ghostscript is available. Encrypted and
+zero-page inputs are refused with typed errors; the original file is never
+overwritten.
 
 PDF E-Invoice reads the Factur-X or ZUGFeRD CII XML inside a PDF, names the
 profile, parses the parties, lines, tax breakdown and totals, and re-adds the
@@ -379,6 +392,8 @@ odd/tasks/                       Organic development task tracking
 - **Markdown export is honest, not lossless.** DOCX headers/footers/footnotes, PDF images and PDF table structure, remote HTML images and links wrapped around images are not exported; each loss is a warning in the fidelity report. DOCX lists are read from Word numbering when the package exposes it; continuation paragraphs without numbering close the list. PDF tables and column detection are whitespace heuristics. See [docs/doc-to-markdown.md](docs/doc-to-markdown.md).
 - **DOCX → PDF is standard fidelity, not Word-identical.** Complex desktop-publishing layouts, exact floating-shape wrapping and some SmartArt diagrams may differ. The tool manifest and the page both state "standard fidelity" (`internal/doc/tool_docx_to_pdf.go`, `doc-docx-to-pdf.spec.ts`).
 - **DOCX rendering uses the standalone Go libraries.** `internal/doc/engine` renders DOCX through the standalone pure-Go `go-docx` parser and `go-pdfgen` library, with bundled Noto fonts and standard-fidelity layout. PDF/A export still requires Ghostscript, and a missing `gs` is a dependency error rather than a silent downgrade.
+- **PDF/A conversion is a Ghostscript rewrite with post-validation.** Ghostscript is required for `tool.pdf.pdfa`; the output is validated with the built-in readiness checks and with veraPDF when it is installed. Readiness-only validation is not a certificate, and conversion rewrites the document, so interactive forms, JavaScript, comments and some annotations may be dropped.
+- **PDF Repair never overwrites the input.** Clean files are copied, damaged files use go-pdfgen's bounded `WithRepair` parser, and Ghostscript `pdfwrite` is only an optional fallback when native repair fails. Encrypted or zero-page files return typed errors (`PDF_REPAIR_ENCRYPTED`, `PDF_REPAIR_NO_PAGES`, `PDF_REPAIR_UNREPAIRABLE`).
 - **PDF Merge has no page-level progress.** `pdfcpu` merges in one call and exposes no page hook, so the job reports honest per-input stages instead of a percentage (`internal/pdf/tool_merge.go`, `internal/pdf/engine/merge.go`).
 - **Target sizes cover images, PDFs and video, with different guarantees.** Image Compress bisects quality and PNG is best effort; PDF Optimize tries pdfcpu then Ghostscript tiers; the video tools compute a bitrate, apply a per-resolution floor and report "not met (best effort)" honestly when the floor binds (`internal/video/engine/target.go`, `internal/pdf/engine/optimize.go`).
 - **Video targets always re-encode.** Copy and remux modes cannot honour a size, so the plan switches to a two-pass encode and says so; merging measures against the summed input duration, so crossfades can land above the target.

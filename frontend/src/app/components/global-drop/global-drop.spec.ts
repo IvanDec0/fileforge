@@ -110,6 +110,7 @@ describe('GlobalDrop', () => {
       'PDF Flatten',
       'PDF Conformance',
       'PDF/A Converter',
+      'PDF Repair',
       'E-Invoice Inspector',
     ]);
 
@@ -132,6 +133,7 @@ describe('GlobalDrop', () => {
       'PDF Flatten',
       'PDF Conformance',
       'PDF/A Converter',
+      'PDF Repair',
       'E-Invoice Inspector',
     ]);
   });
@@ -301,6 +303,7 @@ describe('GlobalDrop', () => {
       'PDF Flatten',
       'PDF Conformance',
       'PDF/A Converter',
+      'PDF Repair',
       'E-Invoice Inspector',
     ]);
   });

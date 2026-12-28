@@ -178,6 +178,7 @@ export function recommendDropTools(
     routes.add('/pdf-flatten');
     routes.add('/pdf-conformance');
     routes.add('/pdf-pdfa');
+    routes.add('/pdf-repair');
     routes.add('/pdf-einvoice');
   }
 

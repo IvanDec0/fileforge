@@ -238,6 +238,11 @@ export const toolsEs = {
   'tools.tool.pdf.pdfa.description':
     'Convierte PDF a PDF/A-1b, PDF/A-2b o PDF/A-3b con Ghostscript y valida el resultado.',
 
+  'tools.tool.pdf.repair.name': 'Reparar PDF',
+  'tools.tool.pdf.repair.navName': 'Reparar',
+  'tools.tool.pdf.repair.description':
+    'Recupera PDF dañados e informa las páginas recuperadas y las advertencias',
+
   'tools.tool.pdf.einvoice.name': 'Inspector de facturas electrónicas',
   'tools.tool.pdf.einvoice.navName': 'Factura electrónica',
   'tools.tool.pdf.einvoice.description':

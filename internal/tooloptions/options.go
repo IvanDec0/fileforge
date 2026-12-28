@@ -34,6 +34,7 @@ var toolKeys = map[string][]string{
 	"tool.pdf.forms":          {"mode", "values", "formData", "csvPath", "csvData", "lock"},
 	"tool.pdf.conformance":    {"profile", "mode"},
 	"tool.pdf.pdfa":           {"profile"},
+	"tool.pdf.repair":         {},
 	"tool.pdf.einvoice":       {},
 	"tool.pdf.protect":        {"mode", "userPassword", "ownerPassword", "encryption", "permissions"},
 	"tool.pdf.flatten":        {"mode"},

@@ -71,6 +71,7 @@ var toolWindowRoutes = map[string]string{
 	"/pdf-forms":           "tool.pdf.forms",
 	"/pdf-conformance":     "tool.pdf.conformance",
 	"/pdf-pdfa":            "tool.pdf.pdfa",
+	"/pdf-repair":          "tool.pdf.repair",
 	"/pdf-einvoice":        "tool.pdf.einvoice",
 	"/pdf-protect":         "tool.pdf.protect",
 	"/pdf-flatten":         "tool.pdf.flatten",

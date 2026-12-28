@@ -53,6 +53,20 @@ func TestPDFAAcceptsOnlyProfile(t *testing.T) {
 	}
 }
 
+func TestRepairAcceptsOnlyOutputDir(t *testing.T) {
+	unknown, keys, found := UnknownKey("tool.pdf.repair", map[string]any{"outputDir": "/tmp"})
+	if !found {
+		t.Fatal("tool.pdf.repair is not catalogued")
+	}
+	if unknown != "" {
+		t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+	}
+
+	if unknown, _, _ := UnknownKey("tool.pdf.repair", map[string]any{"profile": "pdfa-2b"}); unknown != "profile" {
+		t.Fatalf("unknown key = %q, want profile", unknown)
+	}
+}
+
 func TestEinvoiceAcceptsOnlyOutputDir(t *testing.T) {
 	unknown, keys, found := UnknownKey("tool.pdf.einvoice", map[string]any{"outputDir": "/tmp"})
 	if !found {

@@ -1165,6 +1165,30 @@
     "resourceClass": "cpu"
   },
   {
+    "toolId": "tool.pdf.repair",
+    "name": "PDF Repair",
+    "description": "Recover damaged PDFs and report the recovered pages and warnings",
+    "domain": "pdf",
+    "capability": "tool.pdf.repair",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "pdf"
+    ],
+    "outputExtensions": [
+      "pdf"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "pdf",
+      "repair",
+      "recover",
+      "damaged"
+    ],
+    "resourceClass": "cpu"
+  },
+  {
     "toolId": "tool.pdf.rotate",
     "name": "PDF Rotate",
     "description": "Rotate all pages or a page selection by 90, 180 or 270 degrees",

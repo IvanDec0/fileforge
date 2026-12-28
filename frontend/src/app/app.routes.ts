@@ -193,6 +193,11 @@ export const routes: Routes = [
       import('./components/pdf-pdfa/pdf-pdfa').then((m) => m.PdfPdfa),
   },
   {
+    path: 'pdf-repair',
+    loadComponent: () =>
+      import('./components/pdf-repair/pdf-repair').then((m) => m.PdfRepair),
+  },
+  {
     path: 'pdf-einvoice',
     loadComponent: () =>
       import('./components/pdf-einvoice/pdf-einvoice').then(

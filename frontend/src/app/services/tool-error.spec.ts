@@ -76,6 +76,17 @@ describe('describeToolError', () => {
     expect(copy.action).toBe('none');
   });
 
+  it('maps encrypted repair codes to the protected-input guidance', () => {
+    const copy = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_REPAIR_ENCRYPTED',
+      message: 'encrypted and cannot be repaired',
+    });
+
+    expect(copy.title).toBe('This PDF is password-protected.');
+    expect(copy.action).toBe('none');
+  });
+
   it('maps cancellation codes', () => {
     const copy = describeToolError({
       code: 'CANCELLED_BY_USER',

@@ -1,6 +1,7 @@
 package pdf
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"image"
@@ -312,6 +313,26 @@ func minimalPDFAFixtureBytes(part, conformance string) []byte {
 	}
 	fmt.Fprintf(&builder, "trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", xrefOffset)
 	return []byte(builder.String())
+}
+
+func writeTruncatedRepairPDFForTool(t *testing.T, path string) {
+	t.Helper()
+	base := filepath.Join(t.TempDir(), "base.pdf")
+	writeTextPagesPDFForTool(t, base, 1)
+	payload, err := os.ReadFile(base)
+	if err != nil {
+		t.Fatalf("read repair base: %v", err)
+	}
+	index := bytes.LastIndex(payload, []byte("\nxref\n"))
+	if index < 0 {
+		index = bytes.LastIndex(payload, []byte("xref"))
+	}
+	if index <= 0 {
+		t.Fatal("repair fixture has no xref table")
+	}
+	if err := os.WriteFile(path, payload[:index], 0o644); err != nil {
+		t.Fatalf("write truncated repair PDF: %v", err)
+	}
 }
 
 func writeMinimalPDFAFixture(t *testing.T, path, profile string) {

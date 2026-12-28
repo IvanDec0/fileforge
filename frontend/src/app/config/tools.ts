@@ -38,6 +38,7 @@ import {
   LucideTimer as Timer,
   LucideVideo as Video,
   LucideWorkflow as Workflow,
+  LucideWrench as Wrench,
   type LucideIconInput,
 } from '../ui/icons';
 
@@ -994,6 +995,18 @@ export const TOOLS: readonly ToolDefinition[] = [
       'ghostscript',
       'validate',
     ],
+  },
+  {
+    id: 'tool.pdf.repair',
+    name: 'PDF Repair',
+    navName: 'Repair',
+    description:
+      'Recover damaged PDFs and report the recovered pages and warnings',
+    route: '/pdf-repair',
+    category: 'pdf',
+    icon: Wrench,
+    formats: ['PDF'],
+    keywords: ['pdf', 'repair', 'recover', 'damaged', 'corrupt', 'broken'],
   },
   {
     id: 'tool.pdf.einvoice',

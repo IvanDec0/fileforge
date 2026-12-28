@@ -1,0 +1,240 @@
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div class="page-head-copy">
+        <p class="eyebrow">{{ i18n.t(copy.eyebrow) }}</p>
+        <h1 class="page-title">
+          {{ i18n.t(copy.titleLead) }}
+          <em>{{ i18n.t(copy.titleTail) }}</em>
+        </h1>
+        <p class="page-sub">{{ i18n.t(copy.sub) }}</p>
+      </div>
+
+      <span class="badge badge-neutral page-local">
+        <svg [lucideIcon]="wrenchIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+        {{ i18n.t('pdfPageOps.page.localBadge') }}
+      </span>
+      <app-open-window-action />
+    </div>
+  </header>
+
+  <div class="page-stack">
+    <div class="flow-grid">
+      <section class="panel intake-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t(copy.intakeTitle) }}</h2>
+            <p class="panel-sub">{{ i18n.t(copy.intakeSub) }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ fileCountLabel() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <app-file-drop
+            [accept]="acceptAttribute"
+            [title]="i18n.t(copy.dropTitle)"
+            [hint]="i18n.t(copy.dropHint)"
+            [ariaLabel]="i18n.t(copy.dropAria)"
+            [nativePicker]="true"
+            (pathsSelected)="onPathsSelected($event)"
+            (browseRequested)="chooseFiles()"
+          ></app-file-drop>
+
+          <div class="toolbar" role="group" [attr.aria-label]="i18n.t('pdfPageOps.intake.actionsAria')">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('pdfPageOps.intake.choose') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm toolbar-end"
+              [disabled]="selectedPaths().length === 0"
+              (click)="clear()"
+            >
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('pdfPageOps.intake.clear') }}
+            </button>
+          </div>
+
+          @if (notice(); as note) {
+            <div class="banner error-banner" [class.banner-warning]="note.tone === 'warning'" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ note.text }}</span>
+            </div>
+          }
+
+          @if (fileItems().length > 0) {
+            <app-file-queue [items]="fileItems()" (remove)="removeFile($event)"></app-file-queue>
+          }
+        </div>
+      </section>
+
+      <section class="panel outcome-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t(copy.outputTitle) }}</h2>
+            <p class="panel-sub">{{ i18n.t(copy.outputSub) }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ outputBadge() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <div class="banner banner-warning repair-note" role="note">
+            <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+            <span>{{ i18n.t('pdfRepair.note.honesty') }}</span>
+          </div>
+          <p class="field-help">{{ i18n.t('pdfRepair.note.validation') }}</p>
+
+          <app-output-plan-card
+            [plan]="plan()"
+            [loading]="planLoading()"
+            [destinationLabel]="destinationLabel()"
+            [isDefaultDestination]="isDefaultDestination()"
+            (changeDestination)="chooseOutputFolder()"
+          ></app-output-plan-card>
+
+          @if (!isDefaultDestination()) {
+            <div class="destination-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="useOriginalFolders()">
+                {{ i18n.t('pdfPageOps.output.useOriginalFolders') }}
+              </button>
+            </div>
+          }
+
+          @if (jobErrorCopy(); as error) {
+            <div class="banner banner-danger error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <div class="banner-copy">
+                <strong>{{ error.title }}</strong>
+                <span>{{ error.description }}</span>
+              </div>
+            </div>
+          }
+
+          @if (actionMessage(); as message) {
+            <div class="banner banner-warning error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ message }}</span>
+            </div>
+          }
+
+          @if (actionHelper(); as helper) {
+            <p class="action-helper">{{ helper }}</p>
+          }
+
+          <div class="action-row">
+            <button type="button" class="btn btn-primary btn-lg action-primary" [disabled]="!canRun()" (click)="run()">
+              {{ primaryLabel() }}
+            </button>
+
+            @if (isPolling()) {
+              <button type="button" class="btn btn-ghost" (click)="cancel()">
+                {{ i18n.t('pdfPageOps.action.cancel') }}
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+
+    @if (showProgress()) {
+      <section class="panel progress-panel" [attr.aria-label]="i18n.t('pdfPageOps.progress.aria')">
+        <div class="panel-body progress-body">
+          <app-job-card [job]="jobResult()"></app-job-card>
+        </div>
+      </section>
+    }
+
+    @if (results().length > 0) {
+      <section class="panel repair-results" data-repair-results aria-labelledby="repair-results-title">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title" id="repair-results-title">{{ i18n.t('pdfRepair.results.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('pdfRepair.results.sub') }}</p>
+          </div>
+        </div>
+
+        <div class="panel-body repair-results-body">
+          @for (result of results(); track result.inputPath) {
+            <article class="repair-result" [attr.data-result]="result.inputPath">
+              <header class="repair-result-head">
+                <div>
+                  <h3 class="repair-file">{{ result.fileName }}</h3>
+                  <p class="field-help">{{ resultMeta(result) }}</p>
+                </div>
+                <span class="badge badge-neutral" [attr.data-repair-strategy]="result.strategy">
+                  {{ strategyLabel(result.strategy) }}
+                </span>
+              </header>
+
+              @if (result.strategy !== 'copy') {
+                <dl class="repair-stats">
+                  <div class="repair-stat">
+                    <dt>{{ i18n.t('pdfRepair.results.pagesRecovered') }}</dt>
+                    <dd>{{ result.pagesRecovered }}</dd>
+                  </div>
+                  <div class="repair-stat">
+                    <dt>{{ i18n.t('pdfRepair.results.objectsRecovered') }}</dt>
+                    <dd>{{ result.objectsRecovered }}</dd>
+                  </div>
+                  @if (result.objectsSkipped > 0) {
+                    <div class="repair-stat">
+                      <dt>{{ i18n.t('pdfRepair.results.objectsSkipped') }}</dt>
+                      <dd>{{ result.objectsSkipped }}</dd>
+                    </div>
+                  }
+                  @if (result.streamLengthsFixed > 0) {
+                    <div class="repair-stat">
+                      <dt>{{ i18n.t('pdfRepair.results.streamLengthsFixed') }}</dt>
+                      <dd>{{ result.streamLengthsFixed }}</dd>
+                    </div>
+                  }
+                  @if (result.compressedObjects > 0) {
+                    <div class="repair-stat">
+                      <dt>{{ i18n.t('pdfRepair.results.compressedObjects') }}</dt>
+                      <dd>{{ result.compressedObjects }}</dd>
+                    </div>
+                  }
+                </dl>
+              }
+
+              @if (result.warnings.length > 0) {
+                <div class="repair-warnings" data-repair-warnings>
+                  <h4 class="repair-warnings-title">{{ i18n.t('pdfRepair.results.warnings') }}</h4>
+                  <ul class="repair-warnings-list">
+                    @for (warning of result.warnings; track warning) {
+                      <li class="repair-warning">{{ warning }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+
+              @if (result.libraryError) {
+                <p class="field-help" data-repair-library-error>
+                  {{ i18n.t('pdfRepair.results.libraryError') }} {{ result.libraryError }}
+                </p>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    @if (terminalJob(); as job) {
+      <app-result-card
+        [job]="job"
+        [fileInfos]="outputInfos()"
+        [verification]="verification()"
+        [verificationLoading]="verificationLoading()"
+        [verificationUnavailable]="verificationUnavailable()"
+        [toolLabel]="toolLabel"
+        [verbPast]="verbPast"
+        (open)="onOpen($event)"
+        (reveal)="onReveal($event)"
+        (retryFailed)="retryFailed()"
+        (reset)="reset()"
+        (runAgainStarted)="onRunAgainStarted($event)"
+      ></app-result-card>
+    }
+  </div>
+</div>

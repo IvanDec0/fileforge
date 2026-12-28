@@ -316,7 +316,7 @@ describe('Home', () => {
   it('renders every workbench tool by default', () => {
     detectChanges(fixture);
 
-    expect(cardNames().length).toBe(51);
+    expect(cardNames().length).toBe(52);
     expect(filterChip('All').getAttribute('aria-pressed')).toBe('true');
   });
 
@@ -351,10 +351,10 @@ describe('Home', () => {
     expect(filterChip('Image').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('shows the twenty PDF tools under the PDF category', () => {
+  it('shows the twenty-one PDF tools under the PDF category', () => {
     detectChanges(fixture);
 
-    expect(component.categoryCounts()['pdf']).toBe(20);
+    expect(component.categoryCounts()['pdf']).toBe(21);
 
     filterChip('PDF').click();
     detectChanges(fixture);
@@ -379,6 +379,7 @@ describe('Home', () => {
       'PDF Flatten',
       'PDF Conformance',
       'PDF/A Converter',
+      'PDF Repair',
       'E-Invoice Inspector',
     ]);
   });
@@ -452,7 +453,7 @@ describe('Home', () => {
     ).click();
     detectChanges(fixture);
 
-    expect(cardNames().length).toBe(51);
+    expect(cardNames().length).toBe(52);
     expect(searchInput().value).toBe('');
     expect(filterChip('All').getAttribute('aria-pressed')).toBe('true');
   });
@@ -541,7 +542,7 @@ describe('Home', () => {
     expect(query<HTMLElement>('.home-recipes')?.textContent).toContain(
       'Outcomes, not one tool at a time.',
     );
-    expect(cardNames().length).toBe(51);
+    expect(cardNames().length).toBe(52);
   });
 
   it('hides recipes while a search query is active', () => {
@@ -633,7 +634,7 @@ describe('Home', () => {
       'The weekly summary is unavailable right now.',
     );
     expect(query('#home-tool-search')).not.toBeNull();
-    expect(cardNames().length).toBe(51);
+    expect(cardNames().length).toBe(52);
   });
 
   it('shows a skeleton while the week loads', () => {
@@ -666,7 +667,7 @@ describe('Home', () => {
     expect(section?.querySelector('a')?.getAttribute('href')).toBe(
       '/automations',
     );
-    expect(cardNames().length).toBe(51);
+    expect(cardNames().length).toBe(52);
   });
 
   it('hides the folder-rule card when there are no rules', async () => {

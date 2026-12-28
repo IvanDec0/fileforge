@@ -1011,6 +1011,41 @@ var canonicalDocCodes = canonicalCodeFamilies{
 	},
 }
 
+// canonicalMetadataCodes classifies the metadata inspector and scrubber.
+// Unsupported formats, malformed inputs, encrypted PDFs and option problems are
+// deterministic validation/unsupported failures. Read and scrub I/O failures
+// are the only execution-family codes; verification failures are deliberately
+// unclassified because retrying the same input cannot fix them.
+var canonicalMetadataCodes = canonicalCodeFamilies{
+	validation: []string{
+		"METADATA_ENCRYPTED",
+		"METADATA_INPUT_LIMIT",
+		"METADATA_INPUT_REQUIRED",
+		"METADATA_INVALID_INPUT",
+		"METADATA_MODE_INVALID",
+		"METADATA_OPTION_INVALID",
+		"METADATA_OUTPUT_COLLIDES_INPUT",
+		"METADATA_OUTPUT_DIR_INVALID",
+		"METADATA_OUTPUT_EXISTS",
+	},
+	unsupported: []string{
+		"METADATA_SCRUB_UNSUPPORTED",
+		"METADATA_UNSUPPORTED_FORMAT",
+	},
+	cancelled: []string{
+		"METADATA_CANCELLED",
+	},
+	execution: []string{
+		"METADATA_READ_FAILED",
+		"METADATA_SCRUB_FAILED",
+	},
+	unclassified: []string{
+		// A produced file that still carries a category the options asked to
+		// remove is deterministic: retrying the same input cannot help.
+		"METADATA_VERIFY_FAILED",
+	},
+}
+
 var canonicalCodeTable = buildCanonicalCodeTable(
 	canonicalImageCodes,
 	canonicalOutputNameCodes,
@@ -1021,6 +1056,7 @@ var canonicalCodeTable = buildCanonicalCodeTable(
 	canonicalWebCodes,
 	canonicalFilesCodes,
 	canonicalDocCodes,
+	canonicalMetadataCodes,
 	canonicalPresetCodeFamilies,
 	canonicalSystemCodes,
 )

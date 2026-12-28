@@ -845,6 +845,26 @@ func TestCanonicalErrorCodeClassifiesNetworkOffline(t *testing.T) {
 	})
 }
 
+func TestCanonicalErrorCodeClassifiesMetadataCodes(t *testing.T) {
+	assertCanonicalCodes(t, map[string]string{
+		"METADATA_ENCRYPTED":             ErrorCodeValidationInvalidInput,
+		"METADATA_INPUT_LIMIT":           ErrorCodeValidationInvalidInput,
+		"METADATA_INPUT_REQUIRED":        ErrorCodeValidationInvalidInput,
+		"METADATA_INVALID_INPUT":         ErrorCodeValidationInvalidInput,
+		"METADATA_MODE_INVALID":          ErrorCodeValidationInvalidInput,
+		"METADATA_OPTION_INVALID":        ErrorCodeValidationInvalidInput,
+		"METADATA_OUTPUT_COLLIDES_INPUT": ErrorCodeValidationInvalidInput,
+		"METADATA_OUTPUT_DIR_INVALID":    ErrorCodeValidationInvalidInput,
+		"METADATA_OUTPUT_EXISTS":         ErrorCodeValidationInvalidInput,
+		"METADATA_SCRUB_UNSUPPORTED":     ErrorCodeUnsupportedFormat,
+		"METADATA_UNSUPPORTED_FORMAT":    ErrorCodeUnsupportedFormat,
+		"METADATA_CANCELLED":             ErrorCodeCancelledByUser,
+		"METADATA_READ_FAILED":           ErrorCodeExecIOTransient,
+		"METADATA_SCRUB_FAILED":          ErrorCodeExecIOTransient,
+		"METADATA_VERIFY_FAILED":         ErrorCodeUnclassified,
+	})
+}
+
 func TestCanonicalErrorCodeClassifiesDocCodes(t *testing.T) {
 	assertCanonicalCodes(t, map[string]string{
 		"DOC_TO_MARKDOWN_INPUT_REQUIRED":      ErrorCodeValidationInvalidInput,

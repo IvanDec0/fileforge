@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"fileforge-desktop/internal/pdf/engine"
 	"fileforge-desktop/internal/testutil"
 
 	"github.com/IvanDec0/go-pdfgen/pdfedit"
@@ -274,6 +275,56 @@ func addTextAnnotationForTool(t *testing.T, inputPath, outputPath string) {
 	}
 	if err := doc.Save(outputPath, pdfedit.SaveOptions{}); err != nil {
 		t.Fatalf("save annotated PDF: %v", err)
+	}
+}
+
+// minimalPDFAFixtureBytes builds a tiny one-page PDF/A fixture with the XMP
+// identifier and an output intent carrying an embedded profile stream. It is
+// intentionally valid for the built-in readiness checks without needing
+// Ghostscript, so fake-runner and UI tests stay deterministic.
+func minimalPDFAFixtureBytes(part, conformance string) []byte {
+	xmp := fmt.Sprintf(`<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>`+
+		`<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">`+
+		`<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">`+
+		`<pdfaid:part>%s</pdfaid:part><pdfaid:conformance>%s</pdfaid:conformance>`+
+		`</rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="w"?>`, part, conformance)
+	icc := "fake-icc-profile"
+
+	var builder strings.Builder
+	builder.WriteString("%PDF-1.7\n")
+	offsets := make([]int, 8)
+	addObject := func(index int, body string) {
+		offsets[index] = builder.Len()
+		fmt.Fprintf(&builder, "%d 0 obj\n%s\nendobj\n", index, body)
+	}
+	addObject(1, "<< /Type /Catalog /Pages 2 0 R /Metadata 5 0 R /OutputIntents [6 0 R] >>")
+	addObject(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+	addObject(3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents 4 0 R >>")
+	addObject(4, "<< /Length 0 >>\nstream\n\nendstream")
+	addObject(5, fmt.Sprintf("<< /Type /Metadata /Subtype /XML /Length %d >>\nstream\n%s\nendstream", len(xmp), xmp))
+	addObject(6, "<< /Type /OutputIntent /S /GTS_PDFA1 /OutputConditionIdentifier (sRGB) /DestOutputProfile 7 0 R >>")
+	addObject(7, fmt.Sprintf("<< /N 3 /Length %d >>\nstream\n%s\nendstream", len(icc), icc))
+
+	xrefOffset := builder.Len()
+	builder.WriteString("xref\n0 8\n0000000000 65535 f \n")
+	for index := 1; index < 8; index++ {
+		fmt.Fprintf(&builder, "%010d 00000 n \n", offsets[index])
+	}
+	fmt.Fprintf(&builder, "trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", xrefOffset)
+	return []byte(builder.String())
+}
+
+func writeMinimalPDFAFixture(t *testing.T, path, profile string) {
+	t.Helper()
+	part, conformance := "2", "B"
+	switch profile {
+	case engine.ConformanceProfilePDFA1B:
+		part = "1"
+	case engine.ConformanceProfilePDFA3B:
+		part = "3"
+	}
+	if err := os.WriteFile(path, minimalPDFAFixtureBytes(part, conformance), 0o644); err != nil {
+		t.Fatalf("write PDF/A fixture: %v", err)
 	}
 }
 

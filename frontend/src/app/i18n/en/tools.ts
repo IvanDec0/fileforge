@@ -235,6 +235,11 @@ export const toolsEn = {
   'tools.tool.pdf.conformance.description':
     'Check PDF/A and PDF/UA readiness, and run veraPDF authoritative validation when it is installed.',
 
+  'tools.tool.pdf.pdfa.name': 'PDF/A Converter',
+  'tools.tool.pdf.pdfa.navName': 'PDF/A',
+  'tools.tool.pdf.pdfa.description':
+    'Convert PDFs to PDF/A-1b, PDF/A-2b or PDF/A-3b with Ghostscript and validate the result.',
+
   'tools.tool.pdf.einvoice.name': 'E-Invoice Inspector',
   'tools.tool.pdf.einvoice.navName': 'E-Invoice',
   'tools.tool.pdf.einvoice.description':

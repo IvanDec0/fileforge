@@ -188,6 +188,11 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'pdf-pdfa',
+    loadComponent: () =>
+      import('./components/pdf-pdfa/pdf-pdfa').then((m) => m.PdfPdfa),
+  },
+  {
     path: 'pdf-einvoice',
     loadComponent: () =>
       import('./components/pdf-einvoice/pdf-einvoice').then(

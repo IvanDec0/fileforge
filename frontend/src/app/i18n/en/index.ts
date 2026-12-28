@@ -40,6 +40,7 @@ import { pdfFromImagesEn } from './pdf-from-images';
 import { pdfFlattenEn } from './pdf-flatten';
 import { pdfFormsEn } from './pdf-forms';
 import { pdfConformanceEn } from './pdf-conformance';
+import { pdfPdfaEn } from './pdf-pdfa';
 import { pdfEinvoiceEn } from './pdf-einvoice';
 import { pdfProtectEn } from './pdf-protect';
 import { pdfMergeEn } from './pdf-merge';
@@ -126,6 +127,7 @@ export const en = {
   ...pdfFlattenEn,
   ...pdfFormsEn,
   ...pdfConformanceEn,
+  ...pdfPdfaEn,
   ...pdfEinvoiceEn,
   ...pdfProtectEn,
   ...recipesEn,

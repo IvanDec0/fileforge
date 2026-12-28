@@ -233,6 +233,11 @@ export const toolsEs = {
   'tools.tool.pdf.conformance.description':
     'Comprueba la preparación para PDF/A y PDF/UA y ejecuta la validación autoritativa de veraPDF cuando está instalado.',
 
+  'tools.tool.pdf.pdfa.name': 'Conversor a PDF/A',
+  'tools.tool.pdf.pdfa.navName': 'PDF/A',
+  'tools.tool.pdf.pdfa.description':
+    'Convierte PDF a PDF/A-1b, PDF/A-2b o PDF/A-3b con Ghostscript y valida el resultado.',
+
   'tools.tool.pdf.einvoice.name': 'Inspector de facturas electrónicas',
   'tools.tool.pdf.einvoice.navName': 'Factura electrónica',
   'tools.tool.pdf.einvoice.description':

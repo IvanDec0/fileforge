@@ -163,6 +163,12 @@ var transientDetailCodesByTool = map[string]map[string]struct{}{
 		"CONFORMANCE_FAILED":              {},
 		"CONFORMANCE_REPORT_WRITE_FAILED": {},
 	},
+	// Ghostscript process and output write failures are transient. Missing
+	// Ghostscript, invalid profiles and verification failures stay
+	// deterministic.
+	"tool.pdf.pdfa": {
+		"PDF_PDFA_FAILED": {},
+	},
 	// Report I/O and batch orchestration are transient. A missing or malformed
 	// invoice, a non-CII attachment and an unknown profile are deterministic.
 	"tool.pdf.einvoice": {

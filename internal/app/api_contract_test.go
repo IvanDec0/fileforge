@@ -42,8 +42,8 @@ func TestListToolsContract(t *testing.T) {
 	if !response.Success {
 		t.Fatalf("ListTools failed: %s", response.Message)
 	}
-	if len(response.Tools) != 50 {
-		t.Fatalf("listed tools = %d, want 50", len(response.Tools))
+	if len(response.Tools) != 51 {
+		t.Fatalf("listed tools = %d, want 51", len(response.Tools))
 	}
 
 	ids := make([]string, 0, len(response.Tools))

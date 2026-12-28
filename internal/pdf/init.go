@@ -22,4 +22,5 @@ func init() {
 	registry.GetGlobalRegistry().SafeRegisterTool(NewFlattenTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewConformanceTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewEinvoiceTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewPDFATool())
 }

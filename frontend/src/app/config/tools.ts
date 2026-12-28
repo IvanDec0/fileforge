@@ -975,6 +975,27 @@ export const TOOLS: readonly ToolDefinition[] = [
     ],
   },
   {
+    id: 'tool.pdf.pdfa',
+    name: 'PDF/A Converter',
+    navName: 'PDF/A',
+    description:
+      'Convert PDFs to PDF/A-1b, PDF/A-2b or PDF/A-3b with Ghostscript and validate the result.',
+    route: '/pdf-pdfa',
+    category: 'pdf',
+    icon: ShieldCheck,
+    formats: ['PDF'],
+    keywords: [
+      'pdf',
+      'pdfa',
+      'pdf/a',
+      'archive',
+      'archival',
+      'conformance',
+      'ghostscript',
+      'validate',
+    ],
+  },
+  {
     id: 'tool.pdf.einvoice',
     name: 'E-Invoice Inspector',
     navName: 'E-Invoice',

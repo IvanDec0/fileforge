@@ -1066,6 +1066,31 @@
     ]
   },
   {
+    "toolId": "tool.pdf.pdfa",
+    "name": "PDF/A Converter",
+    "description": "Convert PDFs to PDF/A-1b, PDF/A-2b or PDF/A-3b with Ghostscript and validate the result",
+    "domain": "pdf",
+    "capability": "tool.pdf.pdfa",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "pdf"
+    ],
+    "outputExtensions": [
+      "pdf"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "pdf",
+      "pdfa",
+      "archive",
+      "conformance",
+      "ghostscript"
+    ],
+    "resourceClass": "cpu"
+  },
+  {
     "toolId": "tool.pdf.protect",
     "name": "PDF Protect",
     "description": "Encrypt with AES-128 or AES-256, remove encryption, or change print/copy/modify permissions",

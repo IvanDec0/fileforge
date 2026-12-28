@@ -146,6 +146,51 @@ func TestAnalyzeSignaturesWithoutTrustBundleAndUntrustedBundle(t *testing.T) {
 	}
 }
 
+func TestSelfSignedCertificateSignsAndVerifiesWithBundle(t *testing.T) {
+	for _, kind := range []string{"rsa", "ecdsa"} {
+		t.Run(kind, func(t *testing.T) {
+			dir := t.TempDir()
+			input := filepath.Join(dir, "doc.pdf")
+			output := filepath.Join(dir, "doc_signed.pdf")
+			writeSignTestPDF(t, input)
+			identity := testutil.NewSelfSignedIdentity(t, kind)
+			pfxPath := filepath.Join(dir, "self-signed.p12")
+			identity.WritePFX(t, pfxPath, signTestPassword)
+
+			outcome, signErr := SignPDF(context.Background(), input, output, SignOptions{
+				CertificatePath: pfxPath,
+				Password:        signTestPassword,
+				Name:            "Self Signed",
+			})
+			if signErr != nil {
+				t.Fatalf("SignPDF self-signed: %v", signErr)
+			}
+			if !outcome.Verified || !outcome.SignatureValid || !outcome.DigestValid {
+				t.Fatalf("self-signed outcome = %+v", outcome)
+			}
+
+			bundlePath := filepath.Join(dir, "self-signed-roots.pem")
+			identity.WriteRootBundle(t, bundlePath)
+			report, verifyErr := AnalyzeSignatures(context.Background(), output, VerifySignatureOptions{
+				TrustBundlePath: bundlePath,
+			})
+			if verifyErr != nil {
+				t.Fatalf("AnalyzeSignatures self-signed: %v", verifyErr)
+			}
+			if report.SignatureCount != 1 || len(report.Signatures) != 1 {
+				t.Fatalf("self-signed report = %+v", report)
+			}
+			signature := report.Signatures[0]
+			if !signature.SignatureValid || !signature.DigestValid || !signature.ChainTrusted {
+				t.Fatalf("self-signed signature = %+v", signature)
+			}
+			if !strings.Contains(signature.SignerSubject, "FileForge Self-Signed Signer") {
+				t.Fatalf("self-signed subject = %q", signature.SignerSubject)
+			}
+		})
+	}
+}
+
 func TestAnalyzeSignaturesReportsTamperedAndTrailingChanges(t *testing.T) {
 	dir := t.TempDir()
 	signedPath, _, _ := signTestPDFWithIdentity(t, dir, "doc", "rsa")

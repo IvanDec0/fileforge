@@ -131,6 +131,67 @@ func NewSigningIdentity(t testing.TB, kind string) SigningIdentity {
 	}
 }
 
+// NewSelfSignedIdentity generates a single self-signed signing certificate for
+// kind "rsa" or "ecdsa". No CA is involved: the leaf is its own trust anchor.
+func NewSelfSignedIdentity(t testing.TB, kind string) SigningIdentity {
+	t.Helper()
+
+	var key crypto.Signer
+	var err error
+	switch kind {
+	case "rsa":
+		key, err = rsa.GenerateKey(rand.Reader, 2048)
+		if err != nil {
+			t.Fatalf("generate RSA self-signed key: %v", err)
+		}
+	case "ecdsa":
+		key, err = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatalf("generate ECDSA self-signed key: %v", err)
+		}
+	default:
+		t.Fatalf("unknown signing identity kind %q", kind)
+	}
+
+	notBefore := time.Now().UTC().Add(-24 * time.Hour).Truncate(time.Second)
+	notAfter := time.Now().UTC().Add(365 * 24 * time.Hour).Truncate(time.Second)
+	template := &x509.Certificate{
+		SerialNumber:          big.NewInt(3003),
+		Subject:               pkix.Name{CommonName: "FileForge Self-Signed Signer", Organization: []string{"FileForge"}},
+		NotBefore:             notBefore,
+		NotAfter:              notAfter,
+		BasicConstraintsValid: true,
+		KeyUsage:              x509.KeyUsageDigitalSignature | x509.KeyUsageContentCommitment,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, template, template, key.Public(), key)
+	if err != nil {
+		t.Fatalf("create self-signed certificate: %v", err)
+	}
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatalf("parse self-signed certificate: %v", err)
+	}
+	keyPEM, err := KeyPEMFor(key, "pkcs8")
+	if err != nil {
+		t.Fatalf("encode self-signed key: %v", err)
+	}
+	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Raw})
+	pool := x509.NewCertPool()
+	pool.AddCert(cert)
+
+	return SigningIdentity{
+		Kind:     kind,
+		RootCert: cert,
+		LeafCert: cert,
+		LeafKey:  key,
+		RootKey:  key,
+		RootPool: pool,
+		CertPEM:  certPEM,
+		RootPEM:  certPEM,
+		KeyPEM:   keyPEM,
+	}
+}
+
 // KeyPEMFor encodes a private key as PKCS#8, PKCS#1 or SEC 1 (EC) PEM.
 func KeyPEMFor(key crypto.Signer, format string) ([]byte, error) {
 	switch format {

@@ -205,6 +205,18 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'pdf-sign',
+    loadComponent: () =>
+      import('./components/pdf-sign/pdf-sign').then((m) => m.PdfSign),
+  },
+  {
+    path: 'pdf-verify-signature',
+    loadComponent: () =>
+      import('./components/pdf-verify-signature/pdf-verify-signature').then(
+        (m) => m.PdfVerifySignature,
+      ),
+  },
+  {
     path: 'pdf-to-docx',
     loadComponent: () =>
       import('./components/pdf-to-docx/pdf-to-docx').then(

@@ -44,6 +44,8 @@ import { pdfPdfaEn } from './pdf-pdfa';
 import { pdfRepairEn } from './pdf-repair';
 import { pdfEinvoiceEn } from './pdf-einvoice';
 import { pdfProtectEn } from './pdf-protect';
+import { pdfSignEn } from './pdf-sign';
+import { pdfVerifySignatureEn } from './pdf-verify-signature';
 import { pdfMergeEn } from './pdf-merge';
 import { pdfOcrEn } from './pdf-ocr';
 import { pdfOptimizeEn } from './pdf-optimize';
@@ -132,6 +134,8 @@ export const en = {
   ...pdfRepairEn,
   ...pdfEinvoiceEn,
   ...pdfProtectEn,
+  ...pdfSignEn,
+  ...pdfVerifySignatureEn,
   ...recipesEn,
   ...recipeRunEn,
   ...fileDropEn,

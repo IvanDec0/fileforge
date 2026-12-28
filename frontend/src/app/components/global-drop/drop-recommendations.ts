@@ -180,6 +180,8 @@ export function recommendDropTools(
     routes.add('/pdf-pdfa');
     routes.add('/pdf-repair');
     routes.add('/pdf-einvoice');
+    routes.add('/pdf-sign');
+    routes.add('/pdf-verify-signature');
   }
 
   if (markdownCount > 0) {

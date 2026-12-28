@@ -36,5 +36,19 @@ export const toolErrorEs = {
   'toolError.sidecarInvalid.title': 'Ese archivo de checksums no se puede usar.',
   'toolError.sidecarInvalid.description':
     'No tiene una línea de huella usable para este archivo. Elige otro archivo de checksums.',
+  'toolError.invalidPassword.title': 'La contraseña del certificado es incorrecta.',
+  'toolError.invalidPassword.description':
+    'Ingresa la contraseña del certificado PKCS#12 y vuelve a intentarlo.',
+  'toolError.invalidCertificate.title':
+    'No se pudo usar el certificado o la clave.',
+  'toolError.invalidCertificate.description':
+    'Elige un archivo PKCS#12 válido, o un certificado PEM con su clave privada correspondiente.',
+  'toolError.alreadySigned.title': 'Este PDF ya tiene una firma.',
+  'toolError.alreadySigned.description':
+    'La firma PAdES B-B no admite contrafirmas. Usa un PDF sin firmas existentes.',
+  'toolError.trustBundleInvalid.title':
+    'Ese paquete de confianza no se puede usar.',
+  'toolError.trustBundleInvalid.description':
+    'Elige un archivo PEM con certificados raíz e intermedios.',
   'toolError.generic.title': 'Algo salió mal.',
 } as const;

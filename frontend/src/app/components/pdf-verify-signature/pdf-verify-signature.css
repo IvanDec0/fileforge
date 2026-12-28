@@ -1,0 +1,156 @@
+:host {
+  display: block;
+}
+
+.path-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.path-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.verify-note {
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.verify-results-body {
+  display: grid;
+  gap: 16px;
+}
+
+.verify-result {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.verify-result-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.verify-file {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.verify-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.signature-card {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.signature-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.signature-field {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.signature-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px 16px;
+  margin: 0 0 12px;
+}
+
+.signature-fact {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.signature-fact dt {
+  color: var(--text-soft);
+  font-size: 0.75rem;
+}
+
+.signature-fact dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+
+.signature-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.signature-warnings {
+  margin-top: 10px;
+}
+
+.signature-warnings-title {
+  margin: 0 0 6px;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.signature-warnings-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.signature-warning {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--warning);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.signature-warning-code {
+  color: var(--warning);
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, monospace);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .path-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

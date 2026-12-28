@@ -1,0 +1,366 @@
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div class="page-head-copy">
+        <p class="eyebrow">{{ i18n.t(copy.eyebrow) }}</p>
+        <h1 class="page-title">
+          {{ i18n.t(copy.titleLead) }}
+          <em>{{ i18n.t(copy.titleTail) }}</em>
+        </h1>
+        <p class="page-sub">{{ i18n.t(copy.sub) }}</p>
+      </div>
+
+      <span class="badge badge-neutral page-local">
+        <svg [lucideIcon]="verifyIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+        {{ i18n.t('pdfPageOps.page.localBadge') }}
+      </span>
+      <app-open-window-action />
+    </div>
+  </header>
+
+  <div class="page-stack">
+    <div class="flow-grid">
+      <section class="panel intake-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t(copy.intakeTitle) }}</h2>
+            <p class="panel-sub">{{ i18n.t(copy.intakeSub) }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ fileCountLabel() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <app-file-drop
+            [accept]="acceptAttribute"
+            [title]="i18n.t(copy.dropTitle)"
+            [hint]="i18n.t(copy.dropHint)"
+            [ariaLabel]="i18n.t(copy.dropAria)"
+            [nativePicker]="true"
+            (pathsSelected)="onPathsSelected($event)"
+            (browseRequested)="chooseFiles()"
+          ></app-file-drop>
+
+          <div class="toolbar" role="group" [attr.aria-label]="i18n.t('pdfPageOps.intake.actionsAria')">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('pdfPageOps.intake.choose') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm toolbar-end"
+              [disabled]="selectedPaths().length === 0"
+              (click)="clear()"
+            >
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('pdfPageOps.intake.clear') }}
+            </button>
+          </div>
+
+          @if (notice(); as note) {
+            <div class="banner error-banner" [class.banner-warning]="note.tone === 'warning'" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ note.text }}</span>
+            </div>
+          }
+
+          @if (fileItems().length > 0) {
+            <app-file-queue [items]="fileItems()" (remove)="removeFile($event)"></app-file-queue>
+          }
+        </div>
+      </section>
+
+      <section class="panel outcome-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t(copy.outputTitle) }}</h2>
+            <p class="panel-sub">{{ i18n.t(copy.outputSub) }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ outputBadge() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <div class="field">
+            <label class="label" for="pdf-verify-trust-bundle">{{ i18n.t('pdfVerifySignature.trust.label') }}</label>
+            <div class="path-row">
+              <input
+                id="pdf-verify-trust-bundle"
+                class="input mono"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                [attr.placeholder]="i18n.t('pdfVerifySignature.trust.placeholder')"
+                [value]="trustBundlePath()"
+                (input)="onTrustBundleInput($event)"
+              />
+              <button type="button" class="btn btn-secondary btn-sm" data-verify-browse-bundle (click)="chooseTrustBundle()">
+                {{ i18n.t('pdfVerifySignature.trust.chooseFile') }}
+              </button>
+              @if (trustBundlePath().length > 0) {
+                <button type="button" class="btn btn-ghost btn-sm" (click)="clearTrustBundle()">
+                  {{ i18n.t('pdfVerifySignature.trust.clear') }}
+                </button>
+              }
+            </div>
+            <p class="field-help">{{ i18n.t('pdfVerifySignature.trust.help') }}</p>
+          </div>
+
+          <div class="banner banner-warning verify-note" role="note">
+            <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+            <span>{{ i18n.t('pdfVerifySignature.note.limitations') }}</span>
+          </div>
+
+          <app-output-plan-card
+            [plan]="plan()"
+            [loading]="planLoading()"
+            [destinationLabel]="destinationLabel()"
+            [isDefaultDestination]="isDefaultDestination()"
+            (changeDestination)="chooseOutputFolder()"
+          ></app-output-plan-card>
+
+          @if (!isDefaultDestination()) {
+            <div class="destination-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="useOriginalFolders()">
+                {{ i18n.t('pdfPageOps.output.useOriginalFolders') }}
+              </button>
+            </div>
+          }
+
+          @if (jobErrorCopy(); as error) {
+            <div class="banner banner-danger error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <div class="banner-copy">
+                <strong>{{ error.title }}</strong>
+                <span>{{ error.description }}</span>
+              </div>
+            </div>
+          }
+
+          @if (actionMessage(); as message) {
+            <div class="banner banner-warning error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ message }}</span>
+            </div>
+          }
+
+          @if (actionHelper(); as helper) {
+            <p class="action-helper">{{ helper }}</p>
+          }
+
+          <div class="action-row">
+            <button type="button" class="btn btn-primary btn-lg action-primary" [disabled]="!canRun()" (click)="run()">
+              {{ primaryLabel() }}
+            </button>
+
+            @if (isPolling()) {
+              <button type="button" class="btn btn-ghost" (click)="cancel()">
+                {{ i18n.t('pdfPageOps.action.cancel') }}
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+
+    @if (showProgress()) {
+      <section class="panel progress-panel" [attr.aria-label]="i18n.t('pdfPageOps.progress.aria')">
+        <div class="panel-body progress-body">
+          <app-job-card [job]="jobResult()"></app-job-card>
+        </div>
+      </section>
+    }
+
+    @if (results().length > 0) {
+      <section class="panel verify-results" data-verify-results aria-labelledby="verify-results-title">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title" id="verify-results-title">{{ i18n.t('pdfVerifySignature.results.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('pdfVerifySignature.results.sub') }}</p>
+          </div>
+        </div>
+
+        <div class="panel-body verify-results-body">
+          @for (result of results(); track result.inputPath) {
+            <article class="verify-result" [attr.data-result]="result.inputPath">
+              <header class="verify-result-head">
+                <div>
+                  <h3 class="verify-file">{{ result.fileName }}</h3>
+                  <p class="field-help">
+                    {{ result.trustBundleUsed ? i18n.t('pdfVerifySignature.results.bundleUsed') : i18n.t('pdfVerifySignature.results.bundleNotUsed') }}
+                  </p>
+                </div>
+                <span
+                  class="badge"
+                  [class.badge-success]="resultValid(result)"
+                  [class.badge-danger]="result.signatureCount > 0 && !result.allSignaturesValid"
+                  [class.badge-neutral]="result.signatureCount === 0"
+                  data-verify-verdict
+                >
+                  @if (result.signatureCount === 0) {
+                    {{ i18n.t('pdfVerifySignature.results.verdict.unsigned') }}
+                  } @else if (resultValid(result)) {
+                    {{ i18n.t('pdfVerifySignature.results.verdict.valid') }}
+                  } @else {
+                    {{ i18n.t('pdfVerifySignature.results.verdict.invalid') }}
+                  }
+                </span>
+              </header>
+
+              <div class="verify-summary" role="list">
+                <span class="badge badge-neutral" role="listitem" data-summary="total">
+                  {{ i18n.t('pdfVerifySignature.results.total') }} {{ result.summary.total }}
+                </span>
+                <span class="badge badge-success" role="listitem" data-summary="valid">
+                  {{ i18n.t('pdfVerifySignature.flag.valid') }} {{ result.summary.valid }}
+                </span>
+                <span class="badge badge-danger" role="listitem" data-summary="invalid">
+                  {{ i18n.t('pdfVerifySignature.flag.invalid') }} {{ result.summary.invalid }}
+                </span>
+                <span class="badge badge-neutral" role="listitem" data-summary="trusted">
+                  {{ i18n.t('pdfVerifySignature.results.trusted') }} {{ result.summary.trusted }}
+                </span>
+                <span class="badge badge-warning" role="listitem" data-summary="warnings">
+                  {{ i18n.t('pdfVerifySignature.results.warnings') }} {{ result.summary.withWarnings }}
+                </span>
+              </div>
+
+              @if (result.signatureCount === 0) {
+                <p class="field-help" data-no-signatures>
+                  {{ result.message || i18n.t('pdfVerifySignature.results.noSignatures') }}
+                </p>
+              }
+
+              @for (signature of result.signatures; track signature.fieldName + '|' + signature.page) {
+                <article
+                  class="signature-card"
+                  [attr.data-signature-field]="signature.fieldName"
+                  [attr.data-signature-valid]="signatureValid(signature) ? 'true' : 'false'"
+                >
+                  <header class="signature-head">
+                    <div>
+                      <h4 class="signature-field">{{ signature.fieldName || i18n.t('pdfVerifySignature.signature.unnamed') }}</h4>
+                      <p class="field-help">{{ signatureMeta(signature) }}</p>
+                    </div>
+                    <span
+                      class="badge"
+                      [class.badge-success]="signatureValid(signature)"
+                      [class.badge-danger]="!signatureValid(signature)"
+                      data-signature-verdict
+                    >
+                      {{ signatureValid(signature) ? i18n.t('pdfVerifySignature.flag.valid') : i18n.t('pdfVerifySignature.flag.invalid') }}
+                    </span>
+                  </header>
+
+                  <dl class="signature-facts">
+                    <div class="signature-fact">
+                      <dt>{{ i18n.t('pdfVerifySignature.signature.signer') }}</dt>
+                      <dd>{{ signature.signerSubject }}</dd>
+                    </div>
+                    <div class="signature-fact">
+                      <dt>{{ i18n.t('pdfVerifySignature.signature.issuer') }}</dt>
+                      <dd>{{ signature.signerIssuer }}</dd>
+                    </div>
+                    <div class="signature-fact">
+                      <dt>{{ i18n.t('pdfVerifySignature.signature.serial') }}</dt>
+                      <dd>{{ signature.serialNumber }}</dd>
+                    </div>
+                    <div class="signature-fact">
+                      <dt>{{ i18n.t('pdfVerifySignature.signature.signingTime') }}</dt>
+                      <dd>{{ signature.signingTime || '—' }}</dd>
+                    </div>
+                    <div class="signature-fact">
+                      <dt>{{ i18n.t('pdfVerifySignature.signature.subFilter') }}</dt>
+                      <dd>{{ signature.subFilter }}</dd>
+                    </div>
+                    @if (signature.name) {
+                      <div class="signature-fact">
+                        <dt>{{ i18n.t('pdfVerifySignature.signature.name') }}</dt>
+                        <dd>{{ signature.name }}</dd>
+                      </div>
+                    }
+                    @if (signature.reason) {
+                      <div class="signature-fact">
+                        <dt>{{ i18n.t('pdfVerifySignature.signature.reason') }}</dt>
+                        <dd>{{ signature.reason }}</dd>
+                      </div>
+                    }
+                    @if (signature.location) {
+                      <div class="signature-fact">
+                        <dt>{{ i18n.t('pdfVerifySignature.signature.location') }}</dt>
+                        <dd>{{ signature.location }}</dd>
+                      </div>
+                    }
+                    @if (signature.contactInfo) {
+                      <div class="signature-fact">
+                        <dt>{{ i18n.t('pdfVerifySignature.signature.contact') }}</dt>
+                        <dd>{{ signature.contactInfo }}</dd>
+                      </div>
+                    }
+                  </dl>
+
+                  @if (signature.trailingChanges > 0) {
+                    <p class="field-help" data-trailing-changes>
+                      {{ trailingChangesLabel(signature.trailingChanges) }}
+                    </p>
+                  }
+
+                  <div class="signature-checks" role="list">
+                    @for (check of signatureChecks(signature); track check.key) {
+                      <span
+                        class="badge"
+                        [class.badge-success]="check.pass"
+                        [class.badge-danger]="!check.pass"
+                        role="listitem"
+                        [attr.data-check]="check.key"
+                        [attr.data-pass]="check.pass"
+                      >
+                        {{ check.label }}: {{ check.text }}
+                      </span>
+                    }
+                  </div>
+
+                  @if (signature.error) {
+                    <div class="banner banner-danger error-banner" role="alert" data-signature-error>
+                      <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+                      <span>{{ signature.error }}</span>
+                    </div>
+                  }
+
+                  @if (signature.warnings.length > 0) {
+                    <div class="signature-warnings" data-signature-warnings>
+                      <h5 class="signature-warnings-title">{{ i18n.t('pdfVerifySignature.signature.warnings') }}</h5>
+                      <ul class="signature-warnings-list">
+                        @for (warning of signature.warnings; track warning.code + '|' + warning.message) {
+                          <li class="signature-warning" [attr.data-warning-code]="warning.code">
+                            <span class="signature-warning-code">{{ warning.code }}</span>
+                            <span>{{ warning.message }}</span>
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
+                </article>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    @if (terminalJob(); as job) {
+      <app-result-card
+        [job]="job"
+        [fileInfos]="outputInfos()"
+        [verification]="verification()"
+        [verificationLoading]="verificationLoading()"
+        [verificationUnavailable]="verificationUnavailable()"
+        [toolLabel]="toolLabel"
+        [verbPast]="verbPast"
+        (open)="onOpen($event)"
+        (reveal)="onReveal($event)"
+        (retryFailed)="retryFailed()"
+        (reset)="reset()"
+        (runAgainStarted)="onRunAgainStarted($event)"
+      ></app-result-card>
+    }
+  </div>
+</div>

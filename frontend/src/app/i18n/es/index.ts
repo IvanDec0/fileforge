@@ -47,6 +47,8 @@ import { pdfPdfaEs } from './pdf-pdfa';
 import { pdfRepairEs } from './pdf-repair';
 import { pdfEinvoiceEs } from './pdf-einvoice';
 import { pdfProtectEs } from './pdf-protect';
+import { pdfSignEs } from './pdf-sign';
+import { pdfVerifySignatureEs } from './pdf-verify-signature';
 import { pdfMergeEs } from './pdf-merge';
 import { pdfOcrEs } from './pdf-ocr';
 import { pdfOptimizeEs } from './pdf-optimize';
@@ -135,6 +137,8 @@ export const es: Record<TranslationKey, DictionaryValue> = {
   ...pdfRepairEs,
   ...pdfEinvoiceEs,
   ...pdfProtectEs,
+  ...pdfSignEs,
+  ...pdfVerifySignatureEs,
   ...recipesEs,
   ...recipeRunEs,
   ...fileDropEs,

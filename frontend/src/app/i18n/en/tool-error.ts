@@ -36,5 +36,18 @@ export const toolErrorEn = {
   'toolError.sidecarInvalid.title': "That checksum file can't be used.",
   'toolError.sidecarInvalid.description':
     'It has no usable digest line for this file. Choose another checksum file.',
+  'toolError.invalidPassword.title': 'The certificate password is incorrect.',
+  'toolError.invalidPassword.description':
+    'Enter the password for the PKCS#12 certificate and try again.',
+  'toolError.invalidCertificate.title':
+    'The certificate or key could not be used.',
+  'toolError.invalidCertificate.description':
+    'Choose a valid PKCS#12 file, or a PEM certificate with its matching private key.',
+  'toolError.alreadySigned.title': 'This PDF already has a signature.',
+  'toolError.alreadySigned.description':
+    'PAdES B-B signing does not support countersigning. Use a PDF without existing signatures.',
+  'toolError.trustBundleInvalid.title': "That trust bundle can't be used.",
+  'toolError.trustBundleInvalid.description':
+    'Choose a PEM file with root and intermediate certificates.',
   'toolError.generic.title': 'Something went wrong.',
 } as const;

@@ -28,6 +28,18 @@ interface LazyRouteSample {
 const LAZY_ROUTES: readonly LazyRouteSample[] = [
   { path: '/image-crop', tag: 'app-image-crop', selector: 'h1.page-title' },
   { path: '/pdf-merge', tag: 'app-pdf-merge', selector: 'h1.page-title' },
+  {
+    path: '/pdf-sign',
+    tag: 'app-pdf-sign',
+    selector: '#pdf-sign-certificate',
+    expectText: false,
+  },
+  {
+    path: '/pdf-verify-signature',
+    tag: 'app-pdf-verify-signature',
+    selector: '#pdf-verify-trust-bundle',
+    expectText: false,
+  },
   { path: '/video-trim', tag: 'app-video-trim', selector: 'h1.page-title' },
   {
     path: '/video-gif',

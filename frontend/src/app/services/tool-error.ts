@@ -22,6 +22,10 @@ export type ToolErrorKind =
   | 'offline'
   | 'sidecarMissing'
   | 'sidecarInvalid'
+  | 'invalidPassword'
+  | 'invalidCertificate'
+  | 'alreadySigned'
+  | 'trustBundleInvalid'
   | 'unclassified'
   | 'generic';
 
@@ -130,6 +134,36 @@ const SIDECAR_INVALID: ToolErrorSeed = {
   action: 'none',
 };
 
+const INVALID_PASSWORD: ToolErrorSeed = {
+  kind: 'invalidPassword',
+  title: 'The certificate password is incorrect.',
+  description: 'Enter the password for the PKCS#12 certificate and try again.',
+  action: 'none',
+};
+
+const INVALID_CERTIFICATE: ToolErrorSeed = {
+  kind: 'invalidCertificate',
+  title: 'The certificate or key could not be used.',
+  description:
+    'Choose a valid PKCS#12 file, or a PEM certificate with its matching private key.',
+  action: 'none',
+};
+
+const ALREADY_SIGNED: ToolErrorSeed = {
+  kind: 'alreadySigned',
+  title: 'This PDF already has a signature.',
+  description:
+    'PAdES B-B signing does not support countersigning. Use a PDF without existing signatures.',
+  action: 'none',
+};
+
+const TRUST_BUNDLE_INVALID: ToolErrorSeed = {
+  kind: 'trustBundleInvalid',
+  title: "That trust bundle can't be used.",
+  description: 'Choose a PEM file with root and intermediate certificates.',
+  action: 'none',
+};
+
 /**
  * The backend returns ERROR_UNCLASSIFIED when no canonical family applies. It is
  * explicitly deterministic: never promise a retry, because the job engine will
@@ -196,6 +230,21 @@ const SIDECAR_INVALID_CODES = [
   'CHECKSUM_SIDECAR_ENTRY_MISSING',
   'CHECKSUM_SIDECAR_PATH_INVALID',
 ];
+const INVALID_PASSWORD_CODES = ['PDF_SIGN_INVALID_PASSWORD'];
+const INVALID_CERTIFICATE_CODES = [
+  'PDF_SIGN_INVALID_CERTIFICATE',
+  'PDF_SIGN_CERT_LOAD_FAILED',
+  'PDF_SIGN_KEY_LOAD_FAILED',
+  'PDF_SIGN_CERTIFICATE_MISSING',
+  'PDF_SIGN_PRIVATE_KEY_MISSING',
+  'PDF_SIGN_SIGNATURE_TOO_LARGE',
+  'PDF_SIGN_UNSUPPORTED_DIGEST',
+];
+const ALREADY_SIGNED_CODES = ['PDF_SIGN_ALREADY_SIGNED'];
+const TRUST_BUNDLE_INVALID_CODES = [
+  'PDF_VERIFY_TRUST_BUNDLE_INVALID',
+  'PDF_VERIFY_TRUST_BUNDLE_LOAD_FAILED',
+];
 
 function globMatch(value: string, pattern: string): boolean {
   if (pattern.startsWith('*') && pattern.endsWith('*') && pattern.length > 2) {
@@ -226,6 +275,18 @@ function seedForCode(code: string): ToolErrorSeed | null {
   }
   if (matchesAny(code, SIDECAR_INVALID_CODES)) {
     return SIDECAR_INVALID;
+  }
+  if (matchesAny(code, INVALID_PASSWORD_CODES)) {
+    return INVALID_PASSWORD;
+  }
+  if (matchesAny(code, INVALID_CERTIFICATE_CODES)) {
+    return INVALID_CERTIFICATE;
+  }
+  if (matchesAny(code, ALREADY_SIGNED_CODES)) {
+    return ALREADY_SIGNED;
+  }
+  if (matchesAny(code, TRUST_BUNDLE_INVALID_CODES)) {
+    return TRUST_BUNDLE_INVALID;
   }
   if (matchesAny(code, UNCLASSIFIED_CODES)) {
     return UNCLASSIFIED;

@@ -87,6 +87,48 @@ describe('describeToolError', () => {
     expect(copy.action).toBe('none');
   });
 
+  it('maps signing password, certificate, already-signed and trust-bundle codes', () => {
+    const password = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_SIGN_INVALID_PASSWORD',
+      message: 'wrong password',
+    });
+    expect(password.kind).toBe('invalidPassword');
+    expect(password.action).toBe('none');
+    expect(password.title).toContain('password');
+
+    const certificate = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_SIGN_CERT_LOAD_FAILED',
+      message: 'bad p12',
+    });
+    expect(certificate.kind).toBe('invalidCertificate');
+    expect(certificate.action).toBe('none');
+
+    const alreadySigned = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_SIGN_ALREADY_SIGNED',
+      message: 'already signed',
+    });
+    expect(alreadySigned.kind).toBe('alreadySigned');
+    expect(alreadySigned.action).toBe('none');
+
+    const trust = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_VERIFY_TRUST_BUNDLE_INVALID',
+      message: 'bad bundle',
+    });
+    expect(trust.kind).toBe('trustBundleInvalid');
+    expect(trust.action).toBe('none');
+
+    const encrypted = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_SIGN_ENCRYPTED',
+      message: 'encrypted',
+    });
+    expect(encrypted.kind).toBe('protectedInput');
+  });
+
   it('maps cancellation codes', () => {
     const copy = describeToolError({
       code: 'CANCELLED_BY_USER',

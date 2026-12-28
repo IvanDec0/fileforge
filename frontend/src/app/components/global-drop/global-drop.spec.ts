@@ -112,6 +112,8 @@ describe('GlobalDrop', () => {
       'PDF/A Converter',
       'PDF Repair',
       'E-Invoice Inspector',
+      'PDF Sign',
+      'PDF Verify Signature',
     ]);
 
     show(['/tmp/one.pdf', '/tmp/two.pdf']);
@@ -135,6 +137,8 @@ describe('GlobalDrop', () => {
       'PDF/A Converter',
       'PDF Repair',
       'E-Invoice Inspector',
+      'PDF Sign',
+      'PDF Verify Signature',
     ]);
   });
 
@@ -305,6 +309,8 @@ describe('GlobalDrop', () => {
       'PDF/A Converter',
       'PDF Repair',
       'E-Invoice Inspector',
+      'PDF Sign',
+      'PDF Verify Signature',
     ]);
   });
 

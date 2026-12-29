@@ -175,5 +175,8 @@ export type {
     ValidateJobResponse,
     VerificationCheck,
     VerificationReport,
-    VerifiedOutput
+    VerifiedOutput,
+    VideoChapterInfo,
+    VideoStreamInfo,
+    VideoStreamInfoResponse
 } from "./models.js";

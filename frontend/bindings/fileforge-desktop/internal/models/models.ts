@@ -2359,3 +2359,52 @@ export interface VerifiedOutput {
     "checks": VerificationCheck[] | null;
     "warnings"?: string[] | null;
 }
+
+/**
+ * VideoChapterInfo is one probed chapter for the remux page.
+ */
+export interface VideoChapterInfo {
+    "index": number;
+    "startSeconds": number;
+    "endSeconds": number;
+    "title": string;
+}
+
+/**
+ * VideoStreamInfo is one probed stream for the remux page. Language and Title
+ * are the source tags; Default, Forced and AttachedPic mirror ffprobe's
+ * disposition flags; zero values mean the field was not reported.
+ */
+export interface VideoStreamInfo {
+    "index": number;
+    "codecType": string;
+    "codecName": string;
+    "profile": string;
+    "language": string;
+    "title": string;
+    "default": boolean;
+    "forced": boolean;
+    "attachedPic": boolean;
+    "channels": number;
+    "width": number;
+    "height": number;
+    "bitRate": number;
+    "durationSeconds": number;
+}
+
+/**
+ * VideoStreamInfoResponse is the stream and chapter inspection result for the
+ * remux page. Slices are always initialised; failures carry a typed JobError.
+ */
+export interface VideoStreamInfoResponse {
+    "success": boolean;
+    "message": string;
+    "path": string;
+    "formatName": string;
+    "durationSeconds": number;
+    "bitRate": number;
+    "title": string;
+    "streams": VideoStreamInfo[] | null;
+    "chapters": VideoChapterInfo[] | null;
+    "error"?: JobError | null;
+}

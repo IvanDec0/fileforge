@@ -53,6 +53,14 @@ export function ProbeMedia(path: string): $CancellablePromise<models$0.MediaProb
 }
 
 /**
+ * ProbeVideoStreams enumerates the streams and chapters of one video for the
+ * remux page. Failures carry a typed JobError; the page renders Message.
+ */
+export function ProbeVideoStreams(path: string): $CancellablePromise<models$0.VideoStreamInfoResponse> {
+    return $Call.ByName("fileforge-desktop/internal/app.MediaService.ProbeVideoStreams", path);
+}
+
+/**
  * RenderSyncPreview renders a short span of the sync plan into the process
  * preview directory and registers it for token-scoped playback. The previous
  * preview is removed first so previews never pile up; a render failure or a

@@ -69,6 +69,7 @@ var toolKeys = map[string][]string{
 	"tool.video.contact_sheet": {"rows", "cols", "thumbWidth", "interval", "format", "quality"},
 	"tool.video.anonymize":     {"frameStep", "method", "strength", "scoreThreshold", "expand", "outputPath"},
 	"tool.video.subtitles":     {"mode", "format", "offsetSeconds", "scaleFactor", "fixOverlaps", "dropEmpty"},
+	"tool.video.remux":         {"container", "tracks", "addSubtitles"},
 
 	"tool.audio.extract":      {"format", "bitrateKbps", "startTime", "endTime", "outputPath"},
 	"tool.audio.convert":      {"format", "bitrateKbps", "outputPath"},

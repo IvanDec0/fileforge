@@ -69,6 +69,49 @@ type MediaProbeResponse struct {
 	HasAudio        bool    `json:"hasAudio"`
 }
 
+// VideoStreamInfo is one probed stream for the remux page. Language and Title
+// are the source tags; Default, Forced and AttachedPic mirror ffprobe's
+// disposition flags; zero values mean the field was not reported.
+type VideoStreamInfo struct {
+	Index           int     `json:"index"`
+	CodecType       string  `json:"codecType"`
+	CodecName       string  `json:"codecName"`
+	Profile         string  `json:"profile"`
+	Language        string  `json:"language"`
+	Title           string  `json:"title"`
+	Default         bool    `json:"default"`
+	Forced          bool    `json:"forced"`
+	AttachedPic     bool    `json:"attachedPic"`
+	Channels        int     `json:"channels"`
+	Width           int     `json:"width"`
+	Height          int     `json:"height"`
+	BitRate         int64   `json:"bitRate"`
+	DurationSeconds float64 `json:"durationSeconds"`
+}
+
+// VideoChapterInfo is one probed chapter for the remux page.
+type VideoChapterInfo struct {
+	Index        int     `json:"index"`
+	StartSeconds float64 `json:"startSeconds"`
+	EndSeconds   float64 `json:"endSeconds"`
+	Title        string  `json:"title"`
+}
+
+// VideoStreamInfoResponse is the stream and chapter inspection result for the
+// remux page. Slices are always initialised; failures carry a typed JobError.
+type VideoStreamInfoResponse struct {
+	Success         bool               `json:"success"`
+	Message         string             `json:"message"`
+	Path            string             `json:"path"`
+	FormatName      string             `json:"formatName"`
+	DurationSeconds float64            `json:"durationSeconds"`
+	BitRate         int64              `json:"bitRate"`
+	Title           string             `json:"title"`
+	Streams         []VideoStreamInfo  `json:"streams"`
+	Chapters        []VideoChapterInfo `json:"chapters"`
+	Error           *JobError          `json:"error,omitempty"`
+}
+
 // MediaSyncRequest measures the offset between the reference (the video's own
 // audio) and the source recording. Zero MaxOffsetSeconds searches the full
 // representable range; zero WindowSeconds uses the analyzer default.

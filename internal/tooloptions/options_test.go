@@ -89,6 +89,29 @@ func TestVideoSubtitlesAcceptsOnlyItsOptions(t *testing.T) {
 	}
 }
 
+func TestVideoRemuxAcceptsOnlyItsOptions(t *testing.T) {
+	cases := []map[string]any{
+		{"outputDir": "/tmp", "container": "same", "tracks": "[]", "addSubtitles": "[]"},
+		{"container": "mkv", "tracks": `[{"index":0,"keep":true,"language":"eng"}]`},
+		{"container": "mp4", "addSubtitles": `[{"path":"/tmp/sub.srt","language":"spa"}]`},
+	}
+	for _, options := range cases {
+		unknown, keys, found := UnknownKey("tool.video.remux", options)
+		if !found {
+			t.Fatal("tool.video.remux is not catalogued")
+		}
+		if unknown != "" {
+			t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+		}
+	}
+	if unknown, _, _ := UnknownKey("tool.video.remux", map[string]any{"outputPath": "/tmp/out.mp4"}); unknown != "outputPath" {
+		t.Fatalf("unknown key = %q, want outputPath", unknown)
+	}
+	if !RememberOptions("tool.video.remux") {
+		t.Fatal("tool.video.remux options are safe to remember")
+	}
+}
+
 func TestProtectIsNotRemembered(t *testing.T) {
 	if RememberOptions("tool.pdf.protect") {
 		t.Fatal("tool.pdf.protect must never have its options persisted")

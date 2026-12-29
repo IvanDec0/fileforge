@@ -432,6 +432,87 @@ func TestMediaServiceProbeMediaReportsUnreadableFile(t *testing.T) {
 	}
 }
 
+func TestMediaServiceProbeVideoStreamsMapsStreamsAndChapters(t *testing.T) {
+	service := newMediaService(mediaServiceDeps{
+		probeStreams: func(_ context.Context, path string) (videoEngine.StreamProbeResult, *videoEngine.VideoError) {
+			if path != "/tmp/input.mkv" {
+				t.Fatalf("path = %q", path)
+			}
+			return videoEngine.StreamProbeResult{
+				Path:            path,
+				FormatName:      "matroska,webm",
+				DurationSeconds: 42.5,
+				BitRate:         900000,
+				Title:           "Fixture",
+				Streams: []videoEngine.StreamInfo{
+					{Index: 0, CodecType: videoEngine.StreamTypeVideo, CodecName: "h264", Profile: "High", Width: 1920, Height: 1080, Default: true},
+					{Index: 1, CodecType: videoEngine.StreamTypeAudio, CodecName: "aac", Language: "eng", Title: "English", Channels: 2},
+					{Index: 2, CodecType: videoEngine.StreamTypeSubtitle, CodecName: "subrip", Language: "spa", Forced: true},
+				},
+				Chapters: []videoEngine.ChapterInfo{
+					{Index: 0, StartSeconds: 0, EndSeconds: 10, Title: "Intro"},
+				},
+			}, nil
+		},
+	})
+
+	response := service.ProbeVideoStreams("/tmp/input.mkv")
+	if !response.Success {
+		t.Fatalf("expected success, got %q", response.Message)
+	}
+	if response.Path != "/tmp/input.mkv" || response.FormatName != "matroska,webm" || response.DurationSeconds != 42.5 || response.BitRate != 900000 || response.Title != "Fixture" {
+		t.Fatalf("format not mapped: %+v", response)
+	}
+	if len(response.Streams) != 3 || len(response.Chapters) != 1 {
+		t.Fatalf("streams/chapters = %+v / %+v", response.Streams, response.Chapters)
+	}
+	if response.Streams[0].CodecType != "video" || response.Streams[0].Width != 1920 || !response.Streams[0].Default {
+		t.Fatalf("video stream not mapped: %+v", response.Streams[0])
+	}
+	if response.Streams[1].Language != "eng" || response.Streams[1].Title != "English" || response.Streams[1].Channels != 2 {
+		t.Fatalf("audio stream not mapped: %+v", response.Streams[1])
+	}
+	if response.Streams[2].Forced != true || response.Streams[2].Language != "spa" {
+		t.Fatalf("subtitle stream not mapped: %+v", response.Streams[2])
+	}
+	if response.Chapters[0].Title != "Intro" || response.Chapters[0].EndSeconds != 10 {
+		t.Fatalf("chapter not mapped: %+v", response.Chapters[0])
+	}
+	if response.Error != nil {
+		t.Fatalf("unexpected error: %+v", response.Error)
+	}
+}
+
+func TestMediaServiceProbeVideoStreamsReportsTypedFailures(t *testing.T) {
+	service := newMediaService(mediaServiceDeps{
+		probeStreams: func(context.Context, string) (videoEngine.StreamProbeResult, *videoEngine.VideoError) {
+			return videoEngine.StreamProbeResult{}, &videoEngine.VideoError{
+				Code:    videoEngine.ErrorCodeVideoRemuxProbeMissing,
+				Message: "ffprobe binary was not found in PATH",
+			}
+		},
+	})
+
+	response := service.ProbeVideoStreams("/tmp/input.mkv")
+	if response.Success {
+		t.Fatalf("expected failure, got %+v", response)
+	}
+	if response.Message != "ffprobe binary was not found in PATH" {
+		t.Fatalf("message = %q", response.Message)
+	}
+	if response.Error == nil || response.Error.DetailCode != videoEngine.ErrorCodeVideoRemuxProbeMissing || response.Error.Code != "RUNTIME_DEP_MISSING" {
+		t.Fatalf("typed error = %+v", response.Error)
+	}
+	if response.Streams == nil || response.Chapters == nil {
+		t.Fatalf("slices must stay initialised on failure: %+v", response)
+	}
+
+	blank := service.ProbeVideoStreams("   ")
+	if blank.Success || blank.Message == "" || blank.Error == nil || blank.Error.DetailCode != videoEngine.ErrorCodeVideoRemuxValidation {
+		t.Fatalf("blank path response = %+v", blank)
+	}
+}
+
 func TestMediaServiceDetectSyncMapsWindowsAndDrift(t *testing.T) {
 	drift := 96.5
 	analyzer := &fakeMediaAnalyzer{analyzeResult: &analysis.Result{

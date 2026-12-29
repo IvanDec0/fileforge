@@ -50,6 +50,10 @@ func (a execMediaAnalyzer) Analyze(ctx context.Context, req analysis.Request) (*
 // tests can answer without ffprobe.
 type mediaMetadataProbe func(ctx context.Context, path string) (inspect.VideoMetadata, bool)
 
+// mediaStreamProbe enumerates every stream and chapter of a video. It is a
+// seam so the service tests can answer with typed stream fixtures.
+type mediaStreamProbe func(ctx context.Context, path string) (videoEngine.StreamProbeResult, *videoEngine.VideoError)
+
 // mediaPreviewRenderer renders a short span of a mix plan to outputPath.
 type mediaPreviewRenderer func(ctx context.Context, req videoEngine.MixRequest, startSeconds, spanSeconds float64, outputPath string) *videoEngine.VideoError
 
@@ -60,6 +64,7 @@ type mediaServiceDeps struct {
 	runner        engine.CommandRunner
 	analyzer      mediaAnalyzer
 	probeMetadata mediaMetadataProbe
+	probeStreams  mediaStreamProbe
 	renderPreview mediaPreviewRenderer
 }
 
@@ -72,6 +77,7 @@ type MediaService struct {
 
 	analyzer      mediaAnalyzer
 	probeMetadata mediaMetadataProbe
+	probeStreams  mediaStreamProbe
 	renderPreview mediaPreviewRenderer
 
 	// previewMu serialises renders so the previous preview is fully removed
@@ -103,6 +109,9 @@ func newMediaService(deps mediaServiceDeps) *MediaService {
 	if deps.probeMetadata == nil {
 		deps.probeMetadata = inspect.ProbeVideoMetadata
 	}
+	if deps.probeStreams == nil {
+		deps.probeStreams = videoEngine.ProbeStreams
+	}
 	if deps.renderPreview == nil {
 		deps.renderPreview = renderMediaPreview
 	}
@@ -112,6 +121,7 @@ func newMediaService(deps mediaServiceDeps) *MediaService {
 		runner:        deps.runner,
 		analyzer:      deps.analyzer,
 		probeMetadata: deps.probeMetadata,
+		probeStreams:  deps.probeStreams,
 		renderPreview: deps.renderPreview,
 	}
 }
@@ -216,6 +226,68 @@ func (s *MediaService) ProbeMedia(path string) models.MediaProbeResponse {
 	response.FrameRate = metadata.FrameRate
 	response.HasVideo = metadata.VideoCodec != "" || metadata.Width > 0 || metadata.Height > 0
 	response.HasAudio = metadata.AudioCodec != ""
+
+	return response
+}
+
+// ProbeVideoStreams enumerates the streams and chapters of one video for the
+// remux page. Failures carry a typed JobError; the page renders Message.
+func (s *MediaService) ProbeVideoStreams(path string) models.VideoStreamInfoResponse {
+	trimmed := strings.TrimSpace(path)
+	response := models.VideoStreamInfoResponse{
+		Path:     trimmed,
+		Streams:  []models.VideoStreamInfo{},
+		Chapters: []models.VideoChapterInfo{},
+	}
+	if trimmed == "" {
+		response.Message = "Choose a video to probe."
+		response.Error = models.NewCanonicalJobError(videoEngine.ErrorCodeVideoRemuxValidation, "path is required", nil)
+		return response
+	}
+
+	result, probeErr := s.probeStreams(context.Background(), trimmed)
+	if probeErr != nil {
+		message := strings.TrimSpace(probeErr.Message)
+		if message == "" {
+			message = "The video streams could not be read."
+		}
+		response.Message = message
+		response.Error = models.NewCanonicalJobError(probeErr.Code, message, nil)
+		return response
+	}
+
+	response.Success = true
+	response.Message = "Video streams loaded."
+	response.FormatName = result.FormatName
+	response.DurationSeconds = result.DurationSeconds
+	response.BitRate = result.BitRate
+	response.Title = result.Title
+	for _, stream := range result.Streams {
+		response.Streams = append(response.Streams, models.VideoStreamInfo{
+			Index:           stream.Index,
+			CodecType:       stream.CodecType,
+			CodecName:       stream.CodecName,
+			Profile:         stream.Profile,
+			Language:        stream.Language,
+			Title:           stream.Title,
+			Default:         stream.Default,
+			Forced:          stream.Forced,
+			AttachedPic:     stream.AttachedPic,
+			Channels:        stream.Channels,
+			Width:           stream.Width,
+			Height:          stream.Height,
+			BitRate:         stream.BitRate,
+			DurationSeconds: stream.DurationSeconds,
+		})
+	}
+	for _, chapter := range result.Chapters {
+		response.Chapters = append(response.Chapters, models.VideoChapterInfo{
+			Index:        chapter.Index,
+			StartSeconds: chapter.StartSeconds,
+			EndSeconds:   chapter.EndSeconds,
+			Title:        chapter.Title,
+		})
+	}
 
 	return response
 }

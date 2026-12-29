@@ -188,6 +188,21 @@ export const toolsEs = {
   'tools.tool.audio.normalize.description':
     'Normalización de sonoridad EBU R128 en dos pasadas para objetivos de streaming, difusión o pódcast',
 
+  'tools.tool.audio.cleanup.name': 'Limpiar audio',
+  'tools.tool.audio.cleanup.navName': 'Limpieza',
+  'tools.tool.audio.cleanup.description':
+    'Reduce ruido y limpia audio con reducción adaptativa, eliminación de zumbido, puerta de ruido, eliminación de clics y preajustes de voz',
+
+  'tools.tool.audio.trim_silence.name': 'Recortar silencios',
+  'tools.tool.audio.trim_silence.navName': 'Recortar silencios',
+  'tools.tool.audio.trim_silence.description':
+    'Elimina silencios entre frases, al inicio y al final manteniendo un margen alrededor de la voz',
+
+  'tools.tool.audio.merge.name': 'Unir audio',
+  'tools.tool.audio.merge.navName': 'Unir',
+  'tools.tool.audio.merge.description':
+    'Concatena o mezcla varios archivos de audio en orden con fundidos de entrada y salida opcionales',
+
   'tools.tool.audio.chapters.name': 'Capítulos de audio',
   'tools.tool.audio.chapters.navName': 'Capítulos',
   'tools.tool.audio.chapters.description':

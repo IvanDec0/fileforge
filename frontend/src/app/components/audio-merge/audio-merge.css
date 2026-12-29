@@ -1,0 +1,9 @@
+:host {
+  display: block;
+}
+
+.order-hint {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}

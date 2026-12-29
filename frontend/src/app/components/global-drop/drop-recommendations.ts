@@ -227,6 +227,11 @@ export function recommendDropTools(
     routes.add('/audio-extract');
     routes.add('/audio-convert');
     routes.add('/audio-normalize');
+    routes.add('/audio-cleanup');
+    routes.add('/audio-trim-silence');
+    if (audioCount >= 2) {
+      routes.add('/audio-merge');
+    }
     routes.add('/audio-chapters');
     routes.add('/audio-tags');
   }

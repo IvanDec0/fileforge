@@ -850,6 +850,72 @@ export const TOOLS: readonly ToolDefinition[] = [
     ],
   },
   {
+    id: 'tool.audio.cleanup',
+    name: 'Audio Cleanup',
+    navName: 'Cleanup',
+    description:
+      'Denoise and clean audio with adaptive denoising, hum removal, noise gate, declick and voice presets',
+    route: '/audio-cleanup',
+    category: 'audio',
+    icon: Eraser,
+    formats: ['MP3', 'M4A', 'OPUS', 'WAV', 'FLAC'],
+    keywords: [
+      'audio',
+      'cleanup',
+      'clean',
+      'denoise',
+      'noise reduction',
+      'hum',
+      'noise gate',
+      'declick',
+      'voice',
+      'podcast',
+      'ffmpeg',
+    ],
+  },
+  {
+    id: 'tool.audio.trim_silence',
+    name: 'Trim Silence',
+    navName: 'Trim Silence',
+    description:
+      'Remove silent gaps, leading and trailing dead air while keeping padding around speech',
+    route: '/audio-trim-silence',
+    category: 'audio',
+    icon: Scissors,
+    formats: ['MP3', 'M4A', 'OPUS', 'WAV', 'FLAC'],
+    keywords: [
+      'audio',
+      'trim',
+      'silence',
+      'dead air',
+      'gap',
+      'padding',
+      'silencedetect',
+      'ffmpeg',
+    ],
+  },
+  {
+    id: 'tool.audio.merge',
+    name: 'Audio Merge',
+    navName: 'Merge',
+    description:
+      'Concatenate or mix multiple audio files in order with optional fade in and fade out',
+    route: '/audio-merge',
+    category: 'audio',
+    icon: Combine,
+    formats: ['MP3', 'M4A', 'OPUS', 'WAV', 'FLAC'],
+    keywords: [
+      'audio',
+      'merge',
+      'concat',
+      'join',
+      'mix',
+      'overlay',
+      'fade',
+      'ffmpeg',
+    ],
+  },
+  {
     id: 'tool.audio.chapters',
     name: 'Audio Chapters',
     navName: 'Chapters',
@@ -1325,7 +1391,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 69-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 72-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

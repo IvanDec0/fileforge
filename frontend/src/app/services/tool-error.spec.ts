@@ -8,6 +8,39 @@ import type { ToolErrorKind } from './tool-error';
 import type { TranslationKey } from '../i18n';
 
 describe('describeToolError', () => {
+  it('maps new audio cleanup, trim and merge codes', () => {
+    const filter = describeToolError({
+      code: 'AUDIO_RUNTIME_DEP_MISSING',
+      detail_code: 'AUDIO_CLEANUP_FILTER_UNAVAILABLE',
+      message: 'missing filter',
+    });
+    expect(filter.kind).toBe('dependencyMissing');
+    expect(filter.action).toBe('installDependency');
+
+    const options = describeToolError({
+      code: 'AUDIO_VALIDATION_ERROR',
+      detail_code: 'AUDIO_TRIM_SILENCE_OPTION_INVALID',
+      message: 'thresholdDb must be between -60 and -20',
+    });
+    expect(options.kind).toBe('invalidOptions');
+    expect(options.action).toBe('none');
+
+    const empty = describeToolError({
+      code: 'AUDIO_VALIDATION_ERROR',
+      detail_code: 'AUDIO_TRIM_SILENCE_NO_SPEECH',
+      message: 'no audible section',
+    });
+    expect(empty.kind).toBe('invalidInput');
+
+    const verify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'AUDIO_MERGE_VERIFY_FAILED',
+      message: 'duration mismatch',
+    });
+    expect(verify.kind).toBe('unclassified');
+    expect(verify.action).toBe('none');
+  });
+
   it('maps output collision detail codes to changeName', () => {
     const copy = describeToolError({
       code: 'VALIDATION_INVALID_INPUT',

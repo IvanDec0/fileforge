@@ -44,7 +44,7 @@ func planDeps() (engine.RuntimeProbe, *engine.EncoderProbe) {
 
 func filterProbe(filters ...string) *engine.FilterProbe {
 	if len(filters) == 0 {
-		filters = append(append([]string{}, engineAudioFilters()...))
+		filters = engineAudioFilters()
 	}
 	set := make(map[string]struct{}, len(filters))
 	for _, filter := range filters {

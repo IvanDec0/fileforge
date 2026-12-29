@@ -370,6 +370,27 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'audio-cleanup',
+    loadComponent: () =>
+      import('./components/audio-cleanup/audio-cleanup').then(
+        (m) => m.AudioCleanup,
+      ),
+  },
+  {
+    path: 'audio-trim-silence',
+    loadComponent: () =>
+      import('./components/audio-trim-silence/audio-trim-silence').then(
+        (m) => m.AudioTrimSilence,
+      ),
+  },
+  {
+    path: 'audio-merge',
+    loadComponent: () =>
+      import('./components/audio-merge/audio-merge').then(
+        (m) => m.AudioMerge,
+      ),
+  },
+  {
     path: 'audio-chapters',
     loadComponent: () =>
       import('./components/audio-chapters/audio-chapters').then(

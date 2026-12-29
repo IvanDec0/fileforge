@@ -74,7 +74,7 @@ describe('CommandPalette', () => {
     openPalette();
     typeQuery('merge');
 
-    expect(optionNames()).toEqual(['PDF Merge', 'Video Merge', 'Email PDF']);
+    expect(optionNames()).toEqual(['PDF Merge', 'Video Merge', 'Audio Merge', 'Email PDF']);
   });
 
   it('finds a recipe by name', () => {
@@ -191,6 +191,6 @@ describe('CommandPalette', () => {
     openPalette();
     typeQuery('unir');
 
-    expect(optionNames()).toEqual(['Unir PDF', 'Unir video']);
+    expect(optionNames()).toEqual(['Unir PDF', 'Unir video', 'Unir audio']);
   });
 });

@@ -126,7 +126,7 @@ export abstract class AudioToolPage {
 
   private readonly route: string;
   private readonly settings: ToolOptionsStore<Record<string, unknown>>;
-  private readonly job: ToolRunController;
+  protected readonly job: ToolRunController;
   private readonly wailsService: Wails;
 
   constructor(deps: AudioToolPageDeps, identity: AudioToolIdentity) {
@@ -155,7 +155,7 @@ export abstract class AudioToolPage {
       buildRequest: () => this.buildRequest(identity.toolId),
       acceptsPath: (path) =>
         identity.acceptedExtensions.has(fileExtension(path).toLowerCase()),
-      canPlan: () => this.selectedPaths().length > 0,
+      canPlan: () => this.canPlanPaths(),
       canRun: () => this.canRun(),
       alwaysRefreshPlanBeforeRun: false,
       loadThumbnails: false,
@@ -241,6 +241,16 @@ export abstract class AudioToolPage {
   /** Page-owned blocking (an invalid numeric field, for example). */
   protected toolBlocked(): boolean {
     return false;
+  }
+
+  /** Page-owned minimum input gate; batch pages need at least one file. */
+  protected canPlanPaths(): boolean {
+    return this.selectedPaths().length > 0;
+  }
+
+  /** Request mode for the current queue order; merge overrides to single. */
+  protected requestMode(_paths: string[]): 'single' | 'batch' {
+    return _paths.length > 1 ? 'batch' : 'single';
   }
 
   /** Extra helper copy shown once files are queued. */
@@ -393,7 +403,7 @@ export abstract class AudioToolPage {
     const paths = this.selectedPaths();
     return {
       toolId,
-      mode: paths.length > 1 ? 'batch' : 'single',
+      mode: this.requestMode(paths),
       inputPaths: [...paths],
       outputDir: this.outputDir(),
       options: this.buildOptions(),

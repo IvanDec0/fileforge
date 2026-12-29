@@ -45,6 +45,46 @@
     "maxWorkers": 1
   },
   {
+    "toolId": "tool.audio.cleanup",
+    "name": "Audio Cleanup",
+    "description": "Denoise and clean audio with adaptive denoising, hum removal, noise gate, declick and voice presets",
+    "domain": "audio",
+    "capability": "tool.audio.cleanup",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "mp3",
+      "m4a",
+      "aac",
+      "opus",
+      "ogg",
+      "wav",
+      "flac",
+      "wma",
+      "aiff"
+    ],
+    "outputExtensions": [
+      "mp3",
+      "m4a",
+      "opus",
+      "wav",
+      "flac"
+    ],
+    "runtimeDependencies": [
+      "ffmpeg",
+      "ffprobe"
+    ],
+    "tags": [
+      "audio",
+      "cleanup",
+      "denoise",
+      "ffmpeg"
+    ],
+    "resourceClass": "audio",
+    "maxWorkers": 1
+  },
+  {
     "toolId": "tool.audio.convert",
     "name": "Audio Convert",
     "description": "Convert audio files between mp3, m4a, opus, wav and flac",
@@ -134,6 +174,47 @@
     "maxWorkers": 1
   },
   {
+    "toolId": "tool.audio.merge",
+    "name": "Audio Merge",
+    "description": "Concatenate or mix multiple audio files in order with optional fade in and fade out",
+    "domain": "audio",
+    "capability": "tool.audio.merge",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": false,
+    "inputExtensions": [
+      "mp3",
+      "m4a",
+      "aac",
+      "opus",
+      "ogg",
+      "wav",
+      "flac",
+      "wma",
+      "aiff"
+    ],
+    "outputExtensions": [
+      "mp3",
+      "m4a",
+      "opus",
+      "wav",
+      "flac"
+    ],
+    "runtimeDependencies": [
+      "ffmpeg",
+      "ffprobe"
+    ],
+    "tags": [
+      "audio",
+      "merge",
+      "concat",
+      "mix",
+      "ffmpeg"
+    ],
+    "resourceClass": "audio",
+    "maxWorkers": 1
+  },
+  {
     "toolId": "tool.audio.normalize",
     "name": "Normalize Audio",
     "description": "Two-pass EBU R128 loudness normalization to streaming, broadcast or podcast targets",
@@ -209,6 +290,46 @@
       "m4a",
       "flac",
       "ogg"
+    ],
+    "resourceClass": "audio",
+    "maxWorkers": 1
+  },
+  {
+    "toolId": "tool.audio.trim_silence",
+    "name": "Trim Silence",
+    "description": "Remove silent gaps, leading and trailing dead air while keeping padding around speech",
+    "domain": "audio",
+    "capability": "tool.audio.trim_silence",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "mp3",
+      "m4a",
+      "aac",
+      "opus",
+      "ogg",
+      "wav",
+      "flac",
+      "wma",
+      "aiff"
+    ],
+    "outputExtensions": [
+      "mp3",
+      "m4a",
+      "opus",
+      "wav",
+      "flac"
+    ],
+    "runtimeDependencies": [
+      "ffmpeg",
+      "ffprobe"
+    ],
+    "tags": [
+      "audio",
+      "silence",
+      "trim",
+      "ffmpeg"
     ],
     "resourceClass": "audio",
     "maxWorkers": 1

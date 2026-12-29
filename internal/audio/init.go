@@ -8,4 +8,7 @@ func init() {
 	registry.GetGlobalRegistry().SafeRegisterTool(NewNormalizeTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewChaptersTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewTagsTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewCleanupTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewTrimSilenceTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewMergeTool())
 }

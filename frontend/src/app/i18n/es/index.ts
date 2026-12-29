@@ -3,6 +3,9 @@ import type { DictionaryValue } from '../types';
 
 import { activityEs } from './activity';
 import { audioToolsEs } from './audio-tools';
+import { audioCleanupEs } from './audio-cleanup';
+import { audioTrimSilenceEs } from './audio-trim-silence';
+import { audioMergeEs } from './audio-merge';
 import { audioChaptersEs } from './audio-chapters';
 import { audioTagsEs } from './audio-tags';
 
@@ -97,6 +100,9 @@ export const es: Record<TranslationKey, DictionaryValue> = {
   ...contextMenuEs,
   ...destinationPresetsEs,
   ...audioToolsEs,
+  ...audioCleanupEs,
+  ...audioTrimSilenceEs,
+  ...audioMergeEs,
   ...audioChaptersEs,
   ...audioTagsEs,
   ...automationsEs,

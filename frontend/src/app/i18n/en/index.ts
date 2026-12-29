@@ -1,5 +1,8 @@
 import { activityEn } from './activity';
 import { audioToolsEn } from './audio-tools';
+import { audioCleanupEn } from './audio-cleanup';
+import { audioTrimSilenceEn } from './audio-trim-silence';
+import { audioMergeEn } from './audio-merge';
 import { audioChaptersEn } from './audio-chapters';
 import { audioTagsEn } from './audio-tags';
 
@@ -94,6 +97,9 @@ export const en = {
   ...contextMenuEn,
   ...destinationPresetsEn,
   ...audioToolsEn,
+  ...audioCleanupEn,
+  ...audioTrimSilenceEn,
+  ...audioMergeEn,
   ...audioChaptersEn,
   ...audioTagsEn,
   ...automationsEn,

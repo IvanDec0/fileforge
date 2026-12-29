@@ -1,9 +1,12 @@
 [
   "tool.audio.chapters",
+  "tool.audio.cleanup",
   "tool.audio.convert",
   "tool.audio.extract",
+  "tool.audio.merge",
   "tool.audio.normalize",
   "tool.audio.tags",
+  "tool.audio.trim_silence",
   "tool.doc.docx_to_pdf",
   "tool.doc.md_to_pdf",
   "tool.doc.to_markdown",

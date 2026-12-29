@@ -334,6 +334,9 @@ describe('App', () => {
       'Extract',
       'Convert',
       'Normalize',
+      'Cleanup',
+      'Trim Silence',
+      'Merge',
       'Chapters',
       'Tags',
     ]);

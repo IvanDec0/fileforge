@@ -80,6 +80,9 @@ var toolIDs = []string{
 	audio.ToolIDAudioNormalize,
 	audio.ToolIDAudioChapters,
 	audio.ToolIDAudioTags,
+	audio.ToolIDAudioCleanup,
+	audio.ToolIDAudioTrimSilence,
+	audio.ToolIDAudioMerge,
 	doc.ToolIDDocMDToPDF,
 	doc.ToolIDDocDOCXToPDF,
 	doc.ToolIDDocToMarkdown,
@@ -102,8 +105,8 @@ func TestToolRegistryContract(t *testing.T) {
 	}
 
 	catalog := reg.ListTools(context.Background())
-	if len(catalog) != 62 {
-		t.Fatalf("registered tools = %d, want 62", len(catalog))
+	if len(catalog) != 65 {
+		t.Fatalf("registered tools = %d, want 65", len(catalog))
 	}
 
 	seen := make(map[string]struct{}, len(catalog))

@@ -1,0 +1,68 @@
+:host {
+  display: block;
+}
+
+.cleanup-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.cleanup-preset {
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.cleanup-preset:hover {
+  border-color: var(--border-strong, var(--border));
+  color: var(--text);
+}
+
+.cleanup-preset.is-active {
+  border-color: var(--accent);
+  background: var(--surface-3, var(--surface-2));
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.cleanup-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--surface-2);
+}
+
+.cleanup-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.cleanup-toggle input {
+  margin-top: 3px;
+}
+
+.cleanup-toggle-title {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.cleanup-toggle .field-help {
+  display: block;
+  margin: 2px 0 0;
+}

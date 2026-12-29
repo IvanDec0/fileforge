@@ -190,6 +190,21 @@ export const toolsEn = {
   'tools.tool.audio.normalize.description':
     'Two-pass EBU R128 loudness normalization to streaming, broadcast or podcast targets',
 
+  'tools.tool.audio.cleanup.name': 'Audio Cleanup',
+  'tools.tool.audio.cleanup.navName': 'Cleanup',
+  'tools.tool.audio.cleanup.description':
+    'Denoise and clean audio with adaptive denoising, hum removal, noise gate, declick and voice presets',
+
+  'tools.tool.audio.trim_silence.name': 'Trim Silence',
+  'tools.tool.audio.trim_silence.navName': 'Trim Silence',
+  'tools.tool.audio.trim_silence.description':
+    'Remove silent gaps, leading and trailing dead air while keeping padding around speech',
+
+  'tools.tool.audio.merge.name': 'Audio Merge',
+  'tools.tool.audio.merge.navName': 'Merge',
+  'tools.tool.audio.merge.description':
+    'Concatenate or mix multiple audio files in order with optional fade in and fade out',
+
   'tools.tool.audio.chapters.name': 'Audio Chapters',
   'tools.tool.audio.chapters.navName': 'Chapters',
   'tools.tool.audio.chapters.description':

@@ -51,6 +51,9 @@ var registeredToolIDs = []string{
 	"tool.audio.extract",
 	"tool.audio.convert",
 	"tool.audio.normalize",
+	"tool.audio.cleanup",
+	"tool.audio.trim_silence",
+	"tool.audio.merge",
 	"tool.files.checksum",
 	"tool.files.rename",
 	"tool.files.archive",
@@ -264,6 +267,12 @@ func TestIsRetryableErrorMatchesEmittedDetailCodes(t *testing.T) {
 		{name: "audio chapters verify", toolID: "tool.audio.chapters", detailCode: "AUDIO_CHAPTERS_VERIFY_FAILED", want: false},
 		{name: "audio tags unsupported", toolID: "tool.audio.tags", detailCode: "AUDIO_TAGS_UNSUPPORTED_CONTAINER", want: false},
 		{name: "audio tags verify", toolID: "tool.audio.tags", detailCode: "AUDIO_TAGS_VERIFY_FAILED", want: false},
+		{name: "audio cleanup filter missing", toolID: "tool.audio.cleanup", detailCode: "AUDIO_CLEANUP_FILTER_UNAVAILABLE", want: false},
+		{name: "audio cleanup verify", toolID: "tool.audio.cleanup", detailCode: "AUDIO_CLEANUP_VERIFY_FAILED", want: false},
+		{name: "audio trim limit", toolID: "tool.audio.trim_silence", detailCode: "AUDIO_TRIM_SILENCE_LIMIT", want: false},
+		{name: "audio trim no speech", toolID: "tool.audio.trim_silence", detailCode: "AUDIO_TRIM_SILENCE_NO_SPEECH", want: false},
+		{name: "audio merge input required", toolID: "tool.audio.merge", detailCode: "AUDIO_MERGE_INPUT_REQUIRED", want: false},
+		{name: "audio merge verify", toolID: "tool.audio.merge", detailCode: "AUDIO_MERGE_VERIFY_FAILED", want: false},
 
 		// Deterministic web download codes never retry.
 		{name: "web download invalid url", toolID: "tool.web.download", detailCode: "WEB_DOWNLOAD_INVALID_URL", want: false},

@@ -2,6 +2,44 @@ package tooloptions
 
 import "testing"
 
+func TestNewAudioToolsAcceptOnlyTheirOptions(t *testing.T) {
+	cases := map[string]map[string]any{
+		"tool.audio.cleanup": {
+			"outputDir":       "/tmp",
+			"preset":          "custom",
+			"denoise":         true,
+			"denoiseStrength": 50,
+			"humFrequency":    "50",
+			"noiseGate":       true,
+			"declick":         true,
+		},
+		"tool.audio.trim_silence": {
+			"outputDir":         "/tmp",
+			"thresholdDb":       -50,
+			"minSilenceSeconds": 0.5,
+			"paddingSeconds":    0.1,
+		},
+		"tool.audio.merge": {
+			"outputDir":      "/tmp",
+			"mode":           "concat",
+			"fadeInSeconds":  0.5,
+			"fadeOutSeconds": 0.5,
+		},
+	}
+	for toolID, options := range cases {
+		unknown, keys, found := UnknownKey(toolID, options)
+		if !found {
+			t.Fatalf("%s is not catalogued", toolID)
+		}
+		if unknown != "" {
+			t.Fatalf("%s unknown key %q (allowed: %v)", toolID, unknown, keys)
+		}
+		if unknown, _, _ := UnknownKey(toolID, map[string]any{"format": "mp3"}); unknown != "format" {
+			t.Fatalf("%s unknown key = %q, want format", toolID, unknown)
+		}
+	}
+}
+
 func TestProtectIsNotRemembered(t *testing.T) {
 	if RememberOptions("tool.pdf.protect") {
 		t.Fatal("tool.pdf.protect must never have its options persisted")

@@ -19,12 +19,12 @@ describe('ToolRegistryService', () => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
   });
 
-  it('exposes the sixty-two conversion tools', () => {
-    expect(service.tools.length).toBe(62);
+  it('exposes the sixty-five conversion tools', () => {
+    expect(service.tools.length).toBe(65);
   });
 
-  it('exposes sixty-nine navigation entries', () => {
-    expect(service.navigation.length).toBe(69);
+  it('exposes seventy-two navigation entries', () => {
+    expect(service.navigation.length).toBe(72);
     expect(service.navigation[0].route).toBe('/');
     expect(service.navigation[service.navigation.length - 3].route).toBe(
       '/automations',
@@ -138,16 +138,19 @@ describe('ToolRegistryService', () => {
     ).toBe(9);
     expect(
       service.navGroups.find((group) => group.id === 'audio')?.items.length,
-    ).toBe(5);
+    ).toBe(8);
   });
 
-  it('registers the five audio tools with their manifest routes and formats', () => {
+  it('registers the eight audio tools with their manifest routes and formats', () => {
     const audioGroup = service.navGroups.find((group) => group.id === 'audio');
     expect(audioGroup?.label).toBe('Audio');
     expect(audioGroup?.items.map((item) => item.id)).toEqual([
       'tool.audio.extract',
       'tool.audio.convert',
       'tool.audio.normalize',
+      'tool.audio.cleanup',
+      'tool.audio.trim_silence',
+      'tool.audio.merge',
       'tool.audio.chapters',
       'tool.audio.tags',
     ]);
@@ -166,6 +169,21 @@ describe('ToolRegistryService', () => {
     expect(normalize?.id).toBe('tool.audio.normalize');
     expect(normalize?.category).toBe('audio');
     expect(normalize?.formats).toEqual(['MP3', 'M4A', 'OPUS', 'WAV', 'FLAC']);
+
+    const cleanup = service.findByRoute('/audio-cleanup');
+    expect(cleanup?.id).toBe('tool.audio.cleanup');
+    expect(cleanup?.category).toBe('audio');
+    expect(cleanup?.formats).toEqual(['MP3', 'M4A', 'OPUS', 'WAV', 'FLAC']);
+
+    const trim = service.findByRoute('/audio-trim-silence');
+    expect(trim?.id).toBe('tool.audio.trim_silence');
+    expect(trim?.category).toBe('audio');
+    expect(trim?.formats).toEqual(['MP3', 'M4A', 'OPUS', 'WAV', 'FLAC']);
+
+    const merge = service.findByRoute('/audio-merge');
+    expect(merge?.id).toBe('tool.audio.merge');
+    expect(merge?.category).toBe('audio');
+    expect(merge?.formats).toEqual(['MP3', 'M4A', 'OPUS', 'WAV', 'FLAC']);
 
     const chapters = service.findByRoute('/audio-chapters');
     expect(chapters?.id).toBe('tool.audio.chapters');
@@ -335,8 +353,8 @@ describe('ToolRegistryService', () => {
   it('exposes the seven recipes as navigation entries outside the tool counts', () => {
     expect(service.recipes.length).toBe(8);
     expect(service.recipeNav.length).toBe(8);
-    expect(service.navigation.length).toBe(69);
-    expect(service.tools.length).toBe(62);
+    expect(service.navigation.length).toBe(72);
+    expect(service.tools.length).toBe(65);
   });
 
   it('resolves recipes by route', () => {

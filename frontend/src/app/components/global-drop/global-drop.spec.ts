@@ -212,12 +212,29 @@ describe('GlobalDrop', () => {
       'Extract Audio',
       'Audio Convert',
       'Normalize Audio',
+      'Audio Cleanup',
+      'Trim Silence',
+      'Audio Merge',
       'Audio Chapters',
       'Audio Tags',
     ]);
     expect(
       fixture.nativeElement.querySelector('.drop-files-warning'),
     ).toBeNull();
+  });
+
+  it('only offers Audio Merge when there are at least two audio files', () => {
+    show(['/tmp/song.mp3']);
+
+    expect(cardNames()).toEqual([
+      'Extract Audio',
+      'Audio Convert',
+      'Normalize Audio',
+      'Audio Cleanup',
+      'Trim Silence',
+      'Audio Chapters',
+      'Audio Tags',
+    ]);
   });
 
   it('recommends archive extraction for archives', () => {
@@ -262,6 +279,9 @@ describe('GlobalDrop', () => {
       'Extract Audio',
       'Audio Convert',
       'Normalize Audio',
+      'Audio Cleanup',
+      'Trim Silence',
+      'Audio Merge',
       'Audio Chapters',
       'Audio Tags',
     ]);

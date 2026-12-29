@@ -174,6 +174,57 @@ function storedNumberOrNull(value: unknown): number | null {
     : null;
 }
 
+/** Cleanup presets from `internal/audio/engine/cleanup.go`. */
+export const CLEANUP_PRESETS = ['light', 'voice', 'podcast', 'custom'] as const;
+export type CleanupPreset = (typeof CLEANUP_PRESETS)[number];
+export const DEFAULT_CLEANUP_PRESET: CleanupPreset = 'voice';
+export const CLEANUP_HUM_FREQUENCIES = ['off', '50', '60'] as const;
+export type CleanupHumFrequency = (typeof CLEANUP_HUM_FREQUENCIES)[number];
+export const CLEANUP_STRENGTH_MIN = 1;
+export const CLEANUP_STRENGTH_MAX = 100;
+export const DEFAULT_CLEANUP_STRENGTH = 50;
+
+export function isCleanupPreset(value: unknown): value is CleanupPreset {
+  return (
+    typeof value === 'string' &&
+    (CLEANUP_PRESETS as readonly string[]).includes(value)
+  );
+}
+
+export function isCleanupHumFrequency(
+  value: unknown,
+): value is CleanupHumFrequency {
+  return (
+    typeof value === 'string' &&
+    (CLEANUP_HUM_FREQUENCIES as readonly string[]).includes(value)
+  );
+}
+
+/** Trim-silence bounds from `internal/audio/engine/trim_silence.go`. */
+export const TRIM_THRESHOLD_MIN = -60;
+export const TRIM_THRESHOLD_MAX = -20;
+export const TRIM_THRESHOLD_DEFAULT = -50;
+export const TRIM_MIN_SILENCE_MIN = 0.05;
+export const TRIM_MIN_SILENCE_MAX = 10;
+export const TRIM_MIN_SILENCE_DEFAULT = 0.5;
+export const TRIM_PADDING_MIN = 0;
+export const TRIM_PADDING_MAX = 2;
+export const TRIM_PADDING_DEFAULT = 0.1;
+
+/** Merge modes and fade bounds from `internal/audio/engine/merge.go`. */
+export const MERGE_MODES = ['concat', 'mix'] as const;
+export type MergeMode = (typeof MERGE_MODES)[number];
+export const DEFAULT_MERGE_MODE: MergeMode = 'concat';
+export const MERGE_FADE_MAX = 60;
+export const MERGE_MAX_INPUTS = 64;
+
+export function isMergeMode(value: unknown): value is MergeMode {
+  return (
+    typeof value === 'string' &&
+    (MERGE_MODES as readonly string[]).includes(value)
+  );
+}
+
 /** The option shape normalize uses. */
 export interface AudioNormalizeOptions {
   targetLufs: LoudnormTarget;

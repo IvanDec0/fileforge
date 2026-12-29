@@ -92,6 +92,22 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
     selector: 'h1.page-title',
   },
   {
+    path: '/audio-cleanup',
+    tag: 'app-audio-cleanup',
+    selector: 'h1.page-title',
+  },
+  {
+    path: '/audio-trim-silence',
+    tag: 'app-audio-trim-silence',
+    selector: '#audio-trim-threshold',
+    expectText: false,
+  },
+  {
+    path: '/audio-merge',
+    tag: 'app-audio-merge',
+    selector: 'h1.page-title',
+  },
+  {
     path: '/audio-chapters',
     tag: 'app-audio-chapters',
     selector: 'h1.page-title',

@@ -16,6 +16,7 @@ import (
 	"fileforge-desktop/internal/doc"
 	"fileforge-desktop/internal/files"
 	"fileforge-desktop/internal/image"
+	"fileforge-desktop/internal/metadata"
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/pdf"
 	"fileforge-desktop/internal/registry"
@@ -83,6 +84,7 @@ var toolIDs = []string{
 	files.ToolIDFilesRename,
 	files.ToolIDFilesArchive,
 	files.ToolIDFilesExtract,
+	metadata.ToolIDMetadataScrub,
 }
 
 func TestToolRegistryContract(t *testing.T) {
@@ -93,8 +95,8 @@ func TestToolRegistryContract(t *testing.T) {
 	}
 
 	catalog := reg.ListTools(context.Background())
-	if len(catalog) != 54 {
-		t.Fatalf("registered tools = %d, want 54", len(catalog))
+	if len(catalog) != 55 {
+		t.Fatalf("registered tools = %d, want 55", len(catalog))
 	}
 
 	seen := make(map[string]struct{}, len(catalog))

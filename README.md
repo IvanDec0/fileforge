@@ -13,7 +13,7 @@ Insights, the dashboard in the navigation rail, reads a bounded local aggregate 
 | Image | Convert (PNG/JPG/WebP/AVIF; reads HEIC/HEIF), Crop, Annotate (text, arrow, box, blur, redact), Compress to target size (AVIF output; HEIC input), Resize (presets, percent, exact; AVIF output; HEIC input), Watermark (text/logo), OCR, Remove background, Upscale 2x/4x, Anonymize faces (blur/mosaic) — single and batch |
 | PDF | Merge (explicit order), Split (pages, ranges, page count or bookmarks), Crop (presets or margins), Optimize (compression + metadata), OCR (searchable PDF + text sidecar), Stamp (page numbers, Bates, watermark, image), N-up and booklet imposition, Forms (list/fill/lock, JSON and CSV), Protect (AES-128/256, decrypt, permissions), Flatten (field lock, visual annotation flatten), Conformance (PDF/A and PDF/UA readiness, optional veraPDF), PDF/A Converter (PDF/A-1b/2b/3b via Ghostscript, validated with readiness and veraPDF), Repair (bounded go-pdfgen recovery with optional Ghostscript fallback), E-Invoice (Factur-X/ZUGFeRD CII profile and arithmetic), Sign (PAdES B-B with a local PKCS#12 or PEM certificate, invisible or visible), Verify Signature (per-signature validity, coverage, warnings and optional trust bundle), Images → PDF, PDF → DOCX, Pages → PNG/JPEG (72–600 DPI) |
 | Documents | Markdown → PDF (GFM tables, optional header/footer, single and batch), DOCX → PDF (bundled pure-Go renderer, single and batch), Document → Markdown (DOCX/PDF/HTML/EPUB/TXT with a per-feature fidelity report) |
-| Files | Checksums (SHA-256, SHA-1, MD5: write `sha256sum`-compatible sidecars or verify files against them), Batch rename (template + counter + metadata tokens, in-place with preview and undo), Create archive (ZIP/TAR/TAR.GZ natively; 7z and AES-256 with 7-Zip), Extract archive (content-detected ZIP/TAR/TAR.GZ natively; 7z/RAR/split volumes with 7-Zip; integrity test) |
+| Files | Checksums (SHA-256, SHA-1, MD5: write `sha256sum`-compatible sidecars or verify files against them), Metadata Scrub (inspect EXIF/GPS/XMP/IPTC and PDF/DOCX metadata, scrub clean copies with re-inspection), Batch rename (template + counter + metadata tokens, in-place with preview and undo), Create archive (ZIP/TAR/TAR.GZ natively; 7z and AES-256 with 7-Zip), Extract archive (content-detected ZIP/TAR/TAR.GZ natively; 7z/RAR/split volumes with 7-Zip; integrity test) |
 | Library | Exact duplicates (SHA-256), Similar images and videos (64-bit dHash + Hamming threshold), Big files (top N + folder rollup), Broken files (image/PDF/media decode probes) — all read-only folder scans |
 | Video | Convert, Trim, Merge, Transcribe (Whisper), Audio in Video (replace or section-based sync), GIF export (paletted clip), Contact sheet (sampled preview grid), Anonymize faces (blur/mosaic, audio preserved) |
 | Audio | Extract (with optional time range), Convert, Normalize (EBU R128), Chapters (silence, fixed interval or embedded marks, stream copy), Tags (read to JSON, edit text tags on a copy; MP3/M4A/FLAC/OGG) |
@@ -74,6 +74,16 @@ SubFilter, signature and digest validity, signed attributes, certificate
 validity at signing time, document coverage and trailing changes, structured
 warnings, and chain trust against an optional PEM trust bundle. It never
 rewrites the input PDF.
+
+Metadata Scrub inspects queued JPG/PNG/WebP images, PDFs and DOCX documents
+with a read-only local report of EXIF/GPS/XMP/IPTC, PDF Info/XMP/JavaScript/
+forms/annotations/attachments/thumbnails and DOCX properties/comments/
+revisions/hidden text/rsids/customXml/thumbnails. The scrubber writes
+`<name>_clean.<ext>` copies with privacy-max defaults, optional advanced keep
+flags, staged atomic publishing, re-inspection of the produced bytes and a
+per-file report; the input is never modified. Encrypted PDFs are refused
+(decrypt them with PDF Protect first), TIFF/GIF are inspect-only, and video or
+audio metadata is a deferred follow-up slice.
 
 ## Background tasks
 
@@ -408,6 +418,7 @@ odd/tasks/                       Organic development task tracking
 - **DOCX rendering uses the standalone Go libraries.** `internal/doc/engine` renders DOCX through the standalone pure-Go `go-docx` parser and `go-pdfgen` library, with bundled Noto fonts and standard-fidelity layout. PDF/A export still requires Ghostscript, and a missing `gs` is a dependency error rather than a silent downgrade.
 - **PDF/A conversion is a Ghostscript rewrite with post-validation.** Ghostscript is required for `tool.pdf.pdfa`; the output is validated with the built-in readiness checks and with veraPDF when it is installed. Readiness-only validation is not a certificate, and conversion rewrites the document, so interactive forms, JavaScript, comments and some annotations may be dropped.
 - **PDF Repair never overwrites the input.** Clean files are copied, damaged files use go-pdfgen's bounded `WithRepair` parser, and Ghostscript `pdfwrite` is only an optional fallback when native repair fails. Encrypted or zero-page files return typed errors (`PDF_REPAIR_ENCRYPTED`, `PDF_REPAIR_NO_PAGES`, `PDF_REPAIR_UNREPAIRABLE`).
+- **Metadata Scrub is format-bounded and fails closed.** JPEG/PNG/WebP scrubbing is lossless container metadata removal through go-vips (ICC profiles and EXIF orientation are kept unless `stripICC`/`dropOrientation` are enabled); TIFF and GIF are inspect-only and fail scrubbing with `METADATA_SCRUB_UNSUPPORTED`. PDFs are refused when encrypted (`METADATA_ENCRYPTED`) because this tool has no password flow, and PDF output intents/page labels are retained by the PDF scrubber. Every output is re-inspected and a residual removed category returns `METADATA_VERIFY_FAILED` without publishing. Video/audio metadata is not covered yet.
 - **PDF Merge has no page-level progress.** `pdfcpu` merges in one call and exposes no page hook, so the job reports honest per-input stages instead of a percentage (`internal/pdf/tool_merge.go`, `internal/pdf/engine/merge.go`).
 - **Target sizes cover images, PDFs and video, with different guarantees.** Image Compress bisects quality and PNG is best effort; PDF Optimize tries pdfcpu then Ghostscript tiers; the video tools compute a bitrate, apply a per-resolution floor and report "not met (best effort)" honestly when the floor binds (`internal/video/engine/target.go`, `internal/pdf/engine/optimize.go`).
 - **Video targets always re-encode.** Copy and remux modes cannot honour a size, so the plan switches to a two-pass encode and says so; merging measures against the summed input duration, so crossfades can land above the target.

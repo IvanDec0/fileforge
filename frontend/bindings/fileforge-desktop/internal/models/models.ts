@@ -1321,6 +1321,60 @@ export interface MediaSyncWindow {
 }
 
 /**
+ * MetadataCategory groups metadata findings under a stable category ID.
+ * Count is the total number of findings, even when Items is capped. Risk marks
+ * privacy-sensitive categories. Retained marks categories the scrubber keeps
+ * on purpose (for example PDF page labels and output intents).
+ */
+export interface MetadataCategory {
+    "id": string;
+    "count": number;
+    "items": MetadataItem[] | null;
+    "risk"?: boolean;
+    "retained"?: boolean;
+}
+
+/**
+ * MetadataInspectResponse is the Wails response for inspecting a path batch.
+ */
+export interface MetadataInspectResponse {
+    "success": boolean;
+    "message": string;
+    "results": MetadataInspectResult[] | null;
+}
+
+/**
+ * MetadataInspectResult is the normalized inspection report for one file.
+ */
+export interface MetadataInspectResult {
+    "path": string;
+    "name": string;
+    "format": string;
+    "supported": boolean;
+    "scrubSupported": boolean;
+    "clean": boolean;
+    "categories": MetadataCategory[] | null;
+    "warnings": string[] | null;
+    "error"?: MetadataIssue | null;
+}
+
+/**
+ * MetadataIssue is a typed per-file metadata inspection or scrub problem.
+ */
+export interface MetadataIssue {
+    "code": string;
+    "message": string;
+}
+
+/**
+ * MetadataItem is one bounded key/value finding inside a metadata category.
+ */
+export interface MetadataItem {
+    "key": string;
+    "value": string;
+}
+
+/**
  * OCRCapabilitiesResponse reports whether the local OCR pipeline can run.
  * Available requires pdftoppm, tesseract and at least one installed language
  * (osd alone does not count). Languages excludes osd and is sorted.

@@ -11,6 +11,7 @@ import (
 	_ "fileforge-desktop/internal/doc"
 	_ "fileforge-desktop/internal/files"
 	_ "fileforge-desktop/internal/image"
+	_ "fileforge-desktop/internal/metadata"
 	_ "fileforge-desktop/internal/pdf"
 	"fileforge-desktop/internal/presets"
 	"fileforge-desktop/internal/recipes"

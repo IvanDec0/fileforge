@@ -238,7 +238,7 @@ export const DUPLICATES_TOOL: ToolDefinition = {
   ],
 };
 
-/** The fifty-four conversion tools. Ids mirror the backend toolId contract. */
+/** The fifty-five conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -1157,9 +1157,33 @@ export const TOOLS: readonly ToolDefinition[] = [
       'shasum',
     ],
   },
+  {
+    id: 'tool.metadata.scrub',
+    name: 'Metadata Scrub',
+    navName: 'Metadata',
+    description:
+      'Inspect and remove EXIF, GPS, XMP, PDF and DOCX metadata from clean copies.',
+    route: '/metadata-scrub',
+    category: 'files',
+    icon: Eraser,
+    formats: ['JPG', 'JPEG', 'PNG', 'WEBP', 'PDF', 'DOCX'],
+    keywords: [
+      'metadata',
+      'privacy',
+      'exif',
+      'gps',
+      'xmp',
+      'iptc',
+      'scrub',
+      'strip',
+      'pdf',
+      'docx',
+      'image',
+    ],
+  },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 61-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 62-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

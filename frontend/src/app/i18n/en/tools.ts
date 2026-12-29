@@ -300,6 +300,11 @@ export const toolsEn = {
   'tools.tool.files.checksum.description':
     'Write SHA-256, SHA-1 or MD5 sidecars and verify files against them.',
 
+  'tools.tool.metadata.scrub.name': 'Metadata Scrub',
+  'tools.tool.metadata.scrub.navName': 'Metadata',
+  'tools.tool.metadata.scrub.description':
+    'Inspect and remove EXIF, GPS, XMP, PDF and DOCX metadata from clean copies.',
+
   'tools.tool.files.rename.name': 'Batch Rename',
   'tools.tool.files.rename.navName': 'Rename',
   'tools.tool.files.rename.description':

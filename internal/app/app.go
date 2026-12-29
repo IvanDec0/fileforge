@@ -16,6 +16,7 @@ import (
 	_ "fileforge-desktop/internal/files"
 	_ "fileforge-desktop/internal/image"
 	"fileforge-desktop/internal/media"
+	_ "fileforge-desktop/internal/metadata"
 	"fileforge-desktop/internal/metrics"
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/netguard"
@@ -52,6 +53,7 @@ type Services struct {
 	Privacy    *PrivacyService
 	Presets    *PresetService
 	MCP        *MCPService
+	Metadata   *MetadataService
 }
 
 // App is the composition root. It owns the underlying domain services, the
@@ -149,6 +151,7 @@ func New(notifier *Notifier) *Services {
 		Privacy:    NewPrivacyService(toolingService),
 		Presets:    &PresetService{service: presetService},
 		MCP:        newMCPService(),
+		Metadata:   NewMetadataService(),
 	}
 }
 

@@ -98,6 +98,7 @@ var toolWindowRoutes = map[string]string{
 	"/rename":               "tool.files.rename",
 	"/archive-create":       "tool.files.archive",
 	"/archive-extract":      "tool.files.extract",
+	"/metadata-scrub":       "tool.metadata.scrub",
 }
 
 // toolWindowSpec is everything the opener needs to create one window.

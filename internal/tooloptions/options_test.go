@@ -128,6 +128,44 @@ func TestEinvoiceAcceptsOnlyOutputDir(t *testing.T) {
 	}
 }
 
+func TestMetadataScrubAcceptsOnlyItsOptions(t *testing.T) {
+	options := map[string]any{
+		"outputDir":              "/tmp",
+		"keepEXIF":               true,
+		"keepXMP":                true,
+		"keepIPTC":               true,
+		"keepComments":           true,
+		"stripICC":               true,
+		"dropOrientation":        true,
+		"keepAnnotations":        true,
+		"keepAttachments":        true,
+		"keepCoreProperties":     true,
+		"keepExtendedProperties": true,
+		"keepCustomProperties":   true,
+		"keepRevisions":          true,
+		"keepHiddenText":         true,
+		"keepCustomXML":          false,
+		"keepThumbnail":          false,
+	}
+	unknown, keys, found := UnknownKey("tool.metadata.scrub", options)
+	if !found {
+		t.Fatal("tool.metadata.scrub is not catalogued")
+	}
+	if unknown != "" {
+		t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+	}
+
+	if unknown, _, _ := UnknownKey("tool.metadata.scrub", map[string]any{"password": "secret"}); unknown != "password" {
+		t.Fatalf("unknown key = %q, want password", unknown)
+	}
+	if unknown, _, _ := UnknownKey("tool.metadata.scrub", map[string]any{"outputPath": "/tmp/out.jpg"}); unknown != "outputPath" {
+		t.Fatalf("unknown key = %q, want outputPath", unknown)
+	}
+	if !RememberOptions("tool.metadata.scrub") {
+		t.Fatal("tool.metadata.scrub has no secrets and should be remembered")
+	}
+}
+
 func TestToMarkdownAcceptsEveryReadOption(t *testing.T) {
 	options := map[string]any{
 		"outputDir":     "/tmp",

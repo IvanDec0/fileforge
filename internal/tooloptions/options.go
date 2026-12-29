@@ -76,6 +76,13 @@ var toolKeys = map[string][]string{
 	"tool.files.rename":   {"template", "start", "step", "pad", "case", "normalize", "scope", "confirmPlan"},
 	"tool.files.archive":  {"format", "level", "password", "encryptHeaders", "includeHidden", "followSymlinks"},
 	"tool.files.extract":  {"mode", "password", "extractSymlinks"},
+
+	"tool.metadata.scrub": {
+		"keepEXIF", "keepXMP", "keepIPTC", "keepComments", "stripICC", "dropOrientation",
+		"keepAnnotations", "keepAttachments",
+		"keepCoreProperties", "keepExtendedProperties", "keepCustomProperties",
+		"keepRevisions", "keepHiddenText", "keepCustomXML", "keepThumbnail",
+	},
 }
 
 // nonRememberedTools lists the tools whose options must never be persisted by

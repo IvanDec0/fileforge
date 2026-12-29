@@ -298,6 +298,11 @@ export const toolsEs = {
   'tools.tool.files.checksum.description':
     'Escribe archivos SHA-256, SHA-1 o MD5 y verifica tus archivos contra ellos.',
 
+  'tools.tool.metadata.scrub.name': 'Limpiar metadatos',
+  'tools.tool.metadata.scrub.navName': 'Metadatos',
+  'tools.tool.metadata.scrub.description':
+    'Inspecciona y elimina metadatos EXIF, GPS, XMP, PDF y DOCX de copias limpias.',
+
   'tools.tool.files.rename.name': 'Renombrado por lotes',
   'tools.tool.files.rename.navName': 'Renombrar',
   'tools.tool.files.rename.description':

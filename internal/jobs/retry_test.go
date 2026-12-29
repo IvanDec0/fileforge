@@ -52,6 +52,7 @@ var registeredToolIDs = []string{
 	"tool.files.archive",
 	"tool.files.extract",
 	"tool.web.download",
+	"tool.metadata.scrub",
 }
 
 func TestIsRetryableErrorMatchesEmittedDetailCodes(t *testing.T) {
@@ -256,6 +257,13 @@ func TestIsRetryableErrorMatchesEmittedDetailCodes(t *testing.T) {
 		{name: "web download js runtime missing", toolID: "tool.web.download", detailCode: "WEB_DOWNLOAD_JS_RUNTIME_MISSING", want: false},
 		{name: "web download unsupported site", toolID: "tool.web.download", detailCode: "WEB_DOWNLOAD_UNSUPPORTED_SITE", want: false},
 		{name: "web download canceled", toolID: "tool.web.download", detailCode: "WEB_DOWNLOAD_CANCELED", want: false},
+
+		// Metadata scrub is in-process and deterministic: no detail code is
+		// automatically retried, including read/scrub I/O failures.
+		{name: "metadata read failed", toolID: "tool.metadata.scrub", detailCode: "METADATA_READ_FAILED", want: false},
+		{name: "metadata scrub failed", toolID: "tool.metadata.scrub", detailCode: "METADATA_SCRUB_FAILED", want: false},
+		{name: "metadata verify failed", toolID: "tool.metadata.scrub", detailCode: "METADATA_VERIFY_FAILED", want: false},
+		{name: "metadata encrypted", toolID: "tool.metadata.scrub", detailCode: "METADATA_ENCRYPTED", want: false},
 
 		{name: "unknown tool", toolID: "tool.unknown", detailCode: "IMAGE_CROP_EXECUTION", want: false},
 	}

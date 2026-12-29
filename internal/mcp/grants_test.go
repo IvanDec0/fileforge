@@ -28,6 +28,7 @@ func TestDefaultGrantsExposeFiveDomainsAndDenySensitiveTools(t *testing.T) {
 	denied := []string{
 		"tool.files.checksum",
 		"tool.files.archive",
+		"tool.metadata.scrub",
 		"tool.pdf.protect",
 		"tool.pdf.sign",
 		"tool.web.download",
@@ -37,6 +38,33 @@ func TestDefaultGrantsExposeFiveDomainsAndDenySensitiveTools(t *testing.T) {
 		if policy.Allowed(toolID) {
 			t.Fatalf("default grants must deny %q", toolID)
 		}
+	}
+}
+
+func TestMetadataScrubIsHiddenFromMCP(t *testing.T) {
+	if !isExcludedTool("tool.metadata.scrub") {
+		t.Fatal("tool.metadata.scrub must not be exposed by MCP")
+	}
+	if NewGrantPolicy(DefaultGrants()).Allowed("tool.metadata.scrub") {
+		t.Fatal("default grants must not allow tool.metadata.scrub")
+	}
+	// Even an explicit allow cannot expose a domain outside the MCP allowlist.
+	grants := GrantsConfig{Allow: []string{"tool.metadata.", "tool.pdf."}, Deny: []string{}}
+	policy := NewGrantPolicy(grants)
+	if !policy.Allowed("tool.metadata.scrub") {
+		t.Fatal("test expects the grant block to allow the tool before the prefix check")
+	}
+	if !isExcludedTool("tool.metadata.scrub") {
+		t.Fatal("the prefix allowlist must still hide tool.metadata.scrub")
+	}
+
+	server, _ := newIntegrationServer(t, nil)
+	if catalogIDs(t, server)["tool.metadata.scrub"] {
+		t.Fatal("tool.metadata.scrub appeared in the default MCP catalog")
+	}
+	server.grants = policy
+	if catalogIDs(t, server)["tool.metadata.scrub"] {
+		t.Fatal("tool.metadata.scrub appeared in the MCP catalog despite the prefix allowlist")
 	}
 }
 

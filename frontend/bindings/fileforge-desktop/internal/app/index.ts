@@ -7,6 +7,7 @@ import * as DuplicatesService from "./duplicatesservice.js";
 import * as InsightsService from "./insightsservice.js";
 import * as MCPService from "./mcpservice.js";
 import * as MediaService from "./mediaservice.js";
+import * as MetadataService from "./metadataservice.js";
 import * as Notifier from "./notifier.js";
 import * as PresetService from "./presetservice.js";
 import * as PreviewService from "./previewservice.js";
@@ -24,6 +25,7 @@ export {
     InsightsService,
     MCPService,
     MediaService,
+    MetadataService,
     Notifier,
     PresetService,
     PreviewService,

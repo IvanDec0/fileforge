@@ -779,6 +779,46 @@
     ]
   },
   {
+    "toolId": "tool.metadata.scrub",
+    "name": "Metadata Scrub",
+    "description": "Inspect and remove EXIF, GPS, XMP, PDF and DOCX metadata from copies",
+    "domain": "metadata",
+    "capability": "tool.metadata.scrub",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "jpg",
+      "jpeg",
+      "png",
+      "webp",
+      "pdf",
+      "docx"
+    ],
+    "outputExtensions": [
+      "jpg",
+      "jpeg",
+      "png",
+      "webp",
+      "pdf",
+      "docx"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "metadata",
+      "privacy",
+      "exif",
+      "xmp",
+      "gps",
+      "scrub",
+      "strip",
+      "pdf",
+      "docx",
+      "image"
+    ],
+    "resourceClass": "cpu"
+  },
+  {
     "toolId": "tool.pdf.conformance",
     "name": "PDF Conformance",
     "description": "Check PDF/A and PDF/UA readiness, or validate against a profile with veraPDF",

@@ -528,6 +528,41 @@
     ]
   },
   {
+    "toolId": "tool.image.compare",
+    "name": "Image Compare",
+    "description": "Compare two images with pixel metrics, a size-mismatch report and a red-on-white diff image",
+    "domain": "image",
+    "capability": "tool.image.compare",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": false,
+    "inputExtensions": [
+      "jpg",
+      "jpeg",
+      "png",
+      "gif",
+      "webp",
+      "bmp",
+      "tiff",
+      "tif"
+    ],
+    "outputExtensions": [
+      "json",
+      "png"
+    ],
+    "runtimeDependencies": [
+      "libvips"
+    ],
+    "tags": [
+      "image",
+      "compare",
+      "diff",
+      "report"
+    ],
+    "resourceClass": "cpu",
+    "maxWorkers": 1
+  },
+  {
     "toolId": "tool.image.compress",
     "name": "Image Compressor",
     "description": "Compress images to a target file size with quality search and optional downscaling",

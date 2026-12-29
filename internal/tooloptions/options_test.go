@@ -148,6 +148,27 @@ func TestPDFCompareAcceptsOnlyItsOptions(t *testing.T) {
 	}
 }
 
+func TestImageCompareAcceptsOnlyThresholdAndOutputDir(t *testing.T) {
+	options := map[string]any{
+		"outputDir": "/tmp",
+		"threshold": 24,
+	}
+
+	unknown, keys, found := UnknownKey("tool.image.compare", options)
+	if !found {
+		t.Fatal("tool.image.compare is not catalogued")
+	}
+	if unknown != "" {
+		t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+	}
+	if unknown, _, _ := UnknownKey("tool.image.compare", map[string]any{"mode": "both"}); unknown != "mode" {
+		t.Fatalf("unknown key = %q, want mode", unknown)
+	}
+	if !RememberOptions("tool.image.compare") {
+		t.Fatal("tool.image.compare options are safe to remember")
+	}
+}
+
 func TestRepairAcceptsOnlyOutputDir(t *testing.T) {
 	unknown, keys, found := UnknownKey("tool.pdf.repair", map[string]any{"outputDir": "/tmp"})
 	if !found {

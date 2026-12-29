@@ -14,6 +14,7 @@
   "tool.image.annotate",
   "tool.image.anonymize",
   "tool.image.background",
+  "tool.image.compare",
   "tool.image.compress",
   "tool.image.convert",
   "tool.image.crop",

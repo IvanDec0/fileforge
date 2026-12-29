@@ -56,6 +56,7 @@ var toolKeys = map[string][]string{
 	"tool.image.upscale":    {"scale", "model", "modelPath", "tileSize", "format", "quality"},
 	"tool.image.anonymize":  {"method", "strength", "scoreThreshold", "expand", "format"},
 	"tool.image.resize":     {"mode", "longestEdge", "width", "height", "percent", "fit", "allowUpscale", "format", "quality", "avifQuality", "avifSpeed", "metadata"},
+	"tool.image.compare":    {"threshold"},
 
 	"tool.video.convert":       {"targetFormat", "qualityPreset", "resolution", "bitrateKbps", "removeAudio", "targetSizeBytes", "outputPath"},
 	"tool.video.trim":          {"startTime", "endTime", "trimMode", "targetFormat", "qualityPreset", "targetSizeBytes", "outputPath"},

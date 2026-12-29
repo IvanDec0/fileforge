@@ -16,6 +16,7 @@ func init() {
 	upscaleTool := NewUpscaleTool()
 	resizeTool := NewResizeTool()
 	anonymizeTool := NewAnonymizeTool()
+	compareTool := NewImageCompareTool()
 
 	registry.GetGlobalRegistry().SafeRegisterTool(adapter)
 	registry.GetGlobalRegistry().SafeRegisterTool(cropTool)
@@ -27,6 +28,7 @@ func init() {
 	registry.GetGlobalRegistry().SafeRegisterTool(upscaleTool)
 	registry.GetGlobalRegistry().SafeRegisterTool(resizeTool)
 	registry.GetGlobalRegistry().SafeRegisterTool(anonymizeTool)
+	registry.GetGlobalRegistry().SafeRegisterTool(compareTool)
 
 	// Optionally log any initialization errors (non-blocking)
 	go func() {

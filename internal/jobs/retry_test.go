@@ -18,6 +18,7 @@ var registeredToolIDs = []string{
 	"tool.image.watermark",
 	"tool.image.anonymize",
 	"tool.image.resize",
+	"tool.image.compare",
 	"tool.pdf.merge",
 	"tool.pdf.split",
 	"tool.pdf.crop",

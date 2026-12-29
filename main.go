@@ -66,6 +66,7 @@ func main() {
 			application.NewService(bundle.Presets),
 			application.NewService(bundle.MCP),
 			application.NewService(bundle.Metadata),
+			application.NewService(bundle.Redaction),
 		},
 		Assets: application.AssetOptions{
 			// The SPA fallback turns an extension-less navigation such as

@@ -13,6 +13,7 @@ import * as PresetService from "./presetservice.js";
 import * as PreviewService from "./previewservice.js";
 import * as PrivacyService from "./privacyservice.js";
 import * as RecipeService from "./recipeservice.js";
+import * as RedactionService from "./redactionservice.js";
 import * as SystemService from "./systemservice.js";
 import * as ToolService from "./toolservice.js";
 import * as ToolchainService from "./toolchainservice.js";
@@ -31,6 +32,7 @@ export {
     PreviewService,
     PrivacyService,
     RecipeService,
+    RedactionService,
     SystemService,
     ToolService,
     ToolchainService,

@@ -54,6 +54,7 @@ type Services struct {
 	Presets    *PresetService
 	MCP        *MCPService
 	Metadata   *MetadataService
+	Redaction  *RedactionService
 }
 
 // App is the composition root. It owns the underlying domain services, the
@@ -152,6 +153,7 @@ func New(notifier *Notifier) *Services {
 		Presets:    &PresetService{service: presetService},
 		MCP:        newMCPService(),
 		Metadata:   NewMetadataService(),
+		Redaction:  NewRedactionService(),
 	}
 }
 

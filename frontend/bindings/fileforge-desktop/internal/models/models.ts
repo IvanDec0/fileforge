@@ -1746,6 +1746,70 @@ export interface RecipeStepResult {
     "error"?: JobError | null;
 }
 
+/**
+ * RedactPreviewFile is the preview report for one PDF. Matches are bounded and
+ * MatchCount reports the real total.
+ */
+export interface RedactPreviewFile {
+    "path": string;
+    "name": string;
+    "pageCount": number;
+    "targetCount": number;
+    "matchCount": number;
+    "truncated": boolean;
+    "matches": RedactPreviewMatch[] | null;
+    "pages": number[] | null;
+    "warnings": string[] | null;
+    "error"?: RedactPreviewIssue | null;
+}
+
+/**
+ * RedactPreviewIssue is a typed preview problem.
+ */
+export interface RedactPreviewIssue {
+    "code": string;
+    "message": string;
+}
+
+/**
+ * RedactPreviewMatch is one bounded text-level match from pdfedit.FindMatches.
+ */
+export interface RedactPreviewMatch {
+    "page": number;
+    "target": number;
+    "startGlyph": number;
+    "endGlyph": number;
+    "text": string;
+    "x1": number;
+    "y1": number;
+    "x2": number;
+    "y2": number;
+}
+
+/**
+ * RedactPreviewOptions carries the redaction targets used for a read-only
+ * preview. It mirrors the option keys of tool.pdf.redact.
+ */
+export interface RedactPreviewOptions {
+    "terms": string;
+    "useRegex": boolean;
+    "regions": string;
+    "pages": string;
+    "stripHiddenLayers": boolean;
+    "removeUnsupportedImages": boolean;
+    "removeUnsupportedInlineImages": boolean;
+}
+
+/**
+ * RedactPreviewResponse is the Wails response for previewing redaction targets.
+ */
+export interface RedactPreviewResponse {
+    "success": boolean;
+    "message": string;
+    "results": RedactPreviewFile[] | null;
+    "error"?: RedactPreviewIssue | null;
+}
+
 export interface RunJobResponse {
     "success": boolean;
     "message": string;

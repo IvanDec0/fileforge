@@ -184,6 +184,7 @@ export function recommendDropTools(
     routes.add('/pdf-einvoice');
     routes.add('/pdf-sign');
     routes.add('/pdf-verify-signature');
+    routes.add('/pdf-redact');
     routes.add('/metadata-scrub');
   }
 

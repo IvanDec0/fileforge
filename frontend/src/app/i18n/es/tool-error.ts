@@ -50,5 +50,19 @@ export const toolErrorEs = {
     'Ese paquete de confianza no se puede usar.',
   'toolError.trustBundleInvalid.description':
     'Elige un archivo PEM con certificados raíz e intermedios.',
+  'toolError.redactionInvalidTarget.title': 'Revisa los objetivos de censura.',
+  'toolError.redactionInvalidTarget.description':
+    'Corrige los términos, expresiones regulares, filtro de páginas o regiones y vuelve a intentarlo.',
+  'toolError.redactionNoMatches.title': 'No se encontró contenido coincidente.',
+  'toolError.redactionNoMatches.description':
+    'Ajusta los términos, regex, filtro de páginas o regiones y vuelve a intentarlo.',
+  'toolError.redactionUnsupported.title':
+    'Este PDF tiene contenido que no se puede censurar de forma segura.',
+  'toolError.redactionUnsupported.description':
+    'El texto Type3 o vertical, las imágenes no compatibles y las imágenes inline que intersectan fallan de forma segura. Activa la opción avanzada de eliminación correspondiente o aplana o convierte el PDF primero.',
+  'toolError.redactionOptionalContent.title':
+    'Este PDF tiene capas ocultas o indeterminadas.',
+  'toolError.redactionOptionalContent.description':
+    'Activa Quitar capas ocultas para las capas ocultas, o elimina las capas y la visibilidad indeterminada antes de censurar.',
   'toolError.generic.title': 'Algo salió mal.',
 } as const;

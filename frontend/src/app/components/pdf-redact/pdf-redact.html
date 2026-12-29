@@ -1,0 +1,581 @@
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div class="page-head-copy">
+        <p class="eyebrow">{{ i18n.t('pdfRedact.page.eyebrow') }}</p>
+        <h1 class="page-title">
+          {{ i18n.t('pdfRedact.page.titleLead') }}
+          <em>{{ i18n.t('pdfRedact.page.titleTail') }}</em>
+        </h1>
+        <p class="page-sub">{{ i18n.t('pdfRedact.page.sub') }}</p>
+      </div>
+
+      <span class="badge badge-neutral page-local">
+        <svg [lucideIcon]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+        {{ i18n.t('pdfRedact.page.localBadge') }}
+      </span>
+      <app-open-window-action />
+    </div>
+  </header>
+
+  <div class="page-stack">
+    <div class="flow-grid">
+      <section class="panel intake-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('pdfRedact.intake.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('pdfRedact.intake.sub') }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ fileCountLabel() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <app-file-drop
+            [accept]="acceptAttribute"
+            [title]="i18n.t('pdfRedact.intake.dropTitle')"
+            [hint]="i18n.t('pdfRedact.intake.dropHint')"
+            [ariaLabel]="i18n.t('pdfRedact.intake.dropAria')"
+            [nativePicker]="true"
+            (pathsSelected)="onPathsSelected($event)"
+            (browseRequested)="chooseFiles()"
+          ></app-file-drop>
+
+          <div class="toolbar" role="group" [attr.aria-label]="i18n.t('pdfRedact.intake.actionsAria')">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('pdfRedact.intake.choose') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm toolbar-end"
+              [disabled]="selectedPaths().length === 0"
+              (click)="clear()"
+            >
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('pdfRedact.intake.clear') }}
+            </button>
+          </div>
+
+          <p class="field-help" [class.field-warning]="overLimit()" role="status">
+            @if (overLimit()) {
+              {{ i18n.t('pdfRedact.intake.overLimit', { selected: selectedPaths().length, over: selectedPaths().length - 100, limit: 100 }) }}
+            } @else {
+              {{ i18n.t('pdfRedact.intake.limit', { limit: 100 }) }}
+            }
+          </p>
+
+          @if (notice(); as note) {
+            <div
+              class="banner error-banner"
+              [class.banner-warning]="note.tone === 'warning'"
+              [class.banner-danger]="note.tone === 'danger'"
+              role="alert"
+            >
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ note.text }}</span>
+            </div>
+          }
+
+          @if (fileItems().length > 0) {
+            <app-file-queue [items]="fileItems()" (remove)="removeFile($event)"></app-file-queue>
+          }
+        </div>
+      </section>
+
+      <section class="panel outcome-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('pdfRedact.targets.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('pdfRedact.targets.sub') }}</p>
+          </div>
+          <span class="badge badge-danger" data-redact-badge>
+            <svg [lucideIcon]="eraserIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+            {{ i18n.t('pdfRedact.plan.title') }}
+          </span>
+        </div>
+
+        <div class="panel-body">
+          <div class="field">
+            <label class="label" for="pdf-redact-terms">
+              {{ i18n.t('pdfRedact.targets.terms.label') }}
+            </label>
+            <textarea
+              id="pdf-redact-terms"
+              class="input redact-textarea"
+              rows="4"
+              spellcheck="false"
+              data-redact-terms
+              [value]="options().terms"
+              [placeholder]="i18n.t('pdfRedact.targets.terms.placeholder')"
+              [attr.aria-describedby]="'pdf-redact-terms-help'"
+              (input)="onTermsInput($event)"
+            ></textarea>
+            <p id="pdf-redact-terms-help" class="field-help">
+              {{ options().useRegex ? i18n.t('pdfRedact.targets.terms.helpRegex') : i18n.t('pdfRedact.targets.terms.helpLiteral') }}
+            </p>
+            <p class="field-help" data-redact-term-count>
+              {{ i18n.t('pdfRedact.targets.terms.count', { count: targetLines().length }) }}
+            </p>
+          </div>
+
+          <label class="toggle-row redact-toggle" for="pdf-redact-use-regex">
+            <input
+              id="pdf-redact-use-regex"
+              type="checkbox"
+              data-redact-use-regex
+              [checked]="options().useRegex"
+              (change)="onUseRegexChange($event)"
+            />
+            <span>
+              <span class="label">{{ i18n.t('pdfRedact.targets.regex.label') }}</span>
+              <span class="field-help">{{ i18n.t('pdfRedact.targets.regex.help') }}</span>
+            </span>
+          </label>
+
+          <div class="field">
+            <label class="label" for="pdf-redact-pages">
+              {{ i18n.t('pdfRedact.targets.pages.label') }}
+            </label>
+            <input
+              id="pdf-redact-pages"
+              class="input"
+              type="text"
+              data-redact-pages
+              [value]="options().pages"
+              [placeholder]="i18n.t('pdfRedact.targets.pages.placeholder')"
+              aria-describedby="pdf-redact-pages-help"
+              (input)="onPagesInput($event)"
+            />
+            <p id="pdf-redact-pages-help" class="field-help">
+              {{ i18n.t('pdfRedact.targets.pages.help') }}
+            </p>
+          </div>
+
+          <div class="field">
+            <label class="label" for="pdf-redact-regions">
+              {{ i18n.t('pdfRedact.targets.regions.label') }}
+            </label>
+            <textarea
+              id="pdf-redact-regions"
+              class="input redact-textarea redact-textarea-mono"
+              rows="3"
+              spellcheck="false"
+              data-redact-regions
+              [value]="options().regions"
+              [placeholder]="i18n.t('pdfRedact.targets.regions.placeholder')"
+              aria-describedby="pdf-redact-regions-help"
+              (input)="onRegionsInput($event)"
+            ></textarea>
+            <p id="pdf-redact-regions-help" class="field-help">
+              {{ i18n.t('pdfRedact.targets.regions.help') }}
+            </p>
+          </div>
+
+          <details class="redact-advanced">
+            <summary class="redact-advanced-summary">
+              {{ i18n.t('pdfRedact.options.advanced') }}
+            </summary>
+            <p class="field-help">{{ i18n.t('pdfRedact.options.advancedHelp') }}</p>
+
+            <label class="toggle-row redact-toggle" for="pdf-redact-strip-hidden">
+              <input
+                id="pdf-redact-strip-hidden"
+                type="checkbox"
+                data-redact-strip-hidden
+                [checked]="options().stripHiddenLayers"
+                (change)="onStripHiddenLayersChange($event)"
+              />
+              <span>
+                <span class="label">{{ i18n.t('pdfRedact.options.stripHiddenLayers.label') }}</span>
+                <span class="field-help">{{ i18n.t('pdfRedact.options.stripHiddenLayers.help') }}</span>
+              </span>
+            </label>
+
+            <label class="toggle-row redact-toggle" for="pdf-redact-remove-images">
+              <input
+                id="pdf-redact-remove-images"
+                type="checkbox"
+                data-redact-remove-images
+                [checked]="options().removeUnsupportedImages"
+                (change)="onRemoveUnsupportedImagesChange($event)"
+              />
+              <span>
+                <span class="label">{{ i18n.t('pdfRedact.options.removeUnsupportedImages.label') }}</span>
+                <span class="field-help">{{ i18n.t('pdfRedact.options.removeUnsupportedImages.help') }}</span>
+              </span>
+            </label>
+
+            <label class="toggle-row redact-toggle" for="pdf-redact-remove-inline">
+              <input
+                id="pdf-redact-remove-inline"
+                type="checkbox"
+                data-redact-remove-inline
+                [checked]="options().removeUnsupportedInlineImages"
+                (change)="onRemoveUnsupportedInlineImagesChange($event)"
+              />
+              <span>
+                <span class="label">{{ i18n.t('pdfRedact.options.removeUnsupportedInlineImages.label') }}</span>
+                <span class="field-help">{{ i18n.t('pdfRedact.options.removeUnsupportedInlineImages.help') }}</span>
+              </span>
+            </label>
+          </details>
+
+          <app-output-plan-card
+            [plan]="plan()"
+            [loading]="planLoading()"
+            [title]="i18n.t('pdfRedact.plan.title')"
+            [sub]="i18n.t('pdfRedact.plan.sub')"
+            [destinationLabel]="destinationLabel()"
+            [isDefaultDestination]="isDefaultDestination()"
+            (changeDestination)="chooseOutputFolder()"
+          ></app-output-plan-card>
+
+          @if (!isDefaultDestination()) {
+            <div class="destination-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="useOriginalFolders()">
+                {{ i18n.t('pdfRedact.destination.each') }}
+              </button>
+            </div>
+          }
+
+          @if (jobErrorCopy(); as error) {
+            <div class="banner banner-danger error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <div class="banner-copy">
+                <strong>{{ error.title }}</strong>
+                <span>{{ error.description }}</span>
+              </div>
+            </div>
+          }
+
+          @if (actionMessage(); as message) {
+            <div class="banner banner-warning error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ message }}</span>
+            </div>
+          }
+
+          @if (helperText(); as helper) {
+            <p class="action-helper" role="status">{{ helper }}</p>
+          }
+
+          <div class="action-row">
+            <button
+              type="button"
+              class="btn btn-danger btn-lg action-primary"
+              data-redact-run
+              [disabled]="!canRun()"
+              (click)="run()"
+            >
+              {{ primaryLabel() }}
+            </button>
+
+            @if (isPolling()) {
+              <button type="button" class="btn btn-ghost" (click)="cancel()">
+                {{ i18n.t('pdfRedact.action.cancel') }}
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel preview-panel" data-redact-preview aria-labelledby="pdf-redact-preview-title">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title" id="pdf-redact-preview-title">
+            {{ i18n.t('pdfRedact.preview.title') }}
+          </h2>
+          <p class="panel-sub">{{ i18n.t('pdfRedact.preview.sub') }}</p>
+        </div>
+        <div class="preview-head-actions">
+          @if (previewLoading()) {
+            <span class="badge badge-neutral" data-preview-loading>
+              {{ i18n.t('pdfRedact.preview.loading') }}
+            </span>
+          }
+          <button
+            type="button"
+            class="btn btn-ghost btn-sm"
+            [disabled]="selectedPaths().length === 0 || !hasTargets()"
+            (click)="refreshPreview()"
+          >
+            {{ i18n.t('pdfRedact.preview.refresh') }}
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-body preview-body">
+        @if (previewError(); as error) {
+          <div class="banner banner-danger error-banner" role="alert" data-preview-error>
+            <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+            <div class="banner-copy">
+              <strong>
+                {{ i18n.t('pdfRedact.preview.errorTitle') }}
+                @if (previewIssue(); as issue) {
+                  · {{ issue.code }}
+                }
+              </strong>
+              <span>{{ error }}</span>
+            </div>
+          </div>
+        }
+
+        @if (selectedPaths().length === 0) {
+          <p class="field-help" data-preview-empty>
+            {{ i18n.t('pdfRedact.preview.empty') }}
+          </p>
+        } @else if (!hasTargets()) {
+          <p class="field-help" data-preview-no-targets>
+            {{ i18n.t('pdfRedact.preview.noTargets') }}
+          </p>
+        }
+
+        @for (row of previewRows(); track row.path) {
+          <article class="preview-card" [attr.data-preview-path]="row.path">
+            <header class="preview-card-head">
+              <div class="preview-identity">
+                <h3 class="preview-file">{{ row.name }}</h3>
+                <p class="field-help preview-path" [title]="row.path">{{ row.path }}</p>
+              </div>
+              <div class="preview-badges">
+                @if (row.result; as result) {
+                  <span class="badge badge-neutral">{{ previewTargetSummary(result) }}</span>
+                  @if (result.error) {
+                    <span class="badge badge-danger" data-preview-error-code>
+                      {{ result.error.code }}
+                    </span>
+                  } @else if (result.matchCount === 0 && textTargetsPresent()) {
+                    <span class="badge badge-warning" data-preview-no-match>
+                      {{ i18n.t('pdfRedact.preview.noMatches') }}
+                    </span>
+                  } @else {
+                    <span
+                      class="badge"
+                      [class.badge-success]="result.matchCount > 0"
+                      [class.badge-neutral]="result.matchCount === 0"
+                      data-preview-match-count
+                    >
+                      {{ result.matchCount }}
+                    </span>
+                  }
+                }
+              </div>
+            </header>
+
+            @if (row.loading) {
+              <p class="field-help" data-preview-state="loading">
+                {{ i18n.t('pdfRedact.preview.loading') }}
+              </p>
+            } @else if (row.result; as result) {
+              @if (result.error; as issue) {
+                <div class="banner banner-danger error-banner" role="alert" data-preview-file-error>
+                  <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+                  <div class="banner-copy">
+                    <strong>{{ i18n.t('pdfRedact.preview.errorTitle') }} · {{ issue.code }}</strong>
+                    <span>{{ issue.message }}</span>
+                  </div>
+                </div>
+              } @else {
+                <p class="field-help preview-summary" data-preview-summary>
+                  {{ previewRowSummary(row) }}
+                </p>
+              }
+
+              @if (result.matches.length > 0) {
+                <ul
+                  class="preview-matches"
+                  [attr.aria-label]="i18n.t('pdfRedact.preview.matchesAria', { name: row.name })"
+                >
+                  @for (match of shownMatches(result); track $index) {
+                    <li class="preview-match" data-preview-match>
+                      <span class="preview-match-meta">{{ matchMeta(match) }}</span>
+                      <code class="preview-match-text">{{ match.text }}</code>
+                    </li>
+                  }
+                </ul>
+                @if (hiddenMatchCount(result) > 0) {
+                  <p class="field-help" data-preview-more>
+                    {{ i18n.t('pdfRedact.preview.more', { count: hiddenMatchCount(result) }) }}
+                  </p>
+                }
+              }
+
+              @if (result.truncated) {
+                <p class="field-help preview-truncated" data-preview-truncated>
+                  {{ i18n.t('pdfRedact.preview.truncated', { shown: result.matches.length, total: result.matchCount }) }}
+                </p>
+              }
+
+              @if (result.warnings.length > 0) {
+                <div class="preview-warnings" data-preview-warnings>
+                  <h4 class="preview-warnings-title">{{ i18n.t('pdfRedact.preview.warnings') }}</h4>
+                  <ul class="preview-warning-list">
+                    @for (warning of result.warnings; track warning) {
+                      <li>{{ warning }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+            } @else if (!row.loading) {
+              <p class="field-help" data-preview-state="waiting">
+                {{ i18n.t('pdfRedact.preview.waiting') }}
+              </p>
+            }
+          </article>
+        }
+      </div>
+    </section>
+
+    @if (results().length > 0) {
+      <section class="panel redact-results" data-redact-results aria-labelledby="redact-results-title">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title" id="redact-results-title">
+              {{ i18n.t('pdfRedact.results.title') }}
+            </h2>
+            <p class="panel-sub">{{ i18n.t('pdfRedact.results.sub') }}</p>
+          </div>
+        </div>
+
+        <div class="panel-body redact-results-body">
+          @for (result of results(); track result.outputPath || result.inputPath) {
+            <article class="redact-result" [attr.data-redact-result]="result.outputPath || result.inputPath">
+              <header class="redact-result-head">
+                <div>
+                  <h3 class="redact-result-files">{{ result.inputPath }}</h3>
+                  <p class="field-help">
+                    {{ i18n.t('pdfRedact.results.meta', { pages: result.pages, targets: result.targets, matched: result.matched }) }}
+                  </p>
+                </div>
+                <span
+                  class="badge"
+                  [class.badge-success]="result.verified && result.verificationPassed"
+                  [class.badge-danger]="!result.verified || !result.verificationPassed"
+                  data-redact-verified
+                >
+                  {{ result.verified && result.verificationPassed ? i18n.t('pdfRedact.results.verified') : i18n.t('pdfRedact.results.unverified') }}
+                </span>
+              </header>
+
+              <div class="redact-counts" role="list">
+                <span class="badge badge-neutral" role="listitem">
+                  {{ i18n.t('pdfRedact.results.glyphs') }}: {{ result.glyphsRemoved }}
+                </span>
+                <span class="badge badge-neutral" role="listitem">
+                  {{ i18n.t('pdfRedact.results.textOps') }}: {{ result.textOpsRewritten }}
+                </span>
+                <span class="badge badge-neutral" role="listitem">
+                  {{ i18n.t('pdfRedact.results.paths') }}: {{ result.pathsNeutralized }}
+                </span>
+                <span class="badge badge-neutral" role="listitem">
+                  {{ i18n.t('pdfRedact.results.images') }}: {{ result.imagesBlanked + result.imagesRemoved }}
+                </span>
+                <span class="badge badge-neutral" role="listitem">
+                  {{ i18n.t('pdfRedact.results.forms') }}: {{ result.formsRedacted }}
+                </span>
+              </div>
+
+              <p class="field-help" data-redact-sanitization>
+                {{ i18n.t('pdfRedact.results.sanitization') }}:
+                {{ i18n.t('pdfRedact.results.sanitizationSummary', {
+                  annotations: result.removedAnnotations,
+                  attachments: result.removedAttachments,
+                  forms: result.removedFormFields,
+                  javascript: result.removedJavaScript,
+                  thumbnails: result.removedThumbnails,
+                }) }}
+              </p>
+
+              <p class="field-help" data-redact-secondary-check>
+                {{ i18n.t('pdfRedact.results.secondaryCheck') }}: {{ secondaryCheckLabel(result.secondaryTextCheck) }}
+              </p>
+
+              @if (result.outputPath) {
+                <p class="field-help mono redact-output" [title]="result.outputPath">
+                  {{ i18n.t('pdfRedact.results.output', { path: result.outputPath }) }}
+                </p>
+              }
+
+              @if (result.warnings.length > 0) {
+                <div class="redact-warnings" data-redact-warnings>
+                  <h4 class="redact-section-title">{{ i18n.t('pdfRedact.results.warnings') }}</h4>
+                  <ul class="redact-warning-list">
+                    @for (warning of result.warnings; track warning) {
+                      <li>{{ warning }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    @if (showProgress()) {
+      <section class="panel progress-panel" [attr.aria-label]="i18n.t('pdfRedact.results.aria')">
+        <div class="panel-body progress-body">
+          <app-job-card [job]="jobResult()"></app-job-card>
+        </div>
+      </section>
+    }
+
+    @if (terminalJob(); as job) {
+      <app-result-card
+        [job]="job"
+        [fileInfos]="outputInfos()"
+        [verification]="verification()"
+        [verificationLoading]="verificationLoading()"
+        [verificationUnavailable]="verificationUnavailable()"
+        toolLabel="PDF"
+        verbPast="redacted"
+        (open)="onOpen($event)"
+        (reveal)="onReveal($event)"
+        (retryFailed)="retryFailed()"
+        (reset)="reset()"
+        (runAgainStarted)="onRunAgainStarted($event)"
+      ></app-result-card>
+    }
+  </div>
+</div>
+
+@if (confirmOpen()) {
+  <div class="confirm-backdrop" aria-hidden="true"></div>
+  <div
+    #confirmDialog
+    class="confirm-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="pdf-redact-confirm-title"
+    aria-describedby="pdf-redact-confirm-body"
+    data-redact-confirm
+    (keydown)="onConfirmDialogKeydown($event)"
+  >
+    <h2 id="pdf-redact-confirm-title" class="confirm-title">
+      {{ i18n.t('pdfRedact.confirm.title') }}
+    </h2>
+    <p id="pdf-redact-confirm-body" class="confirm-body">
+      {{ i18n.t('pdfRedact.confirm.body') }}
+    </p>
+    <div class="confirm-actions">
+      <button
+        #confirmCancelButton
+        type="button"
+        class="btn btn-secondary btn-sm"
+        data-redact-confirm-cancel
+        (click)="cancelConfirm()"
+      >
+        {{ i18n.t('pdfRedact.confirm.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-danger btn-sm"
+        data-redact-confirm-accept
+        (click)="confirmRedact()"
+      >
+        {{ i18n.t('pdfRedact.confirm.confirm') }}
+      </button>
+    </div>
+  </div>
+}

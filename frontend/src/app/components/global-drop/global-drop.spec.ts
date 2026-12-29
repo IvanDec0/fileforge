@@ -115,6 +115,7 @@ describe('GlobalDrop', () => {
       'E-Invoice Inspector',
       'PDF Sign',
       'PDF Verify Signature',
+      'PDF Redact',
       'Metadata Scrub',
     ]);
 
@@ -142,6 +143,7 @@ describe('GlobalDrop', () => {
       'PDF Sign',
       'PDF Verify Signature',
       'PDF Compare',
+      'PDF Redact',
       'Metadata Scrub',
     ]);
   });
@@ -319,6 +321,7 @@ describe('GlobalDrop', () => {
       'E-Invoice Inspector',
       'PDF Sign',
       'PDF Verify Signature',
+      'PDF Redact',
       'Metadata Scrub',
     ]);
   });

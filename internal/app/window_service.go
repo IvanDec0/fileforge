@@ -76,6 +76,7 @@ var toolWindowRoutes = map[string]string{
 	"/pdf-sign":             "tool.pdf.sign",
 	"/pdf-verify-signature": "tool.pdf.verify_signature",
 	"/pdf-compare":          "tool.pdf.compare",
+	"/pdf-redact":           "tool.pdf.redact",
 	"/pdf-protect":          "tool.pdf.protect",
 	"/pdf-flatten":          "tool.pdf.flatten",
 	"/doc-md-to-pdf":        "tool.doc.md_to_pdf",

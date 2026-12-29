@@ -26,6 +26,10 @@ export type ToolErrorKind =
   | 'invalidCertificate'
   | 'alreadySigned'
   | 'trustBundleInvalid'
+  | 'redactionInvalidTarget'
+  | 'redactionNoMatches'
+  | 'redactionUnsupported'
+  | 'redactionOptionalContent'
   | 'unclassified'
   | 'generic';
 
@@ -164,6 +168,38 @@ const TRUST_BUNDLE_INVALID: ToolErrorSeed = {
   action: 'none',
 };
 
+const REDACTION_INVALID_TARGET: ToolErrorSeed = {
+  kind: 'redactionInvalidTarget',
+  title: 'Check the redaction targets.',
+  description:
+    'Fix the terms, regular expressions, page filter or regions and try again.',
+  action: 'none',
+};
+
+const REDACTION_NO_MATCHES: ToolErrorSeed = {
+  kind: 'redactionNoMatches',
+  title: 'No matching content was found.',
+  description:
+    'Adjust the terms, regexes, pages filter or regions and try again.',
+  action: 'none',
+};
+
+const REDACTION_UNSUPPORTED: ToolErrorSeed = {
+  kind: 'redactionUnsupported',
+  title: 'This PDF has content that cannot be redacted safely.',
+  description:
+    'Type3 or vertical text, unsupported images and intersecting inline images fail closed. Enable the matching advanced removal option or flatten or convert the PDF first.',
+  action: 'none',
+};
+
+const REDACTION_OPTIONAL_CONTENT: ToolErrorSeed = {
+  kind: 'redactionOptionalContent',
+  title: 'This PDF has hidden or undetermined layers.',
+  description:
+    'Turn on Strip hidden layers for hidden layers, or remove the layers and undetermined visibility before redacting.',
+  action: 'none',
+};
+
 /**
  * The backend returns ERROR_UNCLASSIFIED when no canonical family applies. It is
  * explicitly deterministic: never promise a retry, because the job engine will
@@ -253,6 +289,15 @@ const METADATA_UNSUPPORTED_CODES = [
   'METADATA_SCRUB_UNSUPPORTED',
 ];
 const METADATA_VERIFY_FAILED_CODES = ['METADATA_VERIFY_FAILED'];
+const REDACTION_TARGET_CODES = [
+  'PDF_REDACT_INVALID_OPTIONS',
+  'PDF_REDACT_INVALID_TARGET',
+  'PDF_REDACT_LIMIT',
+];
+const REDACTION_NO_MATCHES_CODES = ['PDF_REDACT_NO_MATCHES'];
+const REDACTION_UNSUPPORTED_CODES = ['PDF_REDACT_UNSUPPORTED'];
+const REDACTION_OPTIONAL_CONTENT_CODES = ['PDF_REDACT_OPTIONAL_CONTENT'];
+const REDACTION_VERIFY_FAILED_CODES = ['PDF_REDACT_VERIFY_FAILED'];
 
 function globMatch(value: string, pattern: string): boolean {
   if (pattern.startsWith('*') && pattern.endsWith('*') && pattern.length > 2) {
@@ -303,6 +348,21 @@ function seedForCode(code: string): ToolErrorSeed | null {
     return FORMAT_UNSUPPORTED;
   }
   if (matchesAny(code, METADATA_VERIFY_FAILED_CODES)) {
+    return UNCLASSIFIED;
+  }
+  if (matchesAny(code, REDACTION_TARGET_CODES)) {
+    return REDACTION_INVALID_TARGET;
+  }
+  if (matchesAny(code, REDACTION_NO_MATCHES_CODES)) {
+    return REDACTION_NO_MATCHES;
+  }
+  if (matchesAny(code, REDACTION_UNSUPPORTED_CODES)) {
+    return REDACTION_UNSUPPORTED;
+  }
+  if (matchesAny(code, REDACTION_OPTIONAL_CONTENT_CODES)) {
+    return REDACTION_OPTIONAL_CONTENT;
+  }
+  if (matchesAny(code, REDACTION_VERIFY_FAILED_CODES)) {
     return UNCLASSIFIED;
   }
   if (matchesAny(code, UNCLASSIFIED_CODES)) {

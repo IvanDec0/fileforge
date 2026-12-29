@@ -34,6 +34,12 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
     selector: 'h1.page-title',
   },
   {
+    path: '/pdf-redact',
+    tag: 'app-pdf-redact',
+    selector: '#pdf-redact-terms',
+    expectText: false,
+  },
+  {
     path: '/pdf-sign',
     tag: 'app-pdf-sign',
     selector: '#pdf-sign-certificate',

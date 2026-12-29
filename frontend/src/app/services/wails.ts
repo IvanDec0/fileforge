@@ -586,6 +586,23 @@ export interface MetadataInspectResponse extends Models.MetadataInspectResponse 
   results: MetadataInspectResult[];
 }
 
+export type RedactPreviewOptions = Models.RedactPreviewOptions;
+export type RedactPreviewIssue = Models.RedactPreviewIssue;
+export type RedactPreviewMatch = Models.RedactPreviewMatch;
+
+export interface RedactPreviewFile extends Models.RedactPreviewFile {
+  matches: RedactPreviewMatch[];
+  pages: number[];
+  warnings: string[];
+  error?: RedactPreviewIssue | null;
+}
+
+export interface RedactPreviewResponse
+  extends Omit<Models.RedactPreviewResponse, 'results'> {
+  results: RedactPreviewFile[];
+  error?: RedactPreviewIssue | null;
+}
+
 export type MediaSourceResponse = Models.MediaSourceResponse;
 
 export type DownloadLinkEntry = Models.DownloadLinkEntry;
@@ -1875,6 +1892,35 @@ export class Wails {
         success: false,
         message: this.formatMessage('Inspect metadata failed', error),
         results: [],
+      };
+    }
+  }
+
+  async previewRedaction(
+    paths: string[],
+    options: RedactPreviewOptions,
+  ): Promise<RedactPreviewResponse> {
+    try {
+      const response = await this.ipc.previewRedaction(paths, options);
+      return {
+        ...response,
+        results: (response.results ?? []).map((result) => ({
+          ...result,
+          matches: result.matches ?? [],
+          pages: result.pages ?? [],
+          warnings: result.warnings ?? [],
+        })),
+      };
+    } catch (error) {
+      const message = this.formatMessage('Preview redaction failed', error);
+      return {
+        success: false,
+        message,
+        results: [],
+        error: {
+          code: 'PDF_REDACT_FAILED',
+          message,
+        },
       };
     }
   }

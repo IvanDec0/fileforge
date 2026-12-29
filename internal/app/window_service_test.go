@@ -56,6 +56,7 @@ func TestResolveToolRouteAcceptsToolPages(t *testing.T) {
 		"/image-crop":            {wantRoute: "/image-crop", wantTool: "tool.image.crop"},
 		" /pdf-extract-images/ ": {wantRoute: "/pdf-extract-images", wantTool: "tool.pdf.extract_images"},
 		"/pdf-compare":           {wantRoute: "/pdf-compare", wantTool: "tool.pdf.compare"},
+		"/pdf-redact":            {wantRoute: "/pdf-redact", wantTool: "tool.pdf.redact"},
 		"/audio-normalize":       {wantRoute: "/audio-normalize", wantTool: "tool.audio.normalize"},
 	}
 

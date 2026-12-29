@@ -224,6 +224,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'pdf-redact',
+    loadComponent: () =>
+      import('./components/pdf-redact/pdf-redact').then(
+        (m) => m.PdfRedact,
+      ),
+  },
+  {
     path: 'pdf-to-docx',
     loadComponent: () =>
       import('./components/pdf-to-docx/pdf-to-docx').then(

@@ -245,6 +245,11 @@ export const toolsEn = {
   'tools.tool.pdf.compare.description':
     'Compare two PDFs with per-page text line diffs, visual pixel metrics and diff images.',
 
+  'tools.tool.pdf.redact.name': 'PDF Redact',
+  'tools.tool.pdf.redact.navName': 'Redact',
+  'tools.tool.pdf.redact.description':
+    'Permanently remove terms, regex matches and page regions from PDF copies with verified redaction and preview.',
+
   'tools.tool.pdf.repair.name': 'PDF Repair',
   'tools.tool.pdf.repair.navName': 'Repair',
   'tools.tool.pdf.repair.description':

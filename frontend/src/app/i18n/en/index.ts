@@ -41,6 +41,7 @@ import { pdfFromImagesEn } from './pdf-from-images';
 import { pdfFlattenEn } from './pdf-flatten';
 import { pdfFormsEn } from './pdf-forms';
 import { pdfCompareEn } from './pdf-compare';
+import { pdfRedactEn } from './pdf-redact';
 import { pdfConformanceEn } from './pdf-conformance';
 import { pdfPdfaEn } from './pdf-pdfa';
 import { pdfRepairEn } from './pdf-repair';
@@ -133,6 +134,7 @@ export const en = {
   ...pdfFlattenEn,
   ...pdfFormsEn,
   ...pdfCompareEn,
+  ...pdfRedactEn,
   ...pdfConformanceEn,
   ...pdfPdfaEn,
   ...pdfRepairEn,

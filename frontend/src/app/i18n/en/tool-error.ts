@@ -49,5 +49,19 @@ export const toolErrorEn = {
   'toolError.trustBundleInvalid.title': "That trust bundle can't be used.",
   'toolError.trustBundleInvalid.description':
     'Choose a PEM file with root and intermediate certificates.',
+  'toolError.redactionInvalidTarget.title': 'Check the redaction targets.',
+  'toolError.redactionInvalidTarget.description':
+    'Fix the terms, regular expressions, page filter or regions and try again.',
+  'toolError.redactionNoMatches.title': 'No matching content was found.',
+  'toolError.redactionNoMatches.description':
+    'Adjust the terms, regexes, pages filter or regions and try again.',
+  'toolError.redactionUnsupported.title':
+    'This PDF has content that cannot be redacted safely.',
+  'toolError.redactionUnsupported.description':
+    'Type3 or vertical text, unsupported images and intersecting inline images fail closed. Enable the matching advanced removal option or flatten or convert the PDF first.',
+  'toolError.redactionOptionalContent.title':
+    'This PDF has hidden or undetermined layers.',
+  'toolError.redactionOptionalContent.description':
+    'Turn on Strip hidden layers for hidden layers, or remove the layers and undetermined visibility before redacting.',
   'toolError.generic.title': 'Something went wrong.',
 } as const;

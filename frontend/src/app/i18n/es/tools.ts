@@ -243,6 +243,11 @@ export const toolsEs = {
   'tools.tool.pdf.compare.description':
     'Compara dos PDF con diferencias de texto por página, métricas visuales de píxeles e imágenes de diferencias.',
 
+  'tools.tool.pdf.redact.name': 'Censurar PDF',
+  'tools.tool.pdf.redact.navName': 'Censurar',
+  'tools.tool.pdf.redact.description':
+    'Elimina permanentemente términos, coincidencias regex y regiones de página en copias PDF con censura verificada y vista previa.',
+
   'tools.tool.pdf.repair.name': 'Reparar PDF',
   'tools.tool.pdf.repair.navName': 'Reparar',
   'tools.tool.pdf.repair.description':

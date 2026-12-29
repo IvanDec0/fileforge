@@ -162,6 +162,78 @@ describe('describeToolError', () => {
     expect(verify.action).toBe('none');
   });
 
+  it('maps PDF redact codes to actionable non-retry copy', () => {
+    const invalidOptions = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_REDACT_INVALID_OPTIONS',
+      message: 'invalid options',
+    });
+    expect(invalidOptions.kind).toBe('redactionInvalidTarget');
+    expect(invalidOptions.action).toBe('none');
+
+    const invalidTarget = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_REDACT_INVALID_TARGET',
+      message: 'invalid target',
+    });
+    expect(invalidTarget.kind).toBe('redactionInvalidTarget');
+
+    const limit = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_REDACT_LIMIT',
+      message: 'limit exceeded',
+    });
+    expect(limit.kind).toBe('redactionInvalidTarget');
+
+    const noMatches = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_REDACT_NO_MATCHES',
+      message: 'no matches',
+    });
+    expect(noMatches.kind).toBe('redactionNoMatches');
+    expect(noMatches.action).toBe('none');
+
+    const unsupported = describeToolError({
+      code: 'UNSUPPORTED_FORMAT',
+      detail_code: 'PDF_REDACT_UNSUPPORTED',
+      message: 'unsupported structure',
+    });
+    expect(unsupported.kind).toBe('redactionUnsupported');
+    expect(unsupported.action).toBe('none');
+
+    const optionalContent = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_REDACT_OPTIONAL_CONTENT',
+      message: 'hidden layers',
+    });
+    expect(optionalContent.kind).toBe('redactionOptionalContent');
+    expect(optionalContent.action).toBe('none');
+
+    const encrypted = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_REDACT_ENCRYPTED',
+      message: 'encrypted PDF',
+    });
+    expect(encrypted.kind).toBe('protectedInput');
+    expect(encrypted.action).toBe('none');
+
+    const verify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'PDF_REDACT_VERIFY_FAILED',
+      message: 'verification failed',
+    });
+    expect(verify.kind).toBe('unclassified');
+    expect(verify.action).toBe('none');
+
+    const failed = describeToolError({
+      code: 'EXEC_IO_TRANSIENT',
+      detail_code: 'PDF_REDACT_FAILED',
+      message: 'write failed',
+    });
+    expect(failed.kind).toBe('generic');
+    expect(failed.action).toBe('retry');
+  });
+
   it('maps cancellation codes', () => {
     const copy = describeToolError({
       code: 'CANCELLED_BY_USER',

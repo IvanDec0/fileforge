@@ -12,6 +12,7 @@ import {
   PreviewService,
   PrivacyService,
   RecipeService,
+  RedactionService,
   SystemService,
   ToolService,
   ToolchainService,
@@ -421,6 +422,13 @@ export class WailsIpc {
 
   inspectMetadata(paths: string[]): Promise<Models.MetadataInspectResponse> {
     return MetadataService.InspectMetadata(paths);
+  }
+
+  previewRedaction(
+    paths: string[],
+    options: Models.RedactPreviewOptions,
+  ): Promise<Models.RedactPreviewResponse> {
+    return RedactionService.PreviewRedaction(paths, options);
   }
 
   notify(title: string, body: string): Promise<Models.PathActionResponse> {

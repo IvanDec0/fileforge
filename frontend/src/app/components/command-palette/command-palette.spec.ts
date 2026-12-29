@@ -88,7 +88,7 @@ describe('CommandPalette', () => {
     openPalette();
     typeQuery('redact');
 
-    expect(optionNames()).toEqual(['Image Annotate']);
+    expect(optionNames()).toEqual(['PDF Redact', 'Image Annotate']);
   });
 
   it('opens the active result with ArrowDown and Enter', () => {

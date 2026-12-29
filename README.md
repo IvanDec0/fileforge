@@ -11,7 +11,7 @@ Insights, the dashboard in the navigation rail, reads a bounded local aggregate 
 | Domain | Tools |
 | --- | --- |
 | Image | Convert (PNG/JPG/WebP/AVIF; reads HEIC/HEIF), Crop, Annotate (text, arrow, box, blur, redact), Compress to target size (AVIF output; HEIC input), Resize (presets, percent, exact; AVIF output; HEIC input), Watermark (text/logo), OCR, Remove background, Upscale 2x/4x, Anonymize faces (blur/mosaic) — single and batch |
-| PDF | Merge (explicit order), Split (pages, ranges, page count or bookmarks), Crop (presets or margins), Optimize (compression + metadata), OCR (searchable PDF + text sidecar), Stamp (page numbers, Bates, watermark, image), N-up and booklet imposition, Forms (list/fill/lock, JSON and CSV), Protect (AES-128/256, decrypt, permissions), Flatten (field lock, visual annotation flatten), Conformance (PDF/A and PDF/UA readiness, optional veraPDF), PDF/A Converter (PDF/A-1b/2b/3b via Ghostscript, validated with readiness and veraPDF), Repair (bounded go-pdfgen recovery with optional Ghostscript fallback), E-Invoice (Factur-X/ZUGFeRD CII profile and arithmetic), Sign (PAdES B-B with a local PKCS#12 or PEM certificate, invisible or visible), Verify Signature (per-signature validity, coverage, warnings and optional trust bundle), Compare (two PDFs: line text diff, visual pixel metrics, report.json and diff PNGs), Images → PDF, PDF → DOCX, Pages → PNG/JPEG (72–600 DPI) |
+| PDF | Merge (explicit order), Split (pages, ranges, page count or bookmarks), Crop (presets or margins), Optimize (compression + metadata), OCR (searchable PDF + text sidecar), Stamp (page numbers, Bates, watermark, image), N-up and booklet imposition, Forms (list/fill/lock, JSON and CSV), Protect (AES-128/256, decrypt, permissions), Flatten (field lock, visual annotation flatten), Conformance (PDF/A and PDF/UA readiness, optional veraPDF), PDF/A Converter (PDF/A-1b/2b/3b via Ghostscript, validated with readiness and veraPDF), Repair (bounded go-pdfgen recovery with optional Ghostscript fallback), E-Invoice (Factur-X/ZUGFeRD CII profile and arithmetic), Sign (PAdES B-B with a local PKCS#12 or PEM certificate, invisible or visible), Verify Signature (per-signature validity, coverage, warnings and optional trust bundle), Compare (two PDFs: line text diff, visual pixel metrics, report.json and diff PNGs), Redact (true content redaction of terms, regexes and page regions with preview, verification and optional pdftotext cross-check), Images → PDF, PDF → DOCX, Pages → PNG/JPEG (72–600 DPI) |
 | Documents | Markdown → PDF (GFM tables, optional header/footer, single and batch), DOCX → PDF (bundled pure-Go renderer, single and batch), Document → Markdown (DOCX/PDF/HTML/EPUB/TXT with a per-feature fidelity report) |
 | Files | Checksums (SHA-256, SHA-1, MD5: write `sha256sum`-compatible sidecars or verify files against them), Metadata Scrub (inspect EXIF/GPS/XMP/IPTC and PDF/DOCX metadata, scrub clean copies with re-inspection), Batch rename (template + counter + metadata tokens, in-place with preview and undo), Create archive (ZIP/TAR/TAR.GZ natively; 7z and AES-256 with 7-Zip), Extract archive (content-detected ZIP/TAR/TAR.GZ natively; 7z/RAR/split volumes with 7-Zip; integrity test) |
 | Library | Exact duplicates (SHA-256), Similar images and videos (64-bit dHash + Hamming threshold), Big files (top N + folder rollup), Broken files (image/PDF/media decode probes) — all read-only folder scans |
@@ -47,6 +47,21 @@ PDF/A-2b or PDF/A-3b, embedding an sRGB output intent, and validates the staged
 result before publishing it: built-in readiness checks always run and veraPDF
 authoritative validation runs when it is installed. Missing Ghostscript and
 non-conformant output are typed failures; the input PDF is never modified.
+
+PDF Redact writes a new `<stem>_redacted.pdf` copy with go-pdfgen's
+content-level redaction engine. Terms, regexes and page regions
+(`page,x,y,width,height` in unrotated page user space) are removed together
+with metadata, annotations, forms, attachments, JavaScript and thumbnails; the
+engine's verification must pass and the output is reopened before publishing.
+Previews list bounded matches through `pdfedit.FindMatches` without writing any
+file, and a blocking confirmation names the irreversible changes before a run.
+A configured term or regex with no match fails that item with
+`PDF_REDACT_NO_MATCHES` (a stripped hidden layer counts as effective redaction
+for text targets; region-only jobs still run and warn when nothing
+intersected). Encrypted PDFs, Type3 or vertical text, unsupported images or
+inline images and hidden optional content (unless `stripHiddenLayers` is on)
+fail closed with typed `PDF_REDACT_*` errors, and `tool.pdf.redact` is denied by
+default in MCP.
 
 PDF Repair opens readable files and copies them unchanged, recovers damaged
 files with go-pdfgen's bounded repair parser and reports recovered pages,
@@ -217,7 +232,7 @@ fileforge-cli mcp deny tool.pdf.protect       # deny a tool or domain
 
 An empty allowlist denies everything, paths are resolved through symlinks before
 the check, a deny entry wins over an allow entry, and `tool.files.*`,
-`tool.pdf.protect` plus `tool.pdf.sign` are denied by default. Every run is appended to
+`tool.pdf.protect`, `tool.pdf.redact` plus `tool.pdf.sign` are denied by default. Every run is appended to
 `mcp_audit.log` without option values. No MCP tool can grant permissions; only
 the terminal can, and clients must be restarted to reload grants. See
 [docs/mcp.md](docs/mcp.md) for client configuration, the grant schema, progress
@@ -427,7 +442,8 @@ odd/tasks/                       Organic development task tracking
 - **The Linux tray needs a status-notifier host.** Wails exports a StatusNotifierItem, so a desktop without `org.kde.StatusNotifierWatcher` (KDE, or GNOME with the AppIndicator extension) gets no tray icon; close then quits instead of hiding (`internal/app/tray_platform_linux.go`).
 - **Drag reorder is pointer-only.** The queues use native HTML5 drag events with no touch path; the move-up/move-down buttons remain the accessible and touch fallback (`components/tool-flow/file-queue.ts`).
 - **Option memory covers the pages that have an option model.** Image Annotate, PDF Merge and PDF to DOCX keep per-input or per-run state by design. "Run again" is available on every tool page because the run controller stores the last request centrally (`utils/tool-options.ts`, `utils/tool-run-controller.ts`).
-- **Redaction asks before it runs.** Any annotation set containing a `redact` operation goes through a blocking confirmation that states the change is irreversible (`components/image-annotate/`).
+- **Redaction asks before it runs.** Any annotation set containing a `redact` operation goes through a blocking confirmation that states the change is irreversible (`components/image-annotate/`), and the PDF Redact page gates every run behind an irreversible confirmation dialog that names what the copy loses.
+- **PDF Redact is verified but not magic.** `tool.pdf.redact` writes a new copy (`<stem>_redacted.pdf`) and never modifies the input; redaction is irreversible on the output. Raster text inside images is not recognized (run PDF OCR separately), embedded font subsets or fonts shared with non-targeted pages may keep glyph outlines, neutralized vector paths keep their construction coordinates, and pattern/Type3 content outside interpreted page/Form streams is not rewritten. Type3 or vertical text intersecting targets, unsupported image codecs, intersecting inline images unless their removal option is enabled, encrypted PDFs and undetermined optional content fail closed with typed `PDF_REDACT_*` codes. Hidden optional content is refused unless `stripHiddenLayers` is enabled, a term/regex target with no matching glyphs fails the item with `PDF_REDACT_NO_MATCHES`, and the optional `pdftotext` cross-check only rereads text output (it cannot prove the absence of pixel-identical raster text). The engine's limits cap pages, targets, glyphs, content bytes, tokens, form depth and image data; the tool and preview also cap input size, terms, regions, page selections and returned preview matches.
 - **MCP reads its folder and tool grants at startup.** Changing either requires restarting the MCP client. Tool calls run in the server with progress notifications and `cancel_job`; there is no durable task handle, so a job cannot outlive the server process, and there is a 50-input cap (`internal/mcp/`).
 - **The CLI is not inside the Linux AppImage.** The generated `AppRun` launches the app only, so the CLI ships beside the AppImage instead of being unreachable inside it.
 - **Auto-update needs a public release feed and a pinned key.** Development builds and builds without an injected public key report updates as unavailable, an AppImage replaces itself, and a deb/rpm/arch install is told to use its package manager and is never offered a download (`internal/update/gate.go`).

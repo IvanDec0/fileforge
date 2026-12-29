@@ -239,7 +239,7 @@ export const DUPLICATES_TOOL: ToolDefinition = {
   ],
 };
 
-/** The fifty-six conversion tools. Ids mirror the backend toolId contract. */
+/** The fifty-seven conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -1085,6 +1085,27 @@ export const TOOLS: readonly ToolDefinition[] = [
     keywords: ['pdf', 'compare', 'diff', 'text', 'visual', 'report', 'side by side'],
   },
   {
+    id: 'tool.pdf.redact',
+    name: 'PDF Redact',
+    navName: 'Redact',
+    description:
+      'Permanently remove terms, regex matches and page regions from PDF copies with verified redaction and preview.',
+    route: '/pdf-redact',
+    category: 'pdf',
+    icon: Eraser,
+    formats: ['PDF'],
+    keywords: [
+      'pdf',
+      'redact',
+      'redaction',
+      'blackout',
+      'privacy',
+      'sanitize',
+      'remove',
+      'anonymize',
+    ],
+  },
+  {
     id: 'tool.files.rename',
     name: 'Batch Rename',
     navName: 'Rename',
@@ -1196,7 +1217,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 63-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 64-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

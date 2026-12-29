@@ -1,0 +1,495 @@
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div class="page-head-copy">
+        <p class="eyebrow">{{ i18n.t('pdfCompare.page.eyebrow') }}</p>
+        <h1 class="page-title">
+          {{ i18n.t('pdfCompare.page.titleLead') }}
+          <em>{{ i18n.t('pdfCompare.page.titleTail') }}</em>
+        </h1>
+        <p class="page-sub">{{ i18n.t('pdfCompare.page.sub') }}</p>
+      </div>
+
+      <span class="badge badge-neutral page-local">
+        <svg [lucideIcon]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+        {{ i18n.t('pdfCompare.page.localBadge') }}
+      </span>
+      <app-open-window-action />
+    </div>
+  </header>
+
+  <div class="page-stack">
+    <div class="flow-grid">
+      <section class="panel intake-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('pdfCompare.intake.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('pdfCompare.intake.sub') }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ fileCountLabel() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <app-file-drop
+            [accept]="acceptAttribute"
+            [title]="i18n.t('pdfCompare.intake.dropTitle')"
+            [hint]="i18n.t('pdfCompare.intake.dropHint')"
+            [ariaLabel]="i18n.t('pdfCompare.intake.dropAria')"
+            [nativePicker]="true"
+            (pathsSelected)="onPathsSelected($event)"
+            (browseRequested)="chooseFiles()"
+          ></app-file-drop>
+
+          <div class="toolbar" role="group" [attr.aria-label]="i18n.t('pdfCompare.intake.actionsAria')">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('pdfCompare.intake.choose') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm toolbar-end"
+              [disabled]="selectedPaths().length === 0"
+              (click)="clear()"
+            >
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('pdfCompare.intake.clear') }}
+            </button>
+          </div>
+
+          @if (notice(); as note) {
+            <div
+              class="banner error-banner"
+              [class.banner-warning]="note.tone === 'warning'"
+              [class.banner-danger]="note.tone === 'danger'"
+              role="alert"
+            >
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ note.text }}</span>
+            </div>
+          }
+
+          @if (fileItems().length > 0) {
+            <p class="order-hint">{{ i18n.t('pdfCompare.intake.orderHint') }}</p>
+
+            <div class="compare-roles" role="list" aria-label="Comparison roles">
+              @for (path of selectedPaths(); track path; let i = $index) {
+                <span class="compare-role" role="listitem" [attr.data-role]="i === 0 ? 'base' : 'revised'">
+                  <span class="compare-role-badge">{{ roleLabel(i) }}</span>
+                  <span class="compare-role-name" [title]="path">{{ fileLabel(path) }}</span>
+                </span>
+              }
+            </div>
+
+            <app-file-queue
+              [items]="fileItems()"
+              [reorderable]="true"
+              (remove)="removeFile($event)"
+              (moveUp)="moveUp($event)"
+              (moveDown)="moveDown($event)"
+              (reorder)="onReorder($event)"
+            ></app-file-queue>
+          }
+        </div>
+      </section>
+
+      <section class="panel outcome-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('pdfCompare.output.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('pdfCompare.output.sub') }}</p>
+          </div>
+          <span class="badge badge-neutral" data-compare-mode-badge>
+            <svg [lucideIcon]="compareIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+            {{ outputBadge() }}
+          </span>
+        </div>
+
+        <div class="panel-body">
+          <div class="field">
+            <span class="label" id="pdf-compare-mode-label">{{ i18n.t('pdfCompare.mode.label') }}</span>
+            <div class="preset-grid" role="group" aria-labelledby="pdf-compare-mode-label">
+              @for (option of modes; track option) {
+                <button
+                  type="button"
+                  class="preset-card"
+                  [class.is-active]="option === mode()"
+                  [attr.aria-pressed]="option === mode()"
+                  [attr.data-compare-mode]="option"
+                  (click)="selectMode(option)"
+                >
+                  <span class="preset-label">{{ modeLabel(option) }}</span>
+                </button>
+              }
+            </div>
+            <p class="field-help">{{ modeHelp(mode()) }}</p>
+          </div>
+
+          <div class="compare-fields">
+            <div class="field">
+              <label class="label" for="pdf-compare-dpi">{{ i18n.t('pdfCompare.field.dpi') }}</label>
+              <input
+                id="pdf-compare-dpi"
+                class="input"
+                type="number"
+                min="72"
+                max="200"
+                step="1"
+                inputmode="numeric"
+                [value]="visualDpiText()"
+                (input)="onVisualDpiInput($event)"
+                aria-describedby="pdf-compare-dpi-help"
+              />
+              <p id="pdf-compare-dpi-help" class="field-help">
+                {{ i18n.t('pdfCompare.field.dpiHelp') }}
+              </p>
+              @if (!visualDpiValid()) {
+                <p class="field-error" role="alert">{{ i18n.t('pdfCompare.error.dpi') }}</p>
+              }
+            </div>
+
+            <div class="field">
+              <label class="label" for="pdf-compare-threshold">{{ i18n.t('pdfCompare.field.threshold') }}</label>
+              <input
+                id="pdf-compare-threshold"
+                class="input"
+                type="number"
+                min="0"
+                max="255"
+                step="1"
+                inputmode="numeric"
+                [value]="thresholdText()"
+                (input)="onThresholdInput($event)"
+                aria-describedby="pdf-compare-threshold-help"
+              />
+              <p id="pdf-compare-threshold-help" class="field-help">
+                {{ i18n.t('pdfCompare.field.thresholdHelp') }}
+              </p>
+              @if (!thresholdValid()) {
+                <p class="field-error" role="alert">{{ i18n.t('pdfCompare.error.threshold') }}</p>
+              }
+            </div>
+          </div>
+
+          <label class="toggle-row compare-toggle" for="pdf-compare-ignore-whitespace">
+            <input
+              id="pdf-compare-ignore-whitespace"
+              type="checkbox"
+              [checked]="ignoreWhitespace()"
+              (change)="onIgnoreWhitespaceChange($event)"
+            />
+            <span>
+              <span class="label">{{ i18n.t('pdfCompare.field.ignoreWhitespace') }}</span>
+              <span class="field-help">{{ i18n.t('pdfCompare.field.ignoreWhitespaceHelp') }}</span>
+            </span>
+          </label>
+
+          <div class="banner banner-warning compare-policy" role="note">
+            <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+            <span>{{ i18n.t('pdfCompare.note.policy') }}</span>
+          </div>
+
+          <app-output-plan-card
+            [plan]="plan()"
+            [loading]="planLoading()"
+            [destinationLabel]="destinationLabel()"
+            [isDefaultDestination]="isDefaultDestination()"
+            (changeDestination)="chooseOutputFolder()"
+          ></app-output-plan-card>
+
+          @if (!isDefaultDestination()) {
+            <div class="destination-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="useOriginalFolder()">
+                {{ i18n.t('pdfCompare.output.useOriginalFolder') }}
+              </button>
+            </div>
+          }
+
+          @if (jobErrorCopy(); as error) {
+            <div class="banner banner-danger error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <div class="banner-copy">
+                <strong>{{ error.title }}</strong>
+                <span>{{ error.description }}</span>
+              </div>
+            </div>
+          }
+
+          @if (actionMessage(); as message) {
+            <div class="banner banner-warning error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ message }}</span>
+            </div>
+          }
+
+          @if (actionHelper(); as helper) {
+            <p class="action-helper">{{ helper }}</p>
+          }
+
+          <div class="action-row">
+            <button type="button" class="btn btn-primary btn-lg action-primary" [disabled]="!canRun()" (click)="run()">
+              {{ primaryLabel() }}
+            </button>
+
+            @if (isPolling()) {
+              <button type="button" class="btn btn-ghost" (click)="cancel()">
+                {{ i18n.t('pdfCompare.action.cancel') }}
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+
+    @if (showProgress()) {
+      <section class="panel progress-panel" [attr.aria-label]="i18n.t('pdfCompare.progress.aria')">
+        <div class="panel-body progress-body">
+          <app-job-card [job]="jobResult()"></app-job-card>
+        </div>
+      </section>
+    }
+
+    @if (results().length > 0) {
+      <section class="panel compare-results" data-compare-results aria-labelledby="compare-results-title">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title" id="compare-results-title">{{ i18n.t('pdfCompare.results.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('pdfCompare.results.sub') }}</p>
+          </div>
+        </div>
+
+        <div class="panel-body compare-results-body">
+          @for (result of results(); track result.outputPath || result.reportPath) {
+            <article class="compare-result" [attr.data-compare-result]="result.outputPath">
+              <header class="compare-result-head">
+                <div>
+                  <h3 class="compare-files">{{ resultTitle(result) }}</h3>
+                  <p class="field-help">{{ resultMeta(result) }}</p>
+                </div>
+                <span
+                  class="badge"
+                  [class.badge-success]="result.summary.identical"
+                  [class.badge-danger]="!result.summary.identical"
+                  data-compare-verdict
+                >
+                  {{ verdictLabel(result) }}
+                </span>
+              </header>
+
+              <div class="compare-summary" role="list">
+                <span class="badge badge-neutral" role="listitem">
+                  {{ i18n.t('pdfCompare.results.summary.compared', { count: result.summary.pagesCompared }) }}
+                </span>
+                <span class="badge badge-neutral" role="listitem">
+                  {{ i18n.t('pdfCompare.results.summary.added', { count: result.summary.pagesAdded }) }}
+                </span>
+                <span class="badge badge-neutral" role="listitem">
+                  {{ i18n.t('pdfCompare.results.summary.removed', { count: result.summary.pagesRemoved }) }}
+                </span>
+                <span class="badge badge-warning" role="listitem">
+                  {{ i18n.t('pdfCompare.results.summary.textChanged', { count: result.summary.textChangedPages }) }}
+                </span>
+                <span class="badge badge-warning" role="listitem">
+                  {{ i18n.t('pdfCompare.results.summary.visualChanged', { count: result.summary.visualChangedPages }) }}
+                </span>
+                @if (result.summary.sizeMismatchPages > 0) {
+                  <span class="badge badge-neutral" role="listitem">
+                    {{ i18n.t('pdfCompare.results.summary.sizeMismatch', { count: result.summary.sizeMismatchPages }) }}
+                  </span>
+                }
+                <span class="badge badge-neutral" role="listitem">
+                  {{ i18n.t('pdfCompare.results.summary.diffImages', { count: result.summary.diffImages }) }}
+                </span>
+              </div>
+
+              @if (result.reportPath) {
+                <p class="compare-report-path field-help mono" [title]="result.reportPath">
+                  {{ i18n.t('pdfCompare.results.reportPath', { path: result.reportPath }) }}
+                </p>
+              }
+
+              @if (result.warnings.length > 0) {
+                <div class="compare-warnings" data-compare-warnings>
+                  <h4 class="compare-section-title">{{ i18n.t('pdfCompare.results.warnings') }}</h4>
+                  <ul class="compare-warning-list">
+                    @for (warning of result.warnings; track warning) {
+                      <li class="compare-warning">{{ warning }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+
+              <div class="compare-pages">
+                @for (page of result.pages; track page.page) {
+                  <section
+                    class="compare-page"
+                    [attr.data-compare-page]="page.page"
+                    [attr.data-page-status]="pageKind(page)"
+                  >
+                    <header class="compare-page-head">
+                      <h4 class="compare-page-title">
+                        {{ i18n.t('pdfCompare.page.title', { page: page.page }) }}
+                      </h4>
+                      <span
+                        class="status-pill"
+                        [attr.data-status]="pageKind(page)"
+                      >
+                        {{ pageStatusLabel(page) }}
+                      </span>
+                    </header>
+
+                    @if (pageNote(page); as note) {
+                      <p class="field-help">{{ note }}</p>
+                    }
+
+                    @if (page.text && !page.added && !page.removed) {
+                      <div class="compare-section" data-compare-text>
+                        <h5 class="compare-section-title">{{ i18n.t('pdfCompare.page.textTitle') }}</h5>
+                        <p class="field-help">
+                          {{ i18n.t('pdfCompare.page.textLines', { base: page.text.baseLines, revised: page.text.revisedLines }) }}
+                        </p>
+
+                        @for (hunk of page.text.hunks; track $index) {
+                          <div class="compare-hunk" [attr.data-hunk-kind]="hunk.kind">
+                            <div class="compare-hunk-head">
+                              <span class="badge" [class.badge-success]="hunk.kind === 'added'" [class.badge-danger]="hunk.kind === 'removed'" [class.badge-warning]="hunk.kind === 'changed'">
+                                {{ hunkKindLabel(hunk.kind) }}
+                              </span>
+                              <span class="field-help mono">{{ hunkRange(hunk) }}</span>
+                            </div>
+
+                            @if (hunk.baseLines.length > 0) {
+                              <div class="hunk-side hunk-base">
+                                <span class="hunk-column-label">{{ i18n.t('pdfCompare.hunk.originalColumn') }}</span>
+                                @for (line of hunk.baseLines; track $index) {
+                                  <div class="hunk-line">
+                                    <span class="hunk-line-number mono">{{ lineNumber(hunk.baseStart, $index) }}</span>
+                                    <code class="hunk-line-text">{{ line }}</code>
+                                  </div>
+                                }
+                              </div>
+                            }
+
+                            @if (hunk.revisedLines.length > 0) {
+                              <div class="hunk-side hunk-revised">
+                                <span class="hunk-column-label">{{ i18n.t('pdfCompare.hunk.revisedColumn') }}</span>
+                                @for (line of hunk.revisedLines; track $index) {
+                                  <div class="hunk-line">
+                                    <span class="hunk-line-number mono">{{ lineNumber(hunk.revisedStart, $index) }}</span>
+                                    <code class="hunk-line-text">{{ line }}</code>
+                                  </div>
+                                }
+                              </div>
+                            }
+                          </div>
+                        }
+
+                        @if (page.text.truncated) {
+                          <p class="field-help">{{ i18n.t('pdfCompare.page.truncated') }}</p>
+                        }
+                      </div>
+                    }
+
+                    @if (page.visual && page.visual.compared && !page.added && !page.removed) {
+                      <div class="compare-section" data-compare-visual>
+                        <h5 class="compare-section-title">{{ i18n.t('pdfCompare.page.visualTitle') }}</h5>
+
+                        @if (page.visual.sizeMismatch) {
+                          <p class="compare-mismatch">
+                            {{ i18n.t('pdfCompare.metrics.sizeMismatch', {
+                              baseWidth: page.visual.baseWidth,
+                              baseHeight: page.visual.baseHeight,
+                              revisedWidth: page.visual.revisedWidth,
+                              revisedHeight: page.visual.revisedHeight,
+                              width: page.visual.width,
+                              height: page.visual.height,
+                            }) }}
+                          </p>
+                        }
+
+                        @if (page.visual.metrics; as metrics) {
+                          <dl class="compare-metrics">
+                            <div class="compare-metric">
+                              <dt>{{ i18n.t('pdfCompare.metrics.mae') }}</dt>
+                              <dd class="mono">{{ formatMetric(metrics.mae, 2) }}</dd>
+                            </div>
+                            <div class="compare-metric">
+                              <dt>{{ i18n.t('pdfCompare.metrics.rmse') }}</dt>
+                              <dd class="mono">{{ formatMetric(metrics.rmse, 2) }}</dd>
+                            </div>
+                            <div class="compare-metric">
+                              <dt>{{ i18n.t('pdfCompare.metrics.psnr') }}</dt>
+                              <dd class="mono">{{ formatPsnr(metrics.psnr) }}</dd>
+                            </div>
+                            <div class="compare-metric">
+                              <dt>{{ i18n.t('pdfCompare.metrics.ssim') }}</dt>
+                              <dd class="mono">{{ formatMetric(metrics.ssim, 4) }}</dd>
+                            </div>
+                            <div class="compare-metric">
+                              <dt>{{ i18n.t('pdfCompare.metrics.diffPixels') }}</dt>
+                              <dd class="mono">{{ metrics.diffPixels }}</dd>
+                            </div>
+                            <div class="compare-metric">
+                              <dt>{{ i18n.t('pdfCompare.metrics.diffRatio') }}</dt>
+                              <dd class="mono">{{ formatPercent(metrics.diffRatio) }}</dd>
+                            </div>
+                            @if (metrics.diffBounds; as bounds) {
+                              <div class="compare-metric compare-metric-wide">
+                                <dt>{{ i18n.t('pdfCompare.metrics.bounds') }}</dt>
+                                <dd class="mono">
+                                  {{ i18n.t('pdfCompare.metrics.boundsValue', {
+                                    x: bounds.x,
+                                    y: bounds.y,
+                                    width: bounds.width,
+                                    height: bounds.height,
+                                  }) }}
+                                </dd>
+                              </div>
+                            }
+                          </dl>
+                        }
+
+                        @if (page.visual.diffImage) {
+                          <p class="field-help mono" [attr.data-diff-image]="page.visual.diffImage">
+                            {{ i18n.t('pdfCompare.metrics.diffImage', { path: page.visual.diffImage }) }}
+                          </p>
+                        }
+                      </div>
+                    }
+
+                    @if (page.warnings.length > 0) {
+                      <div class="compare-page-warnings" data-compare-page-warnings>
+                        <h5 class="compare-section-title">{{ i18n.t('pdfCompare.page.warnings') }}</h5>
+                        <ul class="compare-warning-list">
+                          @for (warning of page.warnings; track warning) {
+                            <li class="compare-warning">{{ warning }}</li>
+                          }
+                        </ul>
+                      </div>
+                    }
+                  </section>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    @if (terminalJob(); as job) {
+      <app-result-card
+        [job]="job"
+        [fileInfos]="outputInfos()"
+        [verification]="verification()"
+        [verificationLoading]="verificationLoading()"
+        [verificationUnavailable]="verificationUnavailable()"
+        toolLabel="PDF"
+        verbPast="compared"
+        (open)="onOpen($event)"
+        (reveal)="onReveal($event)"
+        (retryFailed)="retry()"
+        (reset)="reset()"
+        (runAgainStarted)="onRunAgainStarted($event)"
+      ></app-result-card>
+    }
+  </div>
+</div>

@@ -29,6 +29,11 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
   { path: '/image-crop', tag: 'app-image-crop', selector: 'h1.page-title' },
   { path: '/pdf-merge', tag: 'app-pdf-merge', selector: 'h1.page-title' },
   {
+    path: '/pdf-compare',
+    tag: 'app-pdf-compare',
+    selector: 'h1.page-title',
+  },
+  {
     path: '/pdf-sign',
     tag: 'app-pdf-sign',
     selector: '#pdf-sign-certificate',

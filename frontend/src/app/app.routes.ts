@@ -217,6 +217,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'pdf-compare',
+    loadComponent: () =>
+      import('./components/pdf-compare/pdf-compare').then(
+        (m) => m.PdfCompare,
+      ),
+  },
+  {
     path: 'pdf-to-docx',
     loadComponent: () =>
       import('./components/pdf-to-docx/pdf-to-docx').then(

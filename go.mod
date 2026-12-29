@@ -3,6 +3,7 @@ module fileforge-desktop
 go 1.26.1
 
 require (
+	filippo.io/age v1.4.0
 	github.com/IvanDec0/go-docx v0.3.1
 	github.com/IvanDec0/go-pdfgen v0.3.1
 	github.com/IvanDec0/go-vips v0.3.1
@@ -19,6 +20,7 @@ require (
 )
 
 require (
+	filippo.io/hpke v0.4.0 // indirect
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/coder/websocket v1.8.14 // indirect

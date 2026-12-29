@@ -1,3 +1,7 @@
+filippo.io/age v1.4.0 h1:1WiolPTPrUqRHJEnqIBkUs31omwmDJTLFwVln7MHorI=
+filippo.io/age v1.4.0/go.mod h1:TH/Yr2sSRhCKbaH4XPxpUV0Us8Gv6txYUpiZQWz8Evk=
+filippo.io/hpke v0.4.0 h1:p575VVQ6ted4pL+it6M00V/f2qTZITO0zgmdKCkd5+A=
+filippo.io/hpke v0.4.0/go.mod h1:EmAN849/P3qdeK+PCMkDpDm83vRHM5cDipBJ8xbQLVY=
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 h1:N3IGoHHp9pb6mj1cbXbuaSXV/UMKwmbKLf53nQmtqMA=
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3/go.mod h1:QtOLZGz8olr4qH2vWK0QH0w0O4T9fEIjMuWpKUsH7nc=
 github.com/IvanDec0/go-docx v0.3.1 h1:ogcQKfXp1aoiqtA9DNYjuviQKxQ9aQtRIAegTuXIudE=

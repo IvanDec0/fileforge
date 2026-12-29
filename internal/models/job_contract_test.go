@@ -848,6 +848,56 @@ func TestCanonicalErrorCodeClassifiesOutputNameCodes(t *testing.T) {
 	})
 }
 
+func TestCanonicalErrorCodeClassifiesShredAndAgeCodes(t *testing.T) {
+	assertCanonicalCodes(t, map[string]string{
+		"FILES_SHRED_INPUT_REQUIRED":       ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_INPUT_NOT_FOUND":      ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_DUPLICATE_INPUT":      ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_SYMLINK_REFUSED":      ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_DIRECTORY_REFUSED":    ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_NOT_REGULAR":          ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_OPTION_INVALID":       ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_PASSES_INVALID":       ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_CONFIRM_REQUIRED":     ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_PLAN_STALE":           ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_PLAN_MISMATCH":        ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_SOURCE_CHANGED":       ErrorCodeValidationInvalidInput,
+		"FILES_SHRED_EXECUTION":            ErrorCodeExecIOTransient,
+		"FILES_SHRED_CANCELLED":            ErrorCodeCancelledByUser,
+		"FILES_SHRED_VERIFY_FAILED":        ErrorCodeUnclassified,
+		"FILES_ENCRYPT_INPUT_REQUIRED":     ErrorCodeValidationInvalidInput,
+		"FILES_ENCRYPT_INPUT_NOT_FOUND":    ErrorCodeValidationInvalidInput,
+		"FILES_ENCRYPT_INPUT_INVALID":      ErrorCodeValidationInvalidInput,
+		"FILES_ENCRYPT_MODE_INVALID":       ErrorCodeValidationInvalidInput,
+		"FILES_ENCRYPT_OPTION_INVALID":     ErrorCodeValidationInvalidInput,
+		"FILES_ENCRYPT_OUTPUT_DIR_INVALID": ErrorCodeValidationInvalidInput,
+		"FILES_ENCRYPT_OUTPUT_EXISTS":      ErrorCodeValidationInvalidInput,
+		"FILES_ENCRYPT_PASSWORD_REQUIRED":  ErrorCodeValidationInvalidInput,
+		"FILES_ENCRYPT_RECIPIENT_REQUIRED": ErrorCodeValidationInvalidInput,
+		"FILES_ENCRYPT_RECIPIENT_INVALID":  ErrorCodeValidationInvalidInput,
+		"FILES_ENCRYPT_EXECUTION":          ErrorCodeExecIOTransient,
+		"FILES_ENCRYPT_CANCELLED":          ErrorCodeCancelledByUser,
+		"FILES_ENCRYPT_VERIFY_FAILED":      ErrorCodeUnclassified,
+		"FILES_DECRYPT_INPUT_REQUIRED":     ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_INPUT_NOT_FOUND":    ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_INPUT_INVALID":      ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_MODE_INVALID":       ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_OPTION_INVALID":     ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_OUTPUT_DIR_INVALID": ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_OUTPUT_EXISTS":      ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_PASSWORD_REQUIRED":  ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_IDENTITY_REQUIRED":  ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_IDENTITY_NOT_FOUND": ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_IDENTITY_INVALID":   ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_WRONG_PASSWORD":     ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_WRONG_IDENTITY":     ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_TAMPERED":           ErrorCodeValidationInvalidInput,
+		"FILES_DECRYPT_EXECUTION":          ErrorCodeExecIOTransient,
+		"FILES_DECRYPT_CANCELLED":          ErrorCodeCancelledByUser,
+		"FILES_DECRYPT_VERIFY_FAILED":      ErrorCodeUnclassified,
+	})
+}
+
 func TestCanonicalErrorCodeFallbackIsConservative(t *testing.T) {
 	tests := []struct {
 		name       string

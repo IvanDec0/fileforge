@@ -151,6 +151,8 @@ export type {
     RunRecipeResponse,
     SavePresetRequest,
     SaveUserRecipeRequest,
+    ShredTrashResponse,
+    ShredTrashStats,
     TimeSavedMethodologyResponse,
     TimeSavedMethodologyRow,
     ToolCatalogEntry,

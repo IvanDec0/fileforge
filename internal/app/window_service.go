@@ -102,6 +102,9 @@ var toolWindowRoutes = map[string]string{
 	"/rename":               "tool.files.rename",
 	"/archive-create":       "tool.files.archive",
 	"/archive-extract":      "tool.files.extract",
+	"/file-shred":           "tool.files.shred",
+	"/file-encrypt":         "tool.files.encrypt",
+	"/file-decrypt":         "tool.files.decrypt",
 	"/metadata-scrub":       "tool.metadata.scrub",
 }
 

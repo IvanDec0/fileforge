@@ -257,6 +257,56 @@ func TestMetadataScrubAcceptsOnlyItsOptions(t *testing.T) {
 	}
 }
 
+func TestShredEncryptDecryptAreNotRememberedAndAcceptTheirOptions(t *testing.T) {
+	for _, toolID := range []string{"tool.files.shred", "tool.files.encrypt", "tool.files.decrypt"} {
+		if RememberOptions(toolID) {
+			t.Fatalf("%s must never have its options persisted", toolID)
+		}
+	}
+
+	cases := []struct {
+		toolID  string
+		options map[string]any
+		unknown map[string]any
+		want    string
+	}{
+		{
+			toolID:  "tool.files.shred",
+			options: map[string]any{"passes": 2, "confirm": true, "confirmPlan": "hash"},
+			unknown: map[string]any{"password": "secret"},
+			want:    "password",
+		},
+		{
+			toolID:  "tool.files.encrypt",
+			options: map[string]any{"mode": "passphrase", "password": "secret", "recipient": "age1abc"},
+			unknown: map[string]any{"identityPath": "/tmp/key.txt"},
+			want:    "identityPath",
+		},
+		{
+			toolID:  "tool.files.decrypt",
+			options: map[string]any{"mode": "identity", "identityPath": "/tmp/key.txt"},
+			unknown: map[string]any{"recipient": "age1abc"},
+			want:    "recipient",
+		},
+	}
+
+	for _, tt := range cases {
+		unknown, keys, found := UnknownKey(tt.toolID, tt.options)
+		if !found {
+			t.Fatalf("%s is not catalogued", tt.toolID)
+		}
+		if unknown != "" {
+			t.Fatalf("%s unknown key %q (allowed: %v)", tt.toolID, unknown, keys)
+		}
+		if unknown, _, _ := UnknownKey(tt.toolID, tt.unknown); unknown != tt.want {
+			t.Fatalf("%s unknown key = %q, want %q", tt.toolID, unknown, tt.want)
+		}
+	}
+	if !IsPasswordKey("password") {
+		t.Fatal("password must remain a secret option key")
+	}
+}
+
 func TestToMarkdownAcceptsEveryReadOption(t *testing.T) {
 	options := map[string]any{
 		"outputDir":     "/tmp",

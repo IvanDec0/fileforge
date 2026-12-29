@@ -2034,6 +2034,26 @@ export interface SaveUserRecipeRequest {
 }
 
 /**
+ * ShredTrashResponse is the ToolService response for a secure trash empty.
+ */
+export interface ShredTrashResponse {
+    "success": boolean;
+    "message": string;
+    "stats": ShredTrashStats;
+}
+
+/**
+ * ShredTrashStats reports what a secure trash empty overwrote and removed.
+ */
+export interface ShredTrashStats {
+    "files": number;
+    "bytesOverwritten": number;
+    "symlinks": number;
+    "directories": number;
+    "failed": number;
+}
+
+/**
  * TimeSavedMethodologyResponse documents how the time-saved estimate is built so
  * the UI can disclose it instead of showing an unexplained number.
  */

@@ -88,6 +88,16 @@ export function RunJob(req: models$0.JobRequest): $CancellablePromise<models$0.R
 }
 
 /**
+ * ShredTrash overwrites every regular file in the app trash with random bytes
+ * before removing it, then clears the trash like EmptyTrash. The confirmation
+ * dialog warns that SSDs, copy-on-write or journaled filesystems, RAID,
+ * snapshots and backups may still retain copies.
+ */
+export function ShredTrash(): $CancellablePromise<models$0.ShredTrashResponse> {
+    return $Call.ByName("fileforge-desktop/internal/app.ToolService.ShredTrash");
+}
+
+/**
  * SuggestOutputName derives a better output base name from document metadata:
  * the PDF title, the DOCX core title or first heading, the Markdown first
  * heading, or a cleaned input name. It only suggests; the page applies the name

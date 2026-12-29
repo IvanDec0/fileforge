@@ -79,6 +79,14 @@ func (s *ToolService) EmptyTrash() models.PathActionResponse {
 	return s.tooling.EmptyTrash()
 }
 
+// ShredTrash overwrites every regular file in the app trash with random bytes
+// before removing it, then clears the trash like EmptyTrash. The confirmation
+// dialog warns that SSDs, copy-on-write or journaled filesystems, RAID,
+// snapshots and backups may still retain copies.
+func (s *ToolService) ShredTrash() models.ShredTrashResponse {
+	return s.tooling.ShredTrash()
+}
+
 // TrashInfo reports the real file count and total size of the app trash so the
 // empty confirmation can state the exact numbers that will be deleted.
 func (s *ToolService) TrashInfo() (models.TrashInfo, error) {

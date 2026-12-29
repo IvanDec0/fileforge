@@ -362,6 +362,58 @@
     "resourceClass": "io"
   },
   {
+    "toolId": "tool.files.decrypt",
+    "name": "Decrypt File",
+    "description": "Decrypt age files with a passphrase or a local age identity file (AGE-SECRET-KEY-...)",
+    "domain": "files",
+    "capability": "tool.files.decrypt",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "age"
+    ],
+    "outputExtensions": [
+      "*"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "decrypt",
+      "age",
+      "files",
+      "privacy",
+      "passphrase",
+      "identity"
+    ],
+    "resourceClass": "io"
+  },
+  {
+    "toolId": "tool.files.encrypt",
+    "name": "Encrypt File",
+    "description": "Encrypt files with age using a passphrase or an X25519 public key (age1...)",
+    "domain": "files",
+    "capability": "tool.files.encrypt",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "*"
+    ],
+    "outputExtensions": [
+      "age"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "encrypt",
+      "age",
+      "files",
+      "privacy",
+      "passphrase",
+      "x25519"
+    ],
+    "resourceClass": "io"
+  },
+  {
     "toolId": "tool.files.extract",
     "name": "Extract Archive",
     "description": "Extract or integrity-test ZIP, TAR, TAR.GZ, 7z and RAR archives",
@@ -417,6 +469,30 @@
       "template",
       "counter",
       "batch"
+    ],
+    "resourceClass": "io"
+  },
+  {
+    "toolId": "tool.files.shred",
+    "name": "Secure Shred",
+    "description": "Overwrite, truncate and remove regular files in place with a blocking confirmation; refuses symlinks and folders",
+    "domain": "files",
+    "capability": "tool.files.shred",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "*"
+    ],
+    "outputExtensions": [],
+    "runtimeDependencies": [],
+    "tags": [
+      "shred",
+      "delete",
+      "wipe",
+      "overwrite",
+      "files",
+      "privacy"
     ],
     "resourceClass": "io"
   },

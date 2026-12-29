@@ -41,6 +41,22 @@ type TrashInfo struct {
 	Bytes int64 `json:"bytes"`
 }
 
+// ShredTrashStats reports what a secure trash empty overwrote and removed.
+type ShredTrashStats struct {
+	Files            int   `json:"files"`
+	BytesOverwritten int64 `json:"bytesOverwritten"`
+	Symlinks         int   `json:"symlinks"`
+	Directories      int   `json:"directories"`
+	Failed           int   `json:"failed"`
+}
+
+// ShredTrashResponse is the ToolService response for a secure trash empty.
+type ShredTrashResponse struct {
+	Success bool            `json:"success"`
+	Message string          `json:"message"`
+	Stats   ShredTrashStats `json:"stats"`
+}
+
 // UndoSkipped reports one output that undo or restore refused to touch.
 type UndoSkipped struct {
 	Path   string `json:"path"`

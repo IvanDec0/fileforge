@@ -55,6 +55,9 @@ var registeredToolIDs = []string{
 	"tool.files.rename",
 	"tool.files.archive",
 	"tool.files.extract",
+	"tool.files.shred",
+	"tool.files.encrypt",
+	"tool.files.decrypt",
 	"tool.web.download",
 	"tool.metadata.scrub",
 }

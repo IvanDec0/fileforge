@@ -80,6 +80,9 @@ var toolKeys = map[string][]string{
 	"tool.files.rename":   {"template", "start", "step", "pad", "case", "normalize", "scope", "confirmPlan"},
 	"tool.files.archive":  {"format", "level", "password", "encryptHeaders", "includeHidden", "followSymlinks"},
 	"tool.files.extract":  {"mode", "password", "extractSymlinks"},
+	"tool.files.shred":    {"passes", "confirm", "confirmPlan"},
+	"tool.files.encrypt":  {"mode", "password", "recipient"},
+	"tool.files.decrypt":  {"mode", "password", "identityPath"},
 
 	"tool.metadata.scrub": {
 		"keepEXIF", "keepXMP", "keepIPTC", "keepComments", "stripICC", "dropOrientation",
@@ -103,6 +106,9 @@ var nonRememberedTools = map[string]struct{}{
 	"tool.pdf.sign":      {},
 	"tool.files.archive": {},
 	"tool.files.extract": {},
+	"tool.files.shred":   {},
+	"tool.files.encrypt": {},
+	"tool.files.decrypt": {},
 }
 
 // passwordOptionKeys are the option keys whose value is a secret. They are

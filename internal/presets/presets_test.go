@@ -21,6 +21,9 @@ var knownTools = map[string]struct{}{
 	"tool.pdf.sign":             {},
 	"tool.pdf.verify_signature": {},
 	"tool.files.archive":        {},
+	"tool.files.shred":          {},
+	"tool.files.encrypt":        {},
+	"tool.files.decrypt":        {},
 }
 
 func toolExists(toolID string) bool {
@@ -143,7 +146,15 @@ func TestSaveRejectsPasswordOptions(t *testing.T) {
 func TestSaveRejectsNonRememberedTools(t *testing.T) {
 	service := newService(t)
 
-	for _, toolID := range []string{"tool.pdf.protect", "tool.pdf.redact", "tool.pdf.sign", "tool.files.archive"} {
+	for _, toolID := range []string{
+		"tool.pdf.protect",
+		"tool.pdf.redact",
+		"tool.pdf.sign",
+		"tool.files.archive",
+		"tool.files.shred",
+		"tool.files.encrypt",
+		"tool.files.decrypt",
+	} {
 		response := service.SavePreset(models.SavePresetRequest{
 			ToolID:  toolID,
 			Name:    "Encrypted",

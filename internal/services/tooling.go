@@ -647,6 +647,28 @@ func (s *ToolingService) EmptyTrash() models.PathActionResponse {
 	}
 }
 
+// ShredTrash overwrites every regular file in the app trash with random bytes
+// before removing it, then clears the trash like EmptyTrash. History entries
+// stay for the audit trail and are marked trashEmptied.
+func (s *ToolingService) ShredTrash() models.ShredTrashResponse {
+	stats, err := s.history.ShredTrash()
+	if err != nil {
+		log.Printf("tooling.trash.shred_failed err=%v", err)
+		return models.ShredTrashResponse{
+			Success: false,
+			Message: "The trash could not be securely emptied.",
+			Stats:   stats,
+		}
+	}
+
+	log.Printf("tooling.trash.shredded files=%d bytes=%d symlinks=%d dirs=%d", stats.Files, stats.BytesOverwritten, stats.Symlinks, stats.Directories)
+	return models.ShredTrashResponse{
+		Success: true,
+		Message: "trash shredded",
+		Stats:   stats,
+	}
+}
+
 // TrashInfo reports the real file count and total size of the app trash. The
 // confirmation dialog uses it so destructive copy matches what will be deleted,
 // including files whose history entry is no longer retained.

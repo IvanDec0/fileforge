@@ -26,6 +26,7 @@ import {
   LucideLayers as Layers,
   LucideLayoutGrid as LayoutGrid,
   LucideListOrdered as ListOrdered,
+  LucideLockKeyhole as LockKeyhole,
   LucideMinimize2 as Minimize2,
   LucidePenTool as PenTool,
   LucideRotateCw as RotateCw,
@@ -38,6 +39,7 @@ import {
   LucideStamp as Stamp,
   LucideSettings2 as Settings2,
   LucideTimer as Timer,
+  LucideTrash2 as Trash2,
   LucideVideo as Video,
   LucideWorkflow as Workflow,
   LucideWrench as Wrench,
@@ -240,7 +242,7 @@ export const DUPLICATES_TOOL: ToolDefinition = {
   ],
 };
 
-/** The fifty-nine conversion tools. Ids mirror the backend toolId contract. */
+/** The sixty-two conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -1235,6 +1237,69 @@ export const TOOLS: readonly ToolDefinition[] = [
     ],
   },
   {
+    id: 'tool.files.shred',
+    name: 'Secure Shred',
+    navName: 'Shred',
+    description:
+      'Overwrite, truncate and remove regular files in place with a blocking confirmation; refuses symlinks and folders.',
+    route: '/file-shred',
+    category: 'files',
+    icon: Trash2,
+    formats: ['Any file'],
+    keywords: [
+      'shred',
+      'delete',
+      'wipe',
+      'overwrite',
+      'secure delete',
+      'erase',
+      'files',
+      'privacy',
+    ],
+  },
+  {
+    id: 'tool.files.encrypt',
+    name: 'Encrypt File',
+    navName: 'Encrypt',
+    description:
+      'Encrypt files with age using a passphrase or an X25519 public key.',
+    route: '/file-encrypt',
+    category: 'files',
+    icon: LockKeyhole,
+    formats: ['AGE'],
+    keywords: [
+      'encrypt',
+      'age',
+      'passphrase',
+      'password',
+      'x25519',
+      'recipient',
+      'privacy',
+      'files',
+    ],
+  },
+  {
+    id: 'tool.files.decrypt',
+    name: 'Decrypt File',
+    navName: 'Decrypt',
+    description:
+      'Decrypt age files with a passphrase or a local age identity file.',
+    route: '/file-decrypt',
+    category: 'files',
+    icon: LockKeyhole,
+    formats: ['AGE'],
+    keywords: [
+      'decrypt',
+      'age',
+      'passphrase',
+      'password',
+      'identity',
+      'secret key',
+      'privacy',
+      'files',
+    ],
+  },
+  {
     id: 'tool.metadata.scrub',
     name: 'Metadata Scrub',
     navName: 'Metadata',
@@ -1260,7 +1325,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 66-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 69-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

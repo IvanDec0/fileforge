@@ -227,3 +227,42 @@ func TestToolingServiceEmptyTrashWithoutHistory(t *testing.T) {
 		t.Fatalf("expected empty trash to succeed, got %+v", response)
 	}
 }
+
+func TestToolingServiceShredTrashOverwritesAndClearsTrash(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "out", "converted.pdf")
+	tool := &historyFakeTool{id: "tool.fake.history.shred", outputPath: output}
+	service, _ := newHistoryTestService(t, tool)
+
+	submit := service.RunJob(models.JobRequest{
+		ToolID:     tool.id,
+		Mode:       "single",
+		InputPaths: []string{"/tmp/fileforge-service-input.pdf"},
+	})
+	if !submit.Success {
+		t.Fatalf("expected the job to be submitted, got %+v", submit)
+	}
+	entry := waitForHistoryEntries(t, service, 1)[0]
+	if undo := service.UndoJob(entry.JobID); !undo.Success {
+		t.Fatalf("expected undo success, got %+v", undo)
+	}
+	info, err := service.TrashInfo()
+	if err != nil || info.Files != 1 || info.Bytes <= 0 {
+		t.Fatalf("expected one trashed file before shred, got %+v err=%v", info, err)
+	}
+
+	shredded := service.ShredTrash()
+	if !shredded.Success {
+		t.Fatalf("expected shred trash success, got %+v", shredded)
+	}
+	if shredded.Stats.Files != 1 || shredded.Stats.BytesOverwritten != int64(len("converted")) || shredded.Stats.Failed != 0 {
+		t.Fatalf("shred stats = %+v", shredded.Stats)
+	}
+	after, err := service.TrashInfo()
+	if err != nil || after.Files != 0 || after.Bytes != 0 {
+		t.Fatalf("expected empty trash after shred, got %+v err=%v", after, err)
+	}
+	entries := service.ListJobHistory()
+	if len(entries) != 1 || !entries[0].TrashEmptied || entries[0].Outputs[0].TrashedPath != "" {
+		t.Fatalf("history entry not cleared after shred: %+v", entries)
+	}
+}

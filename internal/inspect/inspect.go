@@ -25,13 +25,14 @@ import (
 )
 
 const (
-	kindImage    = "image"
-	kindPDF      = "pdf"
-	kindVideo    = "video"
-	kindAudio    = "audio"
-	kindDocument = "document"
-	kindArchive  = "archive"
-	kindOther    = "other"
+	kindImage     = "image"
+	kindPDF       = "pdf"
+	kindVideo     = "video"
+	kindAudio     = "audio"
+	kindDocument  = "document"
+	kindArchive   = "archive"
+	kindEncrypted = "encrypted"
+	kindOther     = "other"
 
 	videoDurationTimeout = 2 * time.Second
 )
@@ -362,6 +363,8 @@ func kindFromExtension(extension string) string {
 		return kindDocument
 	case "zip":
 		return kindArchive
+	case "age":
+		return kindEncrypted
 	default:
 		return kindOther
 	}
@@ -371,6 +374,8 @@ func mimeTypeFor(extension, kind string) string {
 	// Pin the bundle types the recipe verification depends on instead of the
 	// platform MIME database, which may append a charset or differ per OS.
 	switch extension {
+	case "age":
+		return "application/octet-stream"
 	case "zip":
 		return "application/zip"
 	case "html", "htm":

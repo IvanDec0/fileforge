@@ -7,4 +7,7 @@ func init() {
 	registry.GetGlobalRegistry().SafeRegisterTool(NewRenameTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewArchiveTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewExtractTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewShredTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewEncryptTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewDecryptTool())
 }

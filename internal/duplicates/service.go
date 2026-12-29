@@ -128,18 +128,23 @@ func (s *Service) StartScan(parent context.Context, request models.DuplicateScan
 	now := time.Now().UnixMilli()
 	record := &scanRecord{
 		state: models.DuplicateScanState{
-			ScanID:        scanID,
-			Kind:          scanKind,
-			Mode:          preview.Mode,
-			Status:        models.JobStatusQueued,
-			Progress:      models.JobProgress{Stage: StageWalking, Message: "Queued"},
-			Groups:        []models.DuplicateScanGroup{},
-			SimilarGroups: []models.DuplicateScanSimilarGroup{},
-			BigFiles:      []models.DuplicateScanBigFile{},
-			FolderRollup:  []models.DuplicateScanFolderRollup{},
-			BrokenFiles:   []models.DuplicateScanBrokenFile{},
-			Warnings:      []models.DuplicateScanWarning{},
-			StartedAt:     now,
+			ScanID:          scanID,
+			Kind:            scanKind,
+			Mode:            preview.Mode,
+			Status:          models.JobStatusQueued,
+			Progress:        models.JobProgress{Stage: StageWalking, Message: "Queued"},
+			Groups:          []models.DuplicateScanGroup{},
+			SimilarGroups:   []models.DuplicateScanSimilarGroup{},
+			BigFiles:        []models.DuplicateScanBigFile{},
+			FolderRollup:    []models.DuplicateScanFolderRollup{},
+			BrokenFiles:     []models.DuplicateScanBrokenFile{},
+			EmptyFiles:      []models.DuplicateScanEmptyFile{},
+			EmptyFolders:    []models.DuplicateScanEmptyFolder{},
+			TemporaryFiles:  []models.DuplicateScanTemporaryFile{},
+			InvalidSymlinks: []models.DuplicateScanInvalidSymlink{},
+			BadExtensions:   []models.DuplicateScanBadExtension{},
+			Warnings:        []models.DuplicateScanWarning{},
+			StartedAt:       now,
 		},
 		cancel: cancel,
 	}
@@ -390,6 +395,11 @@ func (s *Service) complete(scanID string, result Result, scanErr error) {
 	record.state.BigFiles = result.BigFiles
 	record.state.FolderRollup = result.FolderRollup
 	record.state.BrokenFiles = result.BrokenFiles
+	record.state.EmptyFiles = result.EmptyFiles
+	record.state.EmptyFolders = result.EmptyFolders
+	record.state.TemporaryFiles = result.TemporaryFiles
+	record.state.InvalidSymlinks = result.InvalidSymlinks
+	record.state.BadExtensions = result.BadExtensions
 	record.state.Totals = result.Totals
 	record.state.Warnings = result.Warnings
 	record.state.Progress = models.JobProgress{
@@ -406,6 +416,11 @@ func (s *Service) complete(scanID string, result Result, scanErr error) {
 	record.state.BigFiles = nonNilBigFiles(record.state.BigFiles)
 	record.state.FolderRollup = nonNilRollups(record.state.FolderRollup)
 	record.state.BrokenFiles = nonNilBrokenFiles(record.state.BrokenFiles)
+	record.state.EmptyFiles = nonNilEmptyFiles(record.state.EmptyFiles)
+	record.state.EmptyFolders = nonNilEmptyFolders(record.state.EmptyFolders)
+	record.state.TemporaryFiles = nonNilTemporaryFiles(record.state.TemporaryFiles)
+	record.state.InvalidSymlinks = nonNilInvalidSymlinks(record.state.InvalidSymlinks)
+	record.state.BadExtensions = nonNilBadExtensions(record.state.BadExtensions)
 	record.state.Warnings = nonNilWarnings(record.state.Warnings)
 	s.mu.Unlock()
 
@@ -519,6 +534,11 @@ func cloneScanState(state models.DuplicateScanState) models.DuplicateScanState {
 	copied.BigFiles = append([]models.DuplicateScanBigFile(nil), state.BigFiles...)
 	copied.FolderRollup = append([]models.DuplicateScanFolderRollup(nil), state.FolderRollup...)
 	copied.BrokenFiles = append([]models.DuplicateScanBrokenFile(nil), state.BrokenFiles...)
+	copied.EmptyFiles = append([]models.DuplicateScanEmptyFile(nil), state.EmptyFiles...)
+	copied.EmptyFolders = append([]models.DuplicateScanEmptyFolder(nil), state.EmptyFolders...)
+	copied.TemporaryFiles = append([]models.DuplicateScanTemporaryFile(nil), state.TemporaryFiles...)
+	copied.InvalidSymlinks = append([]models.DuplicateScanInvalidSymlink(nil), state.InvalidSymlinks...)
+	copied.BadExtensions = append([]models.DuplicateScanBadExtension(nil), state.BadExtensions...)
 	copied.Warnings = append([]models.DuplicateScanWarning(nil), state.Warnings...)
 
 	copied.Groups = nonNilGroups(copied.Groups)
@@ -526,6 +546,11 @@ func cloneScanState(state models.DuplicateScanState) models.DuplicateScanState {
 	copied.BigFiles = nonNilBigFiles(copied.BigFiles)
 	copied.FolderRollup = nonNilRollups(copied.FolderRollup)
 	copied.BrokenFiles = nonNilBrokenFiles(copied.BrokenFiles)
+	copied.EmptyFiles = nonNilEmptyFiles(copied.EmptyFiles)
+	copied.EmptyFolders = nonNilEmptyFolders(copied.EmptyFolders)
+	copied.TemporaryFiles = nonNilTemporaryFiles(copied.TemporaryFiles)
+	copied.InvalidSymlinks = nonNilInvalidSymlinks(copied.InvalidSymlinks)
+	copied.BadExtensions = nonNilBadExtensions(copied.BadExtensions)
 	copied.Warnings = nonNilWarnings(copied.Warnings)
 
 	return copied
@@ -574,6 +599,46 @@ func nonNilRollups(values []models.DuplicateScanFolderRollup) []models.Duplicate
 func nonNilBrokenFiles(values []models.DuplicateScanBrokenFile) []models.DuplicateScanBrokenFile {
 	if values == nil {
 		return []models.DuplicateScanBrokenFile{}
+	}
+
+	return values
+}
+
+func nonNilEmptyFiles(values []models.DuplicateScanEmptyFile) []models.DuplicateScanEmptyFile {
+	if values == nil {
+		return []models.DuplicateScanEmptyFile{}
+	}
+
+	return values
+}
+
+func nonNilEmptyFolders(values []models.DuplicateScanEmptyFolder) []models.DuplicateScanEmptyFolder {
+	if values == nil {
+		return []models.DuplicateScanEmptyFolder{}
+	}
+
+	return values
+}
+
+func nonNilTemporaryFiles(values []models.DuplicateScanTemporaryFile) []models.DuplicateScanTemporaryFile {
+	if values == nil {
+		return []models.DuplicateScanTemporaryFile{}
+	}
+
+	return values
+}
+
+func nonNilInvalidSymlinks(values []models.DuplicateScanInvalidSymlink) []models.DuplicateScanInvalidSymlink {
+	if values == nil {
+		return []models.DuplicateScanInvalidSymlink{}
+	}
+
+	return values
+}
+
+func nonNilBadExtensions(values []models.DuplicateScanBadExtension) []models.DuplicateScanBadExtension {
+	if values == nil {
+		return []models.DuplicateScanBadExtension{}
 	}
 
 	return values

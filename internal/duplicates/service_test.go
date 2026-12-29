@@ -297,6 +297,34 @@ func TestServicePreviewRejectsBadThreshold(t *testing.T) {
 	}
 }
 
+func TestServiceReportModeCarriesSectionsAndNonNilSlices(t *testing.T) {
+	directory := t.TempDir()
+	testutil.WriteFile(t, filepath.Join(directory, "stale.tmp"), []byte("temporary"))
+
+	service := NewService(Config{})
+	t.Cleanup(func() {
+		_ = service.Shutdown(context.Background())
+	})
+
+	response := service.StartScan(context.Background(), models.DuplicateScanRequest{
+		Directories: []string{directory},
+		Mode:        models.ScanModeTemporaryFiles,
+	})
+	if !response.Success {
+		t.Fatalf("start scan: %s", response.Message)
+	}
+	state := waitForTerminal(t, service, response.ScanID)
+	if state.Status != models.JobStatusSuccess || state.Mode != models.ScanModeTemporaryFiles {
+		t.Fatalf("terminal state = %+v, want temporaryFiles success", state)
+	}
+	if len(state.TemporaryFiles) != 1 || state.TemporaryFiles[0].Suffix != ".tmp" {
+		t.Fatalf("temporary files = %+v, want one .tmp finding", state.TemporaryFiles)
+	}
+	if state.EmptyFiles == nil || state.EmptyFolders == nil || state.InvalidSymlinks == nil || state.BadExtensions == nil {
+		t.Fatalf("new result slices must be non-nil: %+v", state)
+	}
+}
+
 func TestServiceRejectsInvalidRequestsAndUnknownScans(t *testing.T) {
 	service := NewService(Config{})
 	t.Cleanup(func() {

@@ -66,14 +66,19 @@ const (
 // Result is the output of one scan. Every slice is non-nil so callers can
 // serialize an empty result without nulls.
 type Result struct {
-	Mode          string
-	Groups        []models.DuplicateScanGroup
-	SimilarGroups []models.DuplicateScanSimilarGroup
-	BigFiles      []models.DuplicateScanBigFile
-	FolderRollup  []models.DuplicateScanFolderRollup
-	BrokenFiles   []models.DuplicateScanBrokenFile
-	Totals        models.DuplicateScanTotals
-	Warnings      []models.DuplicateScanWarning
+	Mode            string
+	Groups          []models.DuplicateScanGroup
+	SimilarGroups   []models.DuplicateScanSimilarGroup
+	BigFiles        []models.DuplicateScanBigFile
+	FolderRollup    []models.DuplicateScanFolderRollup
+	BrokenFiles     []models.DuplicateScanBrokenFile
+	EmptyFiles      []models.DuplicateScanEmptyFile
+	EmptyFolders    []models.DuplicateScanEmptyFolder
+	TemporaryFiles  []models.DuplicateScanTemporaryFile
+	InvalidSymlinks []models.DuplicateScanInvalidSymlink
+	BadExtensions   []models.DuplicateScanBadExtension
+	Totals          models.DuplicateScanTotals
+	Warnings        []models.DuplicateScanWarning
 }
 
 // fileCandidate is one file that passed the walk filters.
@@ -140,6 +145,16 @@ func Scan(ctx context.Context, request models.DuplicateScanRequest, onProgress f
 		return scanBigFiles(ctx, plan, emit)
 	case models.ScanModeBrokenFiles:
 		return scanBroken(ctx, plan, emit)
+	case models.ScanModeEmptyFiles:
+		return scanEmptyFiles(ctx, plan, emit)
+	case models.ScanModeEmptyFolders:
+		return scanEmptyFolders(ctx, plan, emit)
+	case models.ScanModeTemporaryFiles:
+		return scanTemporaryFiles(ctx, plan, emit)
+	case models.ScanModeInvalidSymlinks:
+		return scanInvalidSymlinks(ctx, plan, emit)
+	case models.ScanModeBadExtensions:
+		return scanBadExtensions(ctx, plan, emit)
 	default:
 		return scanExact(ctx, plan, emit)
 	}
@@ -148,13 +163,18 @@ func Scan(ctx context.Context, request models.DuplicateScanRequest, onProgress f
 // newResult returns a result with every slice non-nil.
 func newResult(mode string) Result {
 	return Result{
-		Mode:          mode,
-		Groups:        []models.DuplicateScanGroup{},
-		SimilarGroups: []models.DuplicateScanSimilarGroup{},
-		BigFiles:      []models.DuplicateScanBigFile{},
-		FolderRollup:  []models.DuplicateScanFolderRollup{},
-		BrokenFiles:   []models.DuplicateScanBrokenFile{},
-		Warnings:      []models.DuplicateScanWarning{},
+		Mode:            mode,
+		Groups:          []models.DuplicateScanGroup{},
+		SimilarGroups:   []models.DuplicateScanSimilarGroup{},
+		BigFiles:        []models.DuplicateScanBigFile{},
+		FolderRollup:    []models.DuplicateScanFolderRollup{},
+		BrokenFiles:     []models.DuplicateScanBrokenFile{},
+		EmptyFiles:      []models.DuplicateScanEmptyFile{},
+		EmptyFolders:    []models.DuplicateScanEmptyFolder{},
+		TemporaryFiles:  []models.DuplicateScanTemporaryFile{},
+		InvalidSymlinks: []models.DuplicateScanInvalidSymlink{},
+		BadExtensions:   []models.DuplicateScanBadExtension{},
+		Warnings:        []models.DuplicateScanWarning{},
 	}
 }
 
@@ -244,6 +264,45 @@ func resultMessage(result Result) string {
 			len(result.BrokenFiles),
 			pluralize("file", len(result.BrokenFiles)),
 			result.Totals.FilesProbed,
+		)
+	case models.ScanModeEmptyFiles:
+		if len(result.EmptyFiles) == 0 {
+			return "No empty files found"
+		}
+
+		return fmt.Sprintf("Found %d empty %s", len(result.EmptyFiles), pluralize("file", len(result.EmptyFiles)))
+	case models.ScanModeEmptyFolders:
+		if len(result.EmptyFolders) == 0 {
+			return "No empty folders found"
+		}
+
+		return fmt.Sprintf("Found %d empty %s", len(result.EmptyFolders), pluralize("folder", len(result.EmptyFolders)))
+	case models.ScanModeTemporaryFiles:
+		if len(result.TemporaryFiles) == 0 {
+			return "No temporary files found"
+		}
+
+		return fmt.Sprintf(
+			"Found %d temporary %s using %s",
+			len(result.TemporaryFiles),
+			pluralize("file", len(result.TemporaryFiles)),
+			formatBytes(result.Totals.BytesScanned),
+		)
+	case models.ScanModeInvalidSymlinks:
+		if len(result.InvalidSymlinks) == 0 {
+			return "No invalid symlinks found"
+		}
+
+		return fmt.Sprintf("Found %d invalid %s", len(result.InvalidSymlinks), pluralize("symlink", len(result.InvalidSymlinks)))
+	case models.ScanModeBadExtensions:
+		if len(result.BadExtensions) == 0 {
+			return "No mismatched extensions found"
+		}
+
+		return fmt.Sprintf(
+			"Found %d %s with a mismatched extension",
+			len(result.BadExtensions),
+			pluralize("file", len(result.BadExtensions)),
 		)
 	default:
 		if result.Totals.Groups == 0 {

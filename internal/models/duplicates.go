@@ -1,13 +1,32 @@
 package models
 
-// Scan modes. The exact mode is the original SHA-256 scanner; the other four
-// are read-only reports over the same folders.
+// Scan modes. The exact mode is the original SHA-256 scanner; the other modes
+// are read-only reports over the same folders. Cleanup is a separate explicit
+// step: a scan never deletes, moves or writes anything.
 const (
-	ScanModeExact         = "exact"
-	ScanModeSimilarImages = "similarImages"
-	ScanModeSimilarVideos = "similarVideos"
-	ScanModeBigFiles      = "bigFiles"
-	ScanModeBrokenFiles   = "brokenFiles"
+	ScanModeExact           = "exact"
+	ScanModeSimilarImages   = "similarImages"
+	ScanModeSimilarVideos   = "similarVideos"
+	ScanModeBigFiles        = "bigFiles"
+	ScanModeBrokenFiles     = "brokenFiles"
+	ScanModeEmptyFiles      = "emptyFiles"
+	ScanModeEmptyFolders    = "emptyFolders"
+	ScanModeTemporaryFiles  = "temporaryFiles"
+	ScanModeInvalidSymlinks = "invalidSymlinks"
+	ScanModeBadExtensions   = "badExtensions"
+)
+
+// Invalid-symlink reason codes.
+const (
+	SymlinkReasonBroken       = "broken"
+	SymlinkReasonLoop         = "loop"
+	SymlinkReasonUnresolvable = "unresolvable"
+)
+
+// Scan warning codes. A warning without a code is a generic path or cap
+// warning; coded warnings let the UI explain platform limits.
+const (
+	WarningCodeSymlinkUnsupported = "symlink_unsupported"
 )
 
 // Broken-file reason codes. A broken result always carries one of these; the
@@ -115,25 +134,72 @@ type DuplicateScanBrokenFile struct {
 	Message   string `json:"message"`
 }
 
+// DuplicateScanEmptyFile is one 0-byte regular file found by emptyFiles.
+type DuplicateScanEmptyFile struct {
+	Path      string `json:"path"`
+	Directory string `json:"directory"`
+}
+
+// DuplicateScanEmptyFolder is one folder with no files and only empty
+// subfolders. Depth is the number of path components below the scanned root;
+// results are ordered deepest first.
+type DuplicateScanEmptyFolder struct {
+	Path  string `json:"path"`
+	Depth int    `json:"depth"`
+}
+
+// DuplicateScanTemporaryFile is one regular file whose name ends with one of
+// the scan's temporary suffixes. Suffix is the matched lowercase suffix.
+type DuplicateScanTemporaryFile struct {
+	Path      string `json:"path"`
+	Directory string `json:"directory"`
+	Suffix    string `json:"suffix"`
+	SizeBytes int64  `json:"sizeBytes"`
+}
+
+// DuplicateScanInvalidSymlink is one symbolic link whose target cannot be
+// resolved. Target is the raw link target from os.Readlink; Reason is a stable
+// code (broken, loop or unresolvable).
+type DuplicateScanInvalidSymlink struct {
+	Path   string `json:"path"`
+	Target string `json:"target"`
+	Reason string `json:"reason"`
+}
+
+// DuplicateScanBadExtension is one file whose leading bytes identify a known
+// format that does not match its extension.
+type DuplicateScanBadExtension struct {
+	Path               string `json:"path"`
+	CurrentExtension   string `json:"currentExtension"`
+	ActualFormat       string `json:"actualFormat"`
+	SuggestedExtension string `json:"suggestedExtension"`
+	SizeBytes          int64  `json:"sizeBytes"`
+}
+
 // DuplicateScanTotals summarises one scan. FilesScanned counts the files that
 // passed the name, extension and size filters; FilesHashed counts the subset
 // that a similarity mode hashed. FilesProbed counts the files a brokenFiles
-// scan decoded.
+// scan decoded. Matched counts the findings of the report modes, and
+// FoldersScanned counts the folders inspected by emptyFolders.
 type DuplicateScanTotals struct {
-	FilesScanned int   `json:"filesScanned"`
-	FilesHashed  int   `json:"filesHashed"`
-	FilesProbed  int   `json:"filesProbed"`
-	Groups       int   `json:"groups"`
-	WastedBytes  int64 `json:"wastedBytes"`
-	BytesScanned int64 `json:"bytesScanned"`
-	BytesHashed  int64 `json:"bytesHashed"`
-	Comparisons  int64 `json:"comparisons"`
+	FilesScanned   int   `json:"filesScanned"`
+	FilesHashed    int   `json:"filesHashed"`
+	FilesProbed    int   `json:"filesProbed"`
+	Groups         int   `json:"groups"`
+	WastedBytes    int64 `json:"wastedBytes"`
+	BytesScanned   int64 `json:"bytesScanned"`
+	BytesHashed    int64 `json:"bytesHashed"`
+	Comparisons    int64 `json:"comparisons"`
+	Matched        int   `json:"matched,omitempty"`
+	FoldersScanned int   `json:"foldersScanned,omitempty"`
 }
 
 // DuplicateScanWarning is a non-fatal problem: an unreadable file or folder, or
-// a cap that stopped the walk. Path is empty for scan-wide warnings.
+// a cap that stopped the walk. Path is empty for scan-wide warnings. Code is an
+// optional stable code for typed warnings such as an unsupported platform.
 type DuplicateScanWarning struct {
 	Path    string `json:"path,omitempty"`
+	Code    string `json:"code,omitempty"`
 	Message string `json:"message"`
 }
 
@@ -151,22 +217,27 @@ type DuplicateScanProgressEvent struct {
 // returned by GetScan. Status uses the shared job status vocabulary so terminal
 // states (success, cancelled, failed) render like any other background task.
 type DuplicateScanState struct {
-	ScanID        string                      `json:"scanId"`
-	Kind          string                      `json:"kind,omitempty"`
-	Mode          string                      `json:"mode"`
-	Success       bool                        `json:"success"`
-	Message       string                      `json:"message"`
-	Status        string                      `json:"status"`
-	Progress      JobProgress                 `json:"progress"`
-	Groups        []DuplicateScanGroup        `json:"groups"`
-	SimilarGroups []DuplicateScanSimilarGroup `json:"similarGroups"`
-	BigFiles      []DuplicateScanBigFile      `json:"bigFiles"`
-	FolderRollup  []DuplicateScanFolderRollup `json:"folderRollup"`
-	BrokenFiles   []DuplicateScanBrokenFile   `json:"brokenFiles"`
-	Totals        DuplicateScanTotals         `json:"totals"`
-	Warnings      []DuplicateScanWarning      `json:"warnings"`
-	StartedAt     int64                       `json:"startedAt"`
-	EndedAt       int64                       `json:"endedAt,omitempty"`
+	ScanID          string                        `json:"scanId"`
+	Kind            string                        `json:"kind,omitempty"`
+	Mode            string                        `json:"mode"`
+	Success         bool                          `json:"success"`
+	Message         string                        `json:"message"`
+	Status          string                        `json:"status"`
+	Progress        JobProgress                   `json:"progress"`
+	Groups          []DuplicateScanGroup          `json:"groups"`
+	SimilarGroups   []DuplicateScanSimilarGroup   `json:"similarGroups"`
+	BigFiles        []DuplicateScanBigFile        `json:"bigFiles"`
+	FolderRollup    []DuplicateScanFolderRollup   `json:"folderRollup"`
+	BrokenFiles     []DuplicateScanBrokenFile     `json:"brokenFiles"`
+	EmptyFiles      []DuplicateScanEmptyFile      `json:"emptyFiles"`
+	EmptyFolders    []DuplicateScanEmptyFolder    `json:"emptyFolders"`
+	TemporaryFiles  []DuplicateScanTemporaryFile  `json:"temporaryFiles"`
+	InvalidSymlinks []DuplicateScanInvalidSymlink `json:"invalidSymlinks"`
+	BadExtensions   []DuplicateScanBadExtension   `json:"badExtensions"`
+	Totals          DuplicateScanTotals           `json:"totals"`
+	Warnings        []DuplicateScanWarning        `json:"warnings"`
+	StartedAt       int64                         `json:"startedAt"`
+	EndedAt         int64                         `json:"endedAt,omitempty"`
 }
 
 // DuplicateScanCaps are the effective limits of one scan. They are returned by
@@ -179,6 +250,10 @@ type DuplicateScanCaps struct {
 	BigFilesLimit      int   `json:"bigFilesLimit"`
 	MaxHashedBytes     int64 `json:"maxHashedBytes"`
 	MaxProbeImageBytes int64 `json:"maxProbeImageBytes"`
+	// MaxFolders bounds reported empty folders; zero means not applicable.
+	MaxFolders int `json:"maxFolders,omitempty"`
+	// MaxSniffBytes bounds the leading bytes read by badExtensions.
+	MaxSniffBytes int64 `json:"maxSniffBytes,omitempty"`
 }
 
 // DuplicateScanPlanResponse validates a request without reading file contents.

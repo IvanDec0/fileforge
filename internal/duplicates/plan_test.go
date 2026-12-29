@@ -129,3 +129,73 @@ func TestPlanClampsTheBigFileLimit(t *testing.T) {
 		t.Fatal("expected a clamp warning")
 	}
 }
+
+func TestPlanNewReportModesExposeCapsAndWarnings(t *testing.T) {
+	directory := t.TempDir()
+
+	cases := []struct {
+		name         string
+		request      models.DuplicateScanRequest
+		wantMaxFiles int
+		wantFolders  int
+		wantSniff    int64
+		warningPart  string
+	}{
+		{
+			name:         "empty files",
+			request:      models.DuplicateScanRequest{Directories: []string{directory}, Mode: models.ScanModeEmptyFiles},
+			wantMaxFiles: MaxScanFiles,
+			warningPart:  "0-byte",
+		},
+		{
+			name:         "empty folders",
+			request:      models.DuplicateScanRequest{Directories: []string{directory}, Mode: models.ScanModeEmptyFolders, MaxFiles: 42},
+			wantMaxFiles: 42,
+			wantFolders:  42,
+			warningPart:  "root folder itself is never reported",
+		},
+		{
+			name:         "temporary files",
+			request:      models.DuplicateScanRequest{Directories: []string{directory}, Mode: models.ScanModeTemporaryFiles},
+			wantMaxFiles: MaxScanFiles,
+			warningPart:  ".crdownload",
+		},
+		{
+			name:         "invalid symlinks",
+			request:      models.DuplicateScanRequest{Directories: []string{directory}, Mode: models.ScanModeInvalidSymlinks},
+			wantMaxFiles: MaxScanFiles,
+			warningPart:  "never followed",
+		},
+		{
+			name:         "bad extensions",
+			request:      models.DuplicateScanRequest{Directories: []string{directory}, Mode: models.ScanModeBadExtensions},
+			wantMaxFiles: MaxScanFiles,
+			wantSniff:    MaxSniffBytes,
+			warningPart:  "leading bytes",
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			plan := Plan(testCase.request)
+			if !plan.Success {
+				t.Fatalf("plan failed: %s", plan.Message)
+			}
+			if plan.Mode != testCase.request.Mode {
+				t.Fatalf("mode = %q, want %q", plan.Mode, testCase.request.Mode)
+			}
+			if plan.Caps.MaxFiles != testCase.wantMaxFiles {
+				t.Fatalf("max files = %d, want %d", plan.Caps.MaxFiles, testCase.wantMaxFiles)
+			}
+			if plan.Caps.MaxFolders != testCase.wantFolders {
+				t.Fatalf("max folders = %d, want %d", plan.Caps.MaxFolders, testCase.wantFolders)
+			}
+			if plan.Caps.MaxSniffBytes != testCase.wantSniff {
+				t.Fatalf("max sniff bytes = %d, want %d", plan.Caps.MaxSniffBytes, testCase.wantSniff)
+			}
+			if !strings.Contains(strings.Join(plan.Warnings, " | "), testCase.warningPart) {
+				t.Fatalf("warnings = %v, want one containing %q", plan.Warnings, testCase.warningPart)
+			}
+		})
+	}
+}

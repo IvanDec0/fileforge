@@ -30,6 +30,8 @@ const (
 	DefaultBigFilesLimit = 100
 	// MaxBigFilesLimit bounds a caller-supplied top-N.
 	MaxBigFilesLimit = 10_000
+	// MaxSniffBytes is how many leading bytes badExtensions reads per file.
+	MaxSniffBytes int64 = 4096
 
 	// StageComparing is emitted while similarity pairs are scored.
 	StageComparing = "comparing"
@@ -47,7 +49,12 @@ func parseMode(raw string) (string, error) {
 		models.ScanModeSimilarImages,
 		models.ScanModeSimilarVideos,
 		models.ScanModeBigFiles,
-		models.ScanModeBrokenFiles:
+		models.ScanModeBrokenFiles,
+		models.ScanModeEmptyFiles,
+		models.ScanModeEmptyFolders,
+		models.ScanModeTemporaryFiles,
+		models.ScanModeInvalidSymlinks,
+		models.ScanModeBadExtensions:
 		return mode, nil
 	default:
 		return "", fmt.Errorf("duplicates: unknown scan mode %q", raw)
@@ -189,6 +196,34 @@ func Plan(request models.DuplicateScanRequest) models.DuplicateScanPlanResponse 
 	case models.ScanModeBrokenFiles:
 		plan.Warnings = append(plan.Warnings,
 			"Every candidate is decoded: images through the image engine, PDFs through go-pdfgen and media through ffprobe.",
+		)
+	case models.ScanModeEmptyFiles:
+		plan.Warnings = append(plan.Warnings,
+			"Empty-files scans report regular 0-byte files; folders and symlinks are skipped.",
+		)
+	case models.ScanModeEmptyFolders:
+		plan.Caps.MaxFolders = prepared.maxFiles
+		plan.Warnings = append(plan.Warnings,
+			fmt.Sprintf("Empty-folder scans report nested folders with no files or non-empty subfolders, deepest first, capped at %d folders.", prepared.maxFiles),
+			"The scanned root folder itself is never reported, even when it is empty.",
+		)
+	case models.ScanModeTemporaryFiles:
+		plan.Warnings = append(plan.Warnings,
+			fmt.Sprintf("Temporary-file scans match names ending with %s (case-insensitive).", strings.Join(TemporarySuffixes(), ", ")),
+		)
+	case models.ScanModeInvalidSymlinks:
+		plan.Warnings = append(plan.Warnings,
+			"Invalid-symlink scans report links whose target cannot be resolved; symlinks are never followed.",
+		)
+		if !symlinksSupported() {
+			plan.Warnings = append(plan.Warnings,
+				"Symlink inspection is not supported on this platform; this scan will return no results.",
+			)
+		}
+	case models.ScanModeBadExtensions:
+		plan.Caps.MaxSniffBytes = MaxSniffBytes
+		plan.Warnings = append(plan.Warnings,
+			fmt.Sprintf("Extension checks read up to %d leading bytes per file and compare a known detected format against the extension; unknown formats and extensions are skipped.", MaxSniffBytes),
 		)
 	case models.ScanModeExact:
 		plan.Warnings = append(plan.Warnings, "Exact mode hashes full contents and writes nothing.")

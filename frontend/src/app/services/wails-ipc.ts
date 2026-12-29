@@ -7,6 +7,7 @@ import {
   InsightsService,
   MCPService,
   MediaService,
+  MetadataService,
   PresetService,
   PreviewService,
   PrivacyService,
@@ -416,6 +417,10 @@ export class WailsIpc {
   // Inspection, dialogs, and system actions.
   inspectFiles(paths: string[]): Promise<Models.InspectFilesResponse> {
     return SystemService.InspectFiles(paths);
+  }
+
+  inspectMetadata(paths: string[]): Promise<Models.MetadataInspectResponse> {
+    return MetadataService.InspectMetadata(paths);
   }
 
   notify(title: string, body: string): Promise<Models.PathActionResponse> {

@@ -570,6 +570,22 @@ export interface InspectFilesResponse extends Models.InspectFilesResponse {
 
 export type FileInfo = Models.FileInfo;
 
+export type MetadataIssue = Models.MetadataIssue;
+export type MetadataItem = Models.MetadataItem;
+
+export interface MetadataCategory extends Models.MetadataCategory {
+  items: MetadataItem[];
+}
+
+export interface MetadataInspectResult extends Models.MetadataInspectResult {
+  categories: MetadataCategory[];
+  warnings: string[];
+}
+
+export interface MetadataInspectResponse extends Models.MetadataInspectResponse {
+  results: MetadataInspectResult[];
+}
+
 export type MediaSourceResponse = Models.MediaSourceResponse;
 
 export type DownloadLinkEntry = Models.DownloadLinkEntry;
@@ -1836,6 +1852,29 @@ export class Wails {
         success: false,
         message: this.formatMessage('Inspect files failed', error),
         files: [],
+      };
+    }
+  }
+
+  async inspectMetadata(paths: string[]): Promise<MetadataInspectResponse> {
+    try {
+      const response = await this.ipc.inspectMetadata(paths);
+      return {
+        ...response,
+        results: (response.results ?? []).map((result) => ({
+          ...result,
+          categories: (result.categories ?? []).map((category) => ({
+            ...category,
+            items: category.items ?? [],
+          })),
+          warnings: result.warnings ?? [],
+        })),
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: this.formatMessage('Inspect metadata failed', error),
+        results: [],
       };
     }
   }

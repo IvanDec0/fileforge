@@ -1,0 +1,399 @@
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div class="page-head-copy">
+        <p class="eyebrow">{{ i18n.t('metadataScrub.eyebrow') }}</p>
+        <h1 class="page-title">
+          {{ i18n.t('metadataScrub.titleLead') }}
+          <em>{{ i18n.t('metadataScrub.titleTail') }}</em>
+        </h1>
+        <p class="page-sub">{{ i18n.t('metadataScrub.sub') }}</p>
+      </div>
+
+      <span class="badge badge-neutral page-local">
+        <svg [lucideIcon]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+        {{ i18n.t('metadataScrub.localBadge') }}
+      </span>
+      <app-open-window-action />
+    </div>
+  </header>
+
+  <div class="page-stack">
+    <div class="flow-grid">
+      <section class="panel intake-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('metadataScrub.intake.title') }}</h2>
+            <p class="panel-sub">
+              {{ i18n.t('metadataScrub.intake.sub', { limit: 100 }) }}
+            </p>
+          </div>
+          <span class="badge badge-neutral">{{ fileCountLabel() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <app-file-drop
+            [accept]="acceptAttribute"
+            [title]="i18n.t('metadataScrub.intake.dropTitle')"
+            [hint]="i18n.t('metadataScrub.intake.dropHint')"
+            [ariaLabel]="i18n.t('metadataScrub.intake.dropAria')"
+            [nativePicker]="true"
+            (pathsSelected)="onPathsSelected($event)"
+            (browseRequested)="chooseFiles()"
+          ></app-file-drop>
+
+          <div class="toolbar" role="group" [attr.aria-label]="i18n.t('metadataScrub.intake.title')">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('metadataScrub.intake.choose') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm toolbar-end"
+              [disabled]="selectedPaths().length === 0"
+              (click)="clear()"
+            >
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('metadataScrub.intake.clear') }}
+            </button>
+          </div>
+
+          <p class="field-help" [class.field-warning]="overLimit()" role="status">
+            @if (overLimit()) {
+              {{ i18n.t('metadataScrub.intake.overLimit', { selected: selectedPaths().length, over: selectedPaths().length - 100, limit: 100 }) }}
+            } @else {
+              {{ i18n.t('metadataScrub.intake.limit', { count: 100 }) }}
+            }
+          </p>
+
+          @if (notice(); as note) {
+            <div
+              class="banner error-banner"
+              [class.banner-warning]="note.tone === 'warning'"
+              [class.banner-danger]="note.tone === 'danger'"
+              role="alert"
+            >
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ note.text }}</span>
+            </div>
+          }
+
+          @if (fileItems().length > 0) {
+            <app-file-queue [items]="fileItems()" (remove)="removeFile($event)"></app-file-queue>
+          }
+        </div>
+      </section>
+
+      <section class="panel outcome-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('metadataScrub.options.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('metadataScrub.options.sub') }}</p>
+          </div>
+          <span class="badge badge-neutral" data-metadata-badge>{{ outputBadge() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <div class="banner metadata-default-note" role="note">
+            <svg [lucideIcon]="shieldIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+            <div class="banner-copy">
+              <strong>{{ i18n.t('metadataScrub.options.defaultTitle') }}</strong>
+              <span>{{ i18n.t('metadataScrub.options.defaultBody') }}</span>
+            </div>
+          </div>
+
+          <details class="metadata-advanced">
+            <summary class="metadata-advanced-summary">
+              {{ i18n.t('metadataScrub.options.advanced') }}
+            </summary>
+            <p class="field-help">{{ i18n.t('metadataScrub.options.advancedHelp') }}</p>
+
+            <fieldset class="metadata-option-group">
+              <legend class="label">{{ i18n.t('metadataScrub.options.group.shared') }}</legend>
+              @for (option of sharedOptions; track option.key) {
+                <label class="toggle-row metadata-option" [attr.for]="'metadata-option-' + option.key">
+                  <input
+                    [id]="'metadata-option-' + option.key"
+                    type="checkbox"
+                    [attr.data-metadata-option]="option.key"
+                    [checked]="isOptionEnabled(option.key)"
+                    (change)="onOptionToggle(option.key, $event)"
+                  />
+                  <span class="metadata-option-copy">
+                    <span class="metadata-option-label">{{ optionLabel(option) }}</span>
+                    <span class="field-help">{{ optionHelp(option) }}</span>
+                  </span>
+                </label>
+              }
+            </fieldset>
+
+            <fieldset class="metadata-option-group">
+              <legend class="label">{{ i18n.t('metadataScrub.options.group.image') }}</legend>
+              @for (option of imageOptions; track option.key) {
+                <label class="toggle-row metadata-option" [attr.for]="'metadata-option-' + option.key">
+                  <input
+                    [id]="'metadata-option-' + option.key"
+                    type="checkbox"
+                    [attr.data-metadata-option]="option.key"
+                    [checked]="isOptionEnabled(option.key)"
+                    (change)="onOptionToggle(option.key, $event)"
+                  />
+                  <span class="metadata-option-copy">
+                    <span class="metadata-option-label">{{ optionLabel(option) }}</span>
+                    <span class="field-help">{{ optionHelp(option) }}</span>
+                  </span>
+                </label>
+              }
+            </fieldset>
+
+            <fieldset class="metadata-option-group">
+              <legend class="label">{{ i18n.t('metadataScrub.options.group.pdf') }}</legend>
+              @for (option of pdfOptions; track option.key) {
+                <label class="toggle-row metadata-option" [attr.for]="'metadata-option-' + option.key">
+                  <input
+                    [id]="'metadata-option-' + option.key"
+                    type="checkbox"
+                    [attr.data-metadata-option]="option.key"
+                    [checked]="isOptionEnabled(option.key)"
+                    (change)="onOptionToggle(option.key, $event)"
+                  />
+                  <span class="metadata-option-copy">
+                    <span class="metadata-option-label">{{ optionLabel(option) }}</span>
+                    <span class="field-help">{{ optionHelp(option) }}</span>
+                  </span>
+                </label>
+              }
+            </fieldset>
+
+            <fieldset class="metadata-option-group">
+              <legend class="label">{{ i18n.t('metadataScrub.options.group.docx') }}</legend>
+              @for (option of docxOptions; track option.key) {
+                <label class="toggle-row metadata-option" [attr.for]="'metadata-option-' + option.key">
+                  <input
+                    [id]="'metadata-option-' + option.key"
+                    type="checkbox"
+                    [attr.data-metadata-option]="option.key"
+                    [checked]="isOptionEnabled(option.key)"
+                    (change)="onOptionToggle(option.key, $event)"
+                  />
+                  <span class="metadata-option-copy">
+                    <span class="metadata-option-label">{{ optionLabel(option) }}</span>
+                    <span class="field-help">{{ optionHelp(option) }}</span>
+                  </span>
+                </label>
+              }
+            </fieldset>
+          </details>
+
+          <app-output-plan-card
+            [plan]="plan()"
+            [loading]="planLoading()"
+            [title]="i18n.t('metadataScrub.plan.title')"
+            [sub]="i18n.t('metadataScrub.plan.sub')"
+            [destinationLabel]="destinationLabel()"
+            [isDefaultDestination]="isDefaultDestination()"
+            (changeDestination)="chooseOutputFolder()"
+          ></app-output-plan-card>
+
+          @if (!isDefaultDestination()) {
+            <div class="destination-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="useOriginalFolders()">
+                {{ i18n.t('metadataScrub.destination.each') }}
+              </button>
+            </div>
+          }
+
+          @if (jobErrorCopy(); as error) {
+            <div class="banner banner-danger error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <div class="banner-copy">
+                <strong>{{ error.title }}</strong>
+                <span>{{ error.description }}</span>
+              </div>
+            </div>
+          }
+
+          @if (actionMessage(); as message) {
+            <div class="banner banner-warning error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ message }}</span>
+            </div>
+          }
+
+          @if (helperText(); as helper) {
+            <p class="action-helper">{{ helper }}</p>
+          }
+
+          <div class="action-row">
+            <button
+              type="button"
+              class="btn btn-primary btn-lg action-primary"
+              [disabled]="!canRun()"
+              (click)="run()"
+            >
+              {{ primaryLabel() }}
+            </button>
+
+            @if (isPolling()) {
+              <button type="button" class="btn btn-ghost" (click)="cancel()">
+                {{ i18n.t('metadataScrub.action.cancel') }}
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel inspector-panel" data-metadata-inspector aria-labelledby="metadata-inspector-title">
+      <div class="panel-head">
+        <div>
+          <h2 class="panel-title" id="metadata-inspector-title">{{ i18n.t('metadataScrub.inspect.title') }}</h2>
+          <p class="panel-sub">{{ i18n.t('metadataScrub.inspect.sub') }}</p>
+        </div>
+        @if (inspectLoading()) {
+          <span class="badge badge-neutral" data-inspector-loading>
+            {{ i18n.t('metadataScrub.inspect.loading') }}
+          </span>
+        }
+      </div>
+
+      <div class="panel-body inspector-body">
+        @if (inspectError(); as error) {
+          <div class="banner banner-danger error-banner" role="alert" data-inspector-banner>
+            <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+            <span>{{ error }}</span>
+          </div>
+        }
+
+        @for (row of inspectorRows(); track row.path) {
+          <article class="inspector-card" [attr.data-inspector-path]="row.path">
+            <header class="inspector-card-head">
+              <div class="inspector-identity">
+                <h3 class="inspector-file">{{ row.name }}</h3>
+                <p class="field-help inspector-path" [title]="row.path">{{ row.path }}</p>
+              </div>
+              <div class="inspector-badges">
+                @if (row.result; as result) {
+                  <span class="badge badge-neutral" data-inspector-format>{{ result.format }}</span>
+                  @if (result.error) {
+                    <span class="badge badge-danger" data-inspector-error-code>{{ result.error.code }}</span>
+                  } @else if (result.clean) {
+                    <span class="badge badge-success" data-inspector-clean-badge>
+                      {{ i18n.t('metadataScrub.inspect.clean') }}
+                    </span>
+                  } @else {
+                    <span class="badge badge-warning" data-inspector-category-count>
+                      {{ result.categories.length }}
+                    </span>
+                  }
+                  @if (!result.scrubSupported) {
+                    <span class="badge badge-warning" data-inspector-unsupported>
+                      {{ i18n.t('metadataScrub.inspect.scrubUnavailable') }}
+                    </span>
+                  }
+                }
+              </div>
+            </header>
+
+            @if (row.loading) {
+              <p class="field-help" data-inspector-state="loading">
+                {{ i18n.t('metadataScrub.inspect.loadingFile') }}
+              </p>
+            } @else if (row.result; as result) {
+              @if (result.error; as issue) {
+                <div class="banner banner-danger error-banner" role="alert" data-inspector-error>
+                  <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+                  <div class="banner-copy">
+                    <strong>{{ i18n.t('metadataScrub.inspect.errorTitle') }} · {{ issue.code }}</strong>
+                    <span>{{ issue.message }}</span>
+                  </div>
+                </div>
+              }
+
+              @if (result.categories.length > 0) {
+                <div class="inspector-categories">
+                  @for (category of result.categories; track category.id) {
+                    <section class="inspector-category" [attr.data-category]="category.id">
+                      <div class="inspector-category-head">
+                        <span class="badge badge-neutral">{{ categoryLabel(category) }}</span>
+                        <span class="badge badge-neutral" data-category-count>{{ category.count }}</span>
+                        @if (category.risk) {
+                          <span class="badge badge-danger">{{ i18n.t('metadataScrub.inspect.risk') }}</span>
+                        }
+                        @if (category.retained) {
+                          <span class="badge badge-neutral">{{ i18n.t('metadataScrub.inspect.kept') }}</span>
+                        }
+                      </div>
+                      @if (shownItems(category).length > 0) {
+                        <ul
+                          class="inspector-items"
+                          [attr.aria-label]="i18n.t('metadataScrub.inspect.itemsAria', { category: categoryLabel(category) })"
+                        >
+                          @for (item of shownItems(category); track $index) {
+                            <li class="inspector-item">
+                              <span class="inspector-item-key">{{ item.key }}</span>
+                              <span class="inspector-item-value">{{ item.value }}</span>
+                            </li>
+                          }
+                        </ul>
+                      }
+                      @if (hiddenItemsCount(category) > 0) {
+                        <p class="field-help" data-category-more>
+                          {{ i18n.t('metadataScrub.inspect.more', { count: hiddenItemsCount(category) }) }}
+                        </p>
+                      }
+                    </section>
+                  }
+                </div>
+              } @else if (!result.error) {
+                <p class="inspector-clean" data-inspector-clean>
+                  {{ i18n.t('metadataScrub.inspect.clean') }}
+                </p>
+              }
+
+              @if (result.warnings.length > 0) {
+                <div class="inspector-warnings">
+                  <h4 class="inspector-warnings-title">{{ i18n.t('metadataScrub.inspect.warnings') }}</h4>
+                  <ul class="inspector-warning-list">
+                    @for (warning of result.warnings; track $index) {
+                      <li>{{ warning }}</li>
+                    }
+                  </ul>
+                </div>
+              }
+            } @else {
+              <p class="field-help" data-inspector-state="waiting">
+                {{ i18n.t('metadataScrub.inspect.waiting') }}
+              </p>
+            }
+          </article>
+        }
+      </div>
+    </section>
+
+    @if (showProgress()) {
+      <section class="panel progress-panel" [attr.aria-label]="i18n.t('metadataScrub.results.aria')">
+        <div class="panel-body progress-body">
+          <app-job-card [job]="jobResult()"></app-job-card>
+        </div>
+      </section>
+    }
+
+    @if (terminalJob(); as job) {
+      <app-result-card
+        [job]="job"
+        [fileInfos]="outputInfos()"
+        [verification]="verification()"
+        [verificationLoading]="verificationLoading()"
+        [verificationUnavailable]="verificationUnavailable()"
+        toolLabel="file"
+        verbPast="scrubbed"
+        (open)="onOpen($event)"
+        (reveal)="onReveal($event)"
+        (retryFailed)="retryFailed()"
+        (reset)="reset()"
+        (runAgainStarted)="onRunAgainStarted($event)"
+      ></app-result-card>
+    }
+  </div>
+</div>

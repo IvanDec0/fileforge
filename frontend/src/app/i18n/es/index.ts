@@ -34,6 +34,7 @@ import { imageCropEs } from './image-crop';
 import { imageOcrEs } from './image-ocr';
 import { imageWatermarkEs } from './image-watermark';
 import { insightsEs } from './insights';
+import { metadataScrubEs } from './metadata-scrub';
 import { jobCardEs } from './job-card';
 import { outputPlanEs } from './output-plan-card';
 import { paletteEs } from './palette';
@@ -104,6 +105,7 @@ export const es: Record<TranslationKey, DictionaryValue> = {
   ...archiveCreateEs,
   ...archiveExtractEs,
   ...checksumEs,
+  ...metadataScrubEs,
   ...renameEs,
   ...toolsEs,
   ...paletteEs,

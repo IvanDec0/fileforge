@@ -156,6 +156,7 @@ export function recommendDropTools(
     routes.add('/image-resize');
     routes.add('/image-anonymize');
     routes.add('/pdf-from-images');
+    routes.add('/metadata-scrub');
   }
 
   if (pdfCount > 0) {
@@ -182,6 +183,7 @@ export function recommendDropTools(
     routes.add('/pdf-einvoice');
     routes.add('/pdf-sign');
     routes.add('/pdf-verify-signature');
+    routes.add('/metadata-scrub');
   }
 
   if (markdownCount > 0) {
@@ -191,6 +193,7 @@ export function recommendDropTools(
 
   if (docxCount > 0) {
     routes.add('/doc-docx-to-pdf');
+    routes.add('/metadata-scrub');
   }
 
   if (documentCount > 0) {

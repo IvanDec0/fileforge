@@ -75,6 +75,7 @@ export const resultCardEn = {
   'resultCard.verb.resized': 'resized',
   'resultCard.verb.exported': 'exported',
   'resultCard.verb.renamed': 'renamed',
+  'resultCard.verb.scrubbed': 'scrubbed',
   'resultCard.runAgain': 'Run again',
   'resultCard.runAgain.aria': 'Run this job again with the same inputs and settings',
   'resultCard.runAgain.title': 'Run again with the same settings?',

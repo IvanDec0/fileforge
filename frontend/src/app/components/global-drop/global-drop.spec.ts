@@ -75,6 +75,7 @@ describe('GlobalDrop', () => {
       'Image Resize',
       'Anonymize Faces',
       'Images to PDF',
+      'Metadata Scrub',
     ]);
     expect(text('.drop-files-count')).toBe('2 files');
     expect(text('.drop-files-types')).toBe('PNG · JPG');
@@ -114,6 +115,7 @@ describe('GlobalDrop', () => {
       'E-Invoice Inspector',
       'PDF Sign',
       'PDF Verify Signature',
+      'Metadata Scrub',
     ]);
 
     show(['/tmp/one.pdf', '/tmp/two.pdf']);
@@ -139,6 +141,7 @@ describe('GlobalDrop', () => {
       'E-Invoice Inspector',
       'PDF Sign',
       'PDF Verify Signature',
+      'Metadata Scrub',
     ]);
   });
 
@@ -147,7 +150,11 @@ describe('GlobalDrop', () => {
     expect(cardNames()).toEqual(['Markdown → PDF', 'Document → Markdown']);
 
     show(['/tmp/letter.docx']);
-    expect(cardNames()).toEqual(['DOCX → PDF', 'Document → Markdown']);
+    expect(cardNames()).toEqual([
+      'DOCX → PDF',
+      'Document → Markdown',
+      'Metadata Scrub',
+    ]);
 
     show(['/tmp/book.epub']);
     expect(cardNames()).toEqual(['Document → Markdown']);
@@ -311,6 +318,7 @@ describe('GlobalDrop', () => {
       'E-Invoice Inspector',
       'PDF Sign',
       'PDF Verify Signature',
+      'Metadata Scrub',
     ]);
   });
 

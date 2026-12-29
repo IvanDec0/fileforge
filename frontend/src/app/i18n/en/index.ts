@@ -31,6 +31,7 @@ import { imageCropEn } from './image-crop';
 import { imageOcrEn } from './image-ocr';
 import { imageWatermarkEn } from './image-watermark';
 import { insightsEn } from './insights';
+import { metadataScrubEn } from './metadata-scrub';
 import { jobCardEn } from './job-card';
 import { outputPlanEn } from './output-plan-card';
 import { paletteEn } from './palette';
@@ -101,6 +102,7 @@ export const en = {
   ...archiveCreateEn,
   ...archiveExtractEn,
   ...checksumEn,
+  ...metadataScrubEn,
   ...renameEn,
   ...toolsEn,
   ...paletteEn,

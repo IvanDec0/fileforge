@@ -373,6 +373,13 @@ export const routes: Routes = [
       import('./components/checksum/checksum').then((m) => m.Checksum),
   },
   {
+    path: 'metadata-scrub',
+    loadComponent: () =>
+      import('./components/metadata-scrub/metadata-scrub').then(
+        (m) => m.MetadataScrub,
+      ),
+  },
+  {
     path: 'rename',
     loadComponent: () =>
       import('./components/rename/rename').then((m) => m.Rename),

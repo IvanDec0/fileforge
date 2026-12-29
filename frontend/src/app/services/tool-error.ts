@@ -245,6 +245,12 @@ const TRUST_BUNDLE_INVALID_CODES = [
   'PDF_VERIFY_TRUST_BUNDLE_INVALID',
   'PDF_VERIFY_TRUST_BUNDLE_LOAD_FAILED',
 ];
+const METADATA_ENCRYPTED_CODES = ['METADATA_ENCRYPTED'];
+const METADATA_UNSUPPORTED_CODES = [
+  'METADATA_UNSUPPORTED_FORMAT',
+  'METADATA_SCRUB_UNSUPPORTED',
+];
+const METADATA_VERIFY_FAILED_CODES = ['METADATA_VERIFY_FAILED'];
 
 function globMatch(value: string, pattern: string): boolean {
   if (pattern.startsWith('*') && pattern.endsWith('*') && pattern.length > 2) {
@@ -287,6 +293,15 @@ function seedForCode(code: string): ToolErrorSeed | null {
   }
   if (matchesAny(code, TRUST_BUNDLE_INVALID_CODES)) {
     return TRUST_BUNDLE_INVALID;
+  }
+  if (matchesAny(code, METADATA_ENCRYPTED_CODES)) {
+    return PROTECTED_INPUT;
+  }
+  if (matchesAny(code, METADATA_UNSUPPORTED_CODES)) {
+    return FORMAT_UNSUPPORTED;
+  }
+  if (matchesAny(code, METADATA_VERIFY_FAILED_CODES)) {
+    return UNCLASSIFIED;
   }
   if (matchesAny(code, UNCLASSIFIED_CODES)) {
     return UNCLASSIFIED;

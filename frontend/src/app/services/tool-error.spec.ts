@@ -129,6 +129,39 @@ describe('describeToolError', () => {
     expect(encrypted.kind).toBe('protectedInput');
   });
 
+  it('maps metadata scrub codes to encrypted, unsupported and unclassified copy', () => {
+    const encrypted = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'METADATA_ENCRYPTED',
+      message: 'encrypted PDF',
+    });
+    expect(encrypted.kind).toBe('protectedInput');
+    expect(encrypted.action).toBe('none');
+
+    const unsupported = describeToolError({
+      code: 'UNSUPPORTED_FORMAT',
+      detail_code: 'METADATA_SCRUB_UNSUPPORTED',
+      message: 'format not supported',
+    });
+    expect(unsupported.kind).toBe('formatUnsupported');
+    expect(unsupported.action).toBe('changeFormat');
+
+    const format = describeToolError({
+      code: 'UNSUPPORTED_FORMAT',
+      detail_code: 'METADATA_UNSUPPORTED_FORMAT',
+      message: 'unsupported extension',
+    });
+    expect(format.kind).toBe('formatUnsupported');
+
+    const verify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'METADATA_VERIFY_FAILED',
+      message: 'residual metadata',
+    });
+    expect(verify.kind).toBe('unclassified');
+    expect(verify.action).toBe('none');
+  });
+
   it('maps cancellation codes', () => {
     const copy = describeToolError({
       code: 'CANCELLED_BY_USER',

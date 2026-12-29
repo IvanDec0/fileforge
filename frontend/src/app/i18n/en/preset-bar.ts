@@ -28,6 +28,6 @@ export const presetBarEn = {
   'presetBar.conflictCount': 'Duplicates found: {count}',
   'presetBar.invalidCount': 'Invalid entries: {count}',
   'presetBar.invalidEntry': '{name}: {reason}',
-  'presetBar.blockedTool': 'This tool handles a password, so it cannot store presets.',
+  'presetBar.blockedTool': 'This tool handles sensitive options, so it cannot store presets.',
   'presetBar.blockedPassword': 'A password field is present, so these options cannot be saved as a preset.',
 } as const;

@@ -156,6 +156,21 @@ describe('LastRequestService', () => {
     expect(JSON.stringify(localStorage)).not.toContain('sentinel');
   });
 
+  it('never stores the submitted request for PDF redaction', () => {
+    const service = TestBed.inject(LastRequestService);
+    service.save(
+      request({
+        toolId: 'tool.pdf.redact',
+        inputPaths: ['/tmp/doc.pdf'],
+        options: { terms: 'sentinel-term', regions: '1,10,20,30,40' },
+      }),
+    );
+
+    expect(service.get('tool.pdf.redact')).toBeNull();
+    expect(localStorage.getItem('ff-last-request:tool.pdf.redact')).toBeNull();
+    expect(JSON.stringify(localStorage)).not.toContain('sentinel-term');
+  });
+
   it('clears one tool without touching another', () => {
     const service = TestBed.inject(LastRequestService);
     service.save(request());

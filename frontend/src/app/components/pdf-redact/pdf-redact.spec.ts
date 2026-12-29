@@ -470,6 +470,9 @@ describe('PdfRedact', () => {
       removeUnsupportedImages: true,
       removeUnsupportedInlineImages: true,
     });
+    expect(localStorage.getItem('ff-tool-options:tool.pdf.redact')).toBeNull();
+    expect(localStorage.getItem('ff-last-request:tool.pdf.redact')).toBeNull();
+    expect(JSON.stringify(localStorage)).not.toContain('SECRET');
     expect(component.confirmOpen()).toBe(false);
     component.reset();
   });

@@ -345,7 +345,7 @@ describe('PresetBarComponent', () => {
     expect(alert.textContent).toContain('already exists');
   });
 
-  it('refuses to save for a tool that handles a password', async () => {
+  it('refuses to save for a tool that handles sensitive options', async () => {
     fixture.destroy();
     fixture = TestBed.createComponent(PresetBarComponent);
     component = fixture.componentInstance;
@@ -359,7 +359,7 @@ describe('PresetBarComponent', () => {
       '.preset-save',
     ) as HTMLButtonElement;
     expect(saveCurrent.disabled).toBe(true);
-    expect(fixture.nativeElement.textContent).toContain('handles a password');
+    expect(fixture.nativeElement.textContent).toContain('sensitive options');
     expect(
       fixture.nativeElement.querySelector('input[type="password"]'),
     ).toBeNull();

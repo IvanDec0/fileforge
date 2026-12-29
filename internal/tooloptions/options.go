@@ -90,12 +90,14 @@ var toolKeys = map[string][]string{
 // nonRememberedTools lists the tools whose options must never be persisted by
 // the desktop option memory, a named preset or the last-submitted-request
 // snapshot. A password is part of the request, so remembering the request
-// would put it on disk.
+// would put it on disk; PDF redaction terms and targets are the sensitive
+// content the user is trying to remove.
 //
 // The frontend mirrors this list in utils/tool-options.ts; the Go copy is the
 // contract the CLI and MCP surfaces read.
 var nonRememberedTools = map[string]struct{}{
 	"tool.pdf.protect":   {},
+	"tool.pdf.redact":    {},
 	"tool.pdf.sign":      {},
 	"tool.files.archive": {},
 	"tool.files.extract": {},

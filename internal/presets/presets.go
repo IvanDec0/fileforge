@@ -662,7 +662,7 @@ func (s *Service) validate(toolID, rawName string, options map[string]any) (stri
 	if !tooloptions.RememberOptions(trimmedTool) {
 		return "", "", nil, newPresetError(
 			"PRESET_TOOL_NOT_REMEMBERED",
-			fmt.Sprintf("Tool '%s' handles a password, so presets are disabled for it.", trimmedTool),
+			fmt.Sprintf("Tool '%s' handles sensitive options, so presets are disabled for it.", trimmedTool),
 			map[string]any{"toolId": trimmedTool},
 		)
 	}

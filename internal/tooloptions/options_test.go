@@ -62,6 +62,9 @@ func TestSignIsNotRememberedAndAcceptsItsOptions(t *testing.T) {
 }
 
 func TestPDFRedactAcceptsOnlyItsOptions(t *testing.T) {
+	if RememberOptions("tool.pdf.redact") {
+		t.Fatal("tool.pdf.redact must never have its terms or targets persisted")
+	}
 	options := map[string]any{
 		"outputDir":                     "/tmp",
 		"terms":                         "SECRET\nKEEP",

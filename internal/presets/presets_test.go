@@ -17,6 +17,7 @@ var knownTools = map[string]struct{}{
 	"tool.pdf.optimize":         {},
 	"tool.pdf.merge":            {},
 	"tool.pdf.protect":          {},
+	"tool.pdf.redact":           {},
 	"tool.pdf.sign":             {},
 	"tool.pdf.verify_signature": {},
 	"tool.files.archive":        {},
@@ -142,7 +143,7 @@ func TestSaveRejectsPasswordOptions(t *testing.T) {
 func TestSaveRejectsNonRememberedTools(t *testing.T) {
 	service := newService(t)
 
-	for _, toolID := range []string{"tool.pdf.protect", "tool.pdf.sign", "tool.files.archive"} {
+	for _, toolID := range []string{"tool.pdf.protect", "tool.pdf.redact", "tool.pdf.sign", "tool.files.archive"} {
 		response := service.SavePreset(models.SavePresetRequest{
 			ToolID:  toolID,
 			Name:    "Encrypted",
@@ -404,6 +405,7 @@ func TestImportRejectsInvalidEntriesButKeepsValidOnes(t *testing.T) {
 			{ToolID: "tool.missing", Name: "No tool", Options: map[string]any{"format": "webp"}},
 			{ToolID: "tool.image.compress", Name: "Bad key", Options: map[string]any{"nope": true}},
 			{ToolID: "tool.pdf.protect", Name: "Secret", Options: map[string]any{"mode": "encrypt"}},
+			{ToolID: "tool.pdf.redact", Name: "Redacted", Options: map[string]any{"terms": "SECRET"}},
 			{ToolID: "tool.pdf.sign", Name: "Signed", Options: map[string]any{"certificatePath": "/tmp/cert.p12"}},
 			{ToolID: "tool.image.compress", Name: "Secret key", Options: map[string]any{"password": "x"}},
 			{ToolID: "tool.image.compress", Name: "", Options: map[string]any{"format": "webp"}},
@@ -413,14 +415,14 @@ func TestImportRejectsInvalidEntriesButKeepsValidOnes(t *testing.T) {
 
 	service := newService(t)
 	imported := service.ImportPresets(path, false)
-	if !imported.Success || imported.Imported != 1 || len(imported.Invalid) != 6 {
+	if !imported.Success || imported.Imported != 1 || len(imported.Invalid) != 7 {
 		t.Fatalf("unexpected import summary: %#v", imported)
 	}
 	reasons := map[string]string{}
 	for _, issue := range imported.Invalid {
 		reasons[issue.Name] = issue.Reason
 	}
-	for _, name := range []string{"No tool", "Bad key", "Secret", "Signed", "Secret key", "(unnamed preset)"} {
+	for _, name := range []string{"No tool", "Bad key", "Secret", "Redacted", "Signed", "Secret key", "(unnamed preset)"} {
 		if reasons[name] == "" {
 			t.Fatalf("missing issue for %q: %#v", name, imported.Invalid)
 		}

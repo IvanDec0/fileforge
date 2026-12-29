@@ -28,6 +28,6 @@ export const presetBarEs = {
   'presetBar.conflictCount': 'Duplicados encontrados: {count}',
   'presetBar.invalidCount': 'Entradas inválidas: {count}',
   'presetBar.invalidEntry': '{name}: {reason}',
-  'presetBar.blockedTool': 'Esta herramienta maneja una contraseña, así que no puede guardar preajustes.',
+  'presetBar.blockedTool': 'Esta herramienta maneja opciones sensibles, así que no puede guardar preajustes.',
   'presetBar.blockedPassword': 'Hay un campo de contraseña, así que estas opciones no se pueden guardar como preajuste.',
 } as const;

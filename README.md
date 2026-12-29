@@ -61,7 +61,8 @@ for text targets; region-only jobs still run and warn when nothing
 intersected). Encrypted PDFs, Type3 or vertical text, unsupported images or
 inline images and hidden optional content (unless `stripHiddenLayers` is on)
 fail closed with typed `PDF_REDACT_*` errors, and `tool.pdf.redact` is denied by
-default in MCP.
+default in MCP. Redaction terms, regexes and page targets are never remembered,
+persisted or written to presets or the last-request snapshot.
 
 PDF Repair opens readable files and copies them unchanged, recovers damaged
 files with go-pdfgen's bounded repair parser and reports recovered pages,

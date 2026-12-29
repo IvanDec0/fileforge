@@ -189,6 +189,18 @@ describe('createToolOptions', () => {
       certificatePath: '/tmp/cert.p12',
       password: '',
     });
+
+    const redactStore = createToolOptions<Record<string, unknown>>(
+      TestBed.inject(PreferencesService),
+      {
+        toolId: 'tool.pdf.redact',
+        schemaVersion: 1,
+        defaults: () => ({ terms: '', regions: '' }),
+      },
+    );
+    redactStore.save({ terms: 'SECRET', regions: '1,10,20,30,40' });
+    expect(localStorage.getItem('ff-tool-options:tool.pdf.redact')).toBeNull();
+    expect(redactStore.restore()).toEqual({ terms: '', regions: '' });
   });
 
   it('keeps each tool isolated and clears only its own document', () => {

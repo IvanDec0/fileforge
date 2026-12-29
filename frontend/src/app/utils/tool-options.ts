@@ -39,11 +39,13 @@ export interface ToolOptionsDefinition<T extends Record<string, unknown>> {
 
 /**
  * Tools whose option values must never be persisted. A password is part of the
- * request; remembering the request would put it on disk. This mirrors
- * `nonRememberedTools` in internal/tooloptions/options.go.
+ * request; remembering the request would put it on disk. PDF redaction terms
+ * and targets are the sensitive content the user is trying to remove. This
+ * mirrors `nonRememberedTools` in internal/tooloptions/options.go.
  */
 export const NON_REMEMBERED_TOOL_IDS: ReadonlySet<string> = new Set([
   'tool.pdf.protect',
+  'tool.pdf.redact',
   'tool.pdf.sign',
   'tool.files.archive',
   'tool.files.extract',

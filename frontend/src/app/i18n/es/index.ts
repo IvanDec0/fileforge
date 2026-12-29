@@ -22,6 +22,7 @@ import { docMdToPdfEs } from './doc-md-to-pdf';
 import { docToMarkdownEs } from './doc-to-markdown';
 import { documentEditorEs } from './document-editor';
 import { duplicatesEs } from './duplicates';
+import { contentSearchEs } from './content-search';
 import { fileDecryptEs } from './file-decrypt';
 import { fileDropEs } from './file-drop';
 import { fileEncryptEs } from './file-encrypt';
@@ -110,6 +111,7 @@ export const es: Record<TranslationKey, DictionaryValue> = {
   ...audioTagsEs,
   ...automationsEs,
   ...duplicatesEs,
+  ...contentSearchEs,
   ...docDocxToPdfEs,
   ...docMdToPdfEs,
   ...docToMarkdownEs,

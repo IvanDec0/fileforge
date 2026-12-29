@@ -330,6 +330,11 @@ export const toolsEn = {
   'tools.system.duplicates.description':
     'Scan folders for exact duplicates, similar images and videos, big files or broken files.',
 
+  'tools.system.search.name': 'Library Search',
+  'tools.system.search.navName': 'Search',
+  'tools.system.search.description':
+    'Index folders locally and full-text search TXT, Markdown, HTML, EPUB, DOCX, PDF and subtitles.',
+
   'tools.system.settings.name': 'Settings',
   'tools.system.settings.navName': 'Settings',
   'tools.system.settings.description':

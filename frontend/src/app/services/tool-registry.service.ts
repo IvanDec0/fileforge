@@ -35,7 +35,7 @@ export class ToolRegistryService {
   /** The sixty-eight conversion tools, without Home or System Status. */
   readonly tools: readonly ToolDefinition[] = TOOLS;
 
-  /** Home + sixty-eight tools + the document editor + System Status + Automations + Duplicates + Settings (75 entries). */
+  /** Home + sixty-eight tools + the document editor + System Status + Automations + Duplicates + Search + Settings (76 entries). */
   readonly navigation: readonly ToolDefinition[] = NAVIGATION;
 
   /** Navigation grouped for the sidebar rail, with Recipes after Workspace. */
@@ -44,8 +44,8 @@ export class ToolRegistryService {
   );
 
   /**
-   * Pinned rail destinations: Home, Settings, Status, Automations and
-   * Duplicates. Resolved from `NAVIGATION` so the definitions stay single
+   * Pinned rail destinations: Home, Settings, Status, Automations,
+   * Duplicates and Search. Resolved from `NAVIGATION` so the definitions stay single
    * source, and rendered above the collapsible groups.
    */
   readonly primaryNav: readonly ToolDefinition[] = PRIMARY_NAV_IDS.map(

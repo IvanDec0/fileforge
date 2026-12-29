@@ -39,6 +39,13 @@ export const routes: Routes = [
       import('./components/duplicates/duplicates').then((m) => m.Duplicates),
   },
   {
+    path: 'search',
+    loadComponent: () =>
+      import('./components/content-search/content-search').then(
+        (m) => m.ContentSearch,
+      ),
+  },
+  {
     path: 'insights',
     loadComponent: () =>
       import('./components/insights/insights').then((m) => m.Insights),

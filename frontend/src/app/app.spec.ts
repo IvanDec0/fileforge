@@ -121,7 +121,7 @@ describe('App', () => {
     expect(compiled.querySelector('.rail-brand-mark')).toBeTruthy();
   });
 
-  it('pins Home, Settings, Status, Automations and Duplicates in order', () => {
+  it('pins Home, Settings, Status, Automations, Duplicates and Search in order', () => {
     const fixture = TestBed.createComponent(App);
     detectChanges(fixture);
 
@@ -137,6 +137,7 @@ describe('App', () => {
       'Status',
       'Automations',
       'Duplicates',
+      'Search',
     ]);
   });
 
@@ -274,6 +275,7 @@ describe('App', () => {
       'Status',
       'Automations',
       'Duplicates',
+      'Search',
     ]) {
       expect(labels.filter((label) => label === pinned).length).toBe(1);
     }

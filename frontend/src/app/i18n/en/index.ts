@@ -19,6 +19,7 @@ import { docMdToPdfEn } from './doc-md-to-pdf';
 import { docToMarkdownEn } from './doc-to-markdown';
 import { documentEditorEn } from './document-editor';
 import { duplicatesEn } from './duplicates';
+import { contentSearchEn } from './content-search';
 import { fileDecryptEn } from './file-decrypt';
 import { fileDropEn } from './file-drop';
 import { fileEncryptEn } from './file-encrypt';
@@ -107,6 +108,7 @@ export const en = {
   ...audioTagsEn,
   ...automationsEn,
   ...duplicatesEn,
+  ...contentSearchEn,
   ...docDocxToPdfEn,
   ...docMdToPdfEn,
   ...docToMarkdownEn,

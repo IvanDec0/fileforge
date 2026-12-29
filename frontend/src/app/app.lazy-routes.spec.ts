@@ -183,6 +183,7 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
     expectText: false,
   },
   { path: '/duplicates', tag: 'app-duplicates', selector: '.page-readonly' },
+  { path: '/search', tag: 'app-content-search', selector: '.page-local' },
   { path: '/insights', tag: 'app-insights', selector: 'h1.page-title' },
   {
     path: '/settings',
@@ -212,6 +213,23 @@ function createWailsStub(): Wails {
     isRuntimeAvailable: () => false,
     listDuplicateScans: () =>
       Promise.resolve({ success: true, message: 'ok', scans: [] }),
+    getSearchStatus: () =>
+      Promise.resolve({
+        success: true,
+        message: 'ok',
+        running: false,
+        summary: {
+          roots: 0,
+          files: 0,
+          indexedFiles: 0,
+          skippedFiles: 0,
+          errorFiles: 0,
+          totalTextBytes: 0,
+        },
+        warnings: [],
+      }),
+    listSearchRoots: () =>
+      Promise.resolve({ success: true, message: 'ok', roots: [] }),
     listTools: () =>
       Promise.resolve({ success: true, message: 'ok', tools: [] }),
     listRecipes: () =>

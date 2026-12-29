@@ -1,0 +1,695 @@
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div class="page-head-copy">
+        <p class="eyebrow">{{ i18n.t('content-search.page.eyebrow') }}</p>
+        <h1 class="page-title">
+          {{ i18n.t('content-search.page.titleLead') }}
+          <em>{{ i18n.t('content-search.page.titleTail') }}</em>
+        </h1>
+        <p class="page-sub">{{ i18n.t('content-search.page.sub') }}</p>
+      </div>
+
+      <span class="badge badge-neutral page-local">
+        <svg
+          [lucideIcon]="shieldIcon"
+          [size]="12"
+          [strokeWidth]="2"
+          aria-hidden="true"
+        ></svg>
+        {{ i18n.t('content-search.page.localBadge') }}
+      </span>
+    </div>
+  </header>
+
+  <div class="page-stack">
+    @if (errorBanner(); as message) {
+      <div class="banner banner-danger content-search-error-banner" role="alert">
+        <svg
+          [lucideIcon]="alertIcon"
+          [size]="16"
+          [strokeWidth]="1.75"
+          aria-hidden="true"
+        ></svg>
+        <span>{{ message }}</span>
+      </div>
+    }
+
+    @if (actionMessage(); as message) {
+      <div
+        [class]="'banner banner-' + message.tone"
+        role="status"
+        aria-live="polite"
+      >
+        <span>{{ message.text }}</span>
+      </div>
+    }
+
+    @if (warnings().length > 0) {
+      <section
+        class="panel content-search-warnings"
+        aria-labelledby="content-search-warnings-title"
+      >
+        <div class="panel-head">
+          <div class="content-search-warnings-heading">
+            <svg
+              [lucideIcon]="alertIcon"
+              [size]="15"
+              [strokeWidth]="1.75"
+              aria-hidden="true"
+            ></svg>
+            <h2 id="content-search-warnings-title" class="panel-title">
+              {{ i18n.t('content-search.index.warningsTitle') }}
+            </h2>
+          </div>
+        </div>
+        <div class="panel-body">
+          <ul class="content-search-warning-list">
+            @for (warning of warnings(); track $index) {
+              <li class="content-search-warning">{{ warning }}</li>
+            }
+          </ul>
+        </div>
+      </section>
+    }
+
+    <section
+      class="panel content-search-panel"
+      aria-labelledby="content-search-title"
+    >
+      <div class="panel-head">
+        <div>
+          <h2 id="content-search-title" class="panel-title">
+            {{ i18n.t('content-search.search.title') }}
+          </h2>
+          <p class="panel-sub">
+            {{ i18n.t('content-search.search.subtitle') }}
+          </p>
+        </div>
+      </div>
+
+      <div class="panel-body content-search-panel-body">
+        <form class="content-search-form" (submit)="onSubmit($event)">
+          <label class="sr-only" for="search-query">
+            {{ i18n.t('content-search.search.label') }}
+          </label>
+          <div class="content-search-query-row">
+            <span class="content-search-query-icon" aria-hidden="true">
+              <svg
+                [lucideIcon]="searchIcon"
+                [size]="16"
+                [strokeWidth]="1.75"
+              ></svg>
+            </span>
+            <input
+              id="search-query"
+              class="input content-search-query"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              [placeholder]="i18n.t('content-search.search.placeholder')"
+              [value]="query()"
+              (input)="onQueryInput($event)"
+            />
+            @if (query().length > 0) {
+              <button
+                type="button"
+                class="icon-btn content-search-clear-query"
+                [attr.aria-label]="i18n.t('content-search.search.clear')"
+                [title]="i18n.t('content-search.search.clear')"
+                (click)="clearQuery()"
+              >
+                <svg
+                  [lucideIcon]="removeIcon"
+                  [size]="15"
+                  [strokeWidth]="1.75"
+                  aria-hidden="true"
+                ></svg>
+              </button>
+            }
+            <button
+              type="submit"
+              class="btn btn-primary content-search-submit"
+              [disabled]="searching() || !canInterpretSearch()"
+            >
+              {{
+                searching()
+                  ? i18n.t('content-search.search.searching')
+                  : i18n.t('content-search.search.submit')
+              }}
+            </button>
+          </div>
+        </form>
+
+        <div class="content-search-filters" aria-label="{{ i18n.t('content-search.search.filters') }}">
+          <div class="field content-search-filter-kinds">
+            <span class="label">{{ i18n.t('content-search.search.kinds') }}</span>
+            <div class="content-search-chips" role="group" [attr.aria-label]="i18n.t('content-search.search.kinds')">
+              @for (option of kindOptions; track option.id) {
+                <button
+                  type="button"
+                  class="content-search-chip content-search-kind"
+                  [class.is-active]="isKindSelected(option.id)"
+                  [attr.aria-pressed]="isKindSelected(option.id)"
+                  (click)="onKindToggle(option.id)"
+                >
+                  {{ i18n.t(option.labelKey) }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="field content-search-filter-extensions">
+            <span class="label">{{ i18n.t('content-search.search.extensions') }}</span>
+            <div class="content-search-chips" role="group" [attr.aria-label]="i18n.t('content-search.search.extensions')">
+              @for (ext of extensionOptions; track ext) {
+                <button
+                  type="button"
+                  class="content-search-chip content-search-extension"
+                  [class.is-active]="isExtensionSelected(ext)"
+                  [attr.aria-pressed]="isExtensionSelected(ext)"
+                  (click)="onExtensionToggle(ext)"
+                >
+                  {{ ext }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="field-grid content-search-filter-grid">
+            <div class="field">
+              <label class="label" for="search-root">
+                {{ i18n.t('content-search.search.root') }}
+              </label>
+              <select
+                id="search-root"
+                class="input content-search-root-filter"
+                [value]="rootFilter()"
+                (change)="onRootFilterChange($event)"
+              >
+                <option value="">{{ i18n.t('content-search.search.allRoots') }}</option>
+                @for (root of roots(); track root.id) {
+                  <option [value]="root.id">{{ root.path }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="label" for="search-folder">
+                {{ i18n.t('content-search.search.folder') }}
+              </label>
+              <input
+                id="search-folder"
+                class="input mono content-search-folder-filter"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                [placeholder]="i18n.t('content-search.search.folderPlaceholder')"
+                [value]="folderFilter()"
+                (input)="onFolderFilterInput($event)"
+              />
+            </div>
+
+            <div class="field">
+              <label class="label" for="search-min-size">
+                {{ i18n.t('content-search.search.minSize') }}
+              </label>
+              <input
+                id="search-min-size"
+                class="input mono content-search-min-size"
+                type="number"
+                min="0"
+                step="1"
+                inputmode="numeric"
+                autocomplete="off"
+                [value]="minSizeKiB()"
+                (input)="onMinSizeInput($event)"
+              />
+            </div>
+
+            <div class="field">
+              <label class="label" for="search-max-size">
+                {{ i18n.t('content-search.search.maxSize') }}
+              </label>
+              <input
+                id="search-max-size"
+                class="input mono content-search-max-size"
+                type="number"
+                min="0"
+                step="1"
+                inputmode="numeric"
+                autocomplete="off"
+                [value]="maxSizeKiB()"
+                (input)="onMaxSizeInput($event)"
+              />
+            </div>
+          </div>
+
+          @if (hasActiveFilters()) {
+            <div class="actions content-search-filter-actions">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm content-search-reset-filters"
+                (click)="resetFilters()"
+              >
+                {{ i18n.t('content-search.search.resetFilters') }}
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </section>
+
+    @if (searching() || searched() || searchError()) {
+      <section
+        class="panel content-search-results"
+        aria-labelledby="content-search-results-title"
+      >
+        <div class="panel-head">
+          <div>
+            <h2 id="content-search-results-title" class="panel-title">
+              {{ i18n.t('content-search.search.title') }}
+            </h2>
+            @if (resultsSummary(); as summary) {
+              <p class="panel-sub content-search-results-summary">{{ summary }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="panel-body content-search-results-body">
+          @if (searchError(); as message) {
+            <div class="banner banner-danger content-search-search-error" role="alert">
+              <svg
+                [lucideIcon]="alertIcon"
+                [size]="16"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              <span>{{ message }}</span>
+            </div>
+          }
+
+          @if (searching()) {
+            <p class="content-search-loading" role="status" aria-live="polite">
+              {{ i18n.t('content-search.search.searching') }}
+            </p>
+          }
+
+          @if (searched() && hits().length === 0 && !searching() && !searchError()) {
+            <div class="empty-state content-search-empty">
+              <strong>{{ i18n.t('content-search.search.noResultsTitle') }}</strong>
+              <p>{{ i18n.t('content-search.search.noResultsBody') }}</p>
+            </div>
+          }
+
+          @if (hits().length > 0) {
+            <ul class="content-search-results-list">
+              @for (hit of hits(); track hit.path) {
+                <li class="content-search-hit">
+                  <div class="content-search-hit-head">
+                    <span class="content-search-hit-name" [title]="hit.path">
+                      {{ hit.name }}
+                    </span>
+                    <span class="badge badge-neutral">{{ kindLabel(hit.kind) }}</span>
+                    <span class="content-search-hit-actions">
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm content-search-open"
+                        [attr.aria-label]="
+                          i18n.t('content-search.search.openLabel', { name: hit.name })
+                        "
+                        (click)="openResult(hit)"
+                      >
+                        {{ i18n.t('content-search.search.open') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm content-search-reveal"
+                        [attr.aria-label]="
+                          i18n.t('content-search.search.revealLabel', { name: hit.name })
+                        "
+                        (click)="revealResult(hit)"
+                      >
+                        <svg
+                          [lucideIcon]="revealIcon"
+                          [size]="14"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                        {{ i18n.t('content-search.search.reveal') }}
+                      </button>
+                    </span>
+                  </div>
+                  <p class="mono content-search-hit-path" [title]="hit.path">
+                    {{ hit.path }}
+                  </p>
+                  <p class="content-search-hit-meta">
+                    <span class="mono">{{ formatBytes(hit.sizeBytes) }}</span>
+                    @if (hit.modifiedAt > 0) {
+                      <span>
+                        {{ i18n.t('content-search.search.modified', {
+                          time: relativeTime(hit.modifiedAt)
+                        }) }}
+                      </span>
+                    }
+                  </p>
+                  <p class="content-search-snippet">
+                    @for (part of snippetParts(hit.snippet); track $index) {
+                      @if (part.highlighted) {
+                        <mark>{{ part.text }}</mark>
+                      } @else {
+                        <span>{{ part.text }}</span>
+                      }
+                    }
+                  </p>
+                  @if (hit.truncated) {
+                    <p class="content-search-truncated">
+                      {{ i18n.t('content-search.search.truncated') }}
+                    </p>
+                  }
+                </li>
+              }
+            </ul>
+            @if (hasMore()) {
+              <div class="actions content-search-more-actions">
+                <button
+                  type="button"
+                  class="btn btn-secondary content-search-load-more"
+                  [disabled]="loadingMore()"
+                  (click)="loadMore()"
+                >
+                  {{
+                    loadingMore()
+                      ? i18n.t('content-search.search.loadingMore')
+                      : i18n.t('content-search.search.loadMore')
+                  }}
+                </button>
+              </div>
+            }
+          }
+        </div>
+      </section>
+    }
+
+    @if (!searched() && !searching() && !searchError()) {
+      <section class="panel content-search-initial">
+        <div class="panel-body">
+          <div class="empty-state content-search-empty">
+            <svg
+              [lucideIcon]="searchIcon"
+              [size]="22"
+              [strokeWidth]="1.5"
+              aria-hidden="true"
+            ></svg>
+            @if (roots().length === 0 && !rootsLoading()) {
+              <strong>{{ i18n.t('content-search.search.noRootsTitle') }}</strong>
+              <p>{{ i18n.t('content-search.search.noRootsBody') }}</p>
+            } @else {
+              <strong>{{ i18n.t('content-search.search.initialTitle') }}</strong>
+              <p>{{ i18n.t('content-search.search.initialBody') }}</p>
+            }
+          </div>
+        </div>
+      </section>
+    }
+
+    <section
+      class="panel content-search-index"
+      aria-labelledby="content-search-index-title"
+    >
+      <div class="panel-head">
+        <div>
+          <h2 id="content-search-index-title" class="panel-title">
+            {{ i18n.t('content-search.index.title') }}
+          </h2>
+          <p class="panel-sub">
+            {{ i18n.t('content-search.roots.subtitle') }}
+          </p>
+        </div>
+        @if (status(); as state) {
+          <span [class]="'badge ' + statusBadgeClass(state.status)">
+            {{ statusLabel(state.status) }}
+          </span>
+        }
+      </div>
+
+      <div class="panel-body content-search-index-body">
+        <dl class="content-search-summary">
+          <div class="content-search-stat">
+            <dt>{{ i18n.t('content-search.index.summaryFiles') }}</dt>
+            <dd class="mono">{{ summary().indexedFiles }}</dd>
+          </div>
+          <div class="content-search-stat">
+            <dt>{{ i18n.t('content-search.index.summaryRoots') }}</dt>
+            <dd class="mono">{{ summary().roots }}</dd>
+          </div>
+          <div class="content-search-stat">
+            <dt>{{ i18n.t('content-search.index.summarySize') }}</dt>
+            <dd class="mono">{{ formatBytes(summary().totalTextBytes) }}</dd>
+          </div>
+          <div class="content-search-stat">
+            <dt>{{ i18n.t('content-search.index.summaryErrors') }}</dt>
+            <dd class="mono">{{ summary().errorFiles }}</dd>
+          </div>
+        </dl>
+        <p class="content-search-last-indexed field-help">
+          @if (summary().lastIndexedAt) {
+            {{ i18n.t('content-search.index.lastIndexed', {
+              time: relativeTime(summary().lastIndexedAt)
+            }) }}
+          } @else {
+            {{ i18n.t('content-search.index.neverIndexed') }}
+          }
+        </p>
+
+        @if (status(); as state) {
+          <div class="content-search-progress">
+            @if (indexing()) {
+              <div
+                class="content-search-progress-track"
+                [class.is-indeterminate]="progressPercent() === null"
+                role="progressbar"
+                [attr.aria-label]="stageLabel()"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                [attr.aria-valuenow]="progressPercent()"
+              >
+                <span
+                  class="content-search-progress-fill"
+                  [style.width.%]="progressPercent() ?? 0"
+                ></span>
+              </div>
+            }
+            <p class="content-search-progress-stage">
+              {{ stageLabel() }}
+              @if (progressPercent() !== null) {
+                <span class="content-search-progress-percent mono">
+                  {{ progressPercent() }}%
+                </span>
+              }
+            </p>
+            @if (progressDetail(); as detail) {
+              <p class="content-search-progress-detail mono">{{ detail }}</p>
+            }
+
+            <dl class="content-search-totals">
+              <div class="content-search-total">
+                <dt>{{ i18n.t('content-search.index.totals.scanned') }}</dt>
+                <dd class="mono">{{ state.totals.filesScanned }}</dd>
+              </div>
+              <div class="content-search-total">
+                <dt>{{ i18n.t('content-search.index.totals.indexed') }}</dt>
+                <dd class="mono">{{ state.totals.filesIndexed }}</dd>
+              </div>
+              <div class="content-search-total">
+                <dt>{{ i18n.t('content-search.index.totals.unchanged') }}</dt>
+                <dd class="mono">{{ state.totals.filesUnchanged }}</dd>
+              </div>
+              <div class="content-search-total">
+                <dt>{{ i18n.t('content-search.index.totals.skipped') }}</dt>
+                <dd class="mono">{{ state.totals.filesSkipped }}</dd>
+              </div>
+              <div class="content-search-total">
+                <dt>{{ i18n.t('content-search.index.totals.removed') }}</dt>
+                <dd class="mono">{{ state.totals.filesRemoved }}</dd>
+              </div>
+              <div class="content-search-total">
+                <dt>{{ i18n.t('content-search.index.totals.errors') }}</dt>
+                <dd class="mono">{{ state.totals.filesErrors }}</dd>
+              </div>
+            </dl>
+            @if (!indexing() && state.message) {
+              <p class="content-search-state-message">{{ state.message }}</p>
+            }
+          </div>
+        }
+
+        <div class="actions content-search-index-actions">
+          <button
+            type="button"
+            class="btn btn-primary content-search-index-start"
+            [disabled]="!canStartIndex()"
+            (click)="startIndex(false)"
+          >
+            {{
+              starting()
+                ? i18n.t('content-search.index.starting')
+                : i18n.t('content-search.index.index')
+            }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary content-search-reindex"
+            [disabled]="!canStartIndex()"
+            (click)="startIndex(true)"
+          >
+            <svg
+              [lucideIcon]="reindexIcon"
+              [size]="14"
+              [strokeWidth]="1.75"
+              aria-hidden="true"
+            ></svg>
+            {{ i18n.t('content-search.index.reindex') }}
+          </button>
+          @if (indexing()) {
+            <button
+              type="button"
+              class="btn btn-secondary content-search-cancel"
+              [disabled]="cancelling()"
+              (click)="cancelIndex()"
+            >
+              {{
+                cancelling()
+                  ? i18n.t('content-search.index.cancelling')
+                  : i18n.t('content-search.index.cancel')
+              }}
+            </button>
+          }
+          <button
+            type="button"
+            class="btn btn-secondary content-search-clear-open"
+            [disabled]="!canClearIndex()"
+            (click)="openClearConfirm()"
+          >
+            <svg
+              [lucideIcon]="clearIcon"
+              [size]="14"
+              [strokeWidth]="1.75"
+              aria-hidden="true"
+            ></svg>
+            {{ i18n.t('content-search.index.clear') }}
+          </button>
+        </div>
+
+        <div class="content-search-roots">
+          <div class="content-search-roots-head">
+            <h3 class="content-search-roots-title">
+              {{ i18n.t('content-search.roots.title') }}
+            </h3>
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm content-search-add-root"
+              [disabled]="rootsBusy() || indexing()"
+              (click)="addRoot()"
+            >
+              <svg
+                [lucideIcon]="plusIcon"
+                [size]="14"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              {{ i18n.t('content-search.roots.add') }}
+            </button>
+          </div>
+
+          @if (rootsLoading()) {
+            <p class="field-help content-search-roots-loading" role="status">
+              {{ i18n.t('content-search.roots.loading') }}
+            </p>
+          } @else if (roots().length === 0) {
+            <p class="field-help content-search-roots-empty">
+              {{ i18n.t('content-search.roots.empty') }}
+            </p>
+          } @else {
+            <ul class="content-search-roots-list">
+              @for (root of roots(); track root.id) {
+                <li class="content-search-root">
+                  <span class="mono content-search-root-path" [title]="root.path">
+                    {{ root.path }}
+                  </span>
+                  <span class="content-search-root-added">
+                    {{
+                      i18n.t('content-search.roots.addedAt', {
+                        time: relativeTime(root.addedAt)
+                      })
+                    }}
+                  </span>
+                  <button
+                    type="button"
+                    class="icon-btn content-search-remove-root"
+                    [disabled]="rootsBusy() || indexing()"
+                    [attr.aria-label]="
+                      i18n.t('content-search.roots.removeLabel', { path: root.path })
+                    "
+                    [title]="i18n.t('content-search.roots.remove')"
+                    (click)="removeRoot(root)"
+                  >
+                    <svg
+                      [lucideIcon]="removeIcon"
+                      [size]="15"
+                      [strokeWidth]="1.75"
+                      aria-hidden="true"
+                    ></svg>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+@if (clearConfirmOpen()) {
+  <div class="content-search-clear-backdrop" aria-hidden="true"></div>
+  <div
+    class="content-search-clear-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="content-search-clear-title"
+    aria-describedby="content-search-clear-body"
+  >
+    <h2 id="content-search-clear-title" class="content-search-clear-title">
+      {{ i18n.t('content-search.clear.title') }}
+    </h2>
+    <p id="content-search-clear-body" class="content-search-clear-body">
+      {{ i18n.t('content-search.clear.body') }}
+    </p>
+    <p class="content-search-clear-action mono">
+      {{ i18n.t('content-search.clear.action') }}
+    </p>
+    <div class="content-search-clear-actions">
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm content-search-clear-cancel"
+        [disabled]="clearing()"
+        (click)="cancelClearConfirm()"
+      >
+        {{ i18n.t('content-search.clear.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary btn-sm content-search-clear-confirm"
+        [disabled]="clearing()"
+        (click)="confirmClear()"
+      >
+        {{
+          clearing()
+            ? i18n.t('content-search.clear.confirming')
+            : i18n.t('content-search.clear.confirm')
+        }}
+      </button>
+    </div>
+  </div>
+}

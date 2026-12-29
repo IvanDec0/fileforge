@@ -23,14 +23,17 @@ describe('ToolRegistryService', () => {
     expect(service.tools.length).toBe(68);
   });
 
-  it('exposes seventy-five navigation entries', () => {
-    expect(service.navigation.length).toBe(75);
+  it('exposes seventy-six navigation entries', () => {
+    expect(service.navigation.length).toBe(76);
     expect(service.navigation[0].route).toBe('/');
-    expect(service.navigation[service.navigation.length - 3].route).toBe(
+    expect(service.navigation[service.navigation.length - 4].route).toBe(
       '/automations',
     );
-    expect(service.navigation[service.navigation.length - 2].route).toBe(
+    expect(service.navigation[service.navigation.length - 3].route).toBe(
       '/duplicates',
+    );
+    expect(service.navigation[service.navigation.length - 2].route).toBe(
+      '/search',
     );
     expect(service.navigation[service.navigation.length - 1].route).toBe(
       '/settings',
@@ -78,6 +81,7 @@ describe('ToolRegistryService', () => {
     const system = service.findByRoute('/tool-catalog');
     const automations = service.findByRoute('/automations');
     const duplicates = service.findByRoute('/duplicates');
+    const search = service.findByRoute('/search');
     const insights = service.findByRoute('/insights');
     const settings = service.findByRoute('/settings');
     const tool = service.findByRoute('/video-trim');
@@ -88,6 +92,7 @@ describe('ToolRegistryService', () => {
     expect(system && service.isTool(system)).toBe(false);
     expect(automations && service.isTool(automations)).toBe(false);
     expect(duplicates && service.isTool(duplicates)).toBe(false);
+    expect(search && service.isTool(search)).toBe(false);
     expect(insights && service.isTool(insights)).toBe(false);
     expect(settings && service.isTool(settings)).toBe(false);
     expect(tool && service.isTool(tool)).toBe(true);
@@ -380,6 +385,7 @@ describe('ToolRegistryService', () => {
       'system.status',
       'system.automations',
       'system.duplicates',
+      'system.search',
       'system.settings',
     ]);
 
@@ -390,11 +396,19 @@ describe('ToolRegistryService', () => {
     expect(service.findById('system.duplicates')?.route).toBe('/duplicates');
   });
 
-  it('exposes the seven recipes as navigation entries outside the tool counts', () => {
+  it('exposes the recipes as navigation entries outside the tool counts', () => {
     expect(service.recipes.length).toBe(8);
     expect(service.recipeNav.length).toBe(8);
-    expect(service.navigation.length).toBe(75);
+    expect(service.navigation.length).toBe(76);
     expect(service.tools.length).toBe(68);
+  });
+
+  it('registers the search page as a non-tool system entry', () => {
+    const search = service.findByRoute('/search');
+    expect(search?.id).toBe('system.search');
+    expect(search?.category).toBe('system');
+    expect(search?.formats).toEqual([]);
+    expect(service.findById('system.search')?.route).toBe('/search');
   });
 
   it('resolves recipes by route', () => {

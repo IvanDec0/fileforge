@@ -151,6 +151,53 @@ per-file report; the input is never modified. Encrypted PDFs are refused
 (decrypt them with PDF Protect first), TIFF/GIF are inspect-only, and video or
 audio metadata is a deferred follow-up slice.
 
+### Local content search
+
+Library Search (`/search`, not a conversion tool) builds a local full-text
+index of folders you choose with SQLite FTS5 through the pure-Go
+`modernc.org/sqlite` driver. The index lives at
+`os.UserConfigDir()/fileforge/search_index.db` (with the same repo-local
+fallback as the other stores) in WAL mode. **Everything stays on this device:**
+no content or path is uploaded, no network request is made, and source files
+are never modified. **Clear index** deletes every configured root, indexed row,
+extracted text and search metadata, then vacuums the database; it requires a
+blocking confirmation and never touches the source files.
+
+Supported text-layer formats: UTF-8 text (`.txt`, `.md`, `.markdown`, `.log`,
+`.csv`, `.tsv`, `.tex`), HTML (`.html`, `.htm`, scripts/styles stripped), EPUB
+(OPF spine order), DOCX (body text via `go-docx`), PDF text layer (via
+`go-pdfgen/pdfedit` `ExtractText`) and subtitles (`.srt`, `.vtt`, `.ass` cue
+text via `internal/subtitles`). Unknown extensions, binary files (NUL bytes or
+invalid UTF-8), symlinks, hidden/temp names (`.*`, `~$*`, `*.tmp`, `*.part`,
+`*.crdownload`, `*~`), system folders, and the index's own configuration
+folder are skipped. Roots cannot duplicate or overlap each other; removing a
+root deletes its indexed files and documents. Indexing is incremental by size
+and modification time (unchanged indexed rows are not re-extracted; error rows
+are retried), changed files replace their old document, deleted files are
+removed, and a missing root is reported as a warning while its rows are kept.
+Indexing and querying run in bounded batches on a single writer with WAL reader
+connections, so search stays available during an index run. Per-file problems
+(encrypted PDF, corrupt DOCX/EPUB/PDF, oversized or invalid subtitle) are stored
+as typed skipped/error rows and never abort the run.
+
+Limits: 50 MiB per source file, 2 MiB of searchable text per document (larger
+texts are truncated and flagged), 500 PDF pages per document, 8 MiB/100,000
+cues/16 KiB per cue for subtitle parsing, 200,000 files per run and depth 32.
+Extraction uses up to `min(4, NumCPU/2)` workers and commits 250 rows per
+transaction. Queries are bounded to 512 characters and 16 terms, combine terms
+with AND by default, support `"exact phrases"` and leading `-` negation, return
+at most 200 hits per page (default 50, offset capped at 10,000), and cap the
+reported total at 10,000. FTS5 uses `unicode61` with `remove_diacritics 2` so
+`cafe` matches `café`; prefix indexes are omitted because queries match whole
+tokens, and snippets are capped at 600 visible runes with highlighted matches
+rendered as text spans (never HTML). **OCR is deferred:** scanned PDFs with no
+text layer are skipped with the recorded reason `SEARCH_PDF_NO_TEXT` instead of
+running external OCR during indexing; make them searchable with PDF OCR first
+if needed. **Corrupt or incompatible index recovery:** if SQLite cannot open or
+migrate the file, the old file (and its WAL sidecars) is renamed to
+`search_index.db.corrupt-<timestamp>` and a fresh empty index is created with a
+visible warning in the status and page; the app never crashes on a bad index.
+
 ## Background tasks
 
 Tool jobs and recipe runs keep running when you switch tools. The Activity button in the topbar shows how many tasks are running and opens a drawer with their stage, progress, elapsed time, ETA, cancel and open actions. When a task finishes, the app shows an in-app toast and, if the window is in the background, a desktop notification. Recently finished jobs survive an app restart.
@@ -499,6 +546,7 @@ odd/tasks/                       Organic development task tracking
 - **Option memory covers the pages that have an option model.** Image Annotate, PDF Merge and PDF to DOCX keep per-input or per-run state by design. "Run again" is available on every tool page because the run controller stores the last request centrally (`utils/tool-options.ts`, `utils/tool-run-controller.ts`).
 - **Redaction asks before it runs.** Any annotation set containing a `redact` operation goes through a blocking confirmation that states the change is irreversible (`components/image-annotate/`), and the PDF Redact page gates every run behind an irreversible confirmation dialog that names what the copy loses.
 - **PDF Redact is verified but not magic.** `tool.pdf.redact` writes a new copy (`<stem>_redacted.pdf`) and never modifies the input; redaction is irreversible on the output. Raster text inside images is not recognized (run PDF OCR separately), embedded font subsets or fonts shared with non-targeted pages may keep glyph outlines, neutralized vector paths keep their construction coordinates, and pattern/Type3 content outside interpreted page/Form streams is not rewritten. Type3 or vertical text intersecting targets, unsupported image codecs, intersecting inline images unless their removal option is enabled, encrypted PDFs and undetermined optional content fail closed with typed `PDF_REDACT_*` codes. Hidden optional content is refused unless `stripHiddenLayers` is enabled, a term/regex target with no matching glyphs fails the item with `PDF_REDACT_NO_MATCHES`, and the optional `pdftotext` cross-check only rereads text output (it cannot prove the absence of pixel-identical raster text). The engine's limits cap pages, targets, glyphs, content bytes, tokens, form depth and image data; the tool and preview also cap input size, terms, regions, page selections and returned preview matches.
+- **Local content search is text-layer only and bounded.** `internal/search` indexes the supported text-layer formats listed in the Local content search section; scanned PDFs need PDF OCR first, OCR is not run during indexing, and encrypted PDFs are recorded as typed errors. The index is a local SQLite FTS5 file (`fileforge/search_index.db`); a corrupt or future-version file is renamed to a `.corrupt-<timestamp>` backup and rebuilt with a warning. Queries match whole tokens (no prefix/wildcard index), cap totals at 10,000 and paginate up to offset 10,000; files/text/PDF/subtitle limits and per-run caps apply (`internal/search/`).
 - **MCP reads its folder and tool grants at startup.** Changing either requires restarting the MCP client. Tool calls run in the server with progress notifications and `cancel_job`; there is no durable task handle, so a job cannot outlive the server process, and there is a 50-input cap (`internal/mcp/`).
 - **The CLI is not inside the Linux AppImage.** The generated `AppRun` launches the app only, so the CLI ships beside the AppImage instead of being unreachable inside it.
 - **Auto-update needs a public release feed and a pinned key.** Development builds and builds without an injected public key report updates as unavailable, an AppImage replaces itself, and a deb/rpm/arch install is told to use its package manager and is never offered a download (`internal/update/gate.go`).

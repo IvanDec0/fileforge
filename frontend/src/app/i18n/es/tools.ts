@@ -328,6 +328,11 @@ export const toolsEs = {
   'tools.system.duplicates.description':
     'Analiza carpetas para encontrar duplicados exactos, imágenes y videos similares, archivos grandes o archivos dañados.',
 
+  'tools.system.search.name': 'Búsqueda en biblioteca',
+  'tools.system.search.navName': 'Buscar',
+  'tools.system.search.description':
+    'Indexa carpetas localmente y busca texto completo en TXT, Markdown, HTML, EPUB, DOCX, PDF y subtítulos.',
+
   'tools.system.settings.name': 'Configuración',
   'tools.system.settings.navName': 'Ajustes',
   'tools.system.settings.description':

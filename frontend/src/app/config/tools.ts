@@ -33,6 +33,7 @@ import {
   LucideScanText as ScanText,
   LucideScissors as Scissors,
   LucideScanSearch as ScanSearch,
+  LucideSearch as LibrarySearch,
   LucideScaling as Scaling,
   LucideScanFace as ScanFace,
   LucideShieldCheck as ShieldCheck,
@@ -241,6 +242,37 @@ export const DUPLICATES_TOOL: ToolDefinition = {
     'space',
     'wasted',
     'scan',
+  ],
+};
+
+/**
+ * Local content search page. It is a Library page, not a conversion tool: it
+ * indexes folders into the local SQLite FTS5 store and never uploads data.
+ */
+export const SEARCH_TOOL: ToolDefinition = {
+  id: 'system.search',
+  name: 'Library Search',
+  navName: 'Search',
+  description:
+    'Index folders locally and full-text search TXT, Markdown, HTML, EPUB, DOCX, PDF and subtitles.',
+  route: '/search',
+  category: 'system',
+  icon: LibrarySearch,
+  formats: [],
+  keywords: [
+    'search',
+    'full text',
+    'full-text',
+    'fts',
+    'index',
+    'library',
+    'find',
+    'documents',
+    'pdf',
+    'docx',
+    'epub',
+    'subtitle',
+    'local',
   ],
 };
 
@@ -1466,7 +1498,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 75-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates, Search and Settings: the full 76-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,
@@ -1475,6 +1507,7 @@ export const NAVIGATION: readonly ToolDefinition[] = [
   SYSTEM_TOOL,
   AUTOMATION_TOOL,
   DUPLICATES_TOOL,
+  SEARCH_TOOL,
   SETTINGS_TOOL,
 ];
 
@@ -1494,6 +1527,7 @@ export const PRIMARY_NAV_IDS: readonly string[] = [
   SYSTEM_TOOL.id,
   AUTOMATION_TOOL.id,
   DUPLICATES_TOOL.id,
+  SEARCH_TOOL.id,
 ];
 
 /**

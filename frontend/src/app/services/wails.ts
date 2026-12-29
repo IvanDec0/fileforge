@@ -235,6 +235,9 @@ export interface TrashInfoResponse extends TrashInfo {
   message: string;
 }
 
+export type ShredTrashStats = Models.ShredTrashStats;
+export type ShredTrashResponse = Models.ShredTrashResponse;
+
 export type UndoSkipped = Models.UndoSkipped;
 
 export interface UndoResult extends Models.UndoResult {
@@ -1273,6 +1276,35 @@ export class Wails {
         message: this.formatMessage('Restore job failed', error),
         moved: [],
         skipped: [],
+      };
+    }
+  }
+
+  async shredTrash(): Promise<ShredTrashResponse> {
+    try {
+      const response = await this.ipc.shredTrash();
+      return {
+        success: response?.success ?? false,
+        message: response?.message ?? '',
+        stats: response?.stats ?? {
+          files: 0,
+          bytesOverwritten: 0,
+          symlinks: 0,
+          directories: 0,
+          failed: 0,
+        },
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: this.formatMessage('Shred trash failed', error),
+        stats: {
+          files: 0,
+          bytesOverwritten: 0,
+          symlinks: 0,
+          directories: 0,
+          failed: 0,
+        },
       };
     }
   }

@@ -98,6 +98,7 @@ describe('TrashHistory', () => {
       undoJob: vi.fn().mockName('Wails.undoJob'),
       restoreJob: vi.fn().mockName('Wails.restoreJob'),
       emptyTrash: vi.fn().mockName('Wails.emptyTrash'),
+      shredTrash: vi.fn().mockName('Wails.shredTrash'),
       revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
     } as unknown as MockedObject<Wails>;
     wailsSpy.listJobHistory.mockResolvedValue(historyResponse([]));
@@ -117,6 +118,17 @@ describe('TrashHistory', () => {
     wailsSpy.emptyTrash.mockResolvedValue({
       success: true,
       message: 'trash emptied',
+    });
+    wailsSpy.shredTrash.mockResolvedValue({
+      success: true,
+      message: 'trash shredded',
+      stats: {
+        files: 1,
+        bytesOverwritten: 5,
+        symlinks: 0,
+        directories: 1,
+        failed: 0,
+      },
     });
     wailsSpy.revealInFolder.mockResolvedValue({
       success: true,
@@ -382,6 +394,163 @@ describe('TrashHistory', () => {
     expect(element().querySelector('.job-history-row')?.textContent).toContain(
       'Trash emptied',
     );
+  });
+
+  it('opens a distinct secure shred confirmation and supports cancelling', async () => {
+    await render(
+      [
+        historyEntry({
+          jobId: 'job-shred',
+          undone: true,
+          outputs: [
+            output({
+              trashedPath: '/tmp/trash/job-shred/0-a.webp',
+              undone: true,
+            }),
+          ],
+        }),
+      ],
+      5,
+      5120,
+    );
+
+    button('.trash-shred-action').click();
+    detectChanges(fixture);
+
+    const dialog = element().querySelector('.trash-shred-dialog');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    expect(dialog?.textContent).toContain('Securely empty the trash?');
+    expect(dialog?.textContent).toContain('5 files');
+    expect(dialog?.textContent).toContain('5 KB');
+    expect(dialog?.textContent).toContain('SSDs with TRIM');
+    expect(element().querySelector('.trash-confirm-dialog')).toBeNull();
+    expect(wailsSpy.emptyTrash).not.toHaveBeenCalled();
+    expect(wailsSpy.shredTrash).not.toHaveBeenCalled();
+
+    button('.trash-shred-cancel').click();
+    detectChanges(fixture);
+
+    expect(element().querySelector('.trash-shred-dialog')).toBeNull();
+    expect(wailsSpy.shredTrash).not.toHaveBeenCalled();
+  });
+
+  it('closes the secure shred confirmation with Escape without shredding', async () => {
+    await render(
+      [
+        historyEntry({
+          jobId: 'job-shred-escape',
+          undone: true,
+          outputs: [
+            output({
+              trashedPath: '/tmp/trash/job-shred-escape/0-a.webp',
+              undone: true,
+            }),
+          ],
+        }),
+      ],
+      1,
+      1024,
+    );
+
+    button('.trash-shred-action').click();
+    detectChanges(fixture);
+
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    detectChanges(fixture);
+
+    expect(element().querySelector('.trash-shred-dialog')).toBeNull();
+    expect(wailsSpy.shredTrash).not.toHaveBeenCalled();
+  });
+
+  it('securely empties the trash from the confirmation and refreshes', async () => {
+    await render(
+      [
+        historyEntry({
+          jobId: 'job-shred-submit',
+          undone: true,
+          outputs: [
+            output({
+              trashedPath: '/tmp/trash/job-shred-submit/0-a.webp',
+              undone: true,
+            }),
+          ],
+        }),
+      ],
+      1,
+      1024,
+    );
+
+    wailsSpy.listJobHistory.mockResolvedValue(
+      historyResponse([
+        historyEntry({
+          jobId: 'job-shred-submit',
+          undone: true,
+          trashEmptied: true,
+          outputs: [output({ undone: true })],
+        }),
+      ]),
+    );
+    wailsSpy.trashInfo.mockResolvedValue(trashResponse());
+
+    button('.trash-shred-action').click();
+    detectChanges(fixture);
+    button('.trash-shred-submit').click();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+
+    expect(wailsSpy.shredTrash).toHaveBeenCalledTimes(1);
+    expect(wailsSpy.emptyTrash).not.toHaveBeenCalled();
+    expect(wailsSpy.listJobHistory).toHaveBeenCalledTimes(2);
+    expect(
+      element().querySelector('.trash-history-message')?.textContent,
+    ).toContain('Trash overwritten and emptied.');
+  });
+
+  it('reports a failed secure shred and keeps the panel usable', async () => {
+    await render(
+      [
+        historyEntry({
+          jobId: 'job-shred-fail',
+          undone: true,
+          outputs: [
+            output({
+              trashedPath: '/tmp/trash/job-shred-fail/0-a.webp',
+              undone: true,
+            }),
+          ],
+        }),
+      ],
+      1,
+      1024,
+    );
+    wailsSpy.shredTrash.mockResolvedValue({
+      success: false,
+      message: 'shred failed',
+      stats: {
+        files: 0,
+        bytesOverwritten: 0,
+        symlinks: 0,
+        directories: 0,
+        failed: 1,
+      },
+    });
+
+    button('.trash-shred-action').click();
+    detectChanges(fixture);
+    button('.trash-shred-submit').click();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+
+    expect(
+      element().querySelector('.trash-history-message')?.textContent,
+    ).toContain('The trash could not be securely emptied.');
   });
 
   it('renders a distinct error state for a rejected history load and retries', async () => {

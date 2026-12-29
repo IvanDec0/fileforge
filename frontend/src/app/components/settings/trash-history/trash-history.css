@@ -105,6 +105,24 @@
   color: var(--muted);
 }
 
+.trash-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.trash-shred-caveat {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--text-soft);
+  background: var(--surface-soft);
+}
+
 /* ---- Job history --------------------------------------------------------- */
 
 .job-history-block {
@@ -186,7 +204,8 @@
   -webkit-backdrop-filter: blur(3px) saturate(104%);
 }
 
-.trash-confirm-dialog {
+.trash-confirm-dialog,
+.trash-shred-dialog {
   position: fixed;
   top: 50%;
   left: 50%;

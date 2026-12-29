@@ -119,6 +119,15 @@ export const settingsEs = {
   'settings.trash.cancel': 'Cancelar',
   'settings.trash.emptied': 'Papelera vaciada.',
   'settings.trash.emptyFailed': 'No se pudo vaciar la papelera.',
+  'settings.trash.shredAction': 'Vaciar con borrado seguro',
+  'settings.trash.shredConfirmTitle': '¿Vaciar la papelera con borrado seguro?',
+  'settings.trash.shredConfirmBody':
+    'Se sobrescribirán {files} ({size}) con bytes aleatorios antes de eliminarlos. No se puede deshacer y la restauración dejará de estar disponible.',
+  'settings.trash.shredConfirmCaveat':
+    'Ninguna sobrescritura puede garantizar el borrado en SSD con TRIM, sistemas de archivos copy-on-write o con diario, RAID, instantáneas o copias de seguridad.',
+  'settings.trash.shredConfirmAction': 'Sobrescribir y eliminar',
+  'settings.trash.shredded': 'Papelera sobrescrita y vaciada.',
+  'settings.trash.shredFailed': 'No se pudo vaciar la papelera con borrado seguro.',
   'settings.jobHistory.title': 'Historial de trabajos',
   'settings.jobHistory.listAria': 'Trabajos recientes',
   'settings.jobHistory.empty': 'Aún no hay trabajos finalizados.',

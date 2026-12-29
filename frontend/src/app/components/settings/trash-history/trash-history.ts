@@ -96,11 +96,16 @@ export class TrashHistory implements OnInit {
   readonly trashBytes = signal(0);
   readonly busyJobId = signal<string | null>(null);
   readonly emptying = signal(false);
+  readonly shredding = signal(false);
   readonly confirmOpen = signal(false);
+  readonly shredConfirmOpen = signal(false);
   readonly message = signal('');
 
   @ViewChild('dialog') private dialog?: ElementRef<HTMLElement>;
   @ViewChild('cancelButton') private cancelButton?: ElementRef<HTMLButtonElement>;
+  @ViewChild('shredDialog') private shredDialog?: ElementRef<HTMLElement>;
+  @ViewChild('shredCancelButton')
+  private shredCancelButton?: ElementRef<HTMLButtonElement>;
 
   readonly trashFilesLabel = computed(() =>
     formatCount(
@@ -119,6 +124,13 @@ export class TrashHistory implements OnInit {
 
   readonly confirmBody = computed(() =>
     this.i18n.t('settings.trash.confirmBody', {
+      files: this.trashFilesLabel(),
+      size: formatBytes(this.trashBytes()),
+    }),
+  );
+
+  readonly shredConfirmBody = computed(() =>
+    this.i18n.t('settings.trash.shredConfirmBody', {
       files: this.trashFilesLabel(),
       size: formatBytes(this.trashBytes()),
     }),
@@ -209,10 +221,16 @@ export class TrashHistory implements OnInit {
   }
 
   requestEmptyTrash(): void {
-    if (this.trashFiles() === 0 || this.trashError() || this.emptying()) {
+    if (
+      this.trashFiles() === 0 ||
+      this.trashError() ||
+      this.emptying() ||
+      this.shredding()
+    ) {
       return;
     }
 
+    this.shredConfirmOpen.set(false);
     this.confirmOpen.set(true);
     void Promise.resolve().then(() => this.cancelButton?.nativeElement.focus());
   }
@@ -246,21 +264,74 @@ export class TrashHistory implements OnInit {
     }
   }
 
+  requestShredTrash(): void {
+    if (
+      this.trashFiles() === 0 ||
+      this.trashError() ||
+      this.emptying() ||
+      this.shredding()
+    ) {
+      return;
+    }
+
+    this.confirmOpen.set(false);
+    this.shredConfirmOpen.set(true);
+    void Promise.resolve().then(() =>
+      this.shredCancelButton?.nativeElement.focus(),
+    );
+  }
+
+  cancelShredTrash(): void {
+    if (this.shredding()) {
+      return;
+    }
+    this.shredConfirmOpen.set(false);
+  }
+
+  async confirmShredTrash(): Promise<void> {
+    if (this.shredding()) {
+      return;
+    }
+
+    this.shredding.set(true);
+    try {
+      const response = await this.wails.shredTrash();
+      this.message.set(
+        response.success
+          ? this.i18n.t('settings.trash.shredded')
+          : this.i18n.t('settings.trash.shredFailed'),
+      );
+    } catch {
+      this.message.set(this.i18n.t('settings.trash.shredFailed'));
+    } finally {
+      this.shredding.set(false);
+      this.shredConfirmOpen.set(false);
+      await this.load();
+    }
+  }
+
   @HostListener('document:keydown', ['$event'])
   onDocumentKeydown(event: KeyboardEvent): void {
-    if (!this.confirmOpen()) {
+    if (!this.confirmOpen() && !this.shredConfirmOpen()) {
       return;
     }
 
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      this.cancelEmptyTrash();
+      if (this.shredConfirmOpen()) {
+        this.cancelShredTrash();
+      } else {
+        this.cancelEmptyTrash();
+      }
       return;
     }
 
     if (event.key === 'Tab') {
-      this.trapFocus(event);
+      const dialog = this.shredConfirmOpen()
+        ? this.shredDialog?.nativeElement
+        : this.dialog?.nativeElement;
+      this.trapFocus(event, dialog);
     }
   }
 
@@ -416,8 +487,7 @@ export class TrashHistory implements OnInit {
   }
 
   /** Keeps Tab inside the confirmation dialog, matching the activity drawer. */
-  private trapFocus(event: KeyboardEvent): void {
-    const dialog = this.dialog?.nativeElement;
+  private trapFocus(event: KeyboardEvent, dialog?: HTMLElement): void {
     if (!dialog) {
       return;
     }

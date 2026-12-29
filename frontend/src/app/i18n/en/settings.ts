@@ -116,6 +116,15 @@ export const settingsEn = {
   'settings.trash.cancel': 'Cancel',
   'settings.trash.emptied': 'Trash emptied.',
   'settings.trash.emptyFailed': 'The trash could not be emptied.',
+  'settings.trash.shredAction': 'Securely empty trash',
+  'settings.trash.shredConfirmTitle': 'Securely empty the trash?',
+  'settings.trash.shredConfirmBody':
+    '{files} ({size}) will be overwritten with random bytes before removal. This cannot be undone and makes restore unavailable.',
+  'settings.trash.shredConfirmCaveat':
+    'No overwrite can guarantee erasure on SSDs with TRIM, copy-on-write or journaled filesystems, RAID, snapshots or backups.',
+  'settings.trash.shredConfirmAction': 'Overwrite and delete',
+  'settings.trash.shredded': 'Trash overwritten and emptied.',
+  'settings.trash.shredFailed': 'The trash could not be securely emptied.',
   'settings.jobHistory.title': 'Job history',
   'settings.jobHistory.listAria': 'Recent jobs',
   'settings.jobHistory.empty': 'No finished jobs yet.',

@@ -88,19 +88,36 @@
             <p class="trash-summary mono">{{ trashSummary() }}</p>
             <p class="trash-derived">{{ i18n.t('settings.trash.derived') }}</p>
           </div>
-          <button
-            type="button"
-            class="btn btn-danger btn-sm trash-empty-action"
-            (click)="requestEmptyTrash()"
-          >
-            <svg
-              [lucideIcon]="trashIcon"
-              [size]="14"
-              [strokeWidth]="1.75"
-              aria-hidden="true"
-            ></svg>
-            {{ i18n.t('settings.trash.emptyAction') }}
-          </button>
+          <div class="trash-actions">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm trash-shred-action"
+              [disabled]="emptying() || shredding()"
+              (click)="requestShredTrash()"
+            >
+              <svg
+                [lucideIcon]="alertIcon"
+                [size]="14"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              {{ i18n.t('settings.trash.shredAction') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger btn-sm trash-empty-action"
+              [disabled]="emptying() || shredding()"
+              (click)="requestEmptyTrash()"
+            >
+              <svg
+                [lucideIcon]="trashIcon"
+                [size]="14"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              {{ i18n.t('settings.trash.emptyAction') }}
+            </button>
+          </div>
         </div>
       }
     </section>
@@ -292,6 +309,47 @@
         (click)="confirmEmptyTrash()"
       >
         {{ i18n.t('settings.trash.confirmAction') }}
+      </button>
+    </div>
+  </div>
+}
+
+@if (shredConfirmOpen()) {
+  <div class="trash-confirm-backdrop" aria-hidden="true"></div>
+  <div
+    #shredDialog
+    class="trash-shred-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="trash-shred-confirm-title"
+    aria-describedby="trash-shred-confirm-body"
+  >
+    <h2 id="trash-shred-confirm-title" class="trash-confirm-title">
+      {{ i18n.t('settings.trash.shredConfirmTitle') }}
+    </h2>
+    <p id="trash-shred-confirm-body" class="trash-confirm-body">
+      {{ shredConfirmBody() }}
+    </p>
+    <p class="trash-shred-caveat" role="note">
+      {{ i18n.t('settings.trash.shredConfirmCaveat') }}
+    </p>
+    <div class="trash-confirm-actions">
+      <button
+        #shredCancelButton
+        type="button"
+        class="btn btn-secondary btn-sm trash-shred-cancel"
+        [disabled]="shredding()"
+        (click)="cancelShredTrash()"
+      >
+        {{ i18n.t('settings.trash.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-danger btn-sm trash-shred-submit"
+        [disabled]="shredding()"
+        (click)="confirmShredTrash()"
+      >
+        {{ i18n.t('settings.trash.shredConfirmAction') }}
       </button>
     </div>
   </div>

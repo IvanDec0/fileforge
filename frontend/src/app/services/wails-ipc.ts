@@ -120,6 +120,10 @@ export class WailsIpc {
     return ToolService.EmptyTrash();
   }
 
+  shredTrash(): Promise<Models.ShredTrashResponse> {
+    return ToolService.ShredTrash();
+  }
+
   trashInfo(): Promise<Models.TrashInfo> {
     return ToolService.TrashInfo();
   }

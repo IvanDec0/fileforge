@@ -311,6 +311,16 @@ export class WailsIpc {
     return DuplicatesService.ListScans();
   }
 
+  planCleanup(request: Models.CleanupRequest): Promise<Models.CleanupPlanResponse> {
+    return DuplicatesService.PlanCleanup(request);
+  }
+
+  executeCleanup(
+    request: Models.CleanupRequest,
+  ): Promise<Models.CleanupExecuteResponse> {
+    return DuplicatesService.ExecuteCleanup(request);
+  }
+
   // Insights.
   getInsights(range: string): Promise<Models.InsightsResponse> {
     return InsightsService.GetInsights(range);

@@ -15,10 +15,13 @@ import {
   Duplicates,
   DUPLICATES_DEFAULT_MAX_FILES,
   DUPLICATES_DEFAULT_MIN_SIZE_KIB,
+  type DuplicateScanMode,
 } from './duplicates';
 import { ClipboardService } from '../../services/clipboard.service';
 import { PREFERENCES_STORAGE_KEY } from '../../services/preferences.service';
 import {
+  CleanupExecuteResponse,
+  CleanupPlanResponse,
   DuplicateScanGroup,
   DuplicateScanProgressEvent,
   DuplicateScanState,
@@ -75,10 +78,67 @@ function sampleScan(
     bigFiles: [],
     folderRollup: [],
     brokenFiles: [],
+    emptyFiles: [],
+    emptyFolders: [],
+    temporaryFiles: [],
+    invalidSymlinks: [],
+    badExtensions: [],
     totals: EMPTY_TOTALS,
     warnings: [],
     startedAt: Date.now() - 60000,
     endedAt: Date.now() - 30000,
+    ...overrides,
+  };
+}
+
+function sampleCleanupPlan(
+  overrides: Partial<CleanupPlanResponse> = {},
+): CleanupPlanResponse {
+  return {
+    success: true,
+    message: 'Ready to move 1 item (1 KB) to the app Trash; undo is available from Trash and history.',
+    scanId: 'scan_1',
+    action: 'trash',
+    items: [
+      {
+        path: '/tmp/photos/a.bin',
+        kind: 'file',
+        sizeBytes: 1024,
+        modifiedAt: 1,
+      },
+    ],
+    totalItems: 1,
+    totalBytes: 1024,
+    maxItems: 10000,
+    warnings: [],
+    ...overrides,
+  };
+}
+
+function sampleCleanupResult(
+  overrides: Partial<CleanupExecuteResponse> = {},
+): CleanupExecuteResponse {
+  return {
+    success: true,
+    message: 'Moved 1 item (1 KB) to the app Trash; restore from Trash and history.',
+    scanId: 'scan_1',
+    action: 'trash',
+    trashed: [
+      {
+        path: '/tmp/photos/a.bin',
+        kind: 'file',
+        sizeBytes: 1024,
+        modifiedAt: 1,
+      },
+    ],
+    trashedCount: 1,
+    trashedBytes: 1024,
+    trashedDirs: 0,
+    trashedSymlinks: 0,
+    skipped: [],
+    warnings: [],
+    historyEntryId: 'cleanup_1',
+    maxItems: 10000,
     ...overrides,
   };
 }
@@ -186,6 +246,9 @@ describe('Duplicates', () => {
       openDirectoryDialog: vi.fn().mockName('Wails.openDirectoryDialog'),
       revealInFolder: vi.fn().mockName('Wails.revealInFolder'),
       getThumbnail: vi.fn().mockName('Wails.getThumbnail'),
+      planCleanup: vi.fn().mockName('Wails.planCleanup'),
+      executeCleanup: vi.fn().mockName('Wails.executeCleanup'),
+      restoreJob: vi.fn().mockName('Wails.restoreJob'),
     } as unknown as MockedObject<Wails>;
 
     wailsSpy.listDuplicateScans.mockResolvedValue({
@@ -210,6 +273,37 @@ describe('Duplicates', () => {
     });
     wailsSpy.openDirectoryDialog.mockResolvedValue('');
     wailsSpy.revealInFolder.mockResolvedValue({ success: true, message: '' });
+    wailsSpy.planCleanup.mockResolvedValue({
+      success: false,
+      code: 'unavailable',
+      message: 'not mocked',
+      action: 'trash',
+      items: [],
+      totalItems: 0,
+      totalBytes: 0,
+      maxItems: 10000,
+      warnings: [],
+    });
+    wailsSpy.executeCleanup.mockResolvedValue({
+      success: false,
+      code: 'unavailable',
+      message: 'not mocked',
+      action: 'trash',
+      trashed: [],
+      trashedCount: 0,
+      trashedBytes: 0,
+      trashedDirs: 0,
+      trashedSymlinks: 0,
+      skipped: [],
+      warnings: [],
+      maxItems: 10000,
+    });
+    wailsSpy.restoreJob.mockResolvedValue({
+      success: true,
+      message: 'restored',
+      moved: ['/tmp/photos/a.bin'],
+      skipped: [],
+    });
 
     clipboardSpy = {
       writeText: vi.fn().mockName('ClipboardService.writeText'),
@@ -579,35 +673,29 @@ describe('Duplicates', () => {
     expect(text('.banner-success')).toContain('Path copied');
 
     const results = query('.duplicates-results') as HTMLElement;
-    const actions = Array.from(
-      results.querySelectorAll('button'),
+    const pathActions = Array.from(
+      results.querySelectorAll('button.duplicates-reveal, button.duplicates-copy'),
     ) as HTMLButtonElement[];
 
-    expect(actions.length).toBe(4);
-    for (const action of actions) {
+    expect(pathActions.length).toBe(4);
+    for (const action of pathActions) {
       expect(action.getAttribute('aria-label') ?? '').toMatch(
         /^(Reveal|Copy path) /,
       );
     }
 
-    const markup = `${results.textContent ?? ''} ${actions
+    // Cleanup is explicit: selecting nothing leaves the cleanup action
+    // disabled and no plan/execute call ever runs implicitly.
+    const cleanupOpen = query<HTMLButtonElement>('.duplicates-cleanup-open');
+    expect(cleanupOpen).not.toBeNull();
+    expect(cleanupOpen?.disabled).toBe(true);
+    expect(wailsSpy.planCleanup).not.toHaveBeenCalled();
+    expect(wailsSpy.executeCleanup).not.toHaveBeenCalled();
+
+    const markup = `${results.textContent ?? ''} ${pathActions
       .map((action) => action.getAttribute('aria-label') ?? '')
       .join(' ')}`;
-    expect(markup).not.toMatch(/delete|move|clean/i);
-
-    // The whole page, not just the results, stays read-only: the only
-    // non-result buttons add or remove scan folders and start/cancel a scan.
-    const pageActions = (
-      Array.from(
-        fixture.nativeElement.querySelectorAll('button'),
-      ) as HTMLElement[]
-    )
-      .map(
-        (button) =>
-          `${button.textContent ?? ''} ${button.getAttribute('aria-label') ?? ''}`,
-      )
-      .join(' ');
-    expect(pageActions).not.toMatch(/delete|move|clean/i);
+    expect(markup).not.toMatch(/delete permanently|run cleanup automatically/i);
   });
 
   it('shows an error and claims no success when the clipboard is unavailable', async () => {
@@ -856,7 +944,7 @@ describe('Duplicates', () => {
 
     const results = query('.duplicates-results') as HTMLElement;
     const actions = Array.from(
-      results.querySelectorAll('button'),
+      results.querySelectorAll('button.duplicates-reveal, button.duplicates-copy'),
     ) as HTMLButtonElement[];
     expect(actions.length).toBe(4);
     for (const action of actions) {
@@ -864,6 +952,7 @@ describe('Duplicates', () => {
         /^(Reveal|Copy path) /,
       );
     }
+    expect(results.querySelectorAll('.duplicates-group-policy-select').length).toBe(1);
   });
 
   it('renders the big-file list and its folder rollup', async () => {
@@ -966,6 +1055,459 @@ describe('Duplicates', () => {
         button.classList.contains('is-active'),
       )?.textContent,
     ).toContain('Big files');
+  });
+
+  const reportCases: {
+    mode: DuplicateScanMode;
+    totals: DuplicateScanTotals;
+    scan: Partial<DuplicateScanState>;
+    rowSelector: string;
+    expected: string[];
+  }[] = [
+    {
+      mode: 'emptyFiles',
+      totals: { ...EMPTY_TOTALS, filesScanned: 1, matched: 1 },
+      scan: {
+        emptyFiles: [{ path: '/tmp/lib/empty.txt', directory: '/tmp/lib' }],
+      },
+      rowSelector: '.duplicates-empty-file-row',
+      expected: ['/tmp/lib/empty.txt', '0 B'],
+    },
+    {
+      mode: 'emptyFolders',
+      totals: { ...EMPTY_TOTALS, foldersScanned: 2, matched: 1 },
+      scan: {
+        emptyFolders: [{ path: '/tmp/lib/old', depth: 2 }],
+      },
+      rowSelector: '.duplicates-empty-folder-row',
+      expected: ['/tmp/lib/old', 'Depth 2'],
+    },
+    {
+      mode: 'temporaryFiles',
+      totals: { ...EMPTY_TOTALS, filesScanned: 1, bytesScanned: 10, matched: 1 },
+      scan: {
+        temporaryFiles: [
+          {
+            path: '/tmp/lib/stale.tmp',
+            directory: '/tmp/lib',
+            suffix: '.tmp',
+            sizeBytes: 10,
+          },
+        ],
+      },
+      rowSelector: '.duplicates-temporary-file-row',
+      expected: ['/tmp/lib/stale.tmp', 'Suffix: .tmp'],
+    },
+    {
+      mode: 'invalidSymlinks',
+      totals: { ...EMPTY_TOTALS, filesScanned: 1, matched: 1 },
+      scan: {
+        invalidSymlinks: [
+          { path: '/tmp/lib/link', target: '/missing', reason: 'broken' },
+        ],
+      },
+      rowSelector: '.duplicates-invalid-symlink-row',
+      expected: ['/tmp/lib/link', 'Target: /missing', 'Missing target'],
+    },
+    {
+      mode: 'badExtensions',
+      totals: { ...EMPTY_TOTALS, filesScanned: 1, matched: 1 },
+      scan: {
+        badExtensions: [
+          {
+            path: '/tmp/lib/photo.jpg',
+            currentExtension: 'jpg',
+            actualFormat: 'png',
+            suggestedExtension: 'png',
+            sizeBytes: 5,
+          },
+        ],
+      },
+      rowSelector: '.duplicates-bad-extension-row',
+      expected: [
+        '/tmp/lib/photo.jpg',
+        'Extension .jpg',
+        'Detected png',
+        'Suggested .png',
+      ],
+    },
+  ];
+
+  for (const reportCase of reportCases) {
+    it(`renders ${reportCase.mode} results`, async () => {
+      await open([
+        sampleScan({
+          scanId: `scan_${reportCase.mode}`,
+          mode: reportCase.mode,
+          totals: reportCase.totals,
+          ...reportCase.scan,
+        }),
+      ]);
+
+      expect(component.resultMode()).toBe(reportCase.mode);
+      expect(queryAll(reportCase.rowSelector).length).toBe(1);
+      const rendered = text(reportCase.rowSelector);
+      for (const fragment of reportCase.expected) {
+        expect(rendered).toContain(fragment);
+      }
+      expect(
+        queryAll('.duplicates-stat dd').map((entry) =>
+          entry.textContent?.trim(),
+        ),
+      ).toContain('1');
+    });
+  }
+
+  it('shows the empty state for a new report mode', async () => {
+    await open([
+      sampleScan({
+        scanId: 'scan_empty_folders',
+        mode: 'emptyFolders',
+        totals: { ...EMPTY_TOTALS, foldersScanned: 3, matched: 0 },
+        emptyFolders: [],
+      }),
+    ]);
+
+    expect(text('.duplicates-empty')).toContain('No empty folders found');
+  });
+
+  it('sends a new report mode request and shows its plan caps', async () => {
+    await open();
+    await addFolder('/tmp/library');
+
+    clickAll('.duplicates-mode')
+      .find((button) => (button.textContent ?? '').includes('Empty folders'))
+      ?.click();
+    detectChanges(fixture);
+
+    expect(component.mode()).toBe('emptyFolders');
+    expect(component.maxFilesText()).toBe('500000');
+
+    wailsSpy.previewDuplicateScan.mockResolvedValue({
+      ...EMPTY_PLAN,
+      mode: 'emptyFolders',
+      caps: {
+        ...EMPTY_PLAN.caps,
+        maxFiles: 500000,
+        maxFolders: 500000,
+      },
+      warnings: ['The scanned root folder itself is never reported.'],
+    });
+    wailsSpy.startDuplicateScan.mockResolvedValue({
+      success: true,
+      message: 'scan started',
+      scanId: 'scan_folders',
+    });
+
+    click('.duplicates-start');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(wailsSpy.startDuplicateScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        directories: ['/tmp/library'],
+        mode: 'emptyFolders',
+      }),
+    );
+    expect(text('.duplicates-plan')).toContain('Folder cap');
+    expect(text('.duplicates-plan')).toContain('500,000');
+  });
+
+  it('shows the byte sniff limit for the wrong-extension plan', async () => {
+    await open();
+    await addFolder('/tmp/library');
+
+    clickAll('.duplicates-mode')
+      .find((button) => (button.textContent ?? '').includes('Wrong extension'))
+      ?.click();
+    detectChanges(fixture);
+
+    wailsSpy.previewDuplicateScan.mockResolvedValue({
+      ...EMPTY_PLAN,
+      mode: 'badExtensions',
+      caps: {
+        ...EMPTY_PLAN.caps,
+        maxFiles: 500000,
+        maxSniffBytes: 4096,
+      },
+      warnings: ['Reads up to 4096 leading bytes.'],
+    });
+    wailsSpy.startDuplicateScan.mockResolvedValue({
+      success: true,
+      message: 'scan started',
+      scanId: 'scan_ext',
+    });
+
+    click('.duplicates-start');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(text('.duplicates-plan')).toContain('Byte sniff limit');
+    expect(text('.duplicates-plan')).toContain('4 KB');
+  });
+
+  it('plans, confirms, executes and restores a cleanup', async () => {
+    const scan = sampleScan({
+      scanId: 'scan_1',
+      totals: {
+        ...EMPTY_TOTALS,
+        filesScanned: 2,
+        filesHashed: 2,
+        groups: 1,
+        wastedBytes: 1024,
+      },
+      groups: [sampleGroup()],
+    });
+    await open([scan]);
+
+    const checkboxes = queryAll(
+      '.duplicates-select-check',
+    ) as HTMLInputElement[];
+    expect(checkboxes.length).toBe(2);
+    checkboxes[0].checked = true;
+    checkboxes[0].dispatchEvent(new Event('change', { bubbles: true }));
+    detectChanges(fixture);
+
+    expect(component.selectedPaths().has('/tmp/photos/a.bin')).toBe(true);
+    setInput('#duplicates-references', '/tmp/keep, /tmp/other');
+
+    wailsSpy.planCleanup.mockResolvedValue(
+      sampleCleanupPlan({
+        warnings: [
+          {
+            path: '/tmp/photos/c.bin',
+            code: 'reference_protected',
+            message: 'skipped: protected by a reference path',
+          },
+        ],
+      }),
+    );
+    click('.duplicates-cleanup-open');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(wailsSpy.planCleanup).toHaveBeenCalledWith({
+      scanId: 'scan_1',
+      action: 'trash',
+      selectedPaths: ['/tmp/photos/a.bin'],
+      groupSelections: [],
+      referencePaths: ['/tmp/keep', '/tmp/other'],
+    });
+    expect(query('.duplicates-cleanup-dialog')).not.toBeNull();
+    expect(text('.duplicates-cleanup-dialog')).toContain(
+      'Move selected items to the app Trash?',
+    );
+    expect(text('.duplicates-cleanup-dialog')).toContain(
+      'undoable from Trash and history',
+    );
+    expect(text('.duplicates-cleanup-dialog-summary')).toContain('1 item');
+    expect(text('.duplicates-cleanup-dialog-summary')).toContain('1 KB');
+    expect(text('.duplicates-cleanup-dialog')).toContain(
+      'Protected by a reference path',
+    );
+    expect(wailsSpy.executeCleanup).not.toHaveBeenCalled();
+
+    click('.duplicates-cleanup-cancel');
+    detectChanges(fixture);
+    expect(query('.duplicates-cleanup-dialog')).toBeNull();
+    expect(wailsSpy.executeCleanup).not.toHaveBeenCalled();
+
+    wailsSpy.executeCleanup.mockResolvedValue(sampleCleanupResult());
+    click('.duplicates-cleanup-open');
+    await whenStable(fixture);
+    detectChanges(fixture);
+    click('.duplicates-cleanup-confirm');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(wailsSpy.executeCleanup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scanId: 'scan_1',
+        selectedPaths: ['/tmp/photos/a.bin'],
+      }),
+    );
+    expect(query('.duplicates-cleanup-dialog')).toBeNull();
+    expect(text('.duplicates-cleanup-result')).toContain('Moved 1 item');
+    expect(text('.duplicates-cleanup-result')).toContain('1 KB');
+    expect(component.cleanupResult()?.historyEntryId).toBe('cleanup_1');
+    expect(component.selectedPaths().size).toBe(0);
+    expect(queryAll('.duplicates-group').length).toBe(0);
+    expect(text('.duplicates-empty')).toContain('No duplicates found');
+
+    wailsSpy.getDuplicateScan.mockResolvedValue({
+      success: true,
+      message: 'scan found',
+      found: true,
+      scan,
+    });
+    click('.duplicates-cleanup-restore');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(wailsSpy.restoreJob).toHaveBeenCalledWith('cleanup_1');
+    expect(query('.duplicates-cleanup-result')).toBeNull();
+    expect(text('.banner-success')).toContain('Restored 1 items');
+    expect(wailsSpy.getDuplicateScan).toHaveBeenCalledWith('scan_1');
+    expect(queryAll('.duplicates-group').length).toBe(1);
+  });
+
+  it('uses keep policies, explicit report selections and handles a stale scan', async () => {
+    const scan = sampleScan({
+      scanId: 'scan_policy',
+      totals: {
+        ...EMPTY_TOTALS,
+        filesScanned: 2,
+        filesHashed: 2,
+        groups: 1,
+        wastedBytes: 1024,
+      },
+      groups: [sampleGroup()],
+    });
+    await open([scan]);
+
+    const select = query<HTMLSelectElement>('.duplicates-group-policy-select');
+    expect(select).not.toBeNull();
+    select!.value = 'keepOldest';
+    select!.dispatchEvent(new Event('change', { bubbles: true }));
+    detectChanges(fixture);
+
+    expect(component.groupPolicies().get('hash-a')).toBe('keepOldest');
+    expect(component.hasSelection()).toBe(true);
+
+    wailsSpy.planCleanup.mockResolvedValue(
+      sampleCleanupPlan({
+        scanId: 'scan_policy',
+        items: [{ path: '/tmp/photos/b.bin', kind: 'file', sizeBytes: 1024 }],
+        totalItems: 1,
+      }),
+    );
+    click('.duplicates-cleanup-open');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(wailsSpy.planCleanup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scanId: 'scan_policy',
+        selectedPaths: [],
+        groupSelections: [{ groupKey: 'hash-a', policy: 'keepOldest' }],
+      }),
+    );
+    expect(query('.duplicates-cleanup-dialog')).not.toBeNull();
+    click('.duplicates-cleanup-cancel');
+    detectChanges(fixture);
+
+    wailsSpy.planCleanup.mockResolvedValue({
+      success: false,
+      code: 'stale_scan',
+      message: 'scan gone',
+      action: 'trash',
+      items: [],
+      totalItems: 0,
+      totalBytes: 0,
+      maxItems: 10000,
+      warnings: [],
+    });
+    click('.duplicates-cleanup-open');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(query('.duplicates-cleanup-dialog')).toBeNull();
+    expect(text('.banner-danger')).toContain('no longer available');
+  });
+
+  it('selects a flat report item and sends its explicit path', async () => {
+    await open([
+      sampleScan({
+        scanId: 'scan_temp',
+        mode: 'temporaryFiles',
+        totals: { ...EMPTY_TOTALS, filesScanned: 1, bytesScanned: 10, matched: 1 },
+        temporaryFiles: [
+          {
+            path: '/tmp/e/stale.tmp',
+            directory: '/tmp/e',
+            suffix: '.tmp',
+            sizeBytes: 10,
+          },
+        ],
+      }),
+    ]);
+
+    const checkbox = query<HTMLInputElement>(
+      '.duplicates-temporary-file-row .duplicates-select-check',
+    );
+    expect(checkbox).not.toBeNull();
+    checkbox!.checked = true;
+    checkbox!.dispatchEvent(new Event('change', { bubbles: true }));
+    detectChanges(fixture);
+
+    expect(component.selectedPaths().has('/tmp/e/stale.tmp')).toBe(true);
+    wailsSpy.planCleanup.mockResolvedValue(
+      sampleCleanupPlan({
+        scanId: 'scan_temp',
+        items: [{ path: '/tmp/e/stale.tmp', kind: 'file', sizeBytes: 10 }],
+        totalItems: 1,
+        totalBytes: 10,
+      }),
+    );
+    click('.duplicates-cleanup-open');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(wailsSpy.planCleanup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scanId: 'scan_temp',
+        selectedPaths: ['/tmp/e/stale.tmp'],
+      }),
+    );
+  });
+
+  it('reports an execute failure without claiming success', async () => {
+    const scan = sampleScan({
+      scanId: 'scan_fail',
+      totals: {
+        ...EMPTY_TOTALS,
+        filesScanned: 2,
+        filesHashed: 2,
+        groups: 1,
+        wastedBytes: 1024,
+      },
+      groups: [sampleGroup()],
+    });
+    await open([scan]);
+
+    const checkbox = query<HTMLInputElement>('.duplicates-select-check');
+    checkbox!.checked = true;
+    checkbox!.dispatchEvent(new Event('change', { bubbles: true }));
+    detectChanges(fixture);
+
+    wailsSpy.planCleanup.mockResolvedValue(
+      sampleCleanupPlan({ scanId: 'scan_fail' }),
+    );
+    wailsSpy.executeCleanup.mockResolvedValue({
+      success: false,
+      code: 'execute_failed',
+      message: 'the cleanup could not start: boom',
+      action: 'trash',
+      trashed: [],
+      trashedCount: 0,
+      trashedBytes: 0,
+      trashedDirs: 0,
+      trashedSymlinks: 0,
+      skipped: [],
+      warnings: [],
+      maxItems: 10000,
+    });
+
+    click('.duplicates-cleanup-open');
+    await whenStable(fixture);
+    detectChanges(fixture);
+    click('.duplicates-cleanup-confirm');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(query('.duplicates-cleanup-dialog')).toBeNull();
+    expect(query('.duplicates-cleanup-result')).toBeNull();
+    expect(text('.banner-danger')).toContain('boom');
   });
 
   function clickAll(selector: string): HTMLElement[] {

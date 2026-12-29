@@ -370,6 +370,22 @@
                   </dd>
                 </div>
               }
+              @if (isEmptyFoldersMode() && (scanPlan.caps.maxFolders ?? 0) > 0) {
+                <div>
+                  <dt>{{ i18n.t('duplicates.plan.folderCap') }}</dt>
+                  <dd class="mono">
+                    {{ (scanPlan.caps.maxFolders ?? 0).toLocaleString(i18n.locale()) }}
+                  </dd>
+                </div>
+              }
+              @if (isBadExtensionsMode() && (scanPlan.caps.maxSniffBytes ?? 0) > 0) {
+                <div>
+                  <dt>{{ i18n.t('duplicates.plan.sniffLimit') }}</dt>
+                  <dd class="mono">
+                    {{ formatBytes(scanPlan.caps.maxSniffBytes ?? 0) }}
+                  </dd>
+                </div>
+              }
             </dl>
             @if (planWarnings().length > 0) {
               <ul class="duplicates-plan-warnings">
@@ -569,7 +585,170 @@
                   <dd class="mono">{{ formatBytes(summary.bytesScanned) }}</dd>
                 </div>
               }
+              @if (resultMode() === 'emptyFiles' || resultMode() === 'temporaryFiles' || resultMode() === 'invalidSymlinks' || resultMode() === 'badExtensions') {
+                <div class="duplicates-stat">
+                  <dt>{{ i18n.t('duplicates.totals.filesScanned') }}</dt>
+                  <dd class="mono">{{ summary.filesScanned }}</dd>
+                </div>
+                <div class="duplicates-stat duplicates-stat-wasted">
+                  <dt>{{ i18n.t('duplicates.totals.matched') }}</dt>
+                  <dd class="mono">{{ matchedCount() }}</dd>
+                </div>
+              }
+              @if (resultMode() === 'emptyFolders') {
+                <div class="duplicates-stat">
+                  <dt>{{ i18n.t('duplicates.totals.foldersScanned') }}</dt>
+                  <dd class="mono">{{ foldersScanned() }}</dd>
+                </div>
+                <div class="duplicates-stat duplicates-stat-wasted">
+                  <dt>{{ i18n.t('duplicates.totals.matched') }}</dt>
+                  <dd class="mono">{{ matchedCount() }}</dd>
+                </div>
+              }
+              @if (resultMode() === 'temporaryFiles') {
+                <div class="duplicates-stat">
+                  <dt>{{ i18n.t('duplicates.totals.scannedSize') }}</dt>
+                  <dd class="mono">{{ formatBytes(summary.bytesScanned) }}</dd>
+                </div>
+              }
             </dl>
+          }
+
+          <section
+            class="duplicates-cleanup"
+            aria-labelledby="duplicates-cleanup-title"
+          >
+            <div class="duplicates-cleanup-head">
+              <h3 id="duplicates-cleanup-title" class="duplicates-subtitle">
+                {{ i18n.t('duplicates.cleanup.barTitle') }}
+              </h3>
+              @if (selectedPaths().size > 0) {
+                <span class="badge badge-info">
+                  {{
+                    i18n.t('duplicates.cleanup.selectedCount', {
+                      count: selectedPaths().size,
+                    })
+                  }}
+                </span>
+              }
+              @if (groupPolicies().size > 0) {
+                <span class="badge badge-neutral">
+                  {{ groupPolicies().size }}
+                </span>
+              }
+            </div>
+            <p class="field-help">{{ i18n.t('duplicates.cleanup.hint') }}</p>
+            <div class="field duplicates-cleanup-references">
+              <label class="label" for="duplicates-references">
+                {{ i18n.t('duplicates.cleanup.references') }}
+              </label>
+              <input
+                id="duplicates-references"
+                class="input mono"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                [placeholder]="i18n.t('duplicates.cleanup.referencesPlaceholder')"
+                [value]="referencePathsText()"
+                aria-describedby="duplicates-references-help"
+                (input)="onReferencePathsInput($event)"
+              />
+              <p id="duplicates-references-help" class="field-help">
+                {{ i18n.t('duplicates.cleanup.referencesHelp') }}
+              </p>
+            </div>
+            <div class="actions duplicates-cleanup-actions">
+              @if (!hasSelection()) {
+                <p class="field-help duplicates-cleanup-hint">
+                  {{ i18n.t('duplicates.cleanup.selectHint') }}
+                </p>
+              }
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm duplicates-cleanup-clear"
+                [disabled]="!hasSelection() || cleanupBusy() || cleanupExecuting()"
+                (click)="clearSelection()"
+              >
+                {{ i18n.t('duplicates.cleanup.clear') }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-primary duplicates-cleanup-open"
+                [disabled]="!canOpenCleanup()"
+                (click)="openCleanupPreview()"
+              >
+                {{
+                  cleanupBusy()
+                    ? i18n.t('duplicates.cleanup.planning')
+                    : i18n.t('duplicates.cleanup.open')
+                }}
+              </button>
+            </div>
+          </section>
+
+          @if (cleanupResult(); as outcome) {
+            <section
+              class="duplicates-cleanup-result"
+              aria-labelledby="duplicates-cleanup-result-title"
+            >
+              <div class="duplicates-cleanup-head">
+                <h3 id="duplicates-cleanup-result-title" class="duplicates-subtitle">
+                  {{ i18n.t('duplicates.cleanup.result.title') }}
+                </h3>
+                <span class="badge badge-success">
+                  {{
+                    i18n.t('duplicates.cleanup.result.summary', {
+                      count: outcome.trashedCount,
+                      size: formatBytes(outcome.trashedBytes),
+                    })
+                  }}
+                </span>
+              </div>
+              @if (outcome.skipped.length > 0) {
+                <p class="field-help">
+                  {{
+                    i18n.t('duplicates.cleanup.result.skipped', {
+                      count: outcome.skipped.length,
+                    })
+                  }}
+                </p>
+                <ul class="duplicates-cleanup-skipped">
+                  @for (item of outcome.skipped; track item.path) {
+                    <li class="duplicates-cleanup-skip-row">
+                      <span class="mono duplicates-cleanup-skip-path" [title]="item.path">
+                        {{ item.path }}
+                      </span>
+                      <span class="duplicates-cleanup-skip-reason">
+                        {{ cleanupSkipLabel(item.code, item.reason) }}
+                      </span>
+                    </li>
+                  }
+                </ul>
+              }
+              <div class="actions duplicates-cleanup-result-actions">
+                @if (outcome.historyEntryId) {
+                  <button
+                    type="button"
+                    class="btn btn-secondary btn-sm duplicates-cleanup-restore"
+                    [disabled]="cleanupRestoring()"
+                    (click)="restoreCleanup()"
+                  >
+                    {{
+                      cleanupRestoring()
+                        ? i18n.t('duplicates.cleanup.result.restoring')
+                        : i18n.t('duplicates.cleanup.result.restore')
+                    }}
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="btn btn-ghost btn-sm duplicates-cleanup-dismiss"
+                  (click)="dismissCleanupResult()"
+                >
+                  {{ i18n.t('duplicates.cleanup.result.dismiss') }}
+                </button>
+              </div>
+            </section>
           }
 
           @if (resultMode() === 'exact') {
@@ -611,9 +790,47 @@
                       </div>
                     </header>
 
+                    <div class="duplicates-group-policy">
+                      <label
+                        class="duplicates-policy-label"
+                        [for]="'duplicates-policy-' + group.hash"
+                      >
+                        {{ i18n.t('duplicates.cleanup.policy.label') }}
+                      </label>
+                      <select
+                        class="input duplicates-group-policy-select"
+                        [id]="'duplicates-policy-' + group.hash"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.cleanup.policy.aria', {
+                            name: groupTitle(group),
+                          })
+                        "
+                        [value]="groupPolicy(group.hash)"
+                        (change)="onGroupPolicyChange(group.hash, $event)"
+                      >
+                        <option value="">
+                          {{ i18n.t('duplicates.cleanup.policy.none') }}
+                        </option>
+                        @for (option of keepPolicyOptions; track option.id) {
+                          <option [value]="option.id">
+                            {{ i18n.t(option.labelKey) }}
+                          </option>
+                        }
+                      </select>
+                    </div>
+
                     <ul class="duplicates-paths">
                       @for (path of visiblePaths(group); track path) {
                         <li class="duplicates-path">
+                          <input
+                            type="checkbox"
+                            class="duplicates-select-check"
+                            [checked]="isPathSelected(path)"
+                            [attr.aria-label]="
+                              i18n.t('duplicates.cleanup.selectPath', { path })
+                            "
+                            (change)="onPathCheckbox(path, $event)"
+                          />
                           <span class="mono duplicates-path-text" [title]="path">
                             {{ path }}
                           </span>
@@ -727,9 +944,49 @@
                       </div>
                     </header>
 
+                    <div class="duplicates-group-policy">
+                      <label
+                        class="duplicates-policy-label"
+                        [for]="'duplicates-policy-' + group.hash"
+                      >
+                        {{ i18n.t('duplicates.cleanup.policy.label') }}
+                      </label>
+                      <select
+                        class="input duplicates-group-policy-select"
+                        [id]="'duplicates-policy-' + group.hash"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.cleanup.policy.aria', {
+                            name: similarTitle(group),
+                          })
+                        "
+                        [value]="groupPolicy(group.hash)"
+                        (change)="onGroupPolicyChange(group.hash, $event)"
+                      >
+                        <option value="">
+                          {{ i18n.t('duplicates.cleanup.policy.none') }}
+                        </option>
+                        @for (option of keepPolicyOptions; track option.id) {
+                          <option [value]="option.id">
+                            {{ i18n.t(option.labelKey) }}
+                          </option>
+                        }
+                      </select>
+                    </div>
+
                     <ul class="duplicates-paths">
                       @for (member of group.members; track member.path) {
                         <li class="duplicates-path duplicates-similar-member">
+                          <input
+                            type="checkbox"
+                            class="duplicates-select-check"
+                            [checked]="isPathSelected(member.path)"
+                            [attr.aria-label]="
+                              i18n.t('duplicates.cleanup.selectPath', {
+                                path: member.path,
+                              })
+                            "
+                            (change)="onPathCheckbox(member.path, $event)"
+                          />
                           <span class="mono duplicates-path-text" [title]="member.path">
                             {{ member.path }}
                           </span>
@@ -809,6 +1066,15 @@
                 <ul class="duplicates-big-list">
                   @for (file of bigFiles(); track file.path; let index = $index) {
                     <li class="duplicates-big-row">
+                      <input
+                        type="checkbox"
+                        class="duplicates-select-check"
+                        [checked]="isPathSelected(file.path)"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.cleanup.selectPath', { path: file.path })
+                        "
+                        (change)="onPathCheckbox(file.path, $event)"
+                      />
                       <span class="mono duplicates-big-rank">{{ index + 1 }}</span>
                       <span class="duplicates-big-copy">
                         <span class="mono duplicates-path-text" [title]="file.path">
@@ -900,6 +1166,15 @@
                       {{ file.path }}
                     </span>
                     <span class="duplicates-broken-meta">
+                      <input
+                        type="checkbox"
+                        class="duplicates-select-check"
+                        [checked]="isPathSelected(file.path)"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.cleanup.selectPath', { path: file.path })
+                        "
+                        (change)="onPathCheckbox(file.path, $event)"
+                      />
                       <span class="badge badge-neutral">{{ brokenKindLabel(file.kind) }}</span>
                       <span class="badge badge-warning">{{ brokenReasonLabel(file.reason) }}</span>
                       <span class="mono duplicates-path-size">
@@ -907,6 +1182,395 @@
                       </span>
                     </span>
                     <span class="duplicates-broken-message">{{ file.message }}</span>
+                    <span class="duplicates-path-actions">
+                      <button
+                        type="button"
+                        class="icon-btn duplicates-reveal"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.group.reveal', { path: file.path })
+                        "
+                        [title]="i18n.t('duplicates.group.revealLabel')"
+                        (click)="revealPath(file.path)"
+                      >
+                        <svg
+                          [lucideIcon]="revealIcon"
+                          [size]="15"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn duplicates-copy"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.group.copy', { path: file.path })
+                        "
+                        [title]="i18n.t('duplicates.group.copyLabel')"
+                        (click)="copyPath(file.path)"
+                      >
+                        <svg
+                          [lucideIcon]="copyIcon"
+                          [size]="15"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                      </button>
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+          }
+
+          @if (resultMode() === 'emptyFiles') {
+            @if (emptyFiles().length === 0) {
+              <div class="empty-state duplicates-empty">
+                <svg
+                  [lucideIcon]="scanIcon"
+                  [size]="22"
+                  [strokeWidth]="1.5"
+                  aria-hidden="true"
+                ></svg>
+                <strong>{{ i18n.t('duplicates.empty.emptyFilesTitle') }}</strong>
+                <p>{{ i18n.t('duplicates.empty.emptyFilesBody') }}</p>
+              </div>
+            } @else {
+              <ul class="duplicates-flat-list duplicates-empty-files">
+                @for (file of emptyFiles(); track file.path) {
+                  <li class="duplicates-flat-row duplicates-empty-file-row">
+                    <input
+                      type="checkbox"
+                      class="duplicates-select-check"
+                      [checked]="isPathSelected(file.path)"
+                      [attr.aria-label]="
+                        i18n.t('duplicates.cleanup.selectPath', { path: file.path })
+                      "
+                      (change)="onPathCheckbox(file.path, $event)"
+                    />
+                    <span class="mono duplicates-path-text" [title]="file.path">
+                      {{ file.path }}
+                    </span>
+                    <span class="mono duplicates-path-size">0 B</span>
+                    <span class="duplicates-path-actions">
+                      <button
+                        type="button"
+                        class="icon-btn duplicates-reveal"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.group.reveal', { path: file.path })
+                        "
+                        [title]="i18n.t('duplicates.group.revealLabel')"
+                        (click)="revealPath(file.path)"
+                      >
+                        <svg
+                          [lucideIcon]="revealIcon"
+                          [size]="15"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn duplicates-copy"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.group.copy', { path: file.path })
+                        "
+                        [title]="i18n.t('duplicates.group.copyLabel')"
+                        (click)="copyPath(file.path)"
+                      >
+                        <svg
+                          [lucideIcon]="copyIcon"
+                          [size]="15"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                      </button>
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+          }
+
+          @if (resultMode() === 'emptyFolders') {
+            @if (emptyFolders().length === 0) {
+              <div class="empty-state duplicates-empty">
+                <svg
+                  [lucideIcon]="scanIcon"
+                  [size]="22"
+                  [strokeWidth]="1.5"
+                  aria-hidden="true"
+                ></svg>
+                <strong>{{ i18n.t('duplicates.empty.emptyFoldersTitle') }}</strong>
+                <p>{{ i18n.t('duplicates.empty.emptyFoldersBody') }}</p>
+              </div>
+            } @else {
+              <ul class="duplicates-flat-list duplicates-empty-folders">
+                @for (folder of emptyFolders(); track folder.path) {
+                  <li class="duplicates-flat-row duplicates-empty-folder-row">
+                    <input
+                      type="checkbox"
+                      class="duplicates-select-check"
+                      [checked]="isPathSelected(folder.path)"
+                      [attr.aria-label]="
+                        i18n.t('duplicates.cleanup.selectPath', { path: folder.path })
+                      "
+                      (change)="onPathCheckbox(folder.path, $event)"
+                    />
+                    <span class="mono duplicates-path-text" [title]="folder.path">
+                      {{ folder.path }}
+                    </span>
+                    <span class="badge badge-neutral">
+                      {{ i18n.t('duplicates.emptyFolders.depth', { depth: folder.depth }) }}
+                    </span>
+                    <span class="duplicates-path-actions">
+                      <button
+                        type="button"
+                        class="icon-btn duplicates-reveal"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.group.reveal', { path: folder.path })
+                        "
+                        [title]="i18n.t('duplicates.group.revealLabel')"
+                        (click)="revealPath(folder.path)"
+                      >
+                        <svg
+                          [lucideIcon]="revealIcon"
+                          [size]="15"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn duplicates-copy"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.group.copy', { path: folder.path })
+                        "
+                        [title]="i18n.t('duplicates.group.copyLabel')"
+                        (click)="copyPath(folder.path)"
+                      >
+                        <svg
+                          [lucideIcon]="copyIcon"
+                          [size]="15"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                      </button>
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+          }
+
+          @if (resultMode() === 'temporaryFiles') {
+            @if (temporaryFiles().length === 0) {
+              <div class="empty-state duplicates-empty">
+                <svg
+                  [lucideIcon]="scanIcon"
+                  [size]="22"
+                  [strokeWidth]="1.5"
+                  aria-hidden="true"
+                ></svg>
+                <strong>{{ i18n.t('duplicates.empty.temporaryFilesTitle') }}</strong>
+                <p>{{ i18n.t('duplicates.empty.temporaryFilesBody') }}</p>
+              </div>
+            } @else {
+              <ul class="duplicates-flat-list duplicates-temporary-files">
+                @for (file of temporaryFiles(); track file.path) {
+                  <li class="duplicates-flat-row duplicates-temporary-file-row">
+                    <input
+                      type="checkbox"
+                      class="duplicates-select-check"
+                      [checked]="isPathSelected(file.path)"
+                      [attr.aria-label]="
+                        i18n.t('duplicates.cleanup.selectPath', { path: file.path })
+                      "
+                      (change)="onPathCheckbox(file.path, $event)"
+                    />
+                    <span class="mono duplicates-path-text" [title]="file.path">
+                      {{ file.path }}
+                    </span>
+                    <span class="badge badge-neutral">
+                      {{ i18n.t('duplicates.temporaryFiles.suffix', { suffix: file.suffix }) }}
+                    </span>
+                    <span class="mono duplicates-path-size">
+                      {{ formatBytes(file.sizeBytes) }}
+                    </span>
+                    <span class="duplicates-path-actions">
+                      <button
+                        type="button"
+                        class="icon-btn duplicates-reveal"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.group.reveal', { path: file.path })
+                        "
+                        [title]="i18n.t('duplicates.group.revealLabel')"
+                        (click)="revealPath(file.path)"
+                      >
+                        <svg
+                          [lucideIcon]="revealIcon"
+                          [size]="15"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn duplicates-copy"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.group.copy', { path: file.path })
+                        "
+                        [title]="i18n.t('duplicates.group.copyLabel')"
+                        (click)="copyPath(file.path)"
+                      >
+                        <svg
+                          [lucideIcon]="copyIcon"
+                          [size]="15"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                      </button>
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+          }
+
+          @if (resultMode() === 'invalidSymlinks') {
+            @if (invalidSymlinks().length === 0) {
+              <div class="empty-state duplicates-empty">
+                <svg
+                  [lucideIcon]="scanIcon"
+                  [size]="22"
+                  [strokeWidth]="1.5"
+                  aria-hidden="true"
+                ></svg>
+                <strong>{{ i18n.t('duplicates.empty.invalidSymlinksTitle') }}</strong>
+                <p>{{ i18n.t('duplicates.empty.invalidSymlinksBody') }}</p>
+              </div>
+            } @else {
+              <ul class="duplicates-flat-list duplicates-invalid-symlinks">
+                @for (link of invalidSymlinks(); track link.path) {
+                  <li class="duplicates-flat-row duplicates-invalid-symlink-row">
+                    <input
+                      type="checkbox"
+                      class="duplicates-select-check"
+                      [checked]="isPathSelected(link.path)"
+                      [attr.aria-label]="
+                        i18n.t('duplicates.cleanup.selectPath', { path: link.path })
+                      "
+                      (change)="onPathCheckbox(link.path, $event)"
+                    />
+                    <span class="duplicates-flat-copy">
+                      <span class="mono duplicates-path-text" [title]="link.path">
+                        {{ link.path }}
+                      </span>
+                      <span class="mono duplicates-symlink-target" [title]="link.target">
+                        {{ i18n.t('duplicates.symlink.target', { target: link.target }) }}
+                      </span>
+                    </span>
+                    <span class="badge badge-warning">
+                      {{
+                        i18n.tOr(
+                          'duplicates.symlink.reason.' + link.reason,
+                          link.reason
+                        )
+                      }}
+                    </span>
+                    <span class="duplicates-path-actions">
+                      <button
+                        type="button"
+                        class="icon-btn duplicates-reveal"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.group.reveal', { path: link.path })
+                        "
+                        [title]="i18n.t('duplicates.group.revealLabel')"
+                        (click)="revealPath(link.path)"
+                      >
+                        <svg
+                          [lucideIcon]="revealIcon"
+                          [size]="15"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                      </button>
+                      <button
+                        type="button"
+                        class="icon-btn duplicates-copy"
+                        [attr.aria-label]="
+                          i18n.t('duplicates.group.copy', { path: link.path })
+                        "
+                        [title]="i18n.t('duplicates.group.copyLabel')"
+                        (click)="copyPath(link.path)"
+                      >
+                        <svg
+                          [lucideIcon]="copyIcon"
+                          [size]="15"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                      </button>
+                    </span>
+                  </li>
+                }
+              </ul>
+            }
+          }
+
+          @if (resultMode() === 'badExtensions') {
+            @if (badExtensions().length === 0) {
+              <div class="empty-state duplicates-empty">
+                <svg
+                  [lucideIcon]="scanIcon"
+                  [size]="22"
+                  [strokeWidth]="1.5"
+                  aria-hidden="true"
+                ></svg>
+                <strong>{{ i18n.t('duplicates.empty.badExtensionsTitle') }}</strong>
+                <p>{{ i18n.t('duplicates.empty.badExtensionsBody') }}</p>
+              </div>
+            } @else {
+              <ul class="duplicates-flat-list duplicates-bad-extensions">
+                @for (file of badExtensions(); track file.path) {
+                  <li class="duplicates-flat-row duplicates-bad-extension-row">
+                    <input
+                      type="checkbox"
+                      class="duplicates-select-check"
+                      [checked]="isPathSelected(file.path)"
+                      [attr.aria-label]="
+                        i18n.t('duplicates.cleanup.selectPath', { path: file.path })
+                      "
+                      (change)="onPathCheckbox(file.path, $event)"
+                    />
+                    <span class="mono duplicates-path-text" [title]="file.path">
+                      {{ file.path }}
+                    </span>
+                    <span class="duplicates-broken-meta">
+                      <span class="badge badge-neutral">
+                        {{
+                          i18n.t('duplicates.badExtensions.current', {
+                            extension: file.currentExtension,
+                          })
+                        }}
+                      </span>
+                      <span class="badge badge-warning">
+                        {{
+                          i18n.t('duplicates.badExtensions.actual', {
+                            format: file.actualFormat,
+                          })
+                        }}
+                      </span>
+                      <span class="badge badge-info">
+                        {{
+                          i18n.t('duplicates.badExtensions.suggested', {
+                            extension: file.suggestedExtension,
+                          })
+                        }}
+                      </span>
+                      <span class="mono duplicates-path-size">
+                        {{ formatBytes(file.sizeBytes) }}
+                      </span>
+                    </span>
                     <span class="duplicates-path-actions">
                       <button
                         type="button"
@@ -1049,3 +1713,101 @@
     }
   </div>
 </div>
+
+@if (cleanupModalOpen() && cleanupPlan(); as plan) {
+  <div class="duplicates-cleanup-backdrop" aria-hidden="true"></div>
+  <div
+    class="duplicates-cleanup-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="duplicates-cleanup-dialog-title"
+    aria-describedby="duplicates-cleanup-dialog-action"
+  >
+    <h2 id="duplicates-cleanup-dialog-title" class="duplicates-cleanup-dialog-title">
+      {{ i18n.t('duplicates.cleanup.modal.title') }}
+    </h2>
+    <p id="duplicates-cleanup-dialog-action" class="duplicates-cleanup-dialog-action">
+      {{ i18n.t('duplicates.cleanup.modal.action') }}
+    </p>
+    <p class="duplicates-cleanup-dialog-summary mono">{{ cleanupPlanSummary() }}</p>
+    @if (cleanupPlanItems().length > 0) {
+      <div class="duplicates-cleanup-preview">
+        <h3 class="duplicates-cleanup-preview-title">
+          {{ i18n.t('duplicates.cleanup.modal.preview') }}
+        </h3>
+        <ul class="duplicates-cleanup-preview-list">
+          @for (item of cleanupPlanItems(); track item.path) {
+            <li class="duplicates-cleanup-preview-item">
+              <span class="badge badge-neutral">{{ cleanupKindLabel(item.kind) }}</span>
+              <span class="mono duplicates-cleanup-preview-path" [title]="item.path">
+                {{ item.path }}
+              </span>
+              @if (item.kind === 'file') {
+                <span class="mono duplicates-cleanup-preview-size">
+                  {{ formatBytes(item.sizeBytes) }}
+                </span>
+              }
+            </li>
+          }
+        </ul>
+        @if (plan.itemsTruncated) {
+          <p class="field-help">
+            {{
+              i18n.t('duplicates.cleanup.modal.truncated', {
+                shown: plan.items.length,
+                total: plan.totalItems,
+              })
+            }}
+          </p>
+        }
+      </div>
+    } @else {
+      <p class="duplicates-cleanup-dialog-nothing">
+        {{ i18n.t('duplicates.cleanup.modal.nothing') }}
+      </p>
+    }
+    @if (cleanupPlanWarnings().length > 0) {
+      <div class="duplicates-cleanup-preview">
+        <h3 class="duplicates-cleanup-preview-title">
+          {{ i18n.t('duplicates.cleanup.modal.warnings') }}
+        </h3>
+        <ul class="duplicates-cleanup-preview-list">
+          @for (warning of cleanupPlanWarnings(); track $index) {
+            <li class="duplicates-cleanup-warning-item">
+              @if (warning.path) {
+                <span class="mono duplicates-cleanup-preview-path" [title]="warning.path">
+                  {{ warning.path }}
+                </span>
+              }
+              <span class="duplicates-cleanup-warning-reason">
+                {{ cleanupSkipLabel(warning.code, warning.message) }}
+              </span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
+    <div class="duplicates-cleanup-dialog-actions">
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm duplicates-cleanup-cancel"
+        [disabled]="cleanupExecuting()"
+        (click)="cancelCleanupPreview()"
+      >
+        {{ i18n.t('duplicates.cleanup.modal.cancel') }}
+      </button>
+      <button
+        type="button"
+        class="btn btn-primary btn-sm duplicates-cleanup-confirm"
+        [disabled]="cleanupExecuting() || plan.totalItems === 0"
+        (click)="confirmCleanup()"
+      >
+        {{
+          cleanupExecuting()
+            ? i18n.t('duplicates.cleanup.modal.confirming')
+            : i18n.t('duplicates.cleanup.modal.confirm')
+        }}
+      </button>
+    </div>
+  </div>
+}

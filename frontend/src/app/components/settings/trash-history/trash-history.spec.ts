@@ -413,6 +413,36 @@ describe('TrashHistory', () => {
     expect(element().querySelector('.job-history-empty')).not.toBeNull();
   });
 
+  it('labels library cleanup entries and offers restore for removed folders', async () => {
+    await render([
+      historyEntry({
+        jobId: 'cleanup_1',
+        toolId: 'library.cleanup',
+        undone: true,
+        outputs: [
+          output({
+            path: '/tmp/library/empty-folder',
+            kind: 'directory',
+            sizeBytes: 0,
+            modifiedAt: 0,
+            undone: true,
+          }),
+        ],
+      }),
+    ]);
+
+    const row = element().querySelector('.job-history-row');
+    expect(row?.textContent).toContain('Library cleanup');
+    const restore = button('.job-history-restore');
+    expect(restore).toBeTruthy();
+
+    restore.click();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+
+    expect(wailsSpy.restoreJob).toHaveBeenCalledWith('cleanup_1');
+  });
+
   it('shows a trash read error instead of a false empty trash', async () => {
     wailsSpy.listJobHistory.mockResolvedValue(historyResponse([]));
     wailsSpy.trashInfo.mockRejectedValue(new Error('ipc down'));

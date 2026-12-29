@@ -1,5 +1,6 @@
 import {
   Component,
+  HostListener,
   OnDestroy,
   OnInit,
   computed,
@@ -19,16 +20,26 @@ import {
 import { Subject, takeUntil } from 'rxjs';
 
 import {
+  CleanupExecuteResponse,
+  CleanupGroupSelection,
+  CleanupItem,
+  CleanupPlanResponse,
+  CleanupRequest,
+  DuplicateScanBadExtension,
   DuplicateScanBigFile,
   DuplicateScanBrokenFile,
+  DuplicateScanEmptyFile,
+  DuplicateScanEmptyFolder,
   DuplicateScanFolderRollup,
   DuplicateScanGroup,
+  DuplicateScanInvalidSymlink,
   DuplicateScanPlanResponse,
   DuplicateScanProgressEvent,
   DuplicateScanRequest,
   DuplicateScanSimilarGroup,
   DuplicateScanSimilarMember,
   DuplicateScanState,
+  DuplicateScanTemporaryFile,
   JobProgress,
   Wails,
 } from '../../services/wails';
@@ -43,7 +54,19 @@ export type DuplicateScanMode =
   | 'similarImages'
   | 'similarVideos'
   | 'bigFiles'
-  | 'brokenFiles';
+  | 'brokenFiles'
+  | 'emptyFiles'
+  | 'emptyFolders'
+  | 'temporaryFiles'
+  | 'invalidSymlinks'
+  | 'badExtensions';
+
+export type CleanupKeepPolicy =
+  | 'keepOldest'
+  | 'keepNewest'
+  | 'keepLargest'
+  | 'keepSmallest'
+  | 'keepShortestPath';
 
 type ActionTone = 'success' | 'warning' | 'danger';
 
@@ -87,6 +110,45 @@ export const DUPLICATE_MODE_OPTIONS: readonly ModeOption[] = [
     labelKey: 'duplicates.mode.brokenFiles',
     hintKey: 'duplicates.mode.brokenFilesHint',
   },
+  {
+    id: 'emptyFiles',
+    labelKey: 'duplicates.mode.emptyFiles',
+    hintKey: 'duplicates.mode.emptyFilesHint',
+  },
+  {
+    id: 'emptyFolders',
+    labelKey: 'duplicates.mode.emptyFolders',
+    hintKey: 'duplicates.mode.emptyFoldersHint',
+  },
+  {
+    id: 'temporaryFiles',
+    labelKey: 'duplicates.mode.temporaryFiles',
+    hintKey: 'duplicates.mode.temporaryFilesHint',
+  },
+  {
+    id: 'invalidSymlinks',
+    labelKey: 'duplicates.mode.invalidSymlinks',
+    hintKey: 'duplicates.mode.invalidSymlinksHint',
+  },
+  {
+    id: 'badExtensions',
+    labelKey: 'duplicates.mode.badExtensions',
+    hintKey: 'duplicates.mode.badExtensionsHint',
+  },
+] as const;
+
+export const CLEANUP_KEEP_POLICY_OPTIONS: readonly {
+  id: CleanupKeepPolicy;
+  labelKey: TranslationKey;
+}[] = [
+  { id: 'keepOldest', labelKey: 'duplicates.cleanup.policy.keepOldest' },
+  { id: 'keepNewest', labelKey: 'duplicates.cleanup.policy.keepNewest' },
+  { id: 'keepLargest', labelKey: 'duplicates.cleanup.policy.keepLargest' },
+  { id: 'keepSmallest', labelKey: 'duplicates.cleanup.policy.keepSmallest' },
+  {
+    id: 'keepShortestPath',
+    labelKey: 'duplicates.cleanup.policy.keepShortestPath',
+  },
 ] as const;
 
 /**
@@ -122,6 +184,7 @@ export class Duplicates implements OnInit, OnDestroy {
   readonly fileName = fileName;
 
   readonly modeOptions = DUPLICATE_MODE_OPTIONS;
+  readonly keepPolicyOptions = CLEANUP_KEEP_POLICY_OPTIONS;
   readonly maxDistanceLimit = DUPLICATES_MAX_DISTANCE;
 
   readonly folders = signal<string[]>([]);
@@ -152,6 +215,16 @@ export class Duplicates implements OnInit, OnDestroy {
 
   readonly expandedGroups = signal<ReadonlySet<string>>(new Set());
   readonly thumbnails = signal<ReadonlyMap<string, string | null>>(new Map());
+
+  readonly selectedPaths = signal<ReadonlySet<string>>(new Set());
+  readonly groupPolicies = signal<ReadonlyMap<string, CleanupKeepPolicy>>(new Map());
+  readonly referencePathsText = signal('');
+  readonly cleanupBusy = signal(false);
+  readonly cleanupPlan = signal<CleanupPlanResponse | null>(null);
+  readonly cleanupModalOpen = signal(false);
+  readonly cleanupExecuting = signal(false);
+  readonly cleanupResult = signal<CleanupExecuteResponse | null>(null);
+  readonly cleanupRestoring = signal(false);
 
   /** A state event can arrive before the start RPC resolves; keep it aside. */
   private pendingState: DuplicateScanState | null = null;
@@ -190,6 +263,19 @@ export class Duplicates implements OnInit, OnDestroy {
   );
   readonly isBigFilesMode = computed(() => this.mode() === 'bigFiles');
   readonly isBrokenMode = computed(() => this.mode() === 'brokenFiles');
+  readonly isEmptyFoldersMode = computed(() => this.mode() === 'emptyFolders');
+  readonly isBadExtensionsMode = computed(() => this.mode() === 'badExtensions');
+
+  readonly hasSelection = computed(
+    () => this.selectedPaths().size > 0 || this.groupPolicies().size > 0,
+  );
+  readonly canOpenCleanup = computed(
+    () =>
+      this.showResults() &&
+      this.hasSelection() &&
+      !this.cleanupBusy() &&
+      !this.scanning(),
+  );
 
   /** Groups are re-sorted defensively: largest waste first, always. */
   readonly groups = computed<DuplicateScanGroup[]>(() =>
@@ -222,9 +308,51 @@ export class Duplicates implements OnInit, OnDestroy {
     () => this.activeScan()?.brokenFiles ?? [],
   );
 
+  readonly emptyFiles = computed<DuplicateScanEmptyFile[]>(
+    () => this.activeScan()?.emptyFiles ?? [],
+  );
+
+  readonly emptyFolders = computed<DuplicateScanEmptyFolder[]>(
+    () => this.activeScan()?.emptyFolders ?? [],
+  );
+
+  readonly temporaryFiles = computed<DuplicateScanTemporaryFile[]>(
+    () => this.activeScan()?.temporaryFiles ?? [],
+  );
+
+  readonly invalidSymlinks = computed<DuplicateScanInvalidSymlink[]>(
+    () => this.activeScan()?.invalidSymlinks ?? [],
+  );
+
+  readonly badExtensions = computed<DuplicateScanBadExtension[]>(
+    () => this.activeScan()?.badExtensions ?? [],
+  );
+
   readonly warnings = computed(() => this.activeScan()?.warnings ?? []);
 
   readonly totals = computed(() => this.activeScan()?.totals ?? null);
+
+  readonly matchedCount = computed(() => this.totals()?.matched ?? 0);
+  readonly foldersScanned = computed(() => this.totals()?.foldersScanned ?? 0);
+
+  readonly cleanupPlanItems = computed<CleanupItem[]>(
+    () => this.cleanupPlan()?.items ?? [],
+  );
+  readonly cleanupPlanWarnings = computed(
+    () => this.cleanupPlan()?.warnings ?? [],
+  );
+
+  readonly cleanupPlanSummary = computed(() => {
+    const plan = this.cleanupPlan();
+    if (!plan) {
+      return '';
+    }
+
+    return this.i18n.t('duplicates.cleanup.modal.summary', {
+      items: this.cleanupItemsLabel(plan.totalItems),
+      size: formatBytes(plan.totalBytes),
+    });
+  });
 
   readonly planWarnings = computed(() => this.plan()?.warnings ?? []);
 
@@ -475,6 +603,7 @@ export class Duplicates implements OnInit, OnDestroy {
       return;
     }
 
+    this.resetCleanupUi();
     this.activeScanId.set(scanId);
     const pending = this.pendingState;
     if (pending && pending.scanId === scanId) {
@@ -700,6 +829,374 @@ export class Duplicates implements OnInit, OnDestroy {
     });
   }
 
+  // ---- Cleanup ------------------------------------------------------------
+
+  isPathSelected(path: string): boolean {
+    return this.selectedPaths().has(path);
+  }
+
+  onPathCheckbox(path: string, event: Event): void {
+    const checked = (event.target as HTMLInputElement | null)?.checked ?? false;
+    this.selectedPaths.update((current) => {
+      const next = new Set(current);
+      if (checked) {
+        next.add(path);
+      } else {
+        next.delete(path);
+      }
+      return next;
+    });
+    // Toggling a path explicitly in a group with a keep policy switches that
+    // group back to manual selection so the two rules cannot conflict.
+    const groupKey = this.policyGroupForPath(path);
+    if (groupKey) {
+      this.groupPolicies.update((current) => {
+        if (!current.has(groupKey)) {
+          return current;
+        }
+        const next = new Map(current);
+        next.delete(groupKey);
+        return next;
+      });
+    }
+  }
+
+  groupPolicy(groupKey: string): CleanupKeepPolicy | '' {
+    return this.groupPolicies().get(groupKey) ?? '';
+  }
+
+  onGroupPolicyChange(groupKey: string, event: Event): void {
+    const value = ((event.target as HTMLSelectElement | null)?.value ??
+      '') as CleanupKeepPolicy | '';
+    if (!this.isKeepPolicy(value)) {
+      this.groupPolicies.update((current) => {
+        if (!current.has(groupKey)) {
+          return current;
+        }
+        const next = new Map(current);
+        next.delete(groupKey);
+        return next;
+      });
+      return;
+    }
+
+    this.groupPolicies.update((current) => {
+      const next = new Map(current);
+      next.set(groupKey, value);
+      return next;
+    });
+    // A keep policy owns the whole group, so drop explicit selections inside
+    // it; the backend selects every member except the kept one.
+    const groupPaths = this.groupPathsForKey(groupKey);
+    if (groupPaths.size > 0) {
+      this.selectedPaths.update((current) => {
+        const next = new Set(current);
+        for (const path of groupPaths) {
+          next.delete(path);
+        }
+        return next;
+      });
+    }
+  }
+
+  policyLabel(policy: CleanupKeepPolicy): string {
+    return this.i18n.tOr(`duplicates.cleanup.policy.${policy}`, policy);
+  }
+
+  onReferencePathsInput(event: Event): void {
+    this.referencePathsText.set(
+      (event.target as HTMLInputElement | null)?.value ?? '',
+    );
+  }
+
+  clearSelection(): void {
+    if (this.cleanupBusy() || this.cleanupExecuting()) {
+      return;
+    }
+    this.selectedPaths.set(new Set());
+    this.groupPolicies.set(new Map());
+  }
+
+  async openCleanupPreview(): Promise<void> {
+    if (!this.canOpenCleanup()) {
+      return;
+    }
+    const scanId = this.activeScanId();
+    if (!scanId) {
+      return;
+    }
+
+    this.actionMessage.set(null);
+    const request = this.buildCleanupRequest(scanId);
+    this.cleanupBusy.set(true);
+    const plan = await this.wailsService.planCleanup(request);
+    this.cleanupBusy.set(false);
+    if (!plan.success) {
+      this.cleanupModalOpen.set(false);
+      this.cleanupPlan.set(null);
+      this.actionMessage.set({
+        tone: 'danger',
+        text: this.cleanupErrorMessage(
+          plan.code,
+          plan.message,
+          'duplicates.cleanup.error.plan',
+        ),
+      });
+      return;
+    }
+
+    this.cleanupPlan.set(plan);
+    this.cleanupModalOpen.set(true);
+  }
+
+  cancelCleanupPreview(): void {
+    if (this.cleanupExecuting()) {
+      return;
+    }
+    this.cleanupModalOpen.set(false);
+  }
+
+  async confirmCleanup(): Promise<void> {
+    const plan = this.cleanupPlan();
+    if (
+      !plan ||
+      plan.totalItems <= 0 ||
+      this.cleanupExecuting() ||
+      !this.cleanupModalOpen()
+    ) {
+      return;
+    }
+    const scanId = this.activeScanId();
+    if (!scanId) {
+      return;
+    }
+
+    const request = this.buildCleanupRequest(scanId);
+    this.cleanupExecuting.set(true);
+    const result = await this.wailsService.executeCleanup(request);
+    this.cleanupExecuting.set(false);
+    this.cleanupModalOpen.set(false);
+    this.cleanupPlan.set(null);
+    if (!result.success) {
+      this.actionMessage.set({
+        tone: 'danger',
+        text: this.cleanupErrorMessage(
+          result.code,
+          result.message,
+          'duplicates.cleanup.error.execute',
+        ),
+      });
+      return;
+    }
+
+    this.selectedPaths.set(new Set());
+    this.groupPolicies.set(new Map());
+    this.cleanupResult.set(result);
+    if (result.trashedCount > 0) {
+      this.removeTrashedItems(result.trashed);
+      this.actionMessage.set({
+        tone: 'success',
+        text: this.i18n.t('duplicates.cleanup.result.summary', {
+          count: result.trashedCount,
+          size: formatBytes(result.trashedBytes),
+        }),
+      });
+      return;
+    }
+
+    this.actionMessage.set({
+      tone: 'warning',
+      text: this.cleanupItemsLabel(result.skipped.length),
+    });
+  }
+
+  dismissCleanupResult(): void {
+    this.cleanupResult.set(null);
+  }
+
+  async restoreCleanup(): Promise<void> {
+    const result = this.cleanupResult();
+    const entryId = (result?.historyEntryId ?? '').trim();
+    if (!result || !entryId || this.cleanupRestoring()) {
+      return;
+    }
+
+    this.cleanupRestoring.set(true);
+    const restored = await this.wailsService.restoreJob(entryId);
+    this.cleanupRestoring.set(false);
+    if (!restored.success) {
+      this.actionMessage.set({
+        tone: 'danger',
+        text: this.friendlyMessage(
+          restored.message,
+          this.i18n.t('duplicates.cleanup.result.restoreFailed'),
+        ),
+      });
+      return;
+    }
+
+    const count = restored.moved.length;
+    this.actionMessage.set({
+      tone: 'success',
+      text: this.i18n.t('duplicates.cleanup.result.restored', { count }),
+    });
+    this.cleanupResult.set(null);
+    const scanId = this.activeScanId();
+    if (scanId) {
+      await this.reloadScan(scanId);
+      void this.loadHistory(false);
+    }
+  }
+
+  cleanupKindLabel(kind: string): string {
+    if (kind === 'directory') {
+      return this.i18n.t('duplicates.cleanup.kind.directory');
+    }
+    if (kind === 'symlink') {
+      return this.i18n.t('duplicates.cleanup.kind.symlink');
+    }
+
+    return this.i18n.t('duplicates.cleanup.kind.file');
+  }
+
+  cleanupSkipLabel(code: string | undefined, fallback: string): string {
+    if (!code) {
+      return fallback;
+    }
+
+    return this.i18n.tOr(`duplicates.cleanup.skip.${code}`, fallback);
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  onDocumentKeydown(event: KeyboardEvent): void {
+    if (!this.cleanupModalOpen()) {
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.cancelCleanupPreview();
+    }
+  }
+
+  private buildCleanupRequest(scanId: string): CleanupRequest {
+    const groupSelections: CleanupGroupSelection[] = Array.from(
+      this.groupPolicies(),
+    ).map(([groupKey, policy]) => ({ groupKey, policy }));
+
+    return {
+      scanId,
+      action: 'trash',
+      selectedPaths: Array.from(this.selectedPaths()),
+      groupSelections,
+      referencePaths: this.parseReferencePaths(),
+    };
+  }
+
+  private parseReferencePaths(): string[] {
+    const parsed = this.referencePathsText()
+      .split(/[\n,]+/)
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0);
+
+    return Array.from(new Set(parsed));
+  }
+
+  private cleanupErrorMessage(
+    code: string | undefined,
+    message: string,
+    fallbackKey: TranslationKey,
+  ): string {
+    if (code === 'stale_scan') {
+      return this.i18n.t('duplicates.cleanup.error.staleScan');
+    }
+    if (code === 'nothing_selected') {
+      return this.i18n.t('duplicates.cleanup.error.nothingSelected');
+    }
+
+    return this.friendlyMessage(message, this.i18n.t(fallbackKey));
+  }
+
+  private cleanupItemsLabel(count: number): string {
+    return count === 1
+      ? this.i18n.t('duplicates.cleanup.itemsOne')
+      : this.i18n.t('duplicates.cleanup.itemsMany', { count });
+  }
+
+  private isKeepPolicy(value: string): value is CleanupKeepPolicy {
+    return (
+      value === 'keepOldest' ||
+      value === 'keepNewest' ||
+      value === 'keepLargest' ||
+      value === 'keepSmallest' ||
+      value === 'keepShortestPath'
+    );
+  }
+
+  private policyGroupForPath(path: string): string | null {
+    for (const key of this.groupPolicies().keys()) {
+      if (this.groupPathsForKey(key).has(path)) {
+        return key;
+      }
+    }
+
+    return null;
+  }
+
+  private groupPathsForKey(groupKey: string): Set<string> {
+    const paths = new Set<string>();
+    const scan = this.activeScan();
+    if (!scan) {
+      return paths;
+    }
+    for (const group of scan.groups ?? []) {
+      if (group.hash === groupKey) {
+        for (const path of group.paths) {
+          paths.add(path);
+        }
+      }
+    }
+    for (const group of scan.similarGroups ?? []) {
+      if (group.hash === groupKey || group.representative === groupKey) {
+        for (const member of group.members ?? []) {
+          paths.add(member.path);
+        }
+        if (group.representative) {
+          paths.add(group.representative);
+        }
+      }
+    }
+
+    return paths;
+  }
+
+  private resetCleanupUi(): void {
+    this.selectedPaths.set(new Set());
+    this.groupPolicies.set(new Map());
+    this.referencePathsText.set('');
+    this.cleanupBusy.set(false);
+    this.cleanupPlan.set(null);
+    this.cleanupModalOpen.set(false);
+    this.cleanupExecuting.set(false);
+    this.cleanupResult.set(null);
+    this.cleanupRestoring.set(false);
+  }
+
+  private removeTrashedItems(trashed: CleanupItem[]): void {
+    const scan = this.activeScan();
+    if (!scan || trashed.length === 0) {
+      return;
+    }
+    const trashedSet = new Set(trashed.map((item) => item.path));
+    const filtered = filterScanState(scan, trashedSet);
+    this.activeScan.set(filtered);
+    this.scans.update((scans) =>
+      scans.map((entry) =>
+        entry.scanId === filtered.scanId ? filtered : entry,
+      ),
+    );
+  }
+
   // ---- History ------------------------------------------------------------
 
   isActiveScan(scan: DuplicateScanState): boolean {
@@ -725,6 +1222,26 @@ export class Duplicates implements OnInit, OnDestroy {
       case 'brokenFiles':
         return this.i18n.t('duplicates.history.brokenSummary', {
           count: (scan.brokenFiles ?? []).length,
+        });
+      case 'emptyFiles':
+        return this.i18n.t('duplicates.history.emptyFilesSummary', {
+          count: (scan.emptyFiles ?? []).length,
+        });
+      case 'emptyFolders':
+        return this.i18n.t('duplicates.history.emptyFoldersSummary', {
+          count: (scan.emptyFolders ?? []).length,
+        });
+      case 'temporaryFiles':
+        return this.i18n.t('duplicates.history.temporaryFilesSummary', {
+          count: (scan.temporaryFiles ?? []).length,
+        });
+      case 'invalidSymlinks':
+        return this.i18n.t('duplicates.history.invalidSymlinksSummary', {
+          count: (scan.invalidSymlinks ?? []).length,
+        });
+      case 'badExtensions':
+        return this.i18n.t('duplicates.history.badExtensionsSummary', {
+          count: (scan.badExtensions ?? []).length,
         });
       default:
         if (scan.totals.groups === 0) {
@@ -981,6 +1498,9 @@ export class Duplicates implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.activeScanId() !== state.scanId) {
+      this.resetCleanupUi();
+    }
     this.activeScanId.set(state.scanId);
     this.activeScan.set(state);
     this.liveProgress.set(state.progress);
@@ -1045,8 +1565,127 @@ function normalizeMode(mode: string | undefined): DuplicateScanMode | null {
     case 'similarVideos':
     case 'bigFiles':
     case 'brokenFiles':
+    case 'emptyFiles':
+    case 'emptyFolders':
+    case 'temporaryFiles':
+    case 'invalidSymlinks':
+    case 'badExtensions':
       return mode;
     default:
       return null;
   }
+}
+
+function filterScanState(
+  scan: DuplicateScanState,
+  trashedSet: ReadonlySet<string>,
+): DuplicateScanState {
+  const groups = (scan.groups ?? [])
+    .map((group) => {
+      const paths = (group.paths ?? []).filter((path) => !trashedSet.has(path));
+      const count = paths.length;
+      return {
+        ...group,
+        paths,
+        count,
+        wastedBytes: group.sizeBytes * Math.max(0, count - 1),
+      };
+    })
+    .filter((group) => group.count >= 2);
+
+  const similarGroups = (scan.similarGroups ?? [])
+    .map((group) => {
+      const members = (group.members ?? []).filter(
+        (member) => !trashedSet.has(member.path),
+      );
+      const representativeStillPresent = members.some(
+        (member) => member.path === group.representative,
+      );
+      const representative = representativeStillPresent
+        ? group.representative
+        : (members[0]?.path ?? group.representative);
+      const representativeSizeBytes = representativeStillPresent
+        ? group.representativeSizeBytes
+        : (members[0]?.sizeBytes ?? group.representativeSizeBytes);
+      const totalBytes = members.reduce(
+        (total, member) => total + (member.sizeBytes ?? 0),
+        0,
+      );
+      const maxDistance = members.reduce(
+        (worst, member) => Math.max(worst, member.distance ?? 0),
+        0,
+      );
+      return {
+        ...group,
+        members,
+        representative,
+        representativeSizeBytes,
+        count: members.length,
+        wastedBytes: Math.max(0, totalBytes - representativeSizeBytes),
+        maxDistance,
+      };
+    })
+    .filter((group) => group.count >= 2);
+
+  const bigFiles = (scan.bigFiles ?? []).filter(
+    (file) => !trashedSet.has(file.path),
+  );
+  const brokenFiles = (scan.brokenFiles ?? []).filter(
+    (file) => !trashedSet.has(file.path),
+  );
+  const emptyFiles = (scan.emptyFiles ?? []).filter(
+    (file) => !trashedSet.has(file.path),
+  );
+  const emptyFolders = (scan.emptyFolders ?? []).filter(
+    (folder) => !trashedSet.has(folder.path),
+  );
+  const temporaryFiles = (scan.temporaryFiles ?? []).filter(
+    (file) => !trashedSet.has(file.path),
+  );
+  const invalidSymlinks = (scan.invalidSymlinks ?? []).filter(
+    (link) => !trashedSet.has(link.path),
+  );
+  const badExtensions = (scan.badExtensions ?? []).filter(
+    (file) => !trashedSet.has(file.path),
+  );
+
+  const mode = normalizeMode(scan.mode) ?? 'exact';
+  const wastedBytes =
+    groups.reduce((total, group) => total + group.wastedBytes, 0) +
+    similarGroups.reduce((total, group) => total + group.wastedBytes, 0);
+  const matched =
+    emptyFiles.length +
+    emptyFolders.length +
+    temporaryFiles.length +
+    invalidSymlinks.length +
+    badExtensions.length;
+
+  return {
+    ...scan,
+    groups,
+    similarGroups,
+    bigFiles,
+    brokenFiles,
+    emptyFiles,
+    emptyFolders,
+    temporaryFiles,
+    invalidSymlinks,
+    badExtensions,
+    totals: {
+      ...scan.totals,
+      groups:
+        mode === 'similarImages' || mode === 'similarVideos'
+          ? similarGroups.length
+          : groups.length,
+      wastedBytes,
+      matched:
+        mode === 'emptyFiles' ||
+        mode === 'emptyFolders' ||
+        mode === 'temporaryFiles' ||
+        mode === 'invalidSymlinks' ||
+        mode === 'badExtensions'
+          ? matched
+          : scan.totals.matched,
+    },
+  };
 }

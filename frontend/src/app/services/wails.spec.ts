@@ -62,6 +62,30 @@ describe('Wails', () => {
     expect(result.error?.message).toContain('ipc down');
   });
 
+  it('should return safe fallbacks when cleanup IPC calls fail', async () => {
+    vi.spyOn(ipc, 'planCleanup').mockRejectedValue(new Error('ipc down'));
+    vi.spyOn(ipc, 'executeCleanup').mockRejectedValue(new Error('ipc down'));
+
+    const plan = await service.planCleanup({
+      scanId: 'scan_1',
+      selectedPaths: ['/tmp/a.bin'],
+    });
+    expect(plan.success).toBe(false);
+    expect(plan.code).toBe('unavailable');
+    expect(plan.items).toEqual([]);
+    expect(plan.warnings).toEqual([]);
+
+    const executed = await service.executeCleanup({
+      scanId: 'scan_1',
+      selectedPaths: ['/tmp/a.bin'],
+    });
+    expect(executed.success).toBe(false);
+    expect(executed.code).toBe('unavailable');
+    expect(executed.trashed).toEqual([]);
+    expect(executed.skipped).toEqual([]);
+    expect(executed.historyEntryId).toBeUndefined();
+  });
+
   it('should return safe fallbacks for the plan and inspect calls', async () => {
     vi.spyOn(ipc, 'planJob').mockRejectedValue(new Error('ipc down'));
     vi.spyOn(ipc, 'inspectFiles').mockRejectedValue(new Error('ipc down'));

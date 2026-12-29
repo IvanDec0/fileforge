@@ -350,7 +350,9 @@ export class TrashHistory implements OnInit {
       canReveal: !!revealOutput,
       canUndo: outputs.some((output) => !output.undone),
       canRestore: outputs.some(
-        (output) => (output.trashedPath ?? '').trim() !== '',
+        (output) =>
+          (output.trashedPath ?? '').trim() !== '' ||
+          (output.kind === 'directory' && output.undone === true),
       ),
       revealPath: revealOutput?.path ?? '',
     };
@@ -405,6 +407,9 @@ export class TrashHistory implements OnInit {
   private syntheticToolName(toolId: string): string | null {
     if (toolId === 'automation.organize') {
       return this.i18n.t('settings.jobHistory.organizeTool');
+    }
+    if (toolId === 'library.cleanup') {
+      return this.i18n.t('settings.jobHistory.libraryCleanupTool');
     }
 
     return null;

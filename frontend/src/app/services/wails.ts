@@ -497,6 +497,12 @@ export type DuplicateScanFolderRollup = Models.DuplicateScanFolderRollup;
 
 export type DuplicateScanBrokenFile = Models.DuplicateScanBrokenFile;
 
+export type DuplicateScanEmptyFile = Models.DuplicateScanEmptyFile;
+export type DuplicateScanEmptyFolder = Models.DuplicateScanEmptyFolder;
+export type DuplicateScanTemporaryFile = Models.DuplicateScanTemporaryFile;
+export type DuplicateScanInvalidSymlink = Models.DuplicateScanInvalidSymlink;
+export type DuplicateScanBadExtension = Models.DuplicateScanBadExtension;
+
 export type DuplicateScanPlanResponse = Models.DuplicateScanPlanResponse;
 
 export type DuplicateScanTotals = Models.DuplicateScanTotals;
@@ -511,6 +517,11 @@ export interface DuplicateScanState extends Models.DuplicateScanState {
   bigFiles: DuplicateScanBigFile[];
   folderRollup: DuplicateScanFolderRollup[];
   brokenFiles: DuplicateScanBrokenFile[];
+  emptyFiles: DuplicateScanEmptyFile[];
+  emptyFolders: DuplicateScanEmptyFolder[];
+  temporaryFiles: DuplicateScanTemporaryFile[];
+  invalidSymlinks: DuplicateScanInvalidSymlink[];
+  badExtensions: DuplicateScanBadExtension[];
   warnings: DuplicateScanWarning[];
 }
 
@@ -527,6 +538,23 @@ export interface DuplicateScanListResponse
 }
 
 export type DuplicateScanActionResponse = Models.DuplicateScanActionResponse;
+
+export type CleanupRequest = Models.CleanupRequest;
+export type CleanupGroupSelection = Models.CleanupGroupSelection;
+export type CleanupItem = Models.CleanupItem;
+export type CleanupWarning = Models.CleanupWarning;
+export type CleanupSkippedItem = Models.CleanupSkippedItem;
+
+export interface CleanupPlanResponse extends Models.CleanupPlanResponse {
+  items: CleanupItem[];
+  warnings: CleanupWarning[];
+}
+
+export interface CleanupExecuteResponse extends Models.CleanupExecuteResponse {
+  trashed: CleanupItem[];
+  skipped: CleanupSkippedItem[];
+  warnings: CleanupWarning[];
+}
 
 export type ToolchainComponent = Models.ToolchainComponent;
 
@@ -2956,6 +2984,60 @@ export class Wails {
     }
   }
 
+  async planCleanup(request: CleanupRequest): Promise<CleanupPlanResponse> {
+    try {
+      const response = await this.ipc.planCleanup(request);
+      return {
+        ...response,
+        action: response.action || 'trash',
+        items: response.items ?? [],
+        warnings: response.warnings ?? [],
+      };
+    } catch (error) {
+      return {
+        success: false,
+        code: 'unavailable',
+        message: this.formatMessage('Plan cleanup failed', error),
+        action: 'trash',
+        items: [],
+        totalItems: 0,
+        totalBytes: 0,
+        maxItems: 10000,
+        warnings: [],
+      };
+    }
+  }
+
+  async executeCleanup(
+    request: CleanupRequest,
+  ): Promise<CleanupExecuteResponse> {
+    try {
+      const response = await this.ipc.executeCleanup(request);
+      return {
+        ...response,
+        action: response.action || 'trash',
+        trashed: response.trashed ?? [],
+        skipped: response.skipped ?? [],
+        warnings: response.warnings ?? [],
+      };
+    } catch (error) {
+      return {
+        success: false,
+        code: 'unavailable',
+        message: this.formatMessage('Execute cleanup failed', error),
+        action: 'trash',
+        trashed: [],
+        trashedCount: 0,
+        trashedBytes: 0,
+        trashedDirs: 0,
+        trashedSymlinks: 0,
+        skipped: [],
+        warnings: [],
+        maxItems: 10000,
+      };
+    }
+  }
+
   async openPath(path: string): Promise<PathActionResponse> {
     try {
       return await this.ipc.openPath(path);
@@ -3386,6 +3468,11 @@ export class Wails {
       bigFiles: scan.bigFiles ?? [],
       folderRollup: scan.folderRollup ?? [],
       brokenFiles: scan.brokenFiles ?? [],
+      emptyFiles: scan.emptyFiles ?? [],
+      emptyFolders: scan.emptyFolders ?? [],
+      temporaryFiles: scan.temporaryFiles ?? [],
+      invalidSymlinks: scan.invalidSymlinks ?? [],
+      badExtensions: scan.badExtensions ?? [],
       warnings: scan.warnings ?? [],
     };
   }

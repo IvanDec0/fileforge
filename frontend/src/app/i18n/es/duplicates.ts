@@ -3,7 +3,7 @@ export const duplicatesEs = {
   'duplicates.page.titleLead': 'Analiza tu',
   'duplicates.page.titleTail': 'biblioteca',
   'duplicates.page.sub':
-    'Lee carpetas para encontrar duplicados exactos, imágenes y videos similares, los archivos más grandes o archivos que no se pueden decodificar. Nada se borra, se mueve ni se renombra.',
+    'Lee carpetas para encontrar duplicados exactos, imágenes y videos similares, archivos grandes o dañados y candidatos de limpieza como archivos vacíos, carpetas vacías, archivos temporales, enlaces simbólicos rotos o extensiones incorrectas. Los análisis nunca modifican archivos; una limpieza explícita mueve los elementos seleccionados a la papelera de la aplicación, que se puede deshacer.',
   'duplicates.page.readOnlyBadge': 'Solo lectura',
   'duplicates.mode.label': 'Qué buscar',
   'duplicates.mode.exact': 'Duplicados exactos',
@@ -21,6 +21,21 @@ export const duplicatesEs = {
   'duplicates.mode.brokenFiles': 'Archivos dañados',
   'duplicates.mode.brokenFilesHint':
     'Archivos que fallan su prueba de decodificación, con un motivo tipado por cada fallo.',
+  'duplicates.mode.emptyFiles': 'Archivos vacíos',
+  'duplicates.mode.emptyFilesHint':
+    'Archivos regulares de tamaño 0. Se omiten carpetas y enlaces simbólicos.',
+  'duplicates.mode.emptyFolders': 'Carpetas vacías',
+  'duplicates.mode.emptyFoldersHint':
+    'Carpetas anidadas sin archivos ni subcarpetas no vacías, de la más profunda a la más superficial. La carpeta raíz analizada nunca se informa.',
+  'duplicates.mode.temporaryFiles': 'Archivos temporales',
+  'duplicates.mode.temporaryFilesHint':
+    'Archivos cuyos nombres terminan en .tmp, .temp, .bak, .old, .part, .partial, .crdownload, .download, ~ o .swp.',
+  'duplicates.mode.invalidSymlinks': 'Enlaces simbólicos rotos',
+  'duplicates.mode.invalidSymlinksHint':
+    'Enlaces simbólicos cuyo destino no se puede resolver (roto o en bucle). Nunca se siguen los enlaces.',
+  'duplicates.mode.badExtensions': 'Extensión incorrecta',
+  'duplicates.mode.badExtensionsHint':
+    'Archivos cuyos primeros bytes identifican un formato conocido que no coincide con su extensión.',
   'duplicates.form.title': 'Nuevo análisis',
   'duplicates.form.subtitle':
     'Las carpetas se leen una vez. El análisis nunca escribe en ellas.',
@@ -75,6 +90,8 @@ export const duplicatesEs = {
   'duplicates.plan.threshold': 'Umbral',
   'duplicates.plan.topFiles': 'Archivos listados',
   'duplicates.plan.probeLimit': 'Límite de prueba de imagen',
+  'duplicates.plan.folderCap': 'Límite de carpetas',
+  'duplicates.plan.sniffLimit': 'Límite de bytes analizados',
   'duplicates.scan.title': 'Estado del análisis',
   'duplicates.scan.stage.walking': 'Recorriendo carpetas',
   'duplicates.scan.stage.hashing': 'Calculando hashes',
@@ -102,6 +119,8 @@ export const duplicatesEs = {
   'duplicates.totals.scannedSize': 'Tamaño total',
   'duplicates.totals.topFiles': 'Archivos listados',
   'duplicates.totals.broken': 'Archivos dañados',
+  'duplicates.totals.matched': 'Coincidencias',
+  'duplicates.totals.foldersScanned': 'Carpetas analizadas',
   'duplicates.groups.title': 'Grupos',
   'duplicates.similar.maxDistance': 'Peor distancia: {distance} bits',
   'duplicates.similar.distance': '{distance} bits',
@@ -148,6 +167,109 @@ export const duplicatesEs = {
   'duplicates.empty.brokenTitle': 'No se encontraron archivos dañados',
   'duplicates.empty.brokenBody':
     'Todos los archivos probados se decodificaron con su formato esperado. Un archivo que este análisis no puede decodificar se informa con su motivo, nunca se adivina.',
+  'duplicates.empty.emptyFilesTitle': 'No se encontraron archivos vacíos',
+  'duplicates.empty.emptyFilesBody':
+    'Ningún archivo regular de 0 bytes pasó los filtros en estas carpetas.',
+  'duplicates.empty.emptyFoldersTitle': 'No se encontraron carpetas vacías',
+  'duplicates.empty.emptyFoldersBody':
+    'Cada carpeta anidada contiene un archivo o una subcarpeta no vacía.',
+  'duplicates.empty.temporaryFilesTitle': 'No se encontraron archivos temporales',
+  'duplicates.empty.temporaryFilesBody':
+    'Ningún nombre de archivo terminó con un sufijo temporal en estas carpetas.',
+  'duplicates.empty.invalidSymlinksTitle':
+    'No se encontraron enlaces simbólicos rotos',
+  'duplicates.empty.invalidSymlinksBody':
+    'Cada enlace simbólico en estas carpetas resuelve a un destino existente.',
+  'duplicates.empty.badExtensionsTitle':
+    'No se encontraron extensiones incorrectas',
+  'duplicates.empty.badExtensionsBody':
+    'Cada formato de archivo reconocible coincide con su extensión, o el formato no fue lo bastante seguro para compararlo.',
+  'duplicates.emptyFiles.title': 'Archivos vacíos',
+  'duplicates.emptyFolders.title': 'Carpetas vacías',
+  'duplicates.emptyFolders.depth': 'Profundidad {depth}',
+  'duplicates.temporaryFiles.title': 'Archivos temporales',
+  'duplicates.temporaryFiles.suffix': 'Sufijo: {suffix}',
+  'duplicates.invalidSymlinks.title': 'Enlaces simbólicos inválidos',
+  'duplicates.symlink.reason.broken': 'Destino inexistente',
+  'duplicates.symlink.reason.loop': 'Bucle de enlaces simbólicos',
+  'duplicates.symlink.reason.unresolvable': 'Destino no resoluble',
+  'duplicates.symlink.target': 'Destino: {target}',
+  'duplicates.badExtensions.title': 'Extensiones incorrectas',
+  'duplicates.badExtensions.current': 'Extensión .{extension}',
+  'duplicates.badExtensions.actual': 'Detectado {format}',
+  'duplicates.badExtensions.suggested': 'Sugerida .{extension}',
+  'duplicates.cleanup.barTitle': 'Limpiar',
+  'duplicates.cleanup.hint':
+    'Selecciona elementos o elige una política de conservación por grupo. Nada se ejecuta hasta confirmar la vista previa; los archivos seleccionados se mueven a la papelera de la aplicación y se pueden restaurar.',
+  'duplicates.cleanup.selectedCount': '{count} seleccionados',
+  'duplicates.cleanup.itemsOne': '1 elemento',
+  'duplicates.cleanup.itemsMany': '{count} elementos',
+  'duplicates.cleanup.kind.file': 'Archivo',
+  'duplicates.cleanup.kind.directory': 'Carpeta',
+  'duplicates.cleanup.kind.symlink': 'Enlace simbólico',
+  'duplicates.cleanup.clear': 'Limpiar selección',
+  'duplicates.cleanup.references': 'Rutas de referencia (nunca se mueven)',
+  'duplicates.cleanup.referencesPlaceholder':
+    '/ruta/a/conservar, /ruta/a/carpeta',
+  'duplicates.cleanup.referencesHelp':
+    'Opcional, separadas por comas. Los elementos seleccionados que sean o contengan una ruta de referencia se omiten.',
+  'duplicates.cleanup.open': 'Limpiar seleccionados…',
+  'duplicates.cleanup.planning': 'Preparando vista previa…',
+  'duplicates.cleanup.selectHint':
+    'Selecciona al menos un elemento o elige una política de conservación para habilitar la limpieza.',
+  'duplicates.cleanup.selectPath': 'Seleccionar {path} para limpieza',
+  'duplicates.cleanup.policy.label': 'Política de conservación',
+  'duplicates.cleanup.policy.aria': 'Política de conservación para {name}',
+  'duplicates.cleanup.policy.none': 'Selección manual',
+  'duplicates.cleanup.policy.keepOldest': 'Conservar el más antiguo, seleccionar el resto',
+  'duplicates.cleanup.policy.keepNewest': 'Conservar el más reciente, seleccionar el resto',
+  'duplicates.cleanup.policy.keepLargest': 'Conservar el más grande, seleccionar el resto',
+  'duplicates.cleanup.policy.keepSmallest': 'Conservar el más chico, seleccionar el resto',
+  'duplicates.cleanup.policy.keepShortestPath': 'Conservar la ruta más corta, seleccionar el resto',
+  'duplicates.cleanup.policy.active': 'Política: {policy}',
+  'duplicates.cleanup.modal.title':
+    '¿Mover los elementos seleccionados a la papelera de la aplicación?',
+  'duplicates.cleanup.modal.action':
+    'Acción: mover a la papelera de la aplicación — se puede deshacer desde Papelera e historial. Las carpetas vacías se quitan y se recrean al restaurar.',
+  'duplicates.cleanup.modal.summary': '{items} · {size}',
+  'duplicates.cleanup.modal.preview': 'Elementos a limpiar',
+  'duplicates.cleanup.modal.truncated':
+    'Mostrando los primeros {shown} de {total} elementos.',
+  'duplicates.cleanup.modal.warnings': 'Omitidos al planificar',
+  'duplicates.cleanup.modal.nothing':
+    'No hay nada para limpiar con esta selección. Ajusta la selección o las rutas de referencia.',
+  'duplicates.cleanup.modal.cancel': 'Cancelar',
+  'duplicates.cleanup.modal.confirm': 'Mover a la papelera',
+  'duplicates.cleanup.modal.confirming': 'Moviendo…',
+  'duplicates.cleanup.result.title': 'Limpieza completada',
+  'duplicates.cleanup.result.summary':
+    'Se movieron {count} elementos ({size}) a la papelera de la aplicación.',
+  'duplicates.cleanup.result.skipped': 'Se omitieron {count} elementos.',
+  'duplicates.cleanup.result.restore': 'Deshacer — restaurar desde la papelera',
+  'duplicates.cleanup.result.restoring': 'Restaurando…',
+  'duplicates.cleanup.result.restored': 'Se restauraron {count} elementos.',
+  'duplicates.cleanup.result.restoreFailed':
+    'No se pudo restaurar la limpieza.',
+  'duplicates.cleanup.result.dismiss': 'Cerrar',
+  'duplicates.cleanup.error.plan':
+    'No se pudo preparar la vista previa de limpieza.',
+  'duplicates.cleanup.error.execute': 'No se pudo completar la limpieza.',
+  'duplicates.cleanup.error.staleScan':
+    'El análisis ya no está disponible. Ejecuta un análisis nuevo antes de limpiar.',
+  'duplicates.cleanup.error.nothingSelected':
+    'Selecciona al menos un elemento o una política de conservación primero.',
+  'duplicates.cleanup.skip.missing': 'Ya no existe',
+  'duplicates.cleanup.skip.modified': 'Cambió desde el análisis',
+  'duplicates.cleanup.skip.not_regular': 'Ya no es un archivo regular',
+  'duplicates.cleanup.skip.not_symlink': 'Ya no es un enlace simbólico',
+  'duplicates.cleanup.skip.not_directory': 'Ya no es una carpeta',
+  'duplicates.cleanup.skip.not_empty': 'La carpeta ya no está vacía',
+  'duplicates.cleanup.skip.reference_protected':
+    'Protegido por una ruta de referencia',
+  'duplicates.cleanup.skip.outside_root': 'Fuera de la carpeta analizada',
+  'duplicates.cleanup.skip.changed': 'Cambió desde el análisis',
+  'duplicates.cleanup.skip.unreadable': 'No se puede acceder',
+  'duplicates.cleanup.skip.failed': 'Omitido',
   'duplicates.error.title': 'El análisis falló',
   'duplicates.error.body':
     'No se muestra ningún resultado porque el análisis no terminó. Revisa las carpetas e inténtalo de nuevo.',
@@ -167,6 +289,13 @@ export const duplicatesEs = {
     '{groups} grupos similares · {size} desperdiciados',
   'duplicates.history.bigSummary': '{count} archivos grandes listados',
   'duplicates.history.brokenSummary': '{count} archivos dañados',
+  'duplicates.history.emptyFilesSummary': '{count} archivos vacíos',
+  'duplicates.history.emptyFoldersSummary': '{count} carpetas vacías',
+  'duplicates.history.temporaryFilesSummary': '{count} archivos temporales',
+  'duplicates.history.invalidSymlinksSummary':
+    '{count} enlaces simbólicos inválidos',
+  'duplicates.history.badExtensionsSummary':
+    '{count} extensiones incorrectas',
   'duplicates.history.started': 'Iniciado {time}',
   'duplicates.error.history':
     'No se pudieron listar los análisis anteriores. Abre la aplicación de escritorio para revisarlos.',

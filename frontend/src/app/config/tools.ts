@@ -38,6 +38,7 @@ import {
   LucideShieldCheck as ShieldCheck,
   LucideStamp as Stamp,
   LucideSettings2 as Settings2,
+  LucideSlidersHorizontal as SlidersHorizontal,
   LucideSparkles as Sparkles,
   LucideTimer as Timer,
   LucideTrash2 as Trash2,
@@ -243,7 +244,7 @@ export const DUPLICATES_TOOL: ToolDefinition = {
   ],
 };
 
-/** The sixty-seven conversion tools. Ids mirror the backend toolId contract. */
+/** The sixty-eight conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -760,6 +761,29 @@ export const TOOLS: readonly ToolDefinition[] = [
       'fix',
       'overlap',
       'convert',
+    ],
+  },
+  {
+    id: 'tool.video.remux',
+    name: 'Video Remux',
+    navName: 'Remux',
+    description:
+      'Remux videos without re-encoding: choose tracks, edit tags, embed subtitles and switch containers.',
+    route: '/video-remux',
+    category: 'video',
+    icon: SlidersHorizontal,
+    formats: ['MP4', 'MOV', 'MKV', 'WebM'],
+    keywords: [
+      'video',
+      'remux',
+      'tracks',
+      'streams',
+      'subtitles',
+      'chapters',
+      'container',
+      'mkv',
+      'mp4',
+      'copy',
     ],
   },
   {
@@ -1442,7 +1466,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 74-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 75-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

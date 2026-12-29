@@ -334,6 +334,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'video-remux',
+    loadComponent: () =>
+      import('./components/video-remux/video-remux').then(
+        (m) => m.VideoRemux,
+      ),
+  },
+  {
     path: 'video-audio-sync',
     loadComponent: () =>
       import('./components/video-audio-sync/video-audio-sync').then(

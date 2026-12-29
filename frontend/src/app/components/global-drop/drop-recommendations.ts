@@ -229,6 +229,7 @@ export function recommendDropTools(
       routes.add('/video-merge');
     }
     routes.add('/video-transcribe');
+    routes.add('/video-remux');
     routes.add('/video-audio-sync');
     routes.add('/video-gif');
     routes.add('/video-contact-sheet');

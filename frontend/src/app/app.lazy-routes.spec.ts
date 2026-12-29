@@ -75,6 +75,12 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
     expectText: false,
   },
   {
+    path: '/video-remux',
+    tag: 'app-video-remux',
+    selector: '#video-remux-container',
+    expectText: false,
+  },
+  {
     path: '/video-gif',
     tag: 'app-video-gif',
     selector: '#video-gif-duration',

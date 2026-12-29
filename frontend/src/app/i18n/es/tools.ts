@@ -158,6 +158,11 @@ export const toolsEs = {
   'tools.tool.video.subtitles.description':
     'Convierte, ajusta tiempos y corrige subtítulos SRT, WebVTT y ASS localmente.',
 
+  'tools.tool.video.remux.name': 'Remux de video',
+  'tools.tool.video.remux.navName': 'Remux',
+  'tools.tool.video.remux.description':
+    'Reempaqueta videos sin recodificar: elige pistas, edita etiquetas, incrusta subtítulos y cambia de contenedor.',
+
   'tools.tool.video.audio_sync.name': 'Audio en video',
   'tools.tool.video.audio_sync.navName': 'Audio sync',
   'tools.tool.video.audio_sync.description':

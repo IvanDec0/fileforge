@@ -505,6 +505,10 @@ export class WailsIpc {
     return MediaService.ProbeMedia(path);
   }
 
+  probeVideoStreams(path: string): Promise<Models.VideoStreamInfoResponse> {
+    return MediaService.ProbeVideoStreams(path);
+  }
+
   detectMediaSync(
     req: Models.MediaSyncRequest,
   ): Promise<Models.MediaSyncResponse> {

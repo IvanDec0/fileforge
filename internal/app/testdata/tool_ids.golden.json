@@ -62,6 +62,7 @@
   "tool.video.enhance",
   "tool.video.gif",
   "tool.video.merge",
+  "tool.video.remux",
   "tool.video.subtitles",
   "tool.video.transcribe",
   "tool.video.trim",

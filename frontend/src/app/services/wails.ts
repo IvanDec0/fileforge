@@ -717,6 +717,16 @@ export interface MediaPeaksResponse extends Models.MediaPeaksResponse {
 
 export type MediaProbeResponse = Models.MediaProbeResponse;
 
+export type VideoStreamInfo = Models.VideoStreamInfo;
+export type VideoChapterInfo = Models.VideoChapterInfo;
+
+export interface VideoStreamInfoResponse
+  extends Models.VideoStreamInfoResponse {
+  streams: VideoStreamInfo[];
+  chapters: VideoChapterInfo[];
+  error?: JobError;
+}
+
 export type MediaSyncRequest = Models.MediaSyncRequest;
 
 export type MediaSyncWindow = Models.MediaSyncWindow;
@@ -1653,6 +1663,36 @@ export class Wails {
         frameRate: 0,
         hasVideo: false,
         hasAudio: false,
+      };
+    }
+  }
+
+  /** Enumerates streams and chapters of one video for the remux page. */
+  async probeVideoStreams(path: string): Promise<VideoStreamInfoResponse> {
+    try {
+      const response = await this.ipc.probeVideoStreams(path);
+      return {
+        ...response,
+        streams: response.streams ?? [],
+        chapters: response.chapters ?? [],
+        error: response.error ?? undefined,
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: this.formatMessage('Probe video streams failed', error),
+        path,
+        formatName: '',
+        durationSeconds: 0,
+        bitRate: 0,
+        title: '',
+        streams: [],
+        chapters: [],
+        error: this.defaultError(
+          'EXEC_IO_TRANSIENT',
+          'IPC_PROBE_STREAMS_FAILED',
+          error,
+        ),
       };
     }
   }

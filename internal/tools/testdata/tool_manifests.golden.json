@@ -1957,6 +1957,42 @@
     "maxWorkers": 1
   },
   {
+    "toolId": "tool.video.remux",
+    "name": "Video Remux",
+    "description": "Remux videos without re-encoding: select tracks, edit track tags, embed subtitles and switch containers",
+    "domain": "video",
+    "capability": "tool.video.remux",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": false,
+    "inputExtensions": [
+      "mp4",
+      "mov",
+      "mkv",
+      "webm"
+    ],
+    "outputExtensions": [
+      "mp4",
+      "mov",
+      "mkv",
+      "webm"
+    ],
+    "runtimeDependencies": [
+      "ffmpeg",
+      "ffprobe"
+    ],
+    "tags": [
+      "video",
+      "remux",
+      "tracks",
+      "subtitles",
+      "chapters",
+      "ffmpeg"
+    ],
+    "resourceClass": "external",
+    "maxWorkers": 1
+  },
+  {
     "toolId": "tool.video.subtitles",
     "name": "Video Subtitles",
     "description": "Convert, retime and fix SRT, WebVTT and ASS subtitles locally",

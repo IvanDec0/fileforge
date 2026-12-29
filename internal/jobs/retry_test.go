@@ -50,6 +50,7 @@ var registeredToolIDs = []string{
 	"tool.video.anonymize",
 	"tool.video.transcribe",
 	"tool.video.subtitles",
+	"tool.video.remux",
 	"tool.audio.extract",
 	"tool.audio.convert",
 	"tool.audio.normalize",
@@ -265,6 +266,10 @@ func TestIsRetryableErrorMatchesEmittedDetailCodes(t *testing.T) {
 		{name: "subtitle parse failed", toolID: "tool.video.subtitles", detailCode: "VIDEO_SUBTITLE_PARSE_FAILED", want: false},
 		{name: "subtitle verify failed", toolID: "tool.video.subtitles", detailCode: "VIDEO_SUBTITLE_VERIFY_FAILED", want: false},
 		{name: "subtitle cancelled", toolID: "tool.video.subtitles", detailCode: "VIDEO_SUBTITLE_CANCELLED", want: false},
+		{name: "remux failed has no retry allowlist", toolID: "tool.video.remux", detailCode: "VIDEO_REMUX_FAILED", want: false},
+		{name: "remux verify failed", toolID: "tool.video.remux", detailCode: "VIDEO_REMUX_VERIFY_FAILED", want: false},
+		{name: "remux incompatible codec", toolID: "tool.video.remux", detailCode: "VIDEO_REMUX_INCOMPATIBLE_CODEC", want: false},
+		{name: "remux cancelled", toolID: "tool.video.remux", detailCode: "VIDEO_REMUX_CANCELLED", want: false},
 
 		// Deterministic audio codes never retry.
 		{name: "audio runtime missing", toolID: "tool.audio.convert", detailCode: "AUDIO_RUNTIME_UNAVAILABLE", want: false},

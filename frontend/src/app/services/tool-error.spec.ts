@@ -126,6 +126,52 @@ describe('describeToolError', () => {
     expect(verify.action).toBe('none');
   });
 
+  it('maps video remux codes to deterministic copy', () => {
+    const options = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'VIDEO_REMUX_TRACK_INDEX_INVALID',
+      message: 'track index 9 does not exist',
+    });
+    expect(options.kind).toBe('invalidOptions');
+    expect(options.action).toBe('none');
+
+    const incompatible = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'VIDEO_REMUX_INCOMPATIBLE_CODEC',
+      message: 'video codec vp9 cannot be copied into MP4',
+    });
+    expect(incompatible.kind).toBe('invalidOptions');
+
+    const input = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'VIDEO_REMUX_PROBE_FAILED',
+      message: 'ffprobe could not read the video',
+    });
+    expect(input.kind).toBe('invalidInput');
+
+    const unsupported = describeToolError({
+      code: 'UNSUPPORTED_FORMAT',
+      detail_code: 'VIDEO_REMUX_INPUT_UNSUPPORTED',
+      message: 'encrypted media is not supported',
+    });
+    expect(unsupported.kind).toBe('formatUnsupported');
+
+    const dependency = describeToolError({
+      code: 'RUNTIME_DEP_MISSING',
+      detail_code: 'VIDEO_REMUX_FFMPEG_MISSING',
+      message: 'ffmpeg binary was not found in PATH',
+    });
+    expect(dependency.kind).toBe('dependencyMissing');
+
+    const verify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'VIDEO_REMUX_VERIFY_FAILED',
+      message: 'output duration mismatch',
+    });
+    expect(verify.kind).toBe('unclassified');
+    expect(verify.action).toBe('none');
+  });
+
   it('maps output collision detail codes to changeName', () => {
     const copy = describeToolError({
       code: 'VALIDATION_INVALID_INPUT',

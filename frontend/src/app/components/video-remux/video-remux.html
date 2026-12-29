@@ -1,0 +1,532 @@
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div class="page-head-copy">
+        <p class="eyebrow">{{ i18n.t("videoRemux.page.eyebrow") }}</p>
+        <h1 class="page-title">
+          {{ i18n.t("videoRemux.page.titleLead") }}
+          <em>{{ i18n.t("videoRemux.page.titleTail") }}</em>
+        </h1>
+        <p class="page-sub">{{ i18n.t("videoRemux.page.sub") }}</p>
+      </div>
+
+      <span class="badge badge-neutral page-local">
+        <svg
+          [lucideIcon]="shieldIcon"
+          [size]="12"
+          [strokeWidth]="2"
+          aria-hidden="true"
+        ></svg>
+        {{ i18n.t("videoRemux.page.localBadge") }}
+      </span>
+      <app-open-window-action />
+    </div>
+  </header>
+
+  <div class="page-stack">
+    <div class="flow-grid">
+      <section class="panel intake-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">
+              {{ i18n.t("videoRemux.intake.title") }}
+            </h2>
+            <p class="panel-sub">{{ i18n.t("videoRemux.intake.sub") }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ fileCountLabel() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <app-file-drop
+            [accept]="accept"
+            [title]="i18n.t('videoRemux.intake.dropTitle')"
+            [hint]="i18n.t('videoRemux.intake.dropHint')"
+            [ariaLabel]="i18n.t('videoRemux.intake.dropAria')"
+            [nativePicker]="true"
+            (pathsSelected)="onPathsSelected($event)"
+            (browseRequested)="chooseFiles()"
+          ></app-file-drop>
+
+          <div
+            class="toolbar"
+            role="group"
+            [attr.aria-label]="i18n.t('videoRemux.intake.actionsAria')"
+          >
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              (click)="chooseFiles()"
+            >
+              <svg
+                [lucideIcon]="folderIcon"
+                [size]="14"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              {{ i18n.t("videoRemux.intake.choose") }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm toolbar-end"
+              [disabled]="selectedPaths().length === 0"
+              (click)="clear()"
+            >
+              <svg
+                [lucideIcon]="closeIcon"
+                [size]="14"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              {{ i18n.t("videoRemux.intake.clear") }}
+            </button>
+          </div>
+
+          @if (notice(); as note) {
+            <div
+              class="banner error-banner"
+              [class.banner-warning]="note.tone === 'warning'"
+              [class.banner-danger]="note.tone === 'danger'"
+              role="alert"
+            >
+              <svg
+                [lucideIcon]="alertIcon"
+                [size]="16"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              <span>{{ note.text }}</span>
+            </div>
+          }
+
+          @if (fileItems().length > 0) {
+            <app-file-queue
+              [items]="fileItems()"
+              (remove)="removeFile($event)"
+            ></app-file-queue>
+          }
+        </div>
+      </section>
+
+      <section class="panel outcome-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">
+              {{ i18n.t("videoRemux.output.title") }}
+            </h2>
+            <p class="panel-sub">{{ i18n.t("videoRemux.output.sub") }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ outputBadge() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <div class="field">
+            <label class="label" for="video-remux-container">{{
+              i18n.t("videoRemux.container.label")
+            }}</label>
+            <select
+              id="video-remux-container"
+              class="select"
+              (change)="onContainerChange($event)"
+            >
+              @for (option of containers; track option) {
+                <option [value]="option" [selected]="option === container()">
+                  {{ containerLabel(option) }}
+                </option>
+              }
+            </select>
+            <p class="field-help">
+              {{ i18n.t("videoRemux.container.help") }}
+            </p>
+          </div>
+
+          @if (probeState() === "loading") {
+            <p class="field-help remux-probe-state" role="status">
+              {{ i18n.t("videoRemux.probe.loading") }}
+            </p>
+          }
+
+          @if (probeState() === "error") {
+            <div class="banner banner-danger error-banner" role="alert">
+              <svg
+                [lucideIcon]="alertIcon"
+                [size]="16"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              <div class="banner-copy">
+                <strong>{{ i18n.t("videoRemux.probe.error") }}</strong>
+                <span>{{ probeError() }}</span>
+              </div>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                (click)="retryProbe()"
+              >
+                {{ i18n.t("videoRemux.probe.retry") }}
+              </button>
+            </div>
+          }
+
+          @if (probeState() === "ready") {
+            <div
+              class="remux-streams"
+              [attr.aria-label]="i18n.t('videoRemux.tracks.aria')"
+            >
+              <div class="remux-section-head">
+                <h3 class="remux-section-title">
+                  {{ i18n.t("videoRemux.tracks.title") }}
+                </h3>
+                <p class="field-help">
+                  {{ i18n.t("videoRemux.tracks.sub") }}
+                </p>
+              </div>
+
+              @if (tracks().length === 0) {
+                <p class="field-help">
+                  {{ i18n.t("videoRemux.tracks.empty") }}
+                </p>
+              }
+
+              @for (group of groupedTracks(); track group.id) {
+                <div class="remux-stream-group" [attr.data-group]="group.id">
+                  <h4 class="remux-group-title">{{ groupLabel(group.id) }}</h4>
+                  @for (row of group.rows; track row.index) {
+                    <div
+                      class="remux-track-row"
+                      [attr.data-stream-index]="row.index"
+                      [attr.data-stream-type]="row.codecType"
+                    >
+                      <label class="remux-track-toggle">
+                        <input
+                          type="checkbox"
+                          [checked]="
+                            row.codecType === 'attachment'
+                              ? attachmentsSupported() && row.keep
+                              : row.keep
+                          "
+                          [disabled]="
+                            row.codecType === 'attachment' &&
+                            !attachmentsSupported()
+                          "
+                          [attr.aria-label]="
+                            i18n.t('videoRemux.tracks.keep')
+                          "
+                          (change)="onTrackKeepChange(row.index, $event)"
+                        />
+                      </label>
+                      <div class="remux-track-main">
+                        <span class="remux-track-codec">{{
+                          row.codecName
+                        }}</span>
+                        @if (trackDetails(row).length > 0) {
+                          <span class="remux-track-meta">{{
+                            trackDetails(row)
+                          }}</span>
+                        }
+                        @if (row.isDefault) {
+                          <span class="badge badge-neutral">{{
+                            i18n.t("videoRemux.tracks.default")
+                          }}</span>
+                        }
+                        @if (row.forced) {
+                          <span class="badge badge-neutral">{{
+                            i18n.t("videoRemux.tracks.forced")
+                          }}</span>
+                        }
+                      </div>
+                      @if (row.codecType !== "attachment") {
+                        <div class="remux-track-tags">
+                          <label class="remux-tag-field">
+                            <span class="remux-tag-label">{{
+                              i18n.t("videoRemux.tracks.language")
+                            }}</span>
+                            <input
+                              class="input"
+                              type="text"
+                              [value]="row.language"
+                              [placeholder]="
+                                i18n.t(
+                                  'videoRemux.tracks.languagePlaceholder'
+                                )
+                              "
+                              (input)="
+                                onTrackLanguageInput(row.index, $event)
+                              "
+                            />
+                          </label>
+                          <label class="remux-tag-field">
+                            <span class="remux-tag-label">{{
+                              i18n.t("videoRemux.tracks.titleLabel")
+                            }}</span>
+                            <input
+                              class="input"
+                              type="text"
+                              [value]="row.title"
+                              [placeholder]="
+                                i18n.t('videoRemux.tracks.titlePlaceholder')
+                              "
+                              (input)="onTrackTitleInput(row.index, $event)"
+                            />
+                          </label>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
+              @if (!attachmentsSupported() && tracks().some(isAttachment)) {
+                <p class="field-help">
+                  {{ i18n.t("videoRemux.tracks.attachmentsMkvOnly") }}
+                </p>
+              }
+            </div>
+
+            <div class="remux-subtitles">
+              <div class="remux-section-head remux-subtitles-head">
+                <div>
+                  <h3 class="remux-section-title">
+                    {{ i18n.t("videoRemux.subtitles.title") }}
+                  </h3>
+                  <p class="field-help">
+                    {{ i18n.t("videoRemux.subtitles.sub") }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  id="video-remux-add-subtitle"
+                  class="btn btn-secondary btn-sm"
+                  [disabled]="subtitleLimitReached()"
+                  (click)="addSubtitleRow()"
+                >
+                  <svg
+                    [lucideIcon]="addIcon"
+                    [size]="14"
+                    [strokeWidth]="1.75"
+                    aria-hidden="true"
+                  ></svg>
+                  {{ i18n.t("videoRemux.subtitles.add") }}
+                </button>
+              </div>
+
+              @for (row of subtitleRows(); track row.id) {
+                <div class="remux-subtitle-row" [attr.data-subtitle-id]="row.id">
+                  <label class="remux-tag-field remux-subtitle-path">
+                    <span class="remux-tag-label">{{
+                      i18n.t("videoRemux.subtitles.path")
+                    }}</span>
+                    <span class="remux-path-control">
+                      <input
+                        class="input"
+                        type="text"
+                        [id]="'video-remux-subtitle-path-' + row.id"
+                        [value]="row.path"
+                        [placeholder]="
+                          i18n.t('videoRemux.subtitles.pathPlaceholder')
+                        "
+                        (input)="onSubtitleInput(row.id, 'path', $event)"
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm"
+                        (click)="browseSubtitle(row.id)"
+                      >
+                        {{ i18n.t("videoRemux.subtitles.browse") }}
+                      </button>
+                    </span>
+                  </label>
+                  <label class="remux-tag-field">
+                    <span class="remux-tag-label">{{
+                      i18n.t("videoRemux.subtitles.language")
+                    }}</span>
+                    <input
+                      class="input"
+                      type="text"
+                      [value]="row.language"
+                      [placeholder]="
+                        i18n.t('videoRemux.tracks.languagePlaceholder')
+                      "
+                      (input)="onSubtitleInput(row.id, 'language', $event)"
+                    />
+                  </label>
+                  <label class="remux-tag-field">
+                    <span class="remux-tag-label">{{
+                      i18n.t("videoRemux.subtitles.titleLabel")
+                    }}</span>
+                    <input
+                      class="input"
+                      type="text"
+                      [value]="row.title"
+                      [placeholder]="
+                        i18n.t('videoRemux.tracks.titlePlaceholder')
+                      "
+                      (input)="onSubtitleInput(row.id, 'title', $event)"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    class="btn btn-ghost btn-sm remux-subtitle-remove"
+                    [attr.aria-label]="
+                      i18n.t('videoRemux.subtitles.remove')
+                    "
+                    (click)="removeSubtitleRow(row.id)"
+                  >
+                    <svg
+                      [lucideIcon]="removeIcon"
+                      [size]="14"
+                      [strokeWidth]="1.75"
+                      aria-hidden="true"
+                    ></svg>
+                  </button>
+                </div>
+              }
+              <p class="field-help">
+                {{ i18n.t("videoRemux.subtitles.hint") }}
+              </p>
+            </div>
+          }
+
+          @if (videoError(); as error) {
+            <div class="banner banner-warning error-banner" role="alert">
+              <svg
+                [lucideIcon]="alertIcon"
+                [size]="16"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              <span>{{ error }}</span>
+            </div>
+          }
+
+          <p class="field-help">{{ i18n.t("videoRemux.notes.copy") }}</p>
+          <p class="field-help">{{ i18n.t("videoRemux.notes.limits") }}</p>
+
+          <app-output-plan-card
+            [plan]="plan()"
+            [loading]="planLoading()"
+            [destinationLabel]="destinationLabel()"
+            [isDefaultDestination]="isDefaultDestination()"
+            (changeDestination)="chooseOutputFolder()"
+          ></app-output-plan-card>
+
+          @if (!isDefaultDestination()) {
+            <div class="destination-actions">
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                (click)="useOriginalFolders()"
+              >
+                {{ i18n.t("videoRemux.output.useOriginalFolders") }}
+              </button>
+            </div>
+          }
+
+          @if (jobErrorCopy(); as error) {
+            <div class="banner banner-danger error-banner" role="alert">
+              <svg
+                [lucideIcon]="alertIcon"
+                [size]="16"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              <div class="banner-copy">
+                <strong>{{ error.title }}</strong>
+                <span>{{ error.description }}</span>
+              </div>
+            </div>
+          }
+
+          @if (actionMessage(); as message) {
+            <div class="banner banner-warning error-banner" role="alert">
+              <svg
+                [lucideIcon]="alertIcon"
+                [size]="16"
+                [strokeWidth]="1.75"
+                aria-hidden="true"
+              ></svg>
+              <span>{{ message }}</span>
+            </div>
+          }
+
+          @if (actionHelper(); as helper) {
+            <p class="action-helper">{{ helper }}</p>
+          }
+
+          <div class="action-row">
+            <button
+              type="button"
+              class="btn btn-primary btn-lg action-primary"
+              [disabled]="!canRun()"
+              (click)="run()"
+            >
+              {{ primaryLabel() }}
+            </button>
+
+            @if (isPolling()) {
+              <button type="button" class="btn btn-ghost" (click)="cancel()">
+                {{ i18n.t("videoRemux.action.cancel") }}
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+
+    @if (showProgress()) {
+      <section
+        class="panel progress-panel"
+        [attr.aria-label]="i18n.t('videoRemux.progress.aria')"
+      >
+        <div class="panel-body progress-body">
+          <app-job-card [job]="jobResult()"></app-job-card>
+        </div>
+      </section>
+    }
+
+    @if (resultSummary(); as summary) {
+      <div
+        class="banner remux-summary"
+        [class.banner-success]="summary.tone === 'success'"
+        [class.banner-warning]="summary.tone === 'warning'"
+        role="status"
+      >
+        <svg
+          [lucideIcon]="shieldIcon"
+          [size]="16"
+          [strokeWidth]="1.75"
+          aria-hidden="true"
+        ></svg>
+        <div class="banner-copy">
+          <span>{{ summary.text }}</span>
+          @if (summary.warnings.length > 0) {
+            <ul
+              class="remux-warnings"
+              [attr.aria-label]="i18n.t('videoRemux.result.warningsAria')"
+            >
+              @for (warning of summary.warnings; track $index) {
+                <li>{{ warning }}</li>
+              }
+            </ul>
+          }
+        </div>
+      </div>
+    }
+
+    @if (terminalJob(); as job) {
+      <app-result-card
+        [job]="job"
+        [fileInfos]="outputInfos()"
+        [verification]="verification()"
+        [verificationLoading]="verificationLoading()"
+        [verificationUnavailable]="verificationUnavailable()"
+        toolLabel="file"
+        verbPast="remuxed"
+        (open)="onOpen($event)"
+        (reveal)="onReveal($event)"
+        (retryFailed)="retryFailed()"
+        (reset)="reset()"
+        (runAgainStarted)="onRunAgainStarted($event)"
+      ></app-result-card>
+    }
+  </div>
+</div>

@@ -39,6 +39,7 @@ var toolKeys = map[string][]string{
 	"tool.pdf.sign":             {"certificatePath", "privateKeyPath", "password", "reason", "location", "name", "contactInfo", "visible", "page", "x", "y", "width", "height", "fontSize"},
 	"tool.pdf.verify_signature": {"trustBundlePath"},
 	"tool.pdf.compare":          {"mode", "visualDpi", "threshold", "ignoreWhitespace"},
+	"tool.pdf.page_labels":      {"mode", "ranges"},
 	"tool.pdf.redact":           {"terms", "useRegex", "regions", "pages", "stripHiddenLayers", "removeUnsupportedImages", "removeUnsupportedInlineImages"},
 	"tool.pdf.protect":          {"mode", "userPassword", "ownerPassword", "encryption", "permissions"},
 	"tool.pdf.flatten":          {"mode"},

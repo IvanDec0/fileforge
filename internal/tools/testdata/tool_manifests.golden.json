@@ -1172,6 +1172,32 @@
     ]
   },
   {
+    "toolId": "tool.pdf.page_labels",
+    "name": "PDF Page Labels",
+    "description": "Set or clear PDF page labels (roman/alpha/decimal numbering, prefixes and start numbers)",
+    "domain": "pdf",
+    "capability": "tool.pdf.page_labels",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": false,
+    "inputExtensions": [
+      "pdf"
+    ],
+    "outputExtensions": [
+      "pdf"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "pdf",
+      "labels",
+      "page-labels",
+      "numbering",
+      "roman"
+    ],
+    "resourceClass": "cpu",
+    "maxWorkers": 1
+  },
+  {
     "toolId": "tool.pdf.pdfa",
     "name": "PDF/A Converter",
     "description": "Convert PDFs to PDF/A-1b, PDF/A-2b or PDF/A-3b with Ghostscript and validate the result",

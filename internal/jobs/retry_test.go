@@ -39,6 +39,7 @@ var registeredToolIDs = []string{
 	"tool.pdf.verify_signature",
 	"tool.pdf.compare",
 	"tool.pdf.redact",
+	"tool.pdf.page_labels",
 	"tool.doc.docx_to_pdf",
 	"tool.doc.md_to_pdf",
 	"tool.doc.to_markdown",

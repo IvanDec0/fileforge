@@ -28,4 +28,5 @@ func init() {
 	registry.GetGlobalRegistry().SafeRegisterTool(NewVerifySignatureTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewPDFCompareTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewRedactTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewPageLabelsTool())
 }

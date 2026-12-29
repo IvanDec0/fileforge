@@ -169,6 +169,28 @@ func TestImageCompareAcceptsOnlyThresholdAndOutputDir(t *testing.T) {
 	}
 }
 
+func TestPDFPageLabelsAcceptsModeRangesAndOutputDir(t *testing.T) {
+	options := map[string]any{
+		"outputDir": "/tmp",
+		"mode":      "set",
+		"ranges":    `[{"startPage":1,"style":"D","prefix":"","startNumber":1}]`,
+	}
+
+	unknown, keys, found := UnknownKey("tool.pdf.page_labels", options)
+	if !found {
+		t.Fatal("tool.pdf.page_labels is not catalogued")
+	}
+	if unknown != "" {
+		t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+	}
+	if unknown, _, _ := UnknownKey("tool.pdf.page_labels", map[string]any{"threshold": 10}); unknown != "threshold" {
+		t.Fatalf("unknown key = %q, want threshold", unknown)
+	}
+	if !RememberOptions("tool.pdf.page_labels") {
+		t.Fatal("tool.pdf.page_labels options are safe to remember")
+	}
+}
+
 func TestRepairAcceptsOnlyOutputDir(t *testing.T) {
 	unknown, keys, found := UnknownKey("tool.pdf.repair", map[string]any{"outputDir": "/tmp"})
 	if !found {

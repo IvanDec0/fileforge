@@ -35,6 +35,7 @@
   "tool.pdf.nup",
   "tool.pdf.ocr",
   "tool.pdf.optimize",
+  "tool.pdf.page_labels",
   "tool.pdf.pdfa",
   "tool.pdf.protect",
   "tool.pdf.redact",

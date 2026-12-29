@@ -31,6 +31,8 @@ export const toolchainEn = {
     'Downloading the upscale models',
   'toolchain.phase.installingRestore':
     'Downloading the face restoration model',
+  'toolchain.phase.installingErase':
+    'Downloading the object erase model',
   'toolchain.phase.verifying': 'Verifying',
   'toolchain.phase.ready': 'Ready',
   'toolchain.phase.cancelling': 'Cancelling',

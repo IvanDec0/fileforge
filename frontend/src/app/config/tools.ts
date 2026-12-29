@@ -44,6 +44,7 @@ import {
   LucideTimer as Timer,
   LucideTrash2 as Trash2,
   LucideVideo as Video,
+  LucideWand2 as Wand2,
   LucideWorkflow as Workflow,
   LucideWrench as Wrench,
   type LucideIconInput,
@@ -276,7 +277,7 @@ export const SEARCH_TOOL: ToolDefinition = {
   ],
 };
 
-/** The sixty-nine conversion tools. Ids mirror the backend toolId contract. */
+/** The seventy conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -435,6 +436,30 @@ export const TOOLS: readonly ToolDefinition[] = [
       'photo',
       'onnx',
       'restoreformer',
+    ],
+  },
+  {
+    id: 'tool.image.erase',
+    name: 'Erase Objects',
+    navName: 'Erase',
+    description:
+      'Erase objects from photos locally with a pinned LaMa inpainting model.',
+    route: '/image-erase',
+    category: 'image',
+    icon: Wand2,
+    formats: ['PNG', 'JPG', 'WebP'],
+    keywords: [
+      'image',
+      'erase',
+      'inpaint',
+      'inpainting',
+      'object',
+      'objects',
+      'remove',
+      'cleanup',
+      'photo',
+      'lama',
+      'onnx',
     ],
   },
   {
@@ -1519,7 +1544,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates, Search and Settings: the full 77-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates, Search and Settings: the full 78-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

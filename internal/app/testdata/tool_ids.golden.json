@@ -24,6 +24,7 @@
   "tool.image.compress",
   "tool.image.convert",
   "tool.image.crop",
+  "tool.image.erase",
   "tool.image.ocr",
   "tool.image.resize",
   "tool.image.restore",

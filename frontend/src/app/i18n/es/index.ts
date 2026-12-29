@@ -37,6 +37,7 @@ import { imageAnonymizeEs } from './image-anonymize';
 import { imageCompareEs } from './image-compare';
 import { imageUpscaleEs } from './image-upscale';
 import { imageRestoreEs } from './image-restore';
+import { imageEraseEs } from './image-erase';
 import { imageCompressEs } from './image-compress';
 import { imageConverterEs } from './image-converter';
 import { imageCropEs } from './image-crop';
@@ -139,6 +140,7 @@ export const es: Record<TranslationKey, DictionaryValue> = {
   ...imageBackgroundEs,
   ...imageUpscaleEs,
   ...imageRestoreEs,
+  ...imageEraseEs,
   ...imageResizeEs,
   ...imageAnonymizeEs,
   ...imageCompareEs,

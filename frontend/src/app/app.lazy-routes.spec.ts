@@ -177,6 +177,12 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
     expectText: false,
   },
   {
+    path: '/image-erase',
+    tag: 'app-image-erase',
+    selector: '#image-erase-clear-regions',
+    expectText: false,
+  },
+  {
     path: '/image-resize',
     tag: 'app-image-resize',
     selector: '#image-resize-longest-edge',

@@ -123,6 +123,8 @@ export class ToolchainSetup implements OnInit {
         return this.i18n.t('toolchain.phase.installingUpscale');
       case 'restore':
         return this.i18n.t('toolchain.phase.installingRestore');
+      case 'erase':
+        return this.i18n.t('toolchain.phase.installingErase');
       case 'finalize':
         return this.i18n.t('toolchain.phase.verifying');
       case 'ready':

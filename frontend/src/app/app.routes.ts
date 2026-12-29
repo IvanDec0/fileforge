@@ -103,6 +103,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'image-erase',
+    loadComponent: () =>
+      import('./components/image-erase/image-erase').then(
+        (m) => m.ImageErase,
+      ),
+  },
+  {
     path: 'image-resize',
     loadComponent: () =>
       import('./components/image-resize/image-resize').then(

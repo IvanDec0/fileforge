@@ -60,6 +60,11 @@ export const toolsEn = {
   'tools.tool.image.restore.description':
     'Restore faces in photos locally with pinned ONNX models.',
 
+  'tools.tool.image.erase.name': 'Erase Objects',
+  'tools.tool.image.erase.navName': 'Erase',
+  'tools.tool.image.erase.description':
+    'Erase objects from photos locally with a pinned LaMa inpainting model.',
+
   'tools.tool.image.anonymize.name': 'Anonymize Faces',
   'tools.tool.image.anonymize.navName': 'Anonymize',
   'tools.tool.image.anonymize.description':

@@ -58,6 +58,11 @@ export const toolsEs = {
   'tools.tool.image.restore.description':
     'Restaura rostros en fotos localmente con modelos ONNX fijados.',
 
+  'tools.tool.image.erase.name': 'Borrar objetos',
+  'tools.tool.image.erase.navName': 'Borrar',
+  'tools.tool.image.erase.description':
+    'Borra objetos de fotos localmente con un modelo de inpainting LaMa fijado.',
+
   'tools.tool.image.anonymize.name': 'Anonimizar rostros',
   'tools.tool.image.anonymize.navName': 'Anonimizar',
   'tools.tool.image.anonymize.description':

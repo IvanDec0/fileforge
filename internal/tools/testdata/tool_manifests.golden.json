@@ -871,6 +871,44 @@
     ]
   },
   {
+    "toolId": "tool.image.erase",
+    "name": "Erase Objects",
+    "description": "Erase objects from photos locally with a pinned LaMa inpainting model",
+    "domain": "image",
+    "capability": "tool.image.erase",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": false,
+    "inputExtensions": [
+      "jpg",
+      "jpeg",
+      "png",
+      "webp"
+    ],
+    "outputExtensions": [
+      "jpg",
+      "jpeg",
+      "png",
+      "webp"
+    ],
+    "runtimeDependencies": [
+      "erase",
+      "erase-model"
+    ],
+    "tags": [
+      "image",
+      "erase",
+      "inpaint",
+      "inpainting",
+      "lama",
+      "object",
+      "remove",
+      "onnx"
+    ],
+    "resourceClass": "cpu",
+    "maxWorkers": 1
+  },
+  {
     "toolId": "tool.image.ocr",
     "name": "Image OCR",
     "description": "Extract text from images with local Tesseract and optionally write a searchable PDF",

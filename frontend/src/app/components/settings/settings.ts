@@ -239,6 +239,8 @@ export class Settings implements OnInit {
       'anonymize-model',
       'restore',
       'restore-model',
+      'erase',
+      'erase-model',
     ]);
 
     return this.toolchainComponents().some(
@@ -866,6 +868,8 @@ export class Settings implements OnInit {
         return this.i18n.t('toolchain.phase.installingUpscale');
       case 'restore':
         return this.i18n.t('toolchain.phase.installingRestore');
+      case 'erase':
+        return this.i18n.t('toolchain.phase.installingErase');
       case 'finalize':
         return this.i18n.t('toolchain.phase.verifying');
       case 'ready':

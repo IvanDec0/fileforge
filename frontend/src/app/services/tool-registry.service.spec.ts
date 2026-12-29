@@ -19,12 +19,12 @@ describe('ToolRegistryService', () => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
   });
 
-  it('exposes the sixty-nine conversion tools', () => {
-    expect(service.tools.length).toBe(69);
+  it('exposes the seventy conversion tools', () => {
+    expect(service.tools.length).toBe(70);
   });
 
-  it('exposes seventy-seven navigation entries', () => {
-    expect(service.navigation.length).toBe(77);
+  it('exposes seventy-eight navigation entries', () => {
+    expect(service.navigation.length).toBe(78);
     expect(service.navigation[0].route).toBe('/');
     expect(service.navigation[service.navigation.length - 4].route).toBe(
       '/automations',
@@ -134,7 +134,7 @@ describe('ToolRegistryService', () => {
     ).toBe(8);
     expect(
       service.navGroups.find((group) => group.id === 'image')?.items.length,
-    ).toBe(12);
+    ).toBe(13);
     expect(
       service.navGroups.find((group) => group.id === 'pdf')?.items.length,
     ).toBe(26);
@@ -399,8 +399,8 @@ describe('ToolRegistryService', () => {
   it('exposes the recipes as navigation entries outside the tool counts', () => {
     expect(service.recipes.length).toBe(8);
     expect(service.recipeNav.length).toBe(8);
-    expect(service.navigation.length).toBe(77);
-    expect(service.tools.length).toBe(69);
+    expect(service.navigation.length).toBe(78);
+    expect(service.tools.length).toBe(70);
   });
 
   it('registers the search page as a non-tool system entry', () => {

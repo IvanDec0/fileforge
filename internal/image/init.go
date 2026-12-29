@@ -17,6 +17,7 @@ func init() {
 	resizeTool := NewResizeTool()
 	anonymizeTool := NewAnonymizeTool()
 	restoreTool := NewRestoreTool()
+	eraseTool := NewEraseTool()
 	compareTool := NewImageCompareTool()
 
 	registry.GetGlobalRegistry().SafeRegisterTool(adapter)
@@ -30,6 +31,7 @@ func init() {
 	registry.GetGlobalRegistry().SafeRegisterTool(resizeTool)
 	registry.GetGlobalRegistry().SafeRegisterTool(anonymizeTool)
 	registry.GetGlobalRegistry().SafeRegisterTool(restoreTool)
+	registry.GetGlobalRegistry().SafeRegisterTool(eraseTool)
 	registry.GetGlobalRegistry().SafeRegisterTool(compareTool)
 
 	// Optionally log any initialization errors (non-blocking)

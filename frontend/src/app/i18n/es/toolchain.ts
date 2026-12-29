@@ -31,6 +31,8 @@ export const toolchainEs = {
     'Descargando los modelos de ampliación',
   'toolchain.phase.installingRestore':
     'Descargando el modelo de restauración de rostros',
+  'toolchain.phase.installingErase':
+    'Descargando el modelo de borrado de objetos',
   'toolchain.phase.verifying': 'Verificando',
   'toolchain.phase.ready': 'Listo',
   'toolchain.phase.cancelling': 'Cancelando',

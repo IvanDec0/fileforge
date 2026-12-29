@@ -81,6 +81,47 @@ describe('describeToolError', () => {
     expect(verify.action).toBe('none');
   });
 
+  it('maps object erase codes', () => {
+    const runtime = describeToolError({
+      code: 'RUNTIME_DEP_MISSING',
+      detail_code: 'IMAGE_ERASE_RUNTIME_UNAVAILABLE',
+      message: 'runtime missing',
+    });
+    expect(runtime.kind).toBe('dependencyMissing');
+    expect(runtime.action).toBe('installDependency');
+
+    const model = describeToolError({
+      code: 'RUNTIME_DEP_MISSING',
+      detail_code: 'IMAGE_ERASE_MODEL_UNAVAILABLE',
+      message: 'model missing',
+    });
+    expect(model.kind).toBe('dependencyMissing');
+    expect(model.action).toBe('installDependency');
+
+    const regions = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'IMAGE_ERASE_REGIONS_INVALID',
+      message: 'bad regions',
+    });
+    expect(regions.kind).toBe('invalidOptions');
+    expect(regions.action).toBe('none');
+
+    const input = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'IMAGE_ERASE_INPUT_TOO_LARGE',
+      message: 'too large',
+    });
+    expect(input.kind).toBe('invalidInput');
+
+    const verify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'IMAGE_ERASE_VERIFY_FAILED',
+      message: 'verify failed',
+    });
+    expect(verify.kind).toBe('unclassified');
+    expect(verify.action).toBe('none');
+  });
+
   it('maps video enhance codes', () => {
     const options = describeToolError({
       code: 'VALIDATION_INVALID_INPUT',

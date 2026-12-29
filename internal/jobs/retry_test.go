@@ -18,6 +18,7 @@ var registeredToolIDs = []string{
 	"tool.image.watermark",
 	"tool.image.anonymize",
 	"tool.image.restore",
+	"tool.image.erase",
 	"tool.image.resize",
 	"tool.image.compare",
 	"tool.pdf.merge",
@@ -223,6 +224,10 @@ func TestIsRetryableErrorMatchesEmittedDetailCodes(t *testing.T) {
 		{name: "image restore execution", toolID: "tool.image.restore", detailCode: "IMAGE_RESTORE_EXECUTION", want: false},
 		{name: "image restore process", toolID: "tool.image.restore", detailCode: "IMAGE_RESTORE_PROCESS_FAILED", want: false},
 		{name: "image restore verify", toolID: "tool.image.restore", detailCode: "IMAGE_RESTORE_VERIFY_FAILED", want: false},
+		// Object erase is intentionally absent from the retry allowlist.
+		{name: "image erase execution", toolID: "tool.image.erase", detailCode: "IMAGE_ERASE_EXECUTION", want: false},
+		{name: "image erase process", toolID: "tool.image.erase", detailCode: "IMAGE_ERASE_PROCESS_FAILED", want: false},
+		{name: "image erase verify", toolID: "tool.image.erase", detailCode: "IMAGE_ERASE_VERIFY_FAILED", want: false},
 		{name: "image watermark validation", toolID: "tool.image.watermark", detailCode: "IMAGE_WATERMARK_TEXT_REQUIRED", want: false},
 		{name: "image annotate unsupported operation", toolID: "tool.image.annotate", detailCode: "IMAGE_ANNOTATE_OPERATION_UNSUPPORTED", want: false},
 

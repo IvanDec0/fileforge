@@ -14,7 +14,7 @@ import (
 var allChecks = []string{
 	"pdftoppm", "tesseract", "pdftotext", "gs", "verapdf", "sevenzip", "ffmpeg", "ffprobe",
 	"libvips", "heif-read", "avif-read", "avif-write", "cwebp", "pdf2docx",
-	"rembg", "upscale", "anonymize", "whisper",
+	"rembg", "upscale", "anonymize", "restore", "whisper",
 }
 
 var allBinaries = []string{
@@ -68,6 +68,10 @@ func managedReadyRuntime() ManagedRuntime {
 		AnonymizeReason:      "Local face detection engine",
 		AnonymizeModelReady:  true,
 		AnonymizeModelReason: "Local face detection model",
+		RestoreReady:         true,
+		RestoreReason:        "Local face restoration engine",
+		RestoreModelReady:    true,
+		RestoreModelReason:   "Local face restoration model",
 		Whisper: engine.TranscriptionCapabilities{
 			WhisperPath:    "/data/fileforge/toolchain/whisper/whisper-cli",
 			WhisperPresent: true,
@@ -156,6 +160,7 @@ func TestDetectWithAllToolsAvailable(t *testing.T) {
 		"rembg":     false,
 		"upscale":   false,
 		"anonymize": false,
+		"restore":   false,
 		"whisper":   true,
 	}
 	for id, wantRequired := range required {
@@ -195,6 +200,9 @@ func TestDetectWithAllToolsAvailable(t *testing.T) {
 	if got := byID["anonymize"].Detail; got != "Face detection engine and model" {
 		t.Fatalf("unexpected anonymize detail: %q", got)
 	}
+	if got := byID["restore"].Detail; got != "Face restoration engine and models" {
+		t.Fatalf("unexpected restore detail: %q", got)
+	}
 	if got := byID["whisper"].Detail; got != "Model: ggml-medium.bin" {
 		t.Fatalf("unexpected whisper detail: %q", got)
 	}
@@ -206,6 +214,9 @@ func TestDetectWithAllToolsAvailable(t *testing.T) {
 	}
 	if byID["upscale"].Label != "Local upscale engine" {
 		t.Fatalf("unexpected upscale label: %q", byID["upscale"].Label)
+	}
+	if byID["restore"].Label != "Face restoration pack" {
+		t.Fatalf("unexpected restore label: %q", byID["restore"].Label)
 	}
 	if len(response.OCRLanguages) != 2 || response.OCRLanguages[0] != "afr" || response.OCRLanguages[1] != "eng" {
 		t.Fatalf("unexpected OCR languages: %+v", response.OCRLanguages)
@@ -514,6 +525,95 @@ func TestDetectUpscalePackStates(t *testing.T) {
 			}
 			if check.Required {
 				t.Fatal("the upscale components must not gate readiness")
+			}
+			if check.Detail != test.wantDetail {
+				t.Fatalf("detail = %q, want %q", check.Detail, test.wantDetail)
+			}
+			if check.Suggestion != test.wantSuggestion {
+				t.Fatalf("suggestion = %q, want %q", check.Suggestion, test.wantSuggestion)
+			}
+		})
+	}
+}
+
+func TestDetectRestorePackStates(t *testing.T) {
+	tests := []struct {
+		name           string
+		engineReady    bool
+		engineReason   string
+		modelReady     bool
+		modelReason    string
+		detectorReady  bool
+		detectorReason string
+		wantAvailable  bool
+		wantDetail     string
+		wantSuggestion string
+	}{
+		{
+			name:           "engine missing",
+			engineReady:    false,
+			engineReason:   "The local ONNX engine shared by the image packs is not installed. Run Install / repair to download it.",
+			detectorReady:  true,
+			detectorReason: "Local face detection model",
+			wantDetail:     "Not installed",
+			wantSuggestion: "The local ONNX engine shared by the image packs is not installed. Run Install / repair to download it.",
+		},
+		{
+			name:           "model missing",
+			engineReady:    true,
+			engineReason:   "Local face restoration engine",
+			detectorReady:  true,
+			detectorReason: "Local face detection model",
+			modelReason:    "The face restoration model is not installed. Run Install / repair to download it.",
+			wantDetail:     "Engine installed, but the face restoration model is not ready",
+			wantSuggestion: "The face restoration model is not installed. Run Install / repair to download it.",
+		},
+		{
+			name:           "detector missing",
+			engineReady:    true,
+			engineReason:   "Local face restoration engine",
+			modelReady:     true,
+			modelReason:    "Local face restoration model",
+			detectorReady:  false,
+			detectorReason: "The face detection model is not installed. Run Install / repair to download it.",
+			wantDetail:     "Engine and model installed, but the face detection model is not ready",
+			wantSuggestion: "The face detection model is not installed. Run Install / repair to download it.",
+		},
+		{
+			name:           "pack ready",
+			engineReady:    true,
+			engineReason:   "Local face restoration engine",
+			modelReady:     true,
+			modelReason:    "Local face restoration model",
+			detectorReady:  true,
+			detectorReason: "Local face detection model",
+			wantAvailable:  true,
+			wantDetail:     "Face restoration engine and models",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			state := managedReadyRuntime()
+			state.RestoreReady = test.engineReady
+			state.RestoreReason = test.engineReason
+			state.RestoreModelReady = test.modelReady
+			state.RestoreModelReason = test.modelReason
+			state.AnonymizeModelReady = test.detectorReady
+			state.AnonymizeModelReason = test.detectorReason
+
+			opts := baseOptions(
+				fakeLookPath(allBinaries...),
+				fakeOCR(models.OCRCapabilitiesResponse{}),
+			)
+			opts.Managed = fakeManaged(state)
+
+			check := checksByID(t, DetectWith(context.Background(), opts))["restore"]
+			if check.Available != test.wantAvailable {
+				t.Fatalf("available = %t, want %t", check.Available, test.wantAvailable)
+			}
+			if check.Required {
+				t.Fatal("the restore pack must not gate readiness")
 			}
 			if check.Detail != test.wantDetail {
 				t.Fatalf("detail = %q, want %q", check.Detail, test.wantDetail)

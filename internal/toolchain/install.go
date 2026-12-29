@@ -435,7 +435,7 @@ func (s *Service) installPdf2Docx(ctx context.Context, force bool) error {
 
 // componentIDsONNXVenv lists the components that depend on the shared ONNX
 // virtual environment. A venv failure is recorded against all of them.
-var componentIDsONNXVenv = []string{"rembg", "upscale", "anonymize"}
+var componentIDsONNXVenv = []string{"rembg", "upscale", "anonymize", "restore"}
 
 // installONNXPacks creates the shared ONNX environment once and installs the
 // pinned models for both engines. Each engine and each model is an independent
@@ -490,6 +490,15 @@ func (s *Service) installONNXPacks(ctx context.Context, force bool) error {
 		s.recordComponentFailure(err.Error(), "anonymize-model")
 	} else {
 		s.clearComponentFailure("anonymize-model")
+	}
+
+	if err := s.installRestoreModel(ctx, force); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		s.recordComponentFailure(err.Error(), "restore-model")
+	} else {
+		s.clearComponentFailure("restore-model")
 	}
 
 	return nil
@@ -823,6 +832,63 @@ func (s *Service) installFaceModel(ctx context.Context, force bool) error {
 	}
 
 	s.progress(PhaseAnonymize, anonymizeModelEndPercent, "The face detection model is installed.", false)
+
+	return nil
+}
+
+// installRestoreModel downloads the pinned face-restoration model with size and
+// checksum verification. It stages the download next to its destination and
+// publishes it atomically, so a failed download or a bad checksum leaves the
+// previous model untouched.
+func (s *Service) installRestoreModel(ctx context.Context, force bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	spec := restoreModelSpec
+	target := restoreModelPath(s.root)
+	if !force && restoreModelState(s.root) {
+		s.progress(PhaseRestore, restoreModelEndPercent, "The face restoration model is already installed.", false)
+
+		return nil
+	}
+
+	s.progress(PhaseRestore, restoreModelStartPercent, "Downloading the face restoration model…", false)
+
+	modelDir := restoreHomeDir(s.root)
+	if err := os.MkdirAll(modelDir, 0o755); err != nil {
+		return fmt.Errorf("create the face restoration model folder: %w", err)
+	}
+
+	tempFile, err := os.CreateTemp(modelDir, ".fileforge-restore-model-*")
+	if err != nil {
+		return fmt.Errorf("create a temporary face restoration model file: %w", err)
+	}
+	tempPath := tempFile.Name()
+	_ = tempFile.Close()
+	defer func() {
+		_ = os.Remove(tempPath)
+	}()
+
+	if err := s.downloader.DownloadArtifact(ctx, RestoreModelArtifact(), tempPath, s.progressRange(
+		PhaseRestore, "Downloading the face restoration model…",
+		restoreModelStartPercent, restoreModelEndPercent,
+	)); err != nil {
+		return fmt.Errorf("download the face restoration model: %w", err)
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+
+	artifact := Artifact{FileName: spec.FileName, SHA256: spec.SHA256, SizeBytes: spec.SizeBytes}
+	if err := artifact.Verify(tempPath); err != nil {
+		return fmt.Errorf("verify the face restoration model: %w", err)
+	}
+	if err := fsx.ReplaceFile(tempPath, target); err != nil {
+		return fmt.Errorf("install the face restoration model: %w", err)
+	}
+
+	s.progress(PhaseRestore, restoreModelEndPercent, "The face restoration model is installed.", false)
 
 	return nil
 }

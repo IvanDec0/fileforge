@@ -346,6 +346,48 @@ func defaultFaceModelSpec() FaceModelSpec {
 // can substitute a small fake payload; production never overwrites it.
 var faceModelSpec = defaultFaceModelSpec()
 
+// Metadata for the pinned face-restoration model used by the photo restoration
+// tool. It is RestoreFormer++ fp16 weights exported to ONNX by the community
+// repository Saimon8420/restoreformer-pp-web at a commit-pinned revision. The
+// RestoreFormer++ code is Apache-2.0, but the model was trained on FFHQ, whose
+// dataset terms are CC BY-NC-SA: the weights are disclosed as non-commercial
+// provenance and the download is pinned by exact size and SHA-256. The model
+// takes a 512x512 FFHQ-aligned RGB crop normalized to [-1, 1] and exposes 15
+// outputs; the bridge requests output index 0 and clips the result.
+const (
+	restoreModelFileName        = "restoreformer_pp_fp16w.onnx"
+	restoreModelURL             = "https://huggingface.co/Saimon8420/restoreformer-pp-web/resolve/9e5912e04026135bc1a7c8557a2da66f521a7b8e/restoreformer_pp_fp16w.onnx"
+	restoreModelSizeBytes int64 = 147524528
+	restoreModelSHA256          = "1242189ac358f6eb05952f82c2a8ed01c0b03f2c0a6da1fe0f495128fe3d8d8a"
+)
+
+// RestoreModelSpec describes the pinned face-restoration model.
+type RestoreModelSpec struct {
+	FileName  string
+	URL       string
+	SizeBytes int64
+	SHA256    string
+}
+
+// DefaultRestoreModelSpec returns the validated metadata of the pinned face
+// restoration model.
+func DefaultRestoreModelSpec() RestoreModelSpec {
+	return defaultRestoreModelSpec()
+}
+
+func defaultRestoreModelSpec() RestoreModelSpec {
+	return RestoreModelSpec{
+		FileName:  restoreModelFileName,
+		URL:       restoreModelURL,
+		SizeBytes: restoreModelSizeBytes,
+		SHA256:    restoreModelSHA256,
+	}
+}
+
+// restoreModelSpec is the model the installer manages. It is a variable so
+// tests can substitute a small fake payload; production never overwrites it.
+var restoreModelSpec = defaultRestoreModelSpec()
+
 // Supported upscale models. Both models are pinned downloads installed by the
 // standard toolchain; the option values are kept for request and preference
 // compatibility. UpscaleModelAnime is the upstream name of the weight set and

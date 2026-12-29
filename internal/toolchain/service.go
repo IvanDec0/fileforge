@@ -29,6 +29,7 @@ const (
 	PhaseRembg       = "rembg"
 	PhaseUpscale     = "upscale"
 	PhaseAnonymize   = "anonymize"
+	PhaseRestore     = "restore"
 	PhaseFinalize    = "finalize"
 	PhaseReady       = "ready"
 	PhaseCancelled   = "cancelled"
@@ -54,16 +55,18 @@ const (
 	pdf2docxInstallPercent         = 92
 	pdf2docxEndPercent             = 94
 	onnxVenvStartPercent           = 94
-	onnxVenvInstallPercent         = 95
-	onnxVenvEndPercent             = 96
-	rembgModelStartPercent         = 96
-	rembgModelEndPercent           = 97
-	upscaleModelStartPercent       = 97
-	upscaleModelEndPercent         = 98
-	upscaleAnimeModelStartPercent  = 98
-	upscaleAnimeModelEndPercent    = 99
-	anonymizeModelStartPercent     = 99
-	anonymizeModelEndPercent       = 100
+	onnxVenvInstallPercent         = 94
+	onnxVenvEndPercent             = 95
+	rembgModelStartPercent         = 95
+	rembgModelEndPercent           = 96
+	upscaleModelStartPercent       = 96
+	upscaleModelEndPercent         = 97
+	upscaleAnimeModelStartPercent  = 97
+	upscaleAnimeModelEndPercent    = 98
+	anonymizeModelStartPercent     = 98
+	anonymizeModelEndPercent       = 99
+	restoreModelStartPercent       = 99
+	restoreModelEndPercent         = 100
 	readyPercent                   = 100
 
 	condaPackagesMessage = "Installing FFmpeg, Tesseract, Poppler, Ghostscript and Python…"

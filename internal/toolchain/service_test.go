@@ -356,7 +356,47 @@ func linuxToolchainPayloads(t *testing.T) map[string][]byte {
 		rembgURL:                  fakeRembgModelPayload(t),
 		upscaleModelSpec.URL:      fakeUpscaleModelPayload(t),
 		upscaleAnimeModelSpec.URL: fakeUpscaleAnimeModelPayload(t),
+		faceModelSpec.URL:         fakeFaceModelPayload(t),
+		restoreModelSpec.URL:      fakeRestoreModelPayload(t),
 	}
+}
+
+// fakeFaceModelPayload substitutes a small YuNet payload and its checksum so
+// install tests never download the real face detection model.
+func fakeFaceModelPayload(t *testing.T) []byte {
+	t.Helper()
+
+	payload := []byte("fake yunet face detection onnx graph")
+
+	original := faceModelSpec
+	injected := faceModelSpec
+	injected.SizeBytes = int64(len(payload))
+	injected.SHA256 = fmt.Sprintf("%x", sha256.Sum256(payload))
+	faceModelSpec = injected
+	t.Cleanup(func() {
+		faceModelSpec = original
+	})
+
+	return payload
+}
+
+// fakeRestoreModelPayload substitutes a small restoration model payload and
+// its checksums so install tests never download the 147 MB weights.
+func fakeRestoreModelPayload(t *testing.T) []byte {
+	t.Helper()
+
+	payload := []byte("fake restoreformer++ onnx weights")
+
+	original := restoreModelSpec
+	injected := restoreModelSpec
+	injected.SizeBytes = int64(len(payload))
+	injected.SHA256 = fmt.Sprintf("%x", sha256.Sum256(payload))
+	restoreModelSpec = injected
+	t.Cleanup(func() {
+		restoreModelSpec = original
+	})
+
+	return payload
 }
 
 // fakeUpscaleModelPayload returns a small stand-in zip with the pinned model
@@ -532,7 +572,7 @@ func TestStatusBeforeInstall(t *testing.T) {
 		"ghostscript", "yt-dlp", "deno", "whisper-cli", "whisper-model",
 		"tesseract-eng", "tesseract-spa", "tesseract-pdf", "pdf2docx", "rembg",
 		"rembg-model", "upscale", "upscale-model", "upscale-anime-model",
-		"anonymize", "anonymize-model",
+		"anonymize", "anonymize-model", "restore", "restore-model",
 	}
 	if len(status.Components) != len(expected) {
 		t.Fatalf("expected %d components, got %d: %+v", len(expected), len(status.Components), status.Components)
@@ -549,20 +589,20 @@ func TestStatusBeforeInstall(t *testing.T) {
 	if !byID["ffmpeg"].Required || !byID["whisper-model"].Required || !byID["tesseract-eng"].Required || !byID["tesseract-pdf"].Required {
 		t.Fatal("expected ffmpeg, whisper-model, tesseract-eng and tesseract-pdf to be required")
 	}
-	if byID["micromamba"].Required || byID["ghostscript"].Required || byID["pdftotext"].Required || byID["pdf2docx"].Required || byID["rembg"].Required || byID["rembg-model"].Required || byID["upscale"].Required || byID["upscale-model"].Required || byID["upscale-anime-model"].Required || byID["yt-dlp"].Required || byID["deno"].Required {
-		t.Fatal("expected micromamba, ghostscript, pdftotext, pdf2docx, rembg, rembg-model, upscale, the upscale models, yt-dlp and deno to be optional")
+	if byID["micromamba"].Required || byID["ghostscript"].Required || byID["pdftotext"].Required || byID["pdf2docx"].Required || byID["rembg"].Required || byID["rembg-model"].Required || byID["upscale"].Required || byID["upscale-model"].Required || byID["upscale-anime-model"].Required || byID["anonymize"].Required || byID["anonymize-model"].Required || byID["restore"].Required || byID["restore-model"].Required || byID["yt-dlp"].Required || byID["deno"].Required {
+		t.Fatal("expected micromamba, ghostscript, pdftotext, pdf2docx, rembg, rembg-model, upscale, the upscale models, anonymize, restore, yt-dlp and deno to be optional")
 	}
-	// The upscale engine and both models are part of the standard install set
+	// The ONNX engines and their models are part of the standard install set
 	// but never gate readiness.
-	for _, id := range []string{"upscale", "upscale-model", "upscale-anime-model"} {
+	for _, id := range []string{"upscale", "upscale-model", "upscale-anime-model", "anonymize", "anonymize-model", "restore", "restore-model"} {
 		if !byID[id].Standard {
 			t.Fatalf("expected component %q to be part of the standard install set", id)
 		}
 	}
 	if byID["rembg-model"].Standard || byID["pdf2docx"].Standard {
-		t.Fatal("only the upscale components are standard in this scope")
+		t.Fatal("only the standard ONNX pack components are standard in this scope")
 	}
-	if byID["rembg"].Path != "" || byID["rembg-model"].Path != "" || byID["upscale"].Path != "" || byID["upscale-model"].Path != "" || byID["upscale-anime-model"].Path != "" {
+	if byID["rembg"].Path != "" || byID["rembg-model"].Path != "" || byID["upscale"].Path != "" || byID["upscale-model"].Path != "" || byID["upscale-anime-model"].Path != "" || byID["anonymize"].Path != "" || byID["anonymize-model"].Path != "" || byID["restore"].Path != "" || byID["restore-model"].Path != "" {
 		t.Fatal("components that are not ready must not expose a path")
 	}
 }
@@ -607,7 +647,7 @@ func TestInstallCreatesReadyToolchain(t *testing.T) {
 	}
 
 	byID := componentsByID(t, status)
-	for _, id := range []string{"ffmpeg", "ffprobe", "tesseract", "pdftoppm", "pdftotext", "ghostscript", "yt-dlp", "deno", "whisper-cli", "whisper-model", "tesseract-eng", "tesseract-spa", "pdf2docx", "rembg", "rembg-model", "upscale", "upscale-model"} {
+	for _, id := range []string{"ffmpeg", "ffprobe", "tesseract", "pdftoppm", "pdftotext", "ghostscript", "yt-dlp", "deno", "whisper-cli", "whisper-model", "tesseract-eng", "tesseract-spa", "pdf2docx", "rembg", "rembg-model", "upscale", "upscale-model", "upscale-anime-model", "anonymize", "anonymize-model", "restore", "restore-model"} {
 		component := byID[id]
 		if !component.Ready {
 			t.Fatalf("component %q is not ready: %+v", id, component)
@@ -643,6 +683,8 @@ func TestInstallCreatesReadyToolchain(t *testing.T) {
 		upscaleModelONNXPath(root),
 		filepath.Join(upscaleModelDir(root), upscaleModelDataFileName),
 		upscaleAnimeModelPath(root),
+		anonymizeModelPath(root),
+		restoreModelPath(root),
 	}
 	for _, path := range requiredFiles {
 		info, err := os.Stat(path)
@@ -1588,9 +1630,9 @@ func TestRembgVenvIsOptionalAndRepairs(t *testing.T) {
 	if !strings.Contains(component.Detail, "Install / repair") {
 		t.Fatalf("expected a repair detail, got %+v", component)
 	}
-	// The shared venv is the engine for both ONNX tools: losing it must report
-	// both engines as missing without making the toolchain unready.
-	for _, id := range []string{"rembg", "upscale"} {
+	// The shared venv is the engine for every ONNX tool: losing it must report
+	// all engines as missing without making the toolchain unready.
+	for _, id := range []string{"rembg", "upscale", "anonymize", "restore"} {
 		if byID[id].Ready {
 			t.Fatalf("expected %q to report the missing shared ONNX venv, got %+v", id, byID[id])
 		}
@@ -1805,7 +1847,7 @@ func TestRembgVenvSkipAndForceContract(t *testing.T) {
 	if !status.Ready {
 		t.Fatalf("the rest of the toolchain must stay ready: %+v", status)
 	}
-	for _, id := range []string{"rembg", "upscale"} {
+	for _, id := range []string{"rembg", "upscale", "anonymize", "restore"} {
 		component := componentsByID(t, status)[id]
 		if component.Ready {
 			t.Fatalf("a failed rebuild must not report %q as ready: %+v", id, component)

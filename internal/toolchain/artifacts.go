@@ -19,6 +19,8 @@ import (
 //     fc16ebd8b0c10d971d3513d564d01e29.
 //   - upscale: SHA-256 computed on 2026-11-27 from the Qualcomm AI Hub Models
 //     v0.67.0 ONNX float archive and its extracted files.
+//   - restore: SHA-256 and size of the commit-pinned RestoreFormer++ fp16w ONNX
+//     export from Saimon8420/restoreformer-pp-web on Hugging Face.
 
 const (
 	// MicromambaReleaseTag pins the micromamba release. The previous code used
@@ -206,6 +208,19 @@ func RembgModelArtifact() Artifact {
 // faceModelSpec so tests can substitute a small fake payload.
 func FaceModelArtifact() Artifact {
 	spec := faceModelSpec
+
+	return Artifact{
+		URL:       spec.URL,
+		SHA256:    spec.SHA256,
+		SizeBytes: spec.SizeBytes,
+		FileName:  spec.FileName,
+	}
+}
+
+// RestoreModelArtifact returns the pinned face-restoration model artifact. It
+// reads restoreModelSpec so tests can substitute a small fake payload.
+func RestoreModelArtifact() Artifact {
+	spec := restoreModelSpec
 
 	return Artifact{
 		URL:       spec.URL,

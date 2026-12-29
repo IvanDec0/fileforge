@@ -52,6 +52,10 @@ type ManagedRuntime struct {
 	AnonymizeReason      string
 	AnonymizeModelReady  bool
 	AnonymizeModelReason string
+	RestoreReady         bool
+	RestoreReason        string
+	RestoreModelReady    bool
+	RestoreModelReason   string
 	Whisper              engine.TranscriptionCapabilities
 }
 
@@ -203,6 +207,27 @@ func DetectWith(ctx context.Context, opts Options) models.LocalCapabilitiesRespo
 	case !managedState.AnonymizeModelReady:
 		anonymizeDetail = "Engine installed, but the face detection model is not ready"
 		anonymizeSuggestion = managedReason(managedState.AnonymizeModelReason,
+			"Run Install / repair to download the face detection model.")
+	}
+
+	// Face restoration needs the shared ONNX engine, its own RestoreFormer++
+	// model and the pinned YuNet detector that supplies the face landmarks.
+	restoreAvailable := managedState.RestoreReady && managedState.RestoreModelReady && managedState.AnonymizeModelReady
+	restoreDetail := "Not installed"
+	restoreSuggestion := ""
+	switch {
+	case restoreAvailable:
+		restoreDetail = "Face restoration engine and models"
+	case !managedState.RestoreReady:
+		restoreSuggestion = managedReason(managedState.RestoreReason,
+			"Run Install / repair to install the face restoration engine.")
+	case !managedState.RestoreModelReady:
+		restoreDetail = "Engine installed, but the face restoration model is not ready"
+		restoreSuggestion = managedReason(managedState.RestoreModelReason,
+			"Run Install / repair to download the face restoration model.")
+	case !managedState.AnonymizeModelReady:
+		restoreDetail = "Engine and model installed, but the face detection model is not ready"
+		restoreSuggestion = managedReason(managedState.AnonymizeModelReason,
 			"Run Install / repair to download the face detection model.")
 	}
 
@@ -360,6 +385,14 @@ func DetectWith(ctx context.Context, opts Options) models.LocalCapabilitiesRespo
 			Suggestion: anonymizeSuggestion,
 		},
 		{
+			ID:         "restore",
+			Label:      "Face restoration pack",
+			Available:  restoreAvailable,
+			Required:   false,
+			Detail:     restoreDetail,
+			Suggestion: restoreSuggestion,
+		},
+		{
 			ID:         "whisper",
 			Label:      "Whisper model",
 			Available:  whisperAvailable,
@@ -398,6 +431,8 @@ func detectManagedRuntime() ManagedRuntime {
 	state.UpscaleAnimeReady, state.UpscaleAnimeReason = toolchain.ManagedUpscaleAnimeModelState(dataDir)
 	state.AnonymizeReady, state.AnonymizeReason = toolchain.ManagedAnonymizeRuntimeState(dataDir)
 	state.AnonymizeModelReady, state.AnonymizeModelReason = toolchain.ManagedAnonymizeModelState(dataDir)
+	state.RestoreReady, state.RestoreReason = toolchain.ManagedRestoreRuntimeState(dataDir)
+	state.RestoreModelReady, state.RestoreModelReason = toolchain.ManagedRestoreModelState(dataDir)
 	state.Whisper = engine.DetectTranscriptionCapabilities("", "")
 
 	return state

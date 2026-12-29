@@ -292,6 +292,39 @@ func (s *Service) buildComponents(model string, languages []string, probeVersion
 	}
 	components = append(components, anonymizeModelComponent)
 
+	// The face restoration engine runs on the same shared ONNX environment,
+	// and its pinned model is part of the standard install. It also reuses the
+	// face detection model above to locate faces. None of them gate startup.
+	restoreReady, restoreDetail := restoreRuntimeState(s.root, s.platform.OS)
+	restoreComponent := models.ToolchainComponent{
+		ID:       "restore",
+		Label:    "Face restoration engine",
+		Ready:    restoreReady,
+		Required: false,
+		Standard: true,
+		Detail:   restoreDetail,
+		Error:    s.componentFailure("restore"),
+	}
+	if restoreReady {
+		restoreComponent.Path = onnxVenvPythonPath(s.root, s.platform.OS)
+	}
+	components = append(components, restoreComponent)
+
+	restoreModelReady, restoreModelDetail := restoreModelReadyState(s.root)
+	restoreModelComponent := models.ToolchainComponent{
+		ID:       "restore-model",
+		Label:    "Face restoration model",
+		Ready:    restoreModelReady,
+		Required: false,
+		Standard: true,
+		Detail:   restoreModelDetail,
+		Error:    s.componentFailure("restore-model"),
+	}
+	if restoreModelReady {
+		restoreModelComponent.Path = restoreModelPath(s.root)
+	}
+	components = append(components, restoreModelComponent)
+
 	return components
 }
 

@@ -20,6 +20,7 @@ import (
 //	upscale/              UPSCALE_HOME with models/general/<model>.onnx + .data
 //	                      and models/anime/<model>.onnx
 //	anonymize/            face detection model for the anonymisation tools
+//	restore/              face restoration model for the photo restoration tool
 //	manifest.json
 //
 // The helpers below are the single source of truth for those paths.
@@ -174,6 +175,35 @@ func ManagedAnonymizeRuntimeState(dataDir string) (bool, string) {
 // installed and complete. The reason is user-facing.
 func ManagedAnonymizeModelState(dataDir string) (bool, string) {
 	return anonymizeModelReadyState(ToolchainDir(dataDir))
+}
+
+// ManagedRestorePythonPath returns the interpreter of the shared ONNX virtual
+// environment, which also runs the face restoration bridge.
+func ManagedRestorePythonPath(dataDir string) (string, bool) {
+	path := onnxVenvPythonPath(ToolchainDir(dataDir), runtime.GOOS)
+
+	return path, fileWithContent(path)
+}
+
+// ManagedRestoreModelPath returns the pinned RestoreFormer++ ONNX file when it
+// is present with the expected size.
+func ManagedRestoreModelPath(dataDir string) (string, bool) {
+	root := ToolchainDir(dataDir)
+	path := restoreModelPath(root)
+
+	return path, restoreModelState(root)
+}
+
+// ManagedRestoreRuntimeState reports whether the shared ONNX engine is
+// installed and verified.
+func ManagedRestoreRuntimeState(dataDir string) (bool, string) {
+	return restoreRuntimeState(ToolchainDir(dataDir), runtime.GOOS)
+}
+
+// ManagedRestoreModelState reports whether the pinned face restoration model is
+// installed and complete. The reason is user-facing.
+func ManagedRestoreModelState(dataDir string) (bool, string) {
+	return restoreModelReadyState(ToolchainDir(dataDir))
 }
 
 // tessdataPDFAssets lists the Tesseract data files required by the searchable
@@ -425,16 +455,16 @@ func onnxPackagesInstalled(root, goos string) bool {
 // reason names the shared environment so both engines report the same cause.
 func onnxRuntimeState(root, goos string) (bool, string) {
 	if !fileWithContent(onnxVenvPythonPath(root, goos)) {
-		return false, "The local ONNX engine shared by background removal and upscaling is not installed. Run Install / repair to download it."
+		return false, "The local ONNX engine shared by the image packs is not installed. Run Install / repair to download it."
 	}
 	if !onnxPackagesInstalled(root, goos) {
-		return false, "The local ONNX engine shared by background removal and upscaling is incomplete. Run Install / repair to repair it."
+		return false, "The local ONNX engine shared by the image packs is incomplete. Run Install / repair to repair it."
 	}
 	if !fileWithContent(onnxReadyFilePath(root)) {
-		return false, "The local ONNX engine shared by background removal and upscaling is not verified. Run Install / repair to repair it."
+		return false, "The local ONNX engine shared by the image packs is not verified. Run Install / repair to repair it."
 	}
 
-	return true, "Local ONNX engine (shared by background removal and upscaling)"
+	return true, "Local ONNX engine (shared by the image packs)"
 }
 
 // rembgRuntimeState verifies the background removal engine, which runs on the
@@ -605,6 +635,46 @@ func anonymizeRuntimeState(root, goos string) (bool, string) {
 	ready, reason := onnxRuntimeState(root, goos)
 	if ready {
 		return true, "Local face detection engine"
+	}
+
+	return false, reason
+}
+
+// restoreHomeDir returns the folder that holds the face restoration model.
+func restoreHomeDir(root string) string {
+	return filepath.Join(root, "restore")
+}
+
+// restoreModelPath returns the pinned RestoreFormer++ ONNX file.
+func restoreModelPath(root string) string {
+	return filepath.Join(restoreHomeDir(root), restoreModelSpec.FileName)
+}
+
+// restoreModelState reports whether the pinned model is present with its exact
+// size. The checksum is only verified during install because hashing the file
+// on every status poll would be wasteful.
+func restoreModelState(root string) bool {
+	return fileHasExactSize(restoreModelPath(root), restoreModelSpec.SizeBytes)
+}
+
+// restoreModelReadyState is the user-facing readiness of the pinned model.
+func restoreModelReadyState(root string) (bool, string) {
+	if restoreModelState(root) {
+		return true, "Local face restoration model"
+	}
+	if fileWithContent(restoreModelPath(root)) {
+		return false, "The face restoration model is incomplete. Run Install / repair to download it again."
+	}
+
+	return false, "The face restoration model is not installed. Run Install / repair to download it."
+}
+
+// restoreRuntimeState verifies the face restoration engine, which runs on the
+// shared ONNX environment.
+func restoreRuntimeState(root, goos string) (bool, string) {
+	ready, reason := onnxRuntimeState(root, goos)
+	if ready {
+		return true, "Local face restoration engine"
 	}
 
 	return false, reason

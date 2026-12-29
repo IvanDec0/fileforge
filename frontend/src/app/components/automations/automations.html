@@ -191,7 +191,7 @@
                 <ul class="automation-template-descriptor-list">
                   @for (
                     descriptor of template.rules;
-                    track descriptor.recipeId
+                    track descriptor.name
                   ) {
                     <li class="automation-template-descriptor">
                       <span class="automation-template-descriptor-name">
@@ -199,6 +199,9 @@
                       </span>
                       <span class="automation-template-descriptor-ext mono">
                         {{ templateDescriptorExtensions(descriptor) }}
+                      </span>
+                      <span class="automation-template-descriptor-steps">
+                        {{ templateDescriptorSteps(descriptor) }}
                       </span>
                     </li>
                   }
@@ -233,16 +236,16 @@
                             {{ rule.name }}
                           </span>
                           <span class="automation-template-rule-recipe">
-                            {{ templateRuleRecipeLabel(rule) }}
+                            {{ templateRuleStepsLabel(rule) }}
                           </span>
                           <span class="automation-template-rule-ext mono">
-                            {{ templateRuleExtensions(rule) }}
+                            {{ rule.extensions?.length ? (rule.extensions ?? []).join(' · ') : '' }}
                           </span>
                           <span
                             class="automation-template-rule-dest mono"
-                            [title]="rule.outputDir"
+                            [title]="templateRuleDestination(rule)"
                           >
-                            {{ rule.outputDir }}
+                            {{ templateRuleDestination(rule) }}
                           </span>
                         </li>
                       }
@@ -360,27 +363,6 @@
           </div>
 
           <div class="field">
-            <label class="label" for="automation-action">{{
-              i18n.t('automations.form.action')
-            }}</label>
-            <select
-              id="automation-action"
-              class="select automation-action"
-              (change)="onActionChange($event)"
-            >
-              <option value="recipe" [selected]="formAction() === 'recipe'">
-                {{ i18n.t('automations.form.actionRecipe') }}
-              </option>
-              <option value="organize" [selected]="formAction() === 'organize'">
-                {{ i18n.t('automations.form.actionOrganize') }}
-              </option>
-            </select>
-            <p class="field-help">
-              {{ i18n.t('automations.form.actionHelp') }}
-            </p>
-          </div>
-
-          <div class="field">
             <span class="label">{{ i18n.t('automations.form.watchFolder') }}</span>
             <div class="automation-path-row">
               <span
@@ -429,41 +411,6 @@
             </p>
           </div>
 
-          @if (!isOrganize()) {
-            <div class="field">
-              <label class="label" for="automation-recipe">{{
-                i18n.t('automations.form.recipe')
-              }}</label>
-              <select
-                id="automation-recipe"
-                class="select"
-                (change)="onRecipeChange($event)"
-              >
-                <option value="" [selected]="formRecipeId() === ''">
-                  {{ i18n.t('automations.form.chooseRecipe') }}
-                </option>
-                @for (recipe of recipes(); track recipe.id) {
-                  <option
-                    [value]="recipe.id"
-                    [selected]="formRecipeId() === recipe.id"
-                  >
-                    {{ recipeLabel(recipe) }}
-                  </option>
-                }
-              </select>
-              @if (acceptedExtensionsHelp(); as help) {
-                <p class="field-help">
-                  {{ i18n.t('automations.form.accepts', { extensions: help }) }}
-                </p>
-              }
-              @if (recipeInvalid()) {
-                <p class="field-help field-error">
-                  {{ i18n.t('automations.validation.recipe') }}
-                </p>
-              }
-            </div>
-          }
-
           <div class="field">
             <label class="label" for="automation-extensions">{{
               i18n.t('automations.form.extensions')
@@ -481,6 +428,9 @@
             />
             <p id="automation-extensions-help" class="field-help">
               {{ i18n.t(extensionsHelpKey()) }}
+              @if (acceptedExtensionsHelp()) {
+                {{ i18n.t('automations.form.accepts', { extensions: acceptedExtensionsHelp() }) }}
+              }
             </p>
           </div>
 
@@ -515,10 +465,7 @@
             aria-labelledby="automation-content-title"
           >
             <div class="automation-content-head">
-              <h3
-                id="automation-content-title"
-                class="automation-content-title"
-              >
+              <h3 id="automation-content-title" class="automation-content-title">
                 {{ i18n.t('automations.form.contentTitle') }}
               </h3>
               <p class="field-help">
@@ -565,9 +512,7 @@
               @if (formDocumentText().length > 0) {
                 <ul
                   class="automation-chips"
-                  [attr.aria-label]="
-                    i18n.t('automations.form.documentText')
-                  "
+                  [attr.aria-label]="i18n.t('automations.form.documentText')"
                 >
                   @for (
                     condition of formDocumentText();
@@ -713,16 +658,10 @@
                       [attr.aria-label]="i18n.t('automations.form.sizeUnit')"
                       (change)="onMinSizeUnitChange($event)"
                     >
-                      <option
-                        value="kib"
-                        [selected]="formMinSizeUnit() === 'kib'"
-                      >
+                      <option value="kib" [selected]="formMinSizeUnit() === 'kib'">
                         {{ i18n.t('automations.form.sizeUnitKib') }}
                       </option>
-                      <option
-                        value="mib"
-                        [selected]="formMinSizeUnit() === 'mib'"
-                      >
+                      <option value="mib" [selected]="formMinSizeUnit() === 'mib'">
                         {{ i18n.t('automations.form.sizeUnitMib') }}
                       </option>
                     </select>
@@ -748,16 +687,10 @@
                       [attr.aria-label]="i18n.t('automations.form.sizeUnit')"
                       (change)="onMaxSizeUnitChange($event)"
                     >
-                      <option
-                        value="kib"
-                        [selected]="formMaxSizeUnit() === 'kib'"
-                      >
+                      <option value="kib" [selected]="formMaxSizeUnit() === 'kib'">
                         {{ i18n.t('automations.form.sizeUnitKib') }}
                       </option>
-                      <option
-                        value="mib"
-                        [selected]="formMaxSizeUnit() === 'mib'"
-                      >
+                      <option value="mib" [selected]="formMaxSizeUnit() === 'mib'">
                         {{ i18n.t('automations.form.sizeUnitMib') }}
                       </option>
                     </select>
@@ -799,20 +732,326 @@
             </p>
           </section>
 
-          @if (!isOrganize()) {
+          <section
+            class="automation-steps"
+            aria-labelledby="automation-steps-title"
+          >
+            <div class="automation-steps-head">
+              <div>
+                <h3 id="automation-steps-title" class="automation-steps-title">
+                  {{ i18n.t('automations.form.stepsTitle') }}
+                </h3>
+                <p class="field-help">
+                  {{ i18n.t('automations.form.stepsHelp') }}
+                </p>
+              </div>
+              <div class="automation-steps-add">
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm automation-add-recipe"
+                  [disabled]="stepLimitReached()"
+                  (click)="addRecipeStep()"
+                >
+                  <svg
+                    [lucideIcon]="plusIcon"
+                    [size]="14"
+                    [strokeWidth]="1.75"
+                    aria-hidden="true"
+                  ></svg>
+                  {{ i18n.t('automations.form.addRecipeStep') }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-secondary btn-sm automation-add-organize"
+                  [disabled]="stepLimitReached()"
+                  (click)="addOrganizeStep()"
+                >
+                  <svg
+                    [lucideIcon]="plusIcon"
+                    [size]="14"
+                    [strokeWidth]="1.75"
+                    aria-hidden="true"
+                  ></svg>
+                  {{ i18n.t('automations.form.addOrganizeStep') }}
+                </button>
+              </div>
+            </div>
+
+            @if (formSteps().length === 0) {
+              <p class="field-help field-error automation-steps-empty" role="alert">
+                {{ i18n.t('automations.validation.stepsRequired') }}
+              </p>
+            }
+
+            @for (step of formSteps(); track $index; let i = $index) {
+              <article
+                class="automation-step"
+                [class.automation-step-recipe]="step.kind === 'recipe'"
+                [class.automation-step-organize]="step.kind === 'organize'"
+              >
+                <header class="automation-step-head">
+                  <div class="automation-step-heading">
+                    <span class="automation-step-number mono">{{
+                      i18n.t('automations.step.number', { index: i + 1 })
+                    }}</span>
+                    <span class="badge badge-info">{{
+                      stepTypeLabel(step.kind)
+                    }}</span>
+                  </div>
+                  <div class="automation-step-actions">
+                    <button
+                      type="button"
+                      class="icon-btn automation-step-up"
+                      [disabled]="i === 0"
+                      [attr.aria-label]="
+                        i18n.t('automations.step.moveUpAria', { index: i + 1 })
+                      "
+                      (click)="moveStepUp(i)"
+                    >
+                      <svg
+                        [lucideIcon]="arrowUpIcon"
+                        [size]="14"
+                        [strokeWidth]="1.75"
+                        aria-hidden="true"
+                      ></svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-btn automation-step-down"
+                      [disabled]="i === formSteps().length - 1"
+                      [attr.aria-label]="
+                        i18n.t('automations.step.moveDownAria', { index: i + 1 })
+                      "
+                      (click)="moveStepDown(i)"
+                    >
+                      <svg
+                        [lucideIcon]="arrowDownIcon"
+                        [size]="14"
+                        [strokeWidth]="1.75"
+                        aria-hidden="true"
+                      ></svg>
+                    </button>
+                    <button
+                      type="button"
+                      class="icon-btn automation-step-remove"
+                      [attr.aria-label]="
+                        i18n.t('automations.step.removeAria', { index: i + 1 })
+                      "
+                      (click)="removeStep(i)"
+                    >
+                      <svg
+                        [lucideIcon]="trashIcon"
+                        [size]="14"
+                        [strokeWidth]="1.75"
+                        aria-hidden="true"
+                      ></svg>
+                    </button>
+                  </div>
+                </header>
+
+                @if (step.kind === 'recipe') {
+                  <div class="field">
+                    <label class="label" [attr.for]="'automation-step-' + i + '-recipe'">{{
+                      i18n.t('automations.form.recipe')
+                    }}</label>
+                    <select
+                      [id]="'automation-step-' + i + '-recipe'"
+                      class="select automation-step-recipe-select"
+                      (change)="onStepRecipeChange(i, $event)"
+                    >
+                      <option value="" [selected]="step.recipeId === ''">
+                        {{ i18n.t('automations.form.chooseRecipe') }}
+                      </option>
+                      @for (recipe of recipes(); track recipe.id) {
+                        <option
+                          [value]="recipe.id"
+                          [selected]="step.recipeId === recipe.id"
+                        >
+                          {{ recipeLabel(recipe) }}
+                        </option>
+                      }
+                    </select>
+                    @if (stepRecipeInvalid(i)) {
+                      <p class="field-help field-error automation-step-recipe-error">
+                        {{ i18n.t('automations.validation.recipe') }}
+                      </p>
+                    }
+                  </div>
+
+                  @if (formStepOptionFields(step).length > 0) {
+                    <app-recipe-option-fields
+                      [fields]="formStepOptionFields(step)"
+                      [values]="step.optionValues"
+                      [idPrefix]="'automation-step-' + i + '-option'"
+                      (valueChange)="onStepOptionChange(i, $event)"
+                    />
+                  }
+                } @else {
+                  <div class="field">
+                    <span class="label">{{ i18n.t('automations.form.targetFolder') }}</span>
+                    <div class="automation-path-row">
+                      <span
+                        class="automation-path mono automation-step-target-path"
+                        [class.is-empty]="!step.targetDir"
+                        [title]="step.targetDir"
+                      >
+                        {{ step.targetDir || i18n.t('automations.form.noFolder') }}
+                      </span>
+                      <button
+                        type="button"
+                        class="btn btn-secondary btn-sm automation-step-target"
+                        (click)="chooseStepTargetFolder(i)"
+                      >
+                        <svg
+                          [lucideIcon]="folderIcon"
+                          [size]="14"
+                          [strokeWidth]="1.75"
+                          aria-hidden="true"
+                        ></svg>
+                        {{ i18n.t('automations.form.chooseFolder') }}
+                      </button>
+                    </div>
+                    <p class="field-help">
+                      {{ i18n.t('automations.form.targetFolderHelp') }}
+                    </p>
+                    @if (stepTargetInvalid(i)) {
+                      <p class="field-help field-error automation-step-target-error">
+                        {{ i18n.t('automations.validation.targetFolder') }}
+                      </p>
+                    }
+                  </div>
+
+                  <div class="field">
+                    <label class="label" [attr.for]="'automation-step-' + i + '-folder-template'">{{
+                      i18n.t('automations.form.folderTemplate')
+                    }}</label>
+                    <input
+                      [id]="'automation-step-' + i + '-folder-template'"
+                      class="input mono automation-step-folder-template"
+                      type="text"
+                      autocomplete="off"
+                      spellcheck="false"
+                      [placeholder]="i18n.t('automations.form.folderTemplatePlaceholder')"
+                      [value]="step.folderTemplate"
+                      [attr.aria-invalid]="stepFolderInvalid(i) ? 'true' : null"
+                      (input)="onStepFolderTemplateInput(i, $event)"
+                    />
+                    <div
+                      class="organize-token-buttons"
+                      role="group"
+                      [attr.aria-label]="i18n.t('automations.organize.insertTokenFolderAria')"
+                    >
+                      @for (token of organizeTokens; track token) {
+                        <button
+                          type="button"
+                          class="organize-token-button mono"
+                          (click)="insertStepToken(i, 'folder', token)"
+                        >
+                          {{ '{' + token + '}' }}
+                        </button>
+                      }
+                    </div>
+                    @if (stepFolderInvalid(i)) {
+                      <p class="field-help field-error automation-step-folder-error">
+                        {{ stepFolderError(i) }}
+                      </p>
+                    }
+                  </div>
+
+                  <div class="field">
+                    <label class="label" [attr.for]="'automation-step-' + i + '-name-template'">{{
+                      i18n.t('automations.form.nameTemplate')
+                    }}</label>
+                    <input
+                      [id]="'automation-step-' + i + '-name-template'"
+                      class="input mono automation-step-name-template"
+                      type="text"
+                      autocomplete="off"
+                      spellcheck="false"
+                      [placeholder]="i18n.t('automations.form.nameTemplatePlaceholder')"
+                      [value]="step.nameTemplate"
+                      [attr.aria-invalid]="stepNameInvalid(i) ? 'true' : null"
+                      (input)="onStepNameTemplateInput(i, $event)"
+                    />
+                    <div
+                      class="organize-token-buttons"
+                      role="group"
+                      [attr.aria-label]="i18n.t('automations.organize.insertTokenNameAria')"
+                    >
+                      @for (token of organizeTokens; track token) {
+                        <button
+                          type="button"
+                          class="organize-token-button mono"
+                          (click)="insertStepToken(i, 'name', token)"
+                        >
+                          {{ '{' + token + '}' }}
+                        </button>
+                      }
+                    </div>
+                    @if (stepNameInvalid(i)) {
+                      <p class="field-help field-error automation-step-name-error">
+                        {{ stepNameError(i) }}
+                      </p>
+                    }
+                  </div>
+
+                  <div class="field">
+                    <label class="label" [attr.for]="'automation-step-' + i + '-collision'">{{
+                      i18n.t('automations.form.collisionPolicy')
+                    }}</label>
+                    <select
+                      [id]="'automation-step-' + i + '-collision'"
+                      class="select automation-step-collision"
+                      (change)="onStepCollisionChange(i, $event)"
+                    >
+                      <option value="skip" [selected]="step.collisionPolicy === 'skip'">
+                        {{ i18n.t('automations.form.collisionSkip') }}
+                      </option>
+                      <option value="suffix" [selected]="step.collisionPolicy === 'suffix'">
+                        {{ i18n.t('automations.form.collisionSuffix') }}
+                      </option>
+                    </select>
+                    <p class="field-help">
+                      {{ i18n.t('automations.form.collisionHelp') }}
+                    </p>
+                  </div>
+                }
+              </article>
+            }
+
+            @if (hasOrganizeStep()) {
+              <div class="organize-tokens">
+                <p class="label">{{ i18n.t('automations.organize.tokensTitle') }}</p>
+                <ul class="organize-token-list">
+                  @for (item of tokenHelp(); track item.token) {
+                    <li class="organize-token">
+                      <code class="mono">{{ item.token }}</code>
+                      <span>{{ item.help }}</span>
+                    </li>
+                  }
+                </ul>
+                @if (tokensDependencyMissing()) {
+                  <p
+                    class="field-help field-error automation-token-dependency"
+                    role="alert"
+                  >
+                    {{ tokensDependencyMessage() }}
+                  </p>
+                }
+              </div>
+            }
+          </section>
+
+          @if (hasRecipeStep()) {
             <div class="field">
-              <span class="label">{{
-                i18n.t('automations.form.outputFolder')
-              }}</span>
+              <span class="label">{{ i18n.t('automations.form.outputFolder') }}</span>
               <div class="automation-path-row">
                 <span
                   class="automation-path mono"
                   [class.is-empty]="!formOutputDir()"
                   [title]="formOutputDir()"
                 >
-                  {{
-                    formOutputDir() || i18n.t('automations.form.nextToSource')
-                  }}
+                  {{ formOutputDir() || i18n.t('automations.form.nextToSource') }}
                 </span>
                 <button
                   type="button"
@@ -841,131 +1080,9 @@
                 {{ i18n.t('automations.form.outputFolderHelp') }}
               </p>
             </div>
-          } @else {
-            <div class="field">
-              <span class="label">{{
-                i18n.t('automations.form.targetFolder')
-              }}</span>
-              <div class="automation-path-row">
-                <span
-                  class="automation-path mono automation-target-path"
-                  [class.is-empty]="!formTargetDir()"
-                  [title]="formTargetDir()"
-                >
-                  {{ formTargetDir() || i18n.t('automations.form.noFolder') }}
-                </span>
-                <button
-                  type="button"
-                  class="btn btn-secondary btn-sm automation-target-folder"
-                  (click)="chooseTargetFolder()"
-                >
-                  <svg
-                    [lucideIcon]="folderIcon"
-                    [size]="14"
-                    [strokeWidth]="1.75"
-                    aria-hidden="true"
-                  ></svg>
-                  {{ i18n.t('automations.form.chooseFolder') }}
-                </button>
-              </div>
-              <p class="field-help">
-                {{ i18n.t('automations.form.targetFolderHelp') }}
-              </p>
-              @if (targetDirInvalid()) {
-                <p class="field-help field-error">
-                  {{ i18n.t('automations.validation.targetFolder') }}
-                </p>
-              }
-            </div>
+          }
 
-            <div class="field">
-              <label class="label" for="automation-folder-template">{{
-                i18n.t('automations.form.folderTemplate')
-              }}</label>
-              <input
-                id="automation-folder-template"
-                class="input mono"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                [placeholder]="i18n.t('automations.form.folderTemplatePlaceholder')"
-                [value]="formFolderTemplate()"
-                [attr.aria-invalid]="folderTemplateInvalid() ? 'true' : null"
-                aria-describedby="automation-folder-template-help"
-                (input)="onFolderTemplateInput($event)"
-              />
-              <p id="automation-folder-template-help" class="field-help">
-                {{ i18n.t('automations.form.folderTemplateHelp') }}
-              </p>
-              @if (folderTemplateInvalid()) {
-                <p class="field-help field-error automation-folder-template-error">
-                  {{ folderTemplateError() }}
-                </p>
-              }
-            </div>
-
-            <div class="field">
-              <label class="label" for="automation-name-template">{{
-                i18n.t('automations.form.nameTemplate')
-              }}</label>
-              <input
-                id="automation-name-template"
-                class="input mono"
-                type="text"
-                autocomplete="off"
-                spellcheck="false"
-                [placeholder]="i18n.t('automations.form.nameTemplatePlaceholder')"
-                [value]="formNameTemplate()"
-                [attr.aria-invalid]="nameTemplateInvalid() ? 'true' : null"
-                aria-describedby="automation-name-template-help"
-                (input)="onNameTemplateInput($event)"
-              />
-              <p id="automation-name-template-help" class="field-help">
-                {{ i18n.t('automations.form.nameTemplateHelp') }}
-              </p>
-              @if (nameTemplateInvalid()) {
-                <p class="field-help field-error automation-name-template-error">
-                  {{ nameTemplateError() }}
-                </p>
-              }
-            </div>
-
-            <div class="field">
-              <label class="label" for="automation-collision">{{
-                i18n.t('automations.form.collisionPolicy')
-              }}</label>
-              <select
-                id="automation-collision"
-                class="select automation-collision"
-                (change)="onCollisionChange($event)"
-              >
-                <option value="skip" [selected]="formCollisionPolicy() === 'skip'">
-                  {{ i18n.t('automations.form.collisionSkip') }}
-                </option>
-                <option
-                  value="suffix"
-                  [selected]="formCollisionPolicy() === 'suffix'"
-                >
-                  {{ i18n.t('automations.form.collisionSuffix') }}
-                </option>
-              </select>
-              <p class="field-help">
-                {{ i18n.t('automations.form.collisionHelp') }}
-              </p>
-            </div>
-
-            <div class="organize-tokens">
-              <p class="label">{{ i18n.t('automations.organize.tokensTitle') }}</p>
-              <ul class="organize-token-list">
-                @for (item of tokenHelp(); track item.token) {
-                  <li class="organize-token">
-                    <code class="mono">{{ item.token }}</code>
-                    <span>{{ item.help }}</span>
-                  </li>
-                }
-              </ul>
-            </div>
-
+          @if (hasOrganizeStep()) {
             <section
               class="organize-preview"
               aria-labelledby="automation-preview-title"
@@ -1006,10 +1123,7 @@
               }
 
               @if (previewError(); as message) {
-                <p
-                  class="field-error automation-preview-error"
-                  role="alert"
-                >
+                <p class="field-error automation-preview-error" role="alert">
                   {{ message }}
                 </p>
               }
@@ -1029,6 +1143,23 @@
                   >
                     {{ i18n.t('automations.organize.previewNotStored') }}
                   </p>
+                }
+
+                @if (previewContentTokensDeferred()) {
+                  <p
+                    class="field-help field-warning automation-preview-tokens-deferred"
+                    role="status"
+                  >
+                    {{ i18n.t('automations.organize.contentTokensDeferred') }}
+                  </p>
+                }
+
+                @if (previewWarnings().length > 0) {
+                  <ul class="automation-preview-warnings" role="status">
+                    @for (warning of previewWarnings(); track warning) {
+                      <li>{{ warning }}</li>
+                    }
+                  </ul>
                 }
 
                 <div class="organize-preview-totals">
@@ -1062,50 +1193,86 @@
                     {{ i18n.t('automations.organize.previewEmpty') }}
                   </p>
                 } @else {
-                  <ul
-                    class="organize-preview-list"
-                    [attr.aria-label]="i18n.t('automations.organize.previewListAria')"
-                  >
-                    @for (
-                      move of visiblePreviewMoves();
-                      track move.source + '|' + move.destination
-                    ) {
-                      <li
-                        class="organize-preview-row"
-                        [class.is-skip]="move.action !== 'move'"
-                      >
-                        <span [class]="previewActionClass(move)">{{
-                          previewActionLabel(move)
-                        }}</span>
-                        <div class="organize-preview-paths">
-                          <span
-                            class="organize-preview-source mono"
-                            [title]="move.source"
-                          >
-                            {{ move.source }}
+                  @for (
+                    previewStep of visiblePreviewSteps();
+                    track previewStep.step.stepIndex
+                  ) {
+                    <div class="organize-preview-step">
+                      @if (previewSteps().length > 1) {
+                        <p class="organize-preview-step-head">
+                          <span class="badge badge-neutral">
+                            {{
+                              i18n.t('automations.organize.stepPreview', {
+                                step: previewStep.step.stepIndex,
+                              })
+                            }}
                           </span>
-                          @if (move.action === 'move') {
-                            <span
-                              class="organize-preview-destination mono"
-                              [title]="move.destination"
+                          <span class="mono">{{
+                            previewStep.step.targetDir
+                          }}</span>
+                        </p>
+                      }
+                      @if (previewStep.moves.length > 0) {
+                        <ul
+                          class="organize-preview-list"
+                          [attr.aria-label]="
+                            i18n.t('automations.organize.previewListAria')
+                          "
+                        >
+                          @for (
+                            move of previewStep.moves;
+                            track move.source + '|' + move.destination
+                          ) {
+                            <li
+                              class="organize-preview-row"
+                              [class.is-skip]="move.action !== 'move'"
                             >
-                              <svg
-                                [lucideIcon]="arrowIcon"
-                                [size]="12"
-                                [strokeWidth]="1.75"
-                                aria-hidden="true"
-                              ></svg>
-                              {{ move.destination }}
-                            </span>
-                          } @else if (move.reason) {
-                            <span class="organize-preview-reason">
-                              {{ move.reason }}
-                            </span>
+                              <span
+                                [class]="
+                                  previewActionClass(
+                                    move,
+                                    previewStep.step.stepIndex
+                                  )
+                                "
+                                >{{
+                                  previewActionLabel(
+                                    move,
+                                    previewStep.step.stepIndex
+                                  )
+                                }}</span
+                              >
+                              <div class="organize-preview-paths">
+                                <span
+                                  class="organize-preview-source mono"
+                                  [title]="move.source"
+                                >
+                                  {{ move.source }}
+                                </span>
+                                @if (move.action === 'move') {
+                                  <span
+                                    class="organize-preview-destination mono"
+                                    [title]="move.destination"
+                                  >
+                                    <svg
+                                      [lucideIcon]="arrowIcon"
+                                      [size]="12"
+                                      [strokeWidth]="1.75"
+                                      aria-hidden="true"
+                                    ></svg>
+                                    {{ move.destination }}
+                                  </span>
+                                } @else if (move.reason) {
+                                  <span class="organize-preview-reason">
+                                    {{ move.reason }}
+                                  </span>
+                                }
+                              </div>
+                            </li>
                           }
-                        </div>
-                      </li>
-                    }
-                  </ul>
+                        </ul>
+                      }
+                    </div>
+                  }
 
                   @if (hasMorePreviewMoves()) {
                     <button
@@ -1156,22 +1323,20 @@
             }
           </div>
 
-          @if (!isOrganize()) {
-            <div class="field">
-              <label class="check-row" for="automation-delete-source">
-                <input
-                  id="automation-delete-source"
-                  type="checkbox"
-                  [checked]="formDeleteSource()"
-                  (change)="onDeleteSourceToggle($event)"
-                />
-                {{ i18n.t('automations.form.deleteSource') }}
-              </label>
-              <p class="field-help field-warning">
-                {{ i18n.t('automations.form.deleteSourceHelp') }}
-              </p>
-            </div>
-          }
+          <div class="field">
+            <label class="check-row" for="automation-delete-source">
+              <input
+                id="automation-delete-source"
+                type="checkbox"
+                [checked]="formDeleteSource()"
+                (change)="onDeleteSourceToggle($event)"
+              />
+              {{ i18n.t('automations.form.deleteSource') }}
+            </label>
+            <p class="field-help field-warning">
+              {{ i18n.t('automations.form.deleteSourceHelp') }}
+            </p>
+          </div>
 
           @if (formError(); as message) {
             <p
@@ -1219,9 +1384,7 @@
           aria-hidden="true"
         ></svg>
         <strong>{{ i18n.t('automations.empty.title') }}</strong>
-        <p>
-          {{ i18n.t('automations.empty.body') }}
-        </p>
+        <p>{{ i18n.t('automations.empty.body') }}</p>
         <button
           type="button"
           class="btn btn-primary empty-state-action"
@@ -1254,7 +1417,7 @@
               {{ runtimeLabel(rule) }}
             </span>
             <span class="badge badge-info automation-rule-action">{{
-              actionLabel(rule.action)
+              stepCountLabel(rule)
             }}</span>
             @if (ruleNeedsPreview(rule)) {
               <span class="badge badge-warning automation-rule-preview-needed">
@@ -1343,73 +1506,48 @@
               class="field-help field-warning automation-rule-gate"
               role="status"
             >
-              {{
-                ruleGateMessage(rule)
-              }}
+              {{ ruleGateMessage(rule) }}
             </p>
           }
 
-          @if (isOrganizeRule(rule)) {
-            <p class="automation-rule-summary">
-              <span class="automation-rule-summary-action">{{
-                actionLabel(rule.action)
-              }}</span>
-              <svg
-                [lucideIcon]="arrowIcon"
-                [size]="12"
-                [strokeWidth]="1.75"
-                aria-hidden="true"
-              ></svg>
-              <span
-                class="automation-rule-summary-target mono"
-                [title]="targetFolderLabel(rule)"
+          <ol
+            class="automation-rule-steps"
+            [attr.aria-label]="i18n.t('automations.rule.stepsAria')"
+          >
+            @for (step of rule.steps ?? []; track $index; let i = $index) {
+              <li
+                class="automation-rule-step"
+                [class.is-recipe]="step.type === 'recipe'"
+                [class.is-organize]="step.type === 'organize'"
               >
-                {{ targetFolderLabel(rule) }}
-              </span>
-              <span
-                class="automation-rule-summary-template mono"
-                [title]="folderTemplateLabel(rule)"
-              >
-                {{ folderTemplateLabel(rule) }}
-              </span>
-              <span
-                class="automation-rule-summary-template mono"
-                [title]="nameTemplateLabel(rule)"
-              >
-                {{ nameTemplateLabel(rule) }}
-              </span>
-            </p>
-          }
+                <span class="automation-step-number mono">{{ i + 1 }}</span>
+                <span class="automation-rule-step-type">{{
+                  stepTypeLabel(step.type)
+                }}</span>
+                @if (step.type === 'recipe') {
+                  <span class="automation-rule-step-detail">{{
+                    recipeNameById(step.recipeId)
+                  }}</span>
+                } @else {
+                  <span class="automation-rule-step-detail mono" [title]="ruleStepTarget(step)">
+                    {{ ruleStepTarget(step) }}
+                  </span>
+                  <span class="automation-rule-step-template mono">
+                    {{ folderTemplateLabel(step.folderTemplate) }} ·
+                    {{ nameTemplateLabel(step.nameTemplate) }} ·
+                    {{ collisionLabel(step.collisionPolicy) }}
+                  </span>
+                }
+              </li>
+            }
+          </ol>
 
           <dl class="automation-meta">
             <div class="automation-meta-row">
               <dt>{{ i18n.t('automations.form.watchFolder') }}</dt>
               <dd class="mono" [title]="rule.watchDir">{{ rule.watchDir }}</dd>
             </div>
-            @if (isOrganizeRule(rule)) {
-              <div class="automation-meta-row">
-                <dt>{{ i18n.t('automations.form.targetFolder') }}</dt>
-                <dd class="mono" [title]="targetFolderLabel(rule)">
-                  {{ targetFolderLabel(rule) }}
-                </dd>
-              </div>
-              <div class="automation-meta-row">
-                <dt>{{ i18n.t('automations.form.folderTemplate') }}</dt>
-                <dd class="mono">{{ folderTemplateLabel(rule) }}</dd>
-              </div>
-              <div class="automation-meta-row">
-                <dt>{{ i18n.t('automations.form.nameTemplate') }}</dt>
-                <dd class="mono">{{ nameTemplateLabel(rule) }}</dd>
-              </div>
-              <div class="automation-meta-row">
-                <dt>{{ i18n.t('automations.form.collisionPolicy') }}</dt>
-                <dd>{{ collisionLabel(rule) }}</dd>
-              </div>
-            } @else {
-              <div class="automation-meta-row">
-                <dt>{{ i18n.t('automations.form.recipe') }}</dt>
-                <dd>{{ recipeName(rule) }}</dd>
-              </div>
+            @if (ruleHasRecipeStep(rule)) {
               <div class="automation-meta-row">
                 <dt>{{ i18n.t('automations.form.outputFolder') }}</dt>
                 <dd class="mono">{{ outputFolderLabel(rule) }}</dd>
@@ -1596,6 +1734,37 @@
 
                 @if (run.message) {
                   <p class="automation-run-message">{{ run.message }}</p>
+                }
+
+                @if ((run.steps ?? []).length > 0) {
+                  <ol class="automation-run-steps">
+                    @for (
+                      step of run.steps ?? [];
+                      track step.index + ':' + step.type + ':' + step.status
+                    ) {
+                      <li class="automation-run-step">
+                        <span class="automation-run-step-index mono">{{
+                          i18n.t('automations.runs.step', { index: step.index })
+                        }}</span>
+                        <span class="automation-run-step-label">{{
+                          runStepLabel(step)
+                        }}</span>
+                        <span [class]="statusBadgeClass(step.status)">{{
+                          statusLabel(step.status)
+                        }}</span>
+                        @if (runStepDetail(step); as detail) {
+                          <span class="automation-run-step-detail">{{ detail }}</span>
+                        }
+                        @if (runStepOutputNames(step).length > 0) {
+                          <span class="automation-run-step-outputs mono">
+                            @for (output of runStepOutputNames(step); track output) {
+                              <span>{{ output }}</span>
+                            }
+                          </span>
+                        }
+                      </li>
+                    }
+                  </ol>
                 }
 
                 <span class="automation-run-outputs mono">{{

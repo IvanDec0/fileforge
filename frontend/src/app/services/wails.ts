@@ -9,6 +9,39 @@ import type * as UpdateModels from '../../../bindings/fileforge-desktop/internal
 import { LazyReplayStream } from './lazy-replay-stream';
 import { WailsIpc } from './wails-ipc';
 
+/** Narrows an unknown wire steps array into the frontend step result shape. */
+function normalizeAutomationStepResults(raw: unknown): AutomationStepResult[] {
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+
+  return raw
+    .filter((entry): entry is Record<string, unknown> =>
+      Boolean(entry && typeof entry === 'object'),
+    )
+    .map((entry) => ({
+      index: typeof entry['index'] === 'number' ? entry['index'] : 0,
+      type: typeof entry['type'] === 'string' ? entry['type'] : '',
+      name: typeof entry['name'] === 'string' ? entry['name'] : undefined,
+      status: typeof entry['status'] === 'string' ? entry['status'] : '',
+      message:
+        typeof entry['message'] === 'string' ? entry['message'] : undefined,
+      outputs: Array.isArray(entry['outputs'])
+        ? entry['outputs'].filter(
+            (output): output is string => typeof output === 'string',
+          )
+        : undefined,
+      warnings: Array.isArray(entry['warnings'])
+        ? entry['warnings'].filter(
+            (warning): warning is string => typeof warning === 'string',
+          )
+        : undefined,
+      errorCode:
+        typeof entry['errorCode'] === 'string' ? entry['errorCode'] : undefined,
+      error: typeof entry['error'] === 'string' ? entry['error'] : undefined,
+    }));
+}
+
 export type ToolRuntimeStatus = 'enabled' | 'disabled' | 'degraded';
 export type JobMode = 'single' | 'batch';
 export type JobExecutionStatus =
@@ -358,18 +391,26 @@ export interface ImportPresetsResponse extends Models.ImportPresetsResponse {
   error?: JobError;
 }
 
+export type AutomationStep = Models.AutomationStep;
+
+/** Per-step outcome inside a run event or run history record. */
+export interface AutomationStepResult extends Models.AutomationStepResult {
+  outputs?: string[];
+  warnings?: string[];
+}
+
 /**
  * One watch-folder rule. `runtimeStatus`/`runtimeReason` are response-only
  * dynamic state: the backend never persists them.
  */
 export interface AutomationRule extends Models.AutomationRule {
+  steps: AutomationStep[];
   extensions?: string[];
   patterns?: string[];
   documentTextContains?: string[];
   ocrTextContains?: string[];
   minSizeBytes?: number;
   maxSizeBytes?: number;
-  options?: Record<string, unknown>;
   lastOutputs?: string[];
 }
 
@@ -379,7 +420,10 @@ export interface ListAutomationRulesResponse
 }
 
 /** One rule descriptor inside the built-in automation template catalog. */
-export type AutomationTemplateRule = Models.AutomationTemplateRule;
+export interface AutomationTemplateRule extends Models.AutomationTemplateRule {
+  extensions: string[];
+  steps: AutomationStep[];
+}
 
 /** One built-in automation template, offered on the Automations page. */
 export interface AutomationTemplate extends Models.AutomationTemplate {
@@ -415,19 +459,29 @@ export interface AutomationRuleActionResponse
 /** One planned organize move; `destination` is empty for a skipped item. */
 export type OrganizePlannedMove = Models.OrganizePlannedMove;
 
+/** Dry-run plan of one organize step in a rule. */
+export interface AutomationPreviewStep extends Models.AutomationPreviewStep {
+  moves: OrganizePlannedMove[];
+  warnings?: string[];
+}
+
 /**
- * Dry-run plan of an organize rule. The generated model types `moves` as
- * nullable, so the UI contract narrows it to an array.
+ * Dry-run plan of every organize step in a rule. The generated model types
+ * `moves` and `steps` as nullable, so the UI contract narrows them to arrays.
  */
 export interface AutomationOrganizePreviewResponse
   extends Models.AutomationOrganizePreviewResponse {
   moves: OrganizePlannedMove[];
+  steps?: AutomationPreviewStep[];
+  warnings?: string[];
   error?: JobError;
 }
 
 export type AutomationStatusResponse = Models.AutomationStatusResponse;
 
-export type AutomationRunEvent = Models.AutomationRunEvent;
+export interface AutomationRunEvent extends Models.AutomationRunEvent {
+  steps?: AutomationStepResult[];
+}
 
 /**
  * Detected state of the local OCR pipeline. `languages` excludes osd; the UI
@@ -463,6 +517,7 @@ export type AppInfoResponse = Models.AppInfoResponse;
 /** One terminal automation run kept in the local run history. */
 export interface AutomationRunRecord extends Models.AutomationRunRecord {
   outputs?: string[];
+  steps?: AutomationStepResult[];
 }
 
 export interface ListAutomationRunsResponse
@@ -899,6 +954,7 @@ export class Wails {
                   (output): output is string => typeof output === 'string',
                 )
               : [],
+            steps: normalizeAutomationStepResults(candidate.steps),
             at:
               typeof candidate.at === 'number' &&
               Number.isFinite(candidate.at) &&
@@ -2788,6 +2844,12 @@ export class Wails {
       return {
         ...response,
         moves: (response.moves ?? []).map((move) => ({ ...move })),
+        steps: (response.steps ?? []).map((step) => ({
+          ...step,
+          moves: (step.moves ?? []).map((move) => ({ ...move })),
+          warnings: step.warnings ?? undefined,
+        })),
+        warnings: response.warnings ?? undefined,
         error: this.optionalError(response.error),
       };
     } catch (error) {
@@ -2828,6 +2890,7 @@ export class Wails {
         runs: (response.runs ?? []).map((run) => ({
           ...run,
           outputs: run.outputs ?? undefined,
+          steps: normalizeAutomationStepResults(run.steps),
         })),
       };
     } catch (error) {
@@ -2860,6 +2923,7 @@ export class Wails {
           rules: (template.rules ?? []).map((rule) => ({
             ...rule,
             extensions: rule.extensions ?? [],
+            steps: rule.steps ?? [],
           })),
         })),
       };
@@ -3471,11 +3535,14 @@ export class Wails {
   private normalizeAutomationRule(rule: Models.AutomationRule): AutomationRule {
     return {
       ...rule,
+      steps: (rule.steps ?? []).map((step) => ({
+        ...step,
+        options: step.options ?? undefined,
+      })),
       extensions: rule.extensions ?? undefined,
       patterns: rule.patterns ?? undefined,
       documentTextContains: rule.documentTextContains ?? undefined,
       ocrTextContains: rule.ocrTextContains ?? undefined,
-      options: rule.options ?? undefined,
       lastOutputs: rule.lastOutputs ?? undefined,
     };
   }

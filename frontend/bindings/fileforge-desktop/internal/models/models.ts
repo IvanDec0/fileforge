@@ -39,16 +39,18 @@ export interface ApplyPresetResponse {
 }
 
 /**
- * AutomationOrganizePreviewResponse is the dry-run plan of an organize rule. It
- * reports every planned move without touching a file or recording history.
- * PreviewStored is true when the preview configuration matched the saved rule
- * and the hash needed to enable it was stored.
+ * AutomationOrganizePreviewResponse is the dry-run plan of every organize step
+ * in a rule. Moves is the flattened plan and Steps groups it per organize
+ * step. Nothing is moved or recorded. PreviewStored is true when the preview
+ * configuration matched the saved rule and the hash needed to enable it was
+ * stored.
  */
 export interface AutomationOrganizePreviewResponse {
     "success": boolean;
     "message": string;
     "ruleId"?: string;
     "targetDir"?: string;
+    "steps"?: AutomationPreviewStep[] | null;
     "moves": OrganizePlannedMove[] | null;
     "previewHash"?: string;
     "previewStored": boolean;
@@ -59,66 +61,76 @@ export interface AutomationOrganizePreviewResponse {
      * are evaluated when the rule actually runs.
      */
     "contentConditionsDeferred"?: boolean;
+
+    /**
+     * ContentTokensDeferred is true when an organize token needed extracted
+     * text that could not be read during the preview (for example a missing
+     * binary or a recipe output that does not exist yet).
+     */
+    "contentTokensDeferred"?: boolean;
+    "warnings"?: string[] | null;
     "generatedAt"?: number;
     "error"?: JobError | null;
 }
 
 /**
- * AutomationRule is one watch-folder rule: a folder, an accepted input kind
- * and the action that runs for every arriving file. RuntimeStatus and
- * RuntimeReason are response-only dynamic state and are never persisted.
+ * AutomationPreviewStep is the dry-run plan of one organize step. StepIndex is
+ * the 1-based position of the step in the rule.
+ */
+export interface AutomationPreviewStep {
+    "stepIndex": number;
+    "targetDir"?: string;
+    "moves": OrganizePlannedMove[] | null;
+    "warnings"?: string[] | null;
+    "contentTokensDeferred"?: boolean;
+}
+
+/**
+ * AutomationRule is one watch-folder rule: a folder, an accepted input kind,
+ * optional filters and the ordered steps that run for every arriving file.
+ * RuntimeStatus and RuntimeReason are response-only dynamic state and are
+ * never persisted.
  * 
- * Recursive and Patterns are optional filters added after the first release:
- * an older persisted rule has neither key, so it loads with recursion off and
- * no patterns and keeps matching exactly the direct children of its folder.
- * Patterns match the file base name with filepath.Match semantics; recursion
- * comes from Recursive, never from the pattern.
+ * Steps are capped at MaxAutomationSteps and must contain at least one entry.
+ * A rule containing at least one organize step cannot be enabled until a
+ * preview of its exact configuration stored PreviewHash.
  * 
- * Action was added with organize: an older rule loads as AutomationActionRecipe
- * with every organize field empty, so it keeps behaving exactly as before.
+ * Recursive and Patterns are optional filters; a rule persisted before they
+ * existed loads with recursion off and no patterns and keeps matching exactly
+ * the direct children of its folder. Patterns match the file base name with
+ * filepath.Match semantics; recursion comes from Recursive, never from the
+ * pattern.
+ * 
+ * DocumentTextContains applies to PDFs only and is read with pdftotext.
+ * OCRTextContains applies to PDFs and images and is opt-in by its presence; it
+ * runs the managed tesseract on at most 20 pages per file. Both are
+ * case-insensitive substring lists where every entry must match (AND).
  */
 export interface AutomationRule {
     "id": string;
     "name": string;
     "enabled": boolean;
     "watchDir": string;
-    "action"?: string;
-    "recipeId": string;
+    "steps": AutomationStep[] | null;
     "extensions"?: string[] | null;
     "recursive"?: boolean;
     "patterns"?: string[] | null;
-    "outputDir"?: string;
-    "options"?: { [_ in string]?: any } | null;
-    "deleteSource"?: boolean;
 
     /**
-     * Content and size conditions. They are optional and migration-safe: a
-     * rule persisted before they existed has none of these keys, so it keeps
-     * matching exactly by extension and file name.
-     * 
-     * DocumentTextContains applies to PDFs only and is read with pdftotext.
-     * OCRTextContains applies to PDFs and images and is opt-in by its presence;
-     * it runs the managed tesseract on at most 20 pages per file. Both are
-     * case-insensitive substring lists where every entry must match (AND).
+     * OutputDir is the recipe output folder shared by recipe steps. It is
+     * ignored by a rule without recipe steps.
      */
+    "outputDir"?: string;
+    "deleteSource"?: boolean;
     "documentTextContains"?: string[] | null;
     "ocrTextContains"?: string[] | null;
     "minSizeBytes"?: number;
     "maxSizeBytes"?: number;
 
     /**
-     * Organize configuration. It is only used when Action is
-     * AutomationActionOrganize.
-     */
-    "targetDir"?: string;
-    "folderTemplate"?: string;
-    "nameTemplate"?: string;
-    "collisionPolicy"?: string;
-
-    /**
-     * PreviewHash is the hash of the organize configuration that produced the
-     * last successful preview. An organize rule cannot be enabled until this
-     * hash matches the current configuration.
+     * PreviewHash is the hash of the rule configuration that produced the last
+     * successful preview. A rule containing organize steps cannot be enabled
+     * until this hash matches the current configuration.
      */
     "previewHash"?: string;
     "previewedAt"?: number;
@@ -162,6 +174,7 @@ export interface AutomationRunEvent {
     "message": string;
     "errorCode"?: string;
     "outputs"?: string[] | null;
+    "steps"?: AutomationStepResult[] | null;
     "at": number;
 }
 
@@ -179,6 +192,7 @@ export interface AutomationRunRecord {
     "message": string;
     "errorCode"?: string;
     "outputs"?: string[] | null;
+    "steps"?: AutomationStepResult[] | null;
     "at": number;
 }
 
@@ -203,6 +217,41 @@ export interface AutomationStatusResponse {
     "lastStatus"?: string;
     "lastMessage"?: string;
     "lastFile"?: string;
+}
+
+/**
+ * AutomationStep is one ordered operation of a rule. A recipe step carries
+ * RecipeID and optional recipe Options; an organize step carries TargetDir,
+ * FolderTemplate, NameTemplate and CollisionPolicy. Fields that belong to the
+ * other step type are rejected during validation so the persisted shape stays
+ * unambiguous.
+ */
+export interface AutomationStep {
+    "type": string;
+    "recipeId"?: string;
+    "options"?: { [_ in string]?: any } | null;
+    "targetDir"?: string;
+    "folderTemplate"?: string;
+    "nameTemplate"?: string;
+    "collisionPolicy"?: string;
+}
+
+/**
+ * AutomationStepResult is the ordered outcome of one step in a run event or
+ * run record. Index is 1-based so it matches the rule editor. Message carries
+ * the normal outcome; Error carries the failure or cancellation reason and
+ * ErrorCode the stable detail code.
+ */
+export interface AutomationStepResult {
+    "index": number;
+    "type": string;
+    "name"?: string;
+    "status": string;
+    "message"?: string;
+    "outputs"?: string[] | null;
+    "warnings"?: string[] | null;
+    "errorCode"?: string;
+    "error"?: string;
 }
 
 /**
@@ -233,9 +282,9 @@ export interface AutomationTemplateInstallRequest {
  */
 export interface AutomationTemplateRule {
     "name": string;
-    "recipeId": string;
     "extensions": string[] | null;
     "deleteSource": boolean;
+    "steps": AutomationStep[] | null;
 }
 
 export interface CancelJobResponse {

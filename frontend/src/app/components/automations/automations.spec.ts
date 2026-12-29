@@ -24,6 +24,7 @@ import {
   OrganizePlannedMove,
   PreviewAutomationTemplateResponse,
   Recipe,
+  RecipeOptionKind,
   Wails,
 } from '../../services/wails';
 import { detectChanges } from '../../../testing/fixture';
@@ -40,7 +41,18 @@ const EMAIL_RECIPE: Recipe = {
   acceptExtensions: ['pdf'],
   maxInputs: 0,
   steps: [],
-  defaultTargetSizeBytes: 0,
+  defaultTargetSizeBytes: 10485760,
+  optionSchema: [
+    {
+      key: 'targetSizeBytes',
+      label: 'Target size',
+      kind: 'integer' as RecipeOptionKind,
+      unit: 'MB',
+      scale: 1048576,
+      default: 10485760,
+      help: 'Best effort target size.',
+    },
+  ],
   duplicable: false,
 };
 
@@ -50,10 +62,15 @@ function sampleRule(overrides: Partial<AutomationRule> = {}): AutomationRule {
     name: 'Inbox PDFs',
     enabled: true,
     watchDir: '/tmp/inbox',
-    recipeId: EMAIL_RECIPE.id,
+    steps: [
+      {
+        type: 'recipe',
+        recipeId: EMAIL_RECIPE.id,
+        options: { targetSizeBytes: 10485760 },
+      },
+    ],
     extensions: ['pdf'],
     outputDir: '/tmp/out',
-    options: { targetSizeBytes: 10000000 },
     createdAt: 1,
     lastRunAt: LAST_RUN_AT,
     lastStatus: 'success',
@@ -92,6 +109,24 @@ function sampleRun(
     status: 'success',
     message: 'Compressed for email.',
     outputs: ['/tmp/out/history.pdf'],
+    steps: [
+      {
+        index: 1,
+        type: 'recipe',
+        name: 'Email PDF',
+        status: 'success',
+        message: 'Compressed for email.',
+        outputs: ['/tmp/out/history.pdf'],
+      },
+      {
+        index: 2,
+        type: 'organize',
+        name: 'Organize',
+        status: 'success',
+        message: 'Moved to /tmp/library/history.pdf.',
+        outputs: ['/tmp/library/history.pdf'],
+      },
+    ],
     at: HISTORY_RUN_AT,
     ...overrides,
   };
@@ -104,14 +139,17 @@ function sampleOrganizeRule(
   return sampleRule({
     id: 'rule_organize',
     name: 'Sort downloads',
-    action: 'organize',
-    recipeId: '',
+    steps: [
+      {
+        type: 'organize',
+        targetDir: '/tmp/library',
+        folderTemplate: '{year}/{month}',
+        nameTemplate: '{name}-{date}{ext}',
+        collisionPolicy: 'suffix',
+      },
+    ],
     extensions: ['pdf'],
     outputDir: '',
-    targetDir: '/tmp/library',
-    folderTemplate: '{year}/{month}',
-    nameTemplate: '{name}-{date}{ext}',
-    collisionPolicy: 'suffix',
     previewHash: 'preview-hash-1',
     previewedAt: HISTORY_RUN_AT,
     lastMessage: 'Moved to /tmp/library/2026/11/a.pdf.',
@@ -128,15 +166,21 @@ const SCANNED_TEMPLATE: AutomationTemplate = {
   rules: [
     {
       name: 'Scanned images',
-      recipeId: 'recipe.scan_to_pdf',
       extensions: ['png', 'jpg', 'jpeg', 'tif', 'tiff'],
       deleteSource: false,
+      steps: [
+        { type: 'recipe', recipeId: 'recipe.scan_to_pdf' },
+        { type: 'organize', targetDir: 'scanned', collisionPolicy: 'suffix' },
+      ],
     },
     {
       name: 'Scanned PDFs',
-      recipeId: 'recipe.clean_scan',
       extensions: ['pdf'],
       deleteSource: false,
+      steps: [
+        { type: 'recipe', recipeId: 'recipe.clean_scan' },
+        { type: 'organize', targetDir: 'scanned', collisionPolicy: 'suffix' },
+      ],
     },
   ],
 };
@@ -155,9 +199,16 @@ function sampleTemplatePreview(
         name: 'Scanned images',
         enabled: false,
         watchDir: '/tmp/intake',
-        outputDir: '/tmp/intake/scanned',
-        recipeId: 'recipe.scan_to_pdf',
+        outputDir: '',
         extensions: ['png', 'jpg', 'jpeg', 'tif', 'tiff'],
+        steps: [
+          { type: 'recipe', recipeId: 'recipe.scan_to_pdf' },
+          {
+            type: 'organize',
+            targetDir: '/tmp/intake/scanned',
+            collisionPolicy: 'suffix',
+          },
+        ],
         runtimeStatus: 'stopped',
         lastRunAt: 0,
         lastStatus: '',
@@ -170,9 +221,16 @@ function sampleTemplatePreview(
         name: 'Scanned PDFs',
         enabled: false,
         watchDir: '/tmp/intake',
-        outputDir: '/tmp/intake/scanned',
-        recipeId: 'recipe.clean_scan',
+        outputDir: '',
         extensions: ['pdf'],
+        steps: [
+          { type: 'recipe', recipeId: 'recipe.clean_scan' },
+          {
+            type: 'organize',
+            targetDir: '/tmp/intake/scanned',
+            collisionPolicy: 'suffix',
+          },
+        ],
         runtimeStatus: 'stopped',
         lastRunAt: 0,
         lastStatus: '',
@@ -231,6 +289,15 @@ function samplePreview(
     message: 'Preview: 2 moves planned, 1 skip.',
     ruleId: 'rule_organize',
     targetDir: '/tmp/library',
+    steps: [
+      {
+        stepIndex: 1,
+        targetDir: '/tmp/library',
+        moves: sampleMoves(),
+        warnings: [],
+      },
+    ],
+    warnings: [],
     moves: sampleMoves(),
     previewHash: 'preview-hash-1',
     previewStored: true,
@@ -412,7 +479,7 @@ describe('Automations', () => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
   });
 
-  it('loads recipes, rules and status and renders a rule', () => {
+  it('loads recipes, rules and status and renders a rule with its steps', () => {
     expect(component.recipes().length).toBe(1);
     expect(component.rules().length).toBe(1);
     expect(component.status()?.totalRules).toBe(1);
@@ -427,9 +494,13 @@ describe('Automations', () => {
     expect(text).toContain('PDF');
     expect(text).toContain('/tmp/out');
     expect(text).toContain('a.pdf');
+    expect(text).toContain('1 step');
+    expect(
+      fixture.nativeElement.querySelectorAll('.automation-rule-step').length,
+    ).toBe(1);
   });
 
-  it('shows the empty state and opens the create form', async () => {
+  it('shows the empty state and opens the create form with a recipe step', async () => {
     wailsSpy.listAutomationRules.mockResolvedValue({
       success: true,
       message: 'No automation rules yet.',
@@ -459,6 +530,14 @@ describe('Automations', () => {
     expect(
       emptyFixture.nativeElement.querySelector('.automation-form'),
     ).not.toBeNull();
+    expect(
+      emptyFixture.nativeElement.querySelectorAll('.automation-step').length,
+    ).toBe(1);
+    expect(
+      (emptyFixture.nativeElement.querySelector(
+        '#automation-step-0-recipe',
+      ) as HTMLSelectElement).value,
+    ).toBe(EMAIL_RECIPE.id);
     expect(emptyFixture.nativeElement.textContent).toContain('New rule');
 
     emptyFixture.destroy();
@@ -486,7 +565,7 @@ describe('Automations', () => {
     );
   });
 
-  it('saves the parsed payload and refreshes the list', async () => {
+  it('saves the parsed recipe step payload and refreshes the list', async () => {
     wailsSpy.openDirectoryDialog
       .mockReturnValueOnce(Promise.resolve(' /tmp/watch '))
       .mockReturnValueOnce(Promise.resolve('/tmp/out'));
@@ -533,7 +612,10 @@ describe('Automations', () => {
       .lastCall![0] as AutomationRule;
     expect(payload.name).toBe('Inbox PDFs');
     expect(payload.watchDir).toBe('/tmp/watch');
-    expect(payload.recipeId).toBe(EMAIL_RECIPE.id);
+    expect(payload.steps).toHaveLength(1);
+    expect(payload.steps[0].type).toBe('recipe');
+    expect(payload.steps[0].recipeId).toBe(EMAIL_RECIPE.id);
+    expect(payload.steps[0].options).toEqual({ targetSizeBytes: 10485760 });
     expect(payload.extensions).toEqual(['pdf', 'jpg', 'png']);
     expect(payload.outputDir).toBe('/tmp/out');
     expect(payload.deleteSource).toBe(true);
@@ -544,6 +626,29 @@ describe('Automations', () => {
     expect(fixture.nativeElement.textContent).toContain(
       'Automation rule saved.',
     );
+  });
+
+  it('saves recipe options edited through the step option fields', async () => {
+    wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/watch');
+    click('.automation-new-rule');
+    detectChanges(fixture);
+    setInput('#automation-name', 'Options rule');
+    click('.automation-watch-folder');
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+
+    const optionInput = query<HTMLInputElement>(
+      '#automation-step-0-option-targetSizeBytes',
+    );
+    expect(optionInput).not.toBeNull();
+    setInput('#automation-step-0-option-targetSizeBytes', '20');
+    click('.automation-save');
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+
+    const payload = vi.mocked(wailsSpy.saveAutomationRule).mock
+      .lastCall![0] as AutomationRule;
+    expect(payload.steps[0].options).toEqual({ targetSizeBytes: 20 * 1048576 });
   });
 
   it('saves recursion and patterns and renders them when set', async () => {
@@ -631,10 +736,10 @@ describe('Automations', () => {
     expect(text).not.toContain('File name patterns');
     expect(
       fixture.nativeElement.querySelectorAll('.automation-meta-row').length,
-    ).toBe(4);
+    ).toBe(3);
   });
 
-  it('preserves id, createdAt, options and last-run fields when editing', async () => {
+  it('preserves id, createdAt, step options and last-run fields when editing', async () => {
     click('.automation-edit');
     detectChanges(fixture);
 
@@ -648,7 +753,7 @@ describe('Automations', () => {
       .lastCall![0] as AutomationRule;
     expect(payload.id).toBe('rule_1');
     expect(payload.createdAt).toBe(1);
-    expect(payload.options).toEqual({ targetSizeBytes: 10000000 });
+    expect(payload.steps[0].options).toEqual({ targetSizeBytes: 10485760 });
     expect(payload.lastRunAt).toBe(LAST_RUN_AT);
     expect(payload.lastStatus).toBe('success');
     expect(payload.lastOutputs).toEqual(['/tmp/out/a.pdf']);
@@ -711,6 +816,15 @@ describe('Automations', () => {
       status: 'failed',
       message: 'Ghostscript is missing.',
       outputs: [],
+      steps: [
+        {
+          index: 1,
+          type: 'recipe',
+          name: 'Email PDF',
+          status: 'failed',
+          error: 'Ghostscript is missing.',
+        },
+      ],
       at: LAST_RUN_AT + 5000,
     });
     detectChanges(fixture);
@@ -738,7 +852,7 @@ describe('Automations', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Not ours.');
   });
 
-  it('renders persisted recent runs', () => {
+  it('renders persisted recent runs with per-step statuses and outputs', () => {
     const text = fixture.nativeElement.textContent as string;
 
     expect(text).toContain('Recent runs');
@@ -748,10 +862,52 @@ describe('Automations', () => {
     expect(text).toContain('Compressed for email.');
     expect(text).toContain('5 min ago');
     expect(text).toContain('1 file');
+    expect(text).toContain('Step 1');
+    expect(text).toContain('Email PDF');
+    expect(text).toContain('Step 2');
+    expect(text).toContain('Organize');
+    expect(
+      fixture.nativeElement.querySelectorAll('.automation-run-step').length,
+    ).toBe(2);
     expect(wailsSpy.listAutomationRuns).toHaveBeenCalledWith(20);
   });
 
-  it('prepends terminal live runs and ignores running events', async () => {
+  it('renders per-step run errors in the history', () => {
+    component.runs.set([
+      sampleRun({
+        id: 'run_failed',
+        status: 'failed',
+        message: 'The organize step failed.',
+        steps: [
+          {
+            index: 1,
+            type: 'recipe',
+            name: 'Email PDF',
+            status: 'success',
+            outputs: ['/tmp/out/history.pdf'],
+          },
+          {
+            index: 2,
+            type: 'organize',
+            name: 'Organize',
+            status: 'failed',
+            error: 'The destination folder is not writable.',
+            outputs: [],
+          },
+        ],
+      }),
+    ]);
+    detectChanges(fixture);
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('The destination folder is not writable.');
+    expect(text).toContain('Failed');
+    expect(
+      fixture.nativeElement.querySelectorAll('.automation-run-step').length,
+    ).toBe(2);
+  });
+
+  it('prepends terminal live runs with their step results and ignores running events', async () => {
     automationRunSubject.next({
       ruleId: 'rule_1',
       ruleName: 'Inbox PDFs',
@@ -759,6 +915,15 @@ describe('Automations', () => {
       status: 'failed',
       message: 'Ghostscript is missing.',
       outputs: [],
+      steps: [
+        {
+          index: 1,
+          type: 'recipe',
+          name: 'Email PDF',
+          status: 'failed',
+          error: 'Ghostscript is missing.',
+        },
+      ],
       at: LAST_RUN_AT + 5000,
     });
     detectChanges(fixture);
@@ -767,6 +932,7 @@ describe('Automations', () => {
     expect(component.runs()[0].id).toBe(`live-${LAST_RUN_AT + 5000}-rule_1`);
     expect(component.runs()[0].filePath).toBe('/tmp/inbox/live.pdf');
     expect(component.runs()[0].status).toBe('failed');
+    expect(component.runs()[0].steps?.[0].error).toBe('Ghostscript is missing.');
     expect(fixture.nativeElement.textContent).toContain('live.pdf');
 
     automationRunSubject.next({
@@ -816,7 +982,7 @@ describe('Automations', () => {
     );
   });
 
-  it('renders the page, rule status and validation copy in Spanish', async () => {
+  it('renders the page, step builder and validation copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
     await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
@@ -826,6 +992,10 @@ describe('Automations', () => {
 
     click('.automation-new-rule');
     detectChanges(fixture);
+    expect(fixture.nativeElement.textContent).toContain('Pasos');
+    expect(fixture.nativeElement.textContent).toContain(
+      'Agregar paso de receta',
+    );
     expect(fixture.nativeElement.textContent).toContain('Incluir subcarpetas');
     expect(fixture.nativeElement.textContent).toContain(
       'Patrones de nombre de archivo',
@@ -840,52 +1010,151 @@ describe('Automations', () => {
     );
   });
 
-  it('switches the editor between the recipe and organize actions', () => {
+  it('adds, reorders and removes recipe and organize steps', () => {
     click('.automation-new-rule');
     detectChanges(fixture);
 
-    expect(query('#automation-recipe')).not.toBeNull();
-    expect(query('#automation-folder-template')).toBeNull();
-    expect(query('.automation-target-path')).toBeNull();
+    expect(component.formSteps().length).toBe(1);
+    expect(component.formSteps()[0].kind).toBe('recipe');
 
-    setSelect('#automation-action', 'organize');
+    click('.automation-add-organize');
+    detectChanges(fixture);
+    expect(component.formSteps().length).toBe(2);
+    expect(component.formSteps()[1].kind).toBe('organize');
+    expect(query('.automation-step-organize')).not.toBeNull();
+    expect(query('.automation-step-target')).not.toBeNull();
+    expect(query('#automation-step-1-folder-template')).not.toBeNull();
+    expect(query('#automation-step-1-name-template')).not.toBeNull();
+    expect(query('.automation-step-collision')).not.toBeNull();
 
-    expect(component.formAction()).toBe('organize');
-    expect(query('#automation-recipe')).toBeNull();
-    expect(query('.automation-target-folder')).not.toBeNull();
-    expect(query('#automation-folder-template')).not.toBeNull();
-    expect(query('#automation-name-template')).not.toBeNull();
-    expect(query('.automation-collision')).not.toBeNull();
-    expect(query('#automation-delete-source')).toBeNull();
+    click('.automation-add-recipe');
+    detectChanges(fixture);
+    expect(component.formSteps().length).toBe(3);
+
+    const upButtons = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.automation-step-up',
+      ) as NodeListOf<HTMLButtonElement>,
+    );
+    upButtons[1].click();
+    detectChanges(fixture);
+    expect(component.formSteps().map((step) => step.kind)).toEqual([
+      'organize',
+      'recipe',
+      'recipe',
+    ]);
+
+    const downButtons = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.automation-step-down',
+      ) as NodeListOf<HTMLButtonElement>,
+    );
+    downButtons[0].click();
+    detectChanges(fixture);
+    expect(component.formSteps().map((step) => step.kind)).toEqual([
+      'recipe',
+      'organize',
+      'recipe',
+    ]);
+
+    const removeButtons = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.automation-step-remove',
+      ) as NodeListOf<HTMLButtonElement>,
+    );
+    removeButtons[2].click();
+    detectChanges(fixture);
+    expect(component.formSteps().map((step) => step.kind)).toEqual([
+      'recipe',
+      'organize',
+    ]);
+  });
+
+  it('disables adding steps at the ten-step limit', () => {
+    click('.automation-new-rule');
+    detectChanges(fixture);
+
+    for (let index = 0; index < 9; index += 1) {
+      click('.automation-add-recipe');
+      detectChanges(fixture);
+    }
+
+    expect(component.formSteps().length).toBe(10);
+    expect(component.stepLimitReached()).toBe(true);
+    expect(
+      (query<HTMLButtonElement>('.automation-add-recipe') as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(
+      (query<HTMLButtonElement>(
+        '.automation-add-organize',
+      ) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it('inserts clickable content tokens into organize templates', () => {
+    click('.automation-new-rule');
+    detectChanges(fixture);
+    click('.automation-add-organize');
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Available tokens');
     expect(text).toContain('{year}');
-    expect(text).toContain('{title}');
-    expect(text).toContain('Four-digit year of the file date.');
-    expect(text).toContain('Document title when the format has one');
+    expect(text).toContain('{docTitle}');
+    expect(text).toContain('{docDate}');
+    expect(text).toContain('{firstLine}');
+    expect(text).toContain('First non-empty line of the document');
 
-    setSelect('#automation-action', 'recipe');
+    const step = query<HTMLElement>('.automation-step-organize');
+    expect(step).not.toBeNull();
+    const tokenButtons = Array.from(
+      step!.querySelectorAll(
+        '.organize-token-button',
+      ) as NodeListOf<HTMLButtonElement>,
+    );
+    const folderButtons = tokenButtons.slice(0, component.organizeTokens.length);
+    const dateButton = folderButtons.find(
+      (button) => (button.textContent ?? '').trim() === '{docDate}',
+    );
+    expect(dateButton).toBeDefined();
+    dateButton!.click();
+    detectChanges(fixture);
 
-    expect(query('#automation-recipe')).not.toBeNull();
-    expect(query('#automation-folder-template')).toBeNull();
+    expect(
+      (query<HTMLInputElement>('#automation-step-1-folder-template') as HTMLInputElement)
+        .value,
+    ).toBe('{docDate}');
   });
 
-  it('loads an existing rule as process with its fields untouched', () => {
+  it('loads an existing recipe rule and an existing organize rule into the builder', () => {
     click('.automation-edit');
     detectChanges(fixture);
 
-    expect(component.formAction()).toBe('recipe');
-    expect(component.formRecipeId()).toBe(EMAIL_RECIPE.id);
+    expect(component.formSteps().length).toBe(1);
+    expect(component.formSteps()[0].kind).toBe('recipe');
+    expect(component.formSteps()[0].recipeId).toBe(EMAIL_RECIPE.id);
+    expect(component.formSteps()[0].optionValues['targetSizeBytes']).toBe(
+      '10',
+    );
     expect(component.formOutputDir()).toBe('/tmp/out');
     expect(component.formDeleteSource()).toBe(false);
-    expect(component.formTargetDir()).toBe('');
-    expect(component.formFolderTemplate()).toBe('');
-    expect(component.formNameTemplate()).toBe('');
-    expect(component.formCollisionPolicy()).toBe('skip');
+
+    component.closeForm();
+    component.rules.set([sampleOrganizeRule()]);
+    detectChanges(fixture);
+    click('.automation-edit');
+    detectChanges(fixture);
+
+    expect(component.formSteps().length).toBe(1);
+    expect(component.formSteps()[0].kind).toBe('organize');
+    expect(component.formSteps()[0].targetDir).toBe('/tmp/library');
+    expect(component.formSteps()[0].folderTemplate).toBe('{year}/{month}');
+    expect(component.formSteps()[0].nameTemplate).toBe('{name}-{date}{ext}');
+    expect(component.formSteps()[0].collisionPolicy).toBe('suffix');
   });
 
-  it('names the offending token and blocks save on an invalid template', async () => {
+  it('names the offending token and blocks save on an invalid organize template', async () => {
     wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/library');
 
     click('.automation-new-rule');
@@ -895,20 +1164,21 @@ describe('Automations', () => {
     await vi.advanceTimersByTimeAsync(0);
     detectChanges(fixture);
 
-    setSelect('#automation-action', 'organize');
-    click('.automation-target-folder');
-    await vi.advanceTimersByTimeAsync(0);
+    click('.automation-add-organize');
     detectChanges(fixture);
 
-    expect(component.formTargetDir()).toBe('/tmp/library');
+    click('.automation-step-target');
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+    expect(component.formSteps()[1].targetDir).toBe('/tmp/library');
 
-    setInput('#automation-folder-template', '{year}/{mont}');
+    setInput('#automation-step-1-folder-template', '{year}/{mont}');
 
-    const folderError = query('.automation-folder-template-error');
+    const folderError = query('.automation-step-folder-error');
     expect(folderError?.textContent).toContain('mont');
     expect(folderError?.textContent).toContain('Available tokens');
     expect(
-      query('#automation-folder-template')?.getAttribute('aria-invalid'),
+      query('#automation-step-1-folder-template')?.getAttribute('aria-invalid'),
     ).toBe('true');
 
     click('.automation-save');
@@ -916,10 +1186,10 @@ describe('Automations', () => {
     detectChanges(fixture);
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
 
-    setInput('#automation-folder-template', '{year}/{month}');
-    setInput('#automation-name-template', '{name}/x');
+    setInput('#automation-step-1-folder-template', '{year}/{month}');
+    setInput('#automation-step-1-name-template', '{name}/x');
 
-    expect(query('.automation-name-template-error')?.textContent).toContain(
+    expect(query('.automation-step-name-error')?.textContent).toContain(
       'folder separator',
     );
 
@@ -928,38 +1198,49 @@ describe('Automations', () => {
     detectChanges(fixture);
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
 
-    setInput('#automation-name-template', '{naem}');
-    expect(query('.automation-name-template-error')?.textContent).toContain(
-      'naem',
-    );
+    setInput('#automation-step-1-name-template', '{naem}');
+    expect(query('.automation-step-name-error')?.textContent).toContain('naem');
 
-    setInput('#automation-name-template', '');
-    setInput('#automation-folder-template', '..');
-    expect(query('.automation-folder-template-error')?.textContent).toContain(
+    setInput('#automation-step-1-name-template', '');
+    setInput('#automation-step-1-folder-template', '..');
+    expect(query('.automation-step-folder-error')?.textContent).toContain(
       'cannot contain',
     );
   });
 
-  it('blocks saving an organize rule without a target folder', async () => {
+  it('blocks saving when there are no steps or an organize step has no target', async () => {
     wailsSpy.openDirectoryDialog.mockResolvedValue('/tmp/inbox');
 
     click('.automation-new-rule');
     detectChanges(fixture);
     setInput('#automation-name', 'Sort downloads');
+    click('.automation-watch-folder');
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
 
-    setSelect('#automation-action', 'organize');
+    component.formSteps.set([]);
+    detectChanges(fixture);
     click('.automation-save');
     await vi.advanceTimersByTimeAsync(0);
     detectChanges(fixture);
     expect(wailsSpy.saveAutomationRule).not.toHaveBeenCalled();
     expect(query('.automation-form-error')?.textContent).toContain(
-      'folder to watch',
+      'at least one step',
     );
 
-    click('.automation-watch-folder');
-    await vi.advanceTimersByTimeAsync(0);
+    component.formSteps.set([
+      {
+        kind: 'organize',
+        recipeId: '',
+        optionValues: {},
+        extraOptions: {},
+        targetDir: '',
+        folderTemplate: '',
+        nameTemplate: '',
+        collisionPolicy: 'skip',
+      },
+    ]);
     detectChanges(fixture);
-
     click('.automation-save');
     await vi.advanceTimersByTimeAsync(0);
     detectChanges(fixture);
@@ -967,12 +1248,9 @@ describe('Automations', () => {
     expect(query('.automation-form-error')?.textContent).toContain(
       'target folder',
     );
-    expect(query('.automation-form-error')?.textContent).not.toContain(
-      'recipe',
-    );
   });
 
-  it('renders the planned moves, skip reasons and totals', async () => {
+  it('renders the planned moves, skip reasons and totals for an organize rule', async () => {
     component.rules.set([sampleOrganizeRule({ enabled: false })]);
     detectChanges(fixture);
 
@@ -994,15 +1272,13 @@ describe('Automations', () => {
     expect(wailsSpy.previewAutomationRule).toHaveBeenCalledTimes(1);
     const payload = vi.mocked(wailsSpy.previewAutomationRule).mock
       .lastCall![0] as AutomationRule;
-    expect(payload.action).toBe('organize');
-    expect(payload.targetDir).toBe('/tmp/library');
-    expect(payload.folderTemplate).toBe('{year}/{month}');
-    expect(payload.nameTemplate).toBe('{name}-{date}{ext}');
-    expect(payload.collisionPolicy).toBe('suffix');
+    expect(payload.steps[0].type).toBe('organize');
+    expect(payload.steps[0].targetDir).toBe('/tmp/library');
+    expect(payload.steps[0].folderTemplate).toBe('{year}/{month}');
+    expect(payload.steps[0].nameTemplate).toBe('{name}-{date}{ext}');
+    expect(payload.steps[0].collisionPolicy).toBe('suffix');
 
-    const rows = fixture.nativeElement.querySelectorAll(
-      '.organize-preview-row',
-    );
+    const rows = fixture.nativeElement.querySelectorAll('.organize-preview-row');
     expect(rows.length).toBe(3);
 
     const text = fixture.nativeElement.textContent as string;
@@ -1024,6 +1300,74 @@ describe('Automations', () => {
     expect(badges).toEqual(['Move', 'Suffix', 'Skip']);
   });
 
+  it('renders multi-step preview groups, warnings and deferred token notices', async () => {
+    const moves = sampleMoves();
+    wailsSpy.previewAutomationRule.mockResolvedValue(
+      samplePreview({
+        moves,
+        steps: [
+          {
+            stepIndex: 1,
+            targetDir: '/tmp/first',
+            moves: [moves[0]],
+            warnings: [],
+          },
+          {
+            stepIndex: 2,
+            targetDir: '/tmp/second',
+            moves: [moves[1], moves[2]],
+            warnings: ['Step 2 warning.'],
+            contentTokensDeferred: true,
+          },
+        ],
+        warnings: ['A preview warning.'],
+        contentTokensDeferred: true,
+      }),
+    );
+
+    click('.automation-new-rule');
+    detectChanges(fixture);
+    setInput('#automation-name', 'Two organizes');
+    wailsSpy.openDirectoryDialog.mockResolvedValueOnce('/tmp/watch');
+    click('.automation-watch-folder');
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+    click('.automation-add-organize');
+    detectChanges(fixture);
+    click('.automation-add-organize');
+    detectChanges(fixture);
+
+    wailsSpy.openDirectoryDialog
+      .mockResolvedValueOnce('/tmp/first')
+      .mockResolvedValueOnce('/tmp/second');
+    const targetButtons = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.automation-step-target',
+      ) as NodeListOf<HTMLButtonElement>,
+    );
+    targetButtons[0].click();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+    targetButtons[1].click();
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+
+    click('.automation-preview');
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(fixture);
+
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('Step 1');
+    expect(text).toContain('Step 2');
+    expect(text).toContain('/tmp/first');
+    expect(text).toContain('/tmp/second');
+    expect(text).toContain('A preview warning.');
+    expect(text).toContain('Content tokens could not be resolved during preview');
+    expect(
+      fixture.nativeElement.querySelectorAll('.organize-preview-row').length,
+    ).toBe(3);
+  });
+
   it('caps the preview list and shows every move on request', async () => {
     const moves: OrganizePlannedMove[] = Array.from(
       { length: 25 },
@@ -1034,7 +1378,9 @@ describe('Automations', () => {
         sizeBytes: 100,
       }),
     );
-    wailsSpy.previewAutomationRule.mockResolvedValue(samplePreview({ moves }));
+    wailsSpy.previewAutomationRule.mockResolvedValue(
+      samplePreview({ moves, steps: undefined }),
+    );
 
     component.rules.set([sampleOrganizeRule({ enabled: false })]);
     detectChanges(fixture);
@@ -1065,7 +1411,7 @@ describe('Automations', () => {
     );
   });
 
-  it('invalidates the preview when a relevant field changes', async () => {
+  it('invalidates the preview when a relevant step or condition field changes', async () => {
     component.rules.set([sampleOrganizeRule({ enabled: false })]);
     detectChanges(fixture);
     click('.automation-edit');
@@ -1080,7 +1426,7 @@ describe('Automations', () => {
     expect(enabled().disabled).toBe(false);
     expect(query('.organize-preview-row')).not.toBeNull();
 
-    setInput('#automation-folder-template', '{year}');
+    setInput('#automation-step-0-folder-template', '{year}');
 
     expect(query('.automation-preview-stale')).not.toBeNull();
     expect(query('.organize-preview-row')).toBeNull();
@@ -1095,6 +1441,12 @@ describe('Automations', () => {
 
     expect(enabled().disabled).toBe(false);
     expect(query('.automation-preview-stale')).toBeNull();
+
+    setInput('#automation-document-text', 'invoice');
+    click('.automation-add-document');
+    detectChanges(fixture);
+    expect(query('.automation-preview-stale')).not.toBeNull();
+    expect(enabled().disabled).toBe(true);
   });
 
   it('keeps the editor open when the name changes without a re-preview', async () => {
@@ -1162,7 +1514,7 @@ describe('Automations', () => {
     detectChanges(fixture);
     expect(component.formEnabled()).toBe(true);
 
-    setInput('#automation-name-template', '{name}{ext}');
+    setInput('#automation-step-0-name-template', '{name}{ext}');
 
     expect(
       (query<HTMLInputElement>('#automation-enabled') as HTMLInputElement)
@@ -1176,7 +1528,7 @@ describe('Automations', () => {
     const payload = vi.mocked(wailsSpy.saveAutomationRule).mock
       .lastCall![0] as AutomationRule;
     expect(payload.enabled).toBe(false);
-    expect(payload.nameTemplate).toBe('{name}{ext}');
+    expect(payload.steps[0].nameTemplate).toBe('{name}{ext}');
   });
 
   it('does not open the gate for a preview of unsaved settings', async () => {
@@ -1192,8 +1544,9 @@ describe('Automations', () => {
     await vi.advanceTimersByTimeAsync(0);
     detectChanges(fixture);
 
-    setSelect('#automation-action', 'organize');
-    click('.automation-target-folder');
+    click('.automation-add-organize');
+    detectChanges(fixture);
+    click('.automation-step-target');
     await vi.advanceTimersByTimeAsync(0);
     detectChanges(fixture);
 
@@ -1214,7 +1567,7 @@ describe('Automations', () => {
     expect(wailsSpy.listAutomationRules).toHaveBeenCalledTimes(1);
   });
 
-  it('renders an organize rule card with its target and templates', () => {
+  it('renders an organize rule card with its step target and templates', () => {
     component.rules.set([sampleOrganizeRule()]);
     detectChanges(fixture);
 
@@ -1225,12 +1578,13 @@ describe('Automations', () => {
     expect(text).toContain('{name}-{date}{ext}');
     expect(text).toContain('Suffix on collision');
     expect(text).toContain('PDF');
-
-    expect(query('.automation-rule-summary')).not.toBeNull();
+    expect(
+      fixture.nativeElement.querySelectorAll('.automation-rule-step').length,
+    ).toBe(1);
     expect(query('.automation-rule-preview-needed')).toBeNull();
     expect(
       fixture.nativeElement.querySelectorAll('.automation-meta-row').length,
-    ).toBe(6);
+    ).toBe(2);
   });
 
   it('renders history rows that carry the synthetic organize tool id', () => {
@@ -1242,6 +1596,7 @@ describe('Automations', () => {
         filePath: '/tmp/library/2026/11/a.pdf',
         message: 'Moved to /tmp/library/2026/11/a.pdf.',
         outputs: undefined,
+        steps: undefined,
         at: HISTORY_RUN_AT,
       }),
     ]);
@@ -1254,18 +1609,19 @@ describe('Automations', () => {
     expect(text).toContain('No outputs');
   });
 
-  it('renders the organize copy in Spanish', async () => {
+  it('renders the organize step copy in Spanish', async () => {
     TestBed.inject(I18nService).setLocale('es');
     await TestBed.inject(I18nService).ensureSpanishLoaded();
     detectChanges(fixture);
 
     click('.automation-new-rule');
     detectChanges(fixture);
-    setSelect('#automation-action', 'organize');
+    click('.automation-add-organize');
+    detectChanges(fixture);
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Acción');
-    expect(text).toContain('Organizar archivos');
+    expect(text).toContain('Pasos');
+    expect(text).toContain('Organizar');
     expect(text).toContain('Carpeta destino');
     expect(text).toContain('Plantilla de carpetas');
     expect(text).toContain('Plantilla de nombre');
@@ -1438,6 +1794,92 @@ describe('Automations', () => {
     missingFixture.destroy();
   });
 
+  it('blocks enabling when content tokens need missing extraction tools', async () => {
+    wailsSpy.getLocalCapabilities.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      checks: [
+        {
+          id: 'pdftotext',
+          label: 'pdftotext',
+          available: true,
+          required: false,
+          detail: '',
+          suggestion: '',
+        },
+        {
+          id: 'tesseract',
+          label: 'tesseract',
+          available: false,
+          required: true,
+          detail: '',
+          suggestion: '',
+        },
+        {
+          id: 'pdftoppm',
+          label: 'pdftoppm',
+          available: true,
+          required: true,
+          detail: '',
+          suggestion: '',
+        },
+      ],
+      ocrLanguages: [],
+    } as never);
+    wailsSpy.listAutomationRules.mockResolvedValue({
+      success: true,
+      message: 'ok',
+      rules: [
+        sampleOrganizeRule({
+          id: 'rule_tokens',
+          name: 'Dated PDFs',
+          enabled: false,
+          runtimeStatus: 'stopped',
+          steps: [
+            {
+              type: 'organize',
+              targetDir: '/tmp/library',
+              nameTemplate: '{docDate}{ext}',
+              collisionPolicy: 'skip',
+            },
+          ],
+          previewHash: 'preview-hash-1',
+        }),
+      ],
+    });
+
+    const tokenFixture = TestBed.createComponent(Automations);
+    detectChanges(tokenFixture);
+    await vi.advanceTimersByTimeAsync(0);
+    detectChanges(tokenFixture);
+
+    expect(
+      tokenFixture.nativeElement.querySelector('.automation-rule-dependency'),
+    ).not.toBeNull();
+    (
+      tokenFixture.nativeElement.querySelector(
+        '.automation-edit',
+      ) as HTMLButtonElement
+    ).click();
+    detectChanges(tokenFixture);
+
+    expect(
+      tokenFixture.nativeElement.querySelector('.automation-token-dependency'),
+    ).not.toBeNull();
+    expect(
+      tokenFixture.nativeElement.textContent,
+    ).toContain('Naming tokens need tesseract');
+    expect(
+      (
+        tokenFixture.nativeElement.querySelector(
+          '#automation-enabled',
+        ) as HTMLInputElement
+      ).disabled,
+    ).toBe(true);
+
+    tokenFixture.destroy();
+  });
+
   it('says content conditions are evaluated when the rule runs, not in the preview', async () => {
     component.rules.set([
       sampleOrganizeRule({ enabled: false, documentTextContains: ['invoice'] }),
@@ -1460,7 +1902,7 @@ describe('Automations', () => {
     );
   });
 
-  it('renders the scanned documents template card', () => {
+  it('renders the scanned documents multi-step template card', () => {
     detectChanges(fixture);
 
     const card = query<HTMLElement>('.automation-template-card');
@@ -1468,6 +1910,7 @@ describe('Automations', () => {
     expect(card?.textContent).toContain('Scanned documents');
     expect(card?.textContent).toContain('Scanned images');
     expect(card?.textContent).toContain('Scanned PDFs');
+    expect(card?.textContent).toContain('Organize');
   });
 
   it('previews and installs the template into the chosen folder', async () => {

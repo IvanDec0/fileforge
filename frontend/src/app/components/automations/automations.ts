@@ -4,10 +4,12 @@ import {
   OnInit,
   computed,
   inject,
-  signal
+  signal,
 } from '@angular/core';
 import {
+  LucideArrowDown as ArrowDown,
   LucideArrowRight as ArrowRight,
+  LucideArrowUp as ArrowUp,
   LucideFolderOpen as FolderOpen,
   LucideListChecks as ListChecks,
   LucideDynamicIcon,
@@ -24,12 +26,25 @@ import { Subject, takeUntil } from 'rxjs';
 
 import type { TranslationKey, TranslationParams } from '../../i18n';
 import {
+  RecipeOptionFields,
+  type RecipeOptionChange,
+} from '../recipe-options/recipe-option-fields';
+import {
+  optionInitialValues,
+  optionRequestValues,
+  type RecipeOptionValue,
+} from '../recipe-options/recipe-option-values';
+import {
   AutomationOrganizePreviewResponse,
+  AutomationPreviewStep,
   AutomationRule,
   AutomationRunEvent,
   AutomationRunRecord,
   AutomationStatusResponse,
+  AutomationStep,
+  AutomationStepResult,
   AutomationTemplate,
+  AutomationTemplateRule,
   InstallAutomationTemplateResponse,
   ListAutomationRunsResponse,
   ListAutomationRulesResponse,
@@ -37,6 +52,7 @@ import {
   OrganizePlannedMove,
   PreviewAutomationTemplateResponse,
   Recipe,
+  RecipeOptionField,
   Wails,
 } from '../../services/wails';
 import { I18nService } from '../../services/i18n.service';
@@ -67,16 +83,39 @@ interface TemplateIssue {
   params?: TranslationParams;
 }
 
-type RuleAction = 'recipe' | 'organize';
+type StepKind = 'recipe' | 'organize';
 type CollisionPolicy = 'skip' | 'suffix';
 type SizeUnit = 'kib' | 'mib';
+type TemplateField = 'folder' | 'name';
+
+/**
+ * Editable state of one step in the rule builder. All fields are present so
+ * the template can bind them without narrowing; only the fields relevant to
+ * the step kind are sent in the payload.
+ */
+interface FormStep {
+  kind: StepKind;
+  recipeId: string;
+  optionValues: Record<string, RecipeOptionValue>;
+  extraOptions: Record<string, unknown>;
+  targetDir: string;
+  folderTemplate: string;
+  nameTemplate: string;
+  collisionPolicy: CollisionPolicy;
+}
+
+interface VisiblePreviewStep {
+  step: AutomationPreviewStep;
+  moves: OrganizePlannedMove[];
+}
 
 const OUTPUT_PREVIEW_LIMIT = 3;
 const RUN_HISTORY_LIMIT = 20;
 
-/** Mirrored from internal/automation/content.go; the backend is the authority. */
+/** Mirrored from internal/automation/content.go and models; backend is the authority. */
 const MAX_CONTENT_CONDITIONS = 3;
 const MAX_CONTENT_CONDITION_LENGTH = 2000;
+const MAX_STEPS = 10;
 const SIZE_UNIT_BYTES: Readonly<Record<SizeUnit, number>> = {
   kib: 1024,
   mib: 1024 * 1024,
@@ -85,8 +124,8 @@ const SIZE_UNIT_BYTES: Readonly<Record<SizeUnit, number>> = {
 /** Preview rows rendered before the "show all" control. */
 const PREVIEW_VISIBLE_MOVES = 20;
 
-const RECIPE_ACTION: RuleAction = 'recipe';
-const ORGANIZE_ACTION: RuleAction = 'organize';
+const RECIPE_STEP: StepKind = 'recipe';
+const ORGANIZE_STEP: StepKind = 'organize';
 const COLLISION_SKIP: CollisionPolicy = 'skip';
 const COLLISION_SUFFIX: CollisionPolicy = 'suffix';
 
@@ -114,9 +153,18 @@ const ORGANIZE_TOKENS = [
   'month',
   'date',
   'title',
+  'docTitle',
+  'docDate',
+  'firstLine',
 ] as const;
 
 type OrganizeToken = (typeof ORGANIZE_TOKENS)[number];
+
+const CONTENT_TOKENS = new Set<OrganizeToken>([
+  'docTitle',
+  'docDate',
+  'firstLine',
+]);
 
 const ORGANIZE_TOKEN_HELP: Readonly<Record<OrganizeToken, TranslationKey>> = {
   name: 'automations.organize.token.name',
@@ -125,6 +173,9 @@ const ORGANIZE_TOKEN_HELP: Readonly<Record<OrganizeToken, TranslationKey>> = {
   month: 'automations.organize.token.month',
   date: 'automations.organize.token.date',
   title: 'automations.organize.token.title',
+  docTitle: 'automations.organize.token.docTitle',
+  docDate: 'automations.organize.token.docDate',
+  firstLine: 'automations.organize.token.firstLine',
 };
 
 /** Only terminal runs are kept: a `running` event is progress, not history. */
@@ -139,7 +190,7 @@ const TERMINAL_RUN_STATUSES = new Set([
 @Component({
   selector: 'app-automations',
   standalone: true,
-  imports: [LucideDynamicIcon],
+  imports: [LucideDynamicIcon, RecipeOptionFields],
   templateUrl: './automations.html',
   styleUrl: './automations.css',
 })
@@ -158,8 +209,13 @@ export class Automations implements OnInit, OnDestroy {
   readonly workflowIcon = Workflow;
   readonly previewIcon = ListChecks;
   readonly arrowIcon = ArrowRight;
+  readonly arrowUpIcon = ArrowUp;
+  readonly arrowDownIcon = ArrowDown;
   readonly closeIcon = X;
   readonly templateIcon = Sparkles;
+
+  readonly organizeTokens = ORGANIZE_TOKENS;
+  readonly maxSteps = MAX_STEPS;
 
   readonly rules = signal<AutomationRule[]>([]);
   readonly recipes = signal<Recipe[]>([]);
@@ -188,9 +244,8 @@ export class Automations implements OnInit, OnDestroy {
   readonly editingId = computed(() => this.editingRule()?.id ?? '');
 
   readonly formName = signal('');
-  readonly formAction = signal<RuleAction>(RECIPE_ACTION);
   readonly formWatchDir = signal('');
-  readonly formRecipeId = signal('');
+  readonly formSteps = signal<FormStep[]>([]);
   readonly formExtensionsText = signal('');
   readonly formRecursive = signal(false);
   readonly formPatternsText = signal('');
@@ -208,26 +263,27 @@ export class Automations implements OnInit, OnDestroy {
   readonly formMaxSizeUnit = signal<SizeUnit>('kib');
   readonly contentEntryError = signal('');
 
-  /** Capability state for the content conditions; unknown keeps the defaults. */
+  /** Capability state for the content conditions and tokens; unknown keeps defaults. */
   readonly documentTextAvailable = signal(true);
   readonly ocrAvailable = signal(true);
-
-  readonly formTargetDir = signal('');
-  readonly formFolderTemplate = signal('');
-  readonly formNameTemplate = signal('');
-  readonly formCollisionPolicy = signal<CollisionPolicy>(COLLISION_SKIP);
+  readonly tesseractAvailable = signal(true);
+  readonly pdftoppmAvailable = signal(true);
 
   readonly previewLoading = signal(false);
   readonly previewMoves = signal<OrganizePlannedMove[]>([]);
+  readonly previewSteps = signal<AutomationPreviewStep[]>([]);
+  readonly previewWarnings = signal<string[]>([]);
+  readonly previewContentConditionsDeferred = signal(false);
+  readonly previewContentTokensDeferred = signal(false);
   readonly previewStored = signal(false);
   readonly previewError = signal('');
   readonly previewExpanded = signal(false);
 
   /**
    * Configuration key of the last successful preview, and of the preview the
-   * server stored on the saved rule. Both mirror organizeConfigHash: the same
-   * fields, trimmed and with sorted lists, so a relevant edit always breaks the
-   * comparison and no unrelated one does.
+   * server stored on the saved rule. Both mirror previewConfigHash: the same
+   * fields, normalized, so a relevant edit always breaks the comparison and no
+   * unrelated one does.
    */
   private readonly lastPreviewKey = signal('');
   private readonly storedPreviewKey = signal('');
@@ -237,32 +293,43 @@ export class Automations implements OnInit, OnDestroy {
 
   readonly confirmDeleteId = signal('');
 
-  readonly selectedRecipe = computed(
-    () =>
-      this.recipes().find((recipe) => recipe.id === this.formRecipeId()) ?? null,
+  readonly hasRecipeStep = computed(() =>
+    this.formSteps().some((step) => step.kind === RECIPE_STEP),
   );
 
+  readonly hasOrganizeStep = computed(() =>
+    this.formSteps().some((step) => step.kind === ORGANIZE_STEP),
+  );
+
+  readonly stepLimitReached = computed(
+    () => this.formSteps().length >= MAX_STEPS,
+  );
+
+  readonly firstRecipe = computed<Recipe | null>(() => {
+    const step = this.formSteps().find((candidate) => candidate.kind === RECIPE_STEP);
+    if (!step) {
+      return null;
+    }
+    return this.recipes().find((recipe) => recipe.id === step.recipeId) ?? null;
+  });
+
   readonly acceptedExtensionsHelp = computed(() => {
-    const extensions = this.selectedRecipe()?.acceptExtensions ?? [];
+    const extensions = this.firstRecipe()?.acceptExtensions ?? [];
     return extensions.map((extension) => `.${extension}`).join(', ');
   });
 
   readonly extensionsPlaceholder = computed(() =>
-    (this.selectedRecipe()?.acceptExtensions ?? []).join(', '),
+    (this.firstRecipe()?.acceptExtensions ?? []).join(', '),
   );
 
-  /**
-   * Extensions are shared by both actions, but an organize rule has no recipe to
-   * inherit them from: empty means every accepted file name.
-   */
   readonly extensionsHelpKey = computed<TranslationKey>(() =>
-    this.isOrganize()
-      ? 'automations.form.extensionsHelpOrganize'
-      : 'automations.form.extensionsHelp',
+    this.hasRecipeStep()
+      ? 'automations.form.extensionsHelp'
+      : 'automations.form.extensionsHelpOrganize',
   );
 
   readonly extensionsPlaceholderText = computed(() => {
-    if (this.isOrganize()) {
+    if (!this.hasRecipeStep()) {
       return this.i18n.t('automations.form.extensionsPlaceholderOrganize');
     }
     return this.extensionsPlaceholder();
@@ -275,15 +342,6 @@ export class Automations implements OnInit, OnDestroy {
   readonly watchDirInvalid = computed(
     () => this.formAttempted() && this.formWatchDir().trim().length === 0,
   );
-
-  readonly recipeInvalid = computed(
-    () =>
-      !this.isOrganize() &&
-      this.formAttempted() &&
-      this.formRecipeId().trim().length === 0,
-  );
-
-  readonly isOrganize = computed(() => this.formAction() === ORGANIZE_ACTION);
 
   readonly hasContentConditions = computed(
     () =>
@@ -302,6 +360,64 @@ export class Automations implements OnInit, OnDestroy {
     () => this.formOcrText().length > 0 && !this.ocrAvailable(),
   );
 
+  readonly formUsesContentTokens = computed(() =>
+    this.formSteps().some(
+      (step) =>
+        step.kind === ORGANIZE_STEP &&
+        (this.templateUsesContentTokens(step.folderTemplate ?? '') ||
+          this.templateUsesContentTokens(step.nameTemplate ?? '')),
+    ),
+  );
+
+  readonly formMayReceivePdf = computed(() => {
+    const extensions = this.parseExtensions(this.formExtensionsText());
+    const effective =
+      extensions.length > 0
+        ? extensions
+        : (this.firstRecipe()?.acceptExtensions ?? []);
+    if (effective.length === 0) {
+      return !this.hasRecipeStep();
+    }
+    return effective.includes('pdf');
+  });
+
+  readonly formTokensMayReceivePdf = computed(() => {
+    const steps = this.formSteps();
+    for (let index = 0; index < steps.length; index += 1) {
+      if (steps[index].kind !== ORGANIZE_STEP) {
+        continue;
+      }
+      if (steps.slice(0, index).some((step) => step.kind === RECIPE_STEP)) {
+        return true;
+      }
+      if (this.formMayReceivePdf()) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  readonly tokensDependencyMissing = computed(() => {
+    if (!this.formUsesContentTokens()) {
+      return false;
+    }
+    if (!this.tesseractAvailable()) {
+      return true;
+    }
+    return (
+      this.formTokensMayReceivePdf() &&
+      (!this.documentTextAvailable() || !this.pdftoppmAvailable())
+    );
+  });
+
+  readonly recipeDependencyMissing = computed(
+    () =>
+      this.formSteps().some(
+        (step) =>
+          step.kind === RECIPE_STEP && OCR_RECIPE_IDS.has(step.recipeId),
+      ) && !this.ocrAvailable(),
+  );
+
   readonly contentDependencyMessage = computed(() => {
     if (this.documentTextDependencyMissing()) {
       return this.i18n.t('automations.validation.documentDependency');
@@ -309,8 +425,20 @@ export class Automations implements OnInit, OnDestroy {
     if (this.ocrDependencyMissing()) {
       return this.i18n.t('automations.validation.ocrDependency');
     }
+    if (this.tokensDependencyMissing()) {
+      return this.i18n.t('automations.validation.tokenDependency');
+    }
+    if (this.recipeDependencyMissing()) {
+      return this.i18n.t('automations.validation.recipeDependency');
+    }
     return '';
   });
+
+  readonly tokensDependencyMessage = computed(() =>
+    this.tokensDependencyMissing()
+      ? this.i18n.t('automations.validation.tokenDependency')
+      : '',
+  );
 
   readonly contentCapsError = computed(() => {
     if (
@@ -342,16 +470,7 @@ export class Automations implements OnInit, OnDestroy {
     return '';
   });
 
-  /**
-   * Structural problems that block save and preview. A missing dependency is
-   * not included: the rule can be saved ahead of the install, but it cannot be
-   * enabled until the dependency exists.
-   */
   readonly contentError = computed(() => this.contentCapsError() || this.sizeError());
-
-  readonly targetDirInvalid = computed(
-    () => this.isOrganize() && this.formAttempted() && !this.formTargetDir().trim(),
-  );
 
   /**
    * Patterns are matched against the file name only, so a folder separator or
@@ -387,50 +506,25 @@ export class Automations implements OnInit, OnDestroy {
     })),
   );
 
-  readonly folderTemplateIssue = computed<TemplateIssue | null>(() =>
-    this.inspectFolderTemplate(this.formFolderTemplate()),
-  );
-
-  readonly nameTemplateIssue = computed<TemplateIssue | null>(() =>
-    this.inspectNameTemplate(this.formNameTemplate()),
-  );
-
-  readonly folderTemplateInvalid = computed(
-    () =>
-      this.isOrganize() &&
-      this.folderTemplateIssue() !== null &&
-      (this.formAttempted() ||
-        this.formFolderTemplate().trim().length > 0),
-  );
-
-  readonly nameTemplateInvalid = computed(
-    () =>
-      this.isOrganize() &&
-      this.nameTemplateIssue() !== null &&
-      (this.formAttempted() || this.formNameTemplate().trim().length > 0),
-  );
-
-  readonly folderTemplateError = computed(() =>
-    this.issueMessage(this.folderTemplateIssue()),
-  );
-
-  readonly nameTemplateError = computed(() =>
-    this.issueMessage(this.nameTemplateIssue()),
-  );
-
   /** Configuration key of the fields the server hashes for the enable gate. */
   readonly formConfigKey = computed(() =>
-    this.configKey({
-      action: this.formAction(),
-      watchDir: this.formWatchDir(),
-      extensions: this.parseExtensions(this.formExtensionsText()),
-      recursive: this.formRecursive(),
-      patterns: this.parsePatterns(this.formPatternsText()),
-      targetDir: this.formTargetDir(),
-      folderTemplate: this.formFolderTemplate(),
-      nameTemplate: this.formNameTemplate(),
-      collisionPolicy: this.formCollisionPolicy(),
-    }),
+    this.configKeyFromPayloadSteps(
+      this.formSteps().map((step) => this.stepPayload(step)),
+      {
+        watchDir: this.formWatchDir(),
+        extensions: this.parseExtensions(this.formExtensionsText()),
+        recursive: this.formRecursive(),
+        patterns: this.parsePatterns(this.formPatternsText()),
+        outputDir: this.formOutputDir(),
+        deleteSource: this.formDeleteSource(),
+        documentTextContains: [...this.formDocumentText()],
+        ocrTextContains: [...this.formOcrText()],
+        minSizeBytes:
+          this.sizeBytes(this.formMinSizeText(), this.formMinSizeUnit()) ?? 0,
+        maxSizeBytes:
+          this.sizeBytes(this.formMaxSizeText(), this.formMaxSizeUnit()) ?? 0,
+      },
+    ),
   );
 
   /**
@@ -440,14 +534,17 @@ export class Automations implements OnInit, OnDestroy {
    */
   readonly previewCurrent = computed(
     () =>
-      !this.isOrganize() || this.storedPreviewKey() === this.formConfigKey(),
+      !this.hasOrganizeStep() ||
+      this.storedPreviewKey() === this.formConfigKey(),
   );
 
   /** A preview ran, but the settings changed afterwards. */
   readonly previewStale = computed(() => {
     const last = this.lastPreviewKey();
     return (
-      this.isOrganize() && last.length > 0 && last !== this.formConfigKey()
+      this.hasOrganizeStep() &&
+      last.length > 0 &&
+      last !== this.formConfigKey()
     );
   });
 
@@ -455,14 +552,16 @@ export class Automations implements OnInit, OnDestroy {
   readonly previewVisible = computed(() => {
     const last = this.lastPreviewKey();
     return (
-      this.isOrganize() && last.length > 0 && last === this.formConfigKey()
+      this.hasOrganizeStep() &&
+      last.length > 0 &&
+      last === this.formConfigKey()
     );
   });
 
   readonly enableGateActive = computed(
     () =>
       this.contentDependencyMessage().length > 0 ||
-      (this.isOrganize() && !this.previewCurrent()),
+      (this.hasOrganizeStep() && !this.previewCurrent()),
   );
 
   readonly enableGateHint = computed(() =>
@@ -491,11 +590,17 @@ export class Automations implements OnInit, OnDestroy {
     formatBytes(this.previewTotals().bytes),
   );
 
-  readonly visiblePreviewMoves = computed(() =>
-    this.previewExpanded()
-      ? this.previewMoves()
-      : this.previewMoves().slice(0, PREVIEW_VISIBLE_MOVES),
-  );
+  readonly visiblePreviewSteps = computed<VisiblePreviewStep[]>(() => {
+    const steps = this.previewSteps();
+    let remaining = this.previewExpanded()
+      ? Number.MAX_SAFE_INTEGER
+      : PREVIEW_VISIBLE_MOVES;
+    return steps.map((step) => {
+      const moves = remaining > 0 ? step.moves.slice(0, remaining) : [];
+      remaining -= moves.length;
+      return { step, moves };
+    });
+  });
 
   readonly hasMorePreviewMoves = computed(
     () => this.previewMoves().length > PREVIEW_VISIBLE_MOVES,
@@ -559,36 +664,34 @@ export class Automations implements OnInit, OnDestroy {
         capabilitiesResponse,
         templatesResponse,
       ] = await Promise.all([
-          this.wailsService.listRecipes().catch(() => ({
-            success: false,
-            message: this.i18n.t('automations.error.recipes'),
-            recipes: [] as Recipe[],
-          })),
-          this.wailsService.listAutomationRules().catch(() => ({
-            success: false,
-            message: this.i18n.t('automations.error.rules'),
-            rules: [] as AutomationRule[],
-          })),
-          this.wailsService.getAutomationStatus().catch(() => ({
-            success: false,
-            message: this.i18n.t('automations.error.status'),
-            totalRules: 0,
-            activeRules: 0,
-          })),
-          this.wailsService.listAutomationRuns(RUN_HISTORY_LIMIT).catch(
-            () => ({
-              success: false,
-              message: this.i18n.t('automations.error.runs'),
-              runs: [] as AutomationRunRecord[],
-            }),
-          ),
-          this.wailsService.getLocalCapabilities().catch(() => null),
-          this.wailsService.listAutomationTemplates().catch(() => ({
-            success: false,
-            message: this.i18n.t('automations.error.templates'),
-            templates: [] as AutomationTemplate[],
-          })),
-        ]);
+        this.wailsService.listRecipes().catch(() => ({
+          success: false,
+          message: this.i18n.t('automations.error.recipes'),
+          recipes: [] as Recipe[],
+        })),
+        this.wailsService.listAutomationRules().catch(() => ({
+          success: false,
+          message: this.i18n.t('automations.error.rules'),
+          rules: [] as AutomationRule[],
+        })),
+        this.wailsService.getAutomationStatus().catch(() => ({
+          success: false,
+          message: this.i18n.t('automations.error.status'),
+          totalRules: 0,
+          activeRules: 0,
+        })),
+        this.wailsService.listAutomationRuns(RUN_HISTORY_LIMIT).catch(() => ({
+          success: false,
+          message: this.i18n.t('automations.error.runs'),
+          runs: [] as AutomationRunRecord[],
+        })),
+        this.wailsService.getLocalCapabilities().catch(() => null),
+        this.wailsService.listAutomationTemplates().catch(() => ({
+          success: false,
+          message: this.i18n.t('automations.error.templates'),
+          templates: [] as AutomationTemplate[],
+        })),
+      ]);
 
       if (recipesResponse.success) {
         this.recipes.set(recipesResponse.recipes ?? []);
@@ -622,21 +725,80 @@ export class Automations implements OnInit, OnDestroy {
       : this.i18n.tOr(`tools.${recipe.id}.name`, recipe.name);
   }
 
-  recipeName(rule: AutomationRule): string {
-    const recipe = this.recipes().find(
-      (candidate) => candidate.id === rule.recipeId,
+  recipeNameById(recipeId: string | undefined): string {
+    const trimmed = (recipeId ?? '').trim();
+    if (!trimmed) {
+      return '';
+    }
+    const recipe = this.recipes().find((candidate) => candidate.id === trimmed);
+    return recipe ? this.recipeLabel(recipe) : trimmed;
+  }
+
+  recipeNameFromSteps(rule: Pick<AutomationRule, 'steps'>): string {
+    const recipeStep = (rule.steps ?? []).find(
+      (step) => step.type === RECIPE_STEP,
     );
-    return recipe ? this.recipeLabel(recipe) : rule.recipeId;
+    if (!recipeStep) {
+      return this.i18n.t('automations.rule.organizeOnly');
+    }
+    return this.recipeNameById(recipeStep.recipeId);
   }
 
-  isOrganizeRule(rule: AutomationRule): boolean {
-    return rule.action === ORGANIZE_ACTION;
+  stepRecipeFields(step: AutomationStep): RecipeOptionField[] {
+    const recipeId = (step.recipeId ?? '').trim();
+    return (
+      this.recipes().find((candidate) => candidate.id === recipeId)?.optionSchema ??
+      []
+    );
   }
 
-  actionLabel(action: string | undefined): string {
-    return action === ORGANIZE_ACTION
-      ? this.i18n.t('automations.rule.actionOrganize')
-      : this.i18n.t('automations.rule.actionProcess');
+  formStepOptionFields(step: FormStep): RecipeOptionField[] {
+    if (step.kind !== RECIPE_STEP) {
+      return [];
+    }
+    return (
+      this.recipes().find((candidate) => candidate.id === step.recipeId)
+        ?.optionSchema ?? []
+    );
+  }
+
+  acceptedExtensionsForStep(step: AutomationStep): string {
+    if (step.type !== RECIPE_STEP) {
+      return '';
+    }
+    const recipe = this.recipes().find(
+      (candidate) => candidate.id === (step.recipeId ?? ''),
+    );
+    return (recipe?.acceptExtensions ?? [])
+      .map((extension) => `.${extension}`)
+      .join(', ');
+  }
+
+  ruleHasRecipeStep(rule: Pick<AutomationRule, 'steps'>): boolean {
+    return (rule.steps ?? []).some((step) => step.type === RECIPE_STEP);
+  }
+
+  ruleHasOrganizeStep(rule: Pick<AutomationRule, 'steps'>): boolean {
+    return (rule.steps ?? []).some((step) => step.type === ORGANIZE_STEP);
+  }
+
+  stepTypeLabel(type: string): string {
+    return type === ORGANIZE_STEP
+      ? this.i18n.t('automations.step.organize')
+      : this.i18n.t('automations.step.recipe');
+  }
+
+  stepCountLabel(rule: Pick<AutomationRule, 'steps'>): string {
+    const count = rule.steps?.length ?? 0;
+    return count === 1
+      ? this.i18n.t('automations.rule.oneStep')
+      : this.i18n.t('automations.rule.stepCount', { count });
+  }
+
+  ruleStepTarget(step: AutomationStep): string {
+    return (
+      step.targetDir?.trim() || this.i18n.t('automations.form.noFolder')
+    );
   }
 
   extensionsLabel(rule: AutomationRule): string {
@@ -647,7 +809,7 @@ export class Automations implements OnInit, OnDestroy {
   }
 
   extensionsLabelFor(rule: AutomationRule): string {
-    if (this.isOrganizeRule(rule) && (rule.extensions ?? []).length === 0) {
+    if (!this.ruleHasRecipeStep(rule) && (rule.extensions ?? []).length === 0) {
       return this.i18n.t('automations.organize.allFiles');
     }
 
@@ -664,37 +826,68 @@ export class Automations implements OnInit, OnDestroy {
     );
   }
 
-  targetFolderLabel(rule: AutomationRule): string {
-    return rule.targetDir?.trim() || this.i18n.t('automations.form.noFolder');
-  }
-
-  folderTemplateLabel(rule: AutomationRule): string {
+  folderTemplateLabel(template: string | undefined): string {
     return (
-      rule.folderTemplate?.trim() ||
-      this.i18n.t('automations.organize.noFolderTemplate')
+      template?.trim() || this.i18n.t('automations.organize.noFolderTemplate')
     );
   }
 
-  nameTemplateLabel(rule: AutomationRule): string {
-    return (
-      rule.nameTemplate?.trim() || this.i18n.t('automations.organize.keepName')
-    );
+  nameTemplateLabel(template: string | undefined): string {
+    return template?.trim() || this.i18n.t('automations.organize.keepName');
   }
 
-  collisionLabel(rule: AutomationRule): string {
-    return rule.collisionPolicy === COLLISION_SUFFIX
+  collisionLabel(policy: string | undefined): string {
+    return policy === COLLISION_SUFFIX
       ? this.i18n.t('automations.organize.collisionSuffix')
       : this.i18n.t('automations.organize.collisionSkip');
   }
 
-  /** The server refuses to enable an organize rule without a stored preview. */
+  /** The server refuses to enable a rule containing organize steps without a stored preview. */
   ruleNeedsPreview(rule: AutomationRule): boolean {
     return (
-      this.isOrganizeRule(rule) && (rule.previewHash ?? '').trim().length === 0
+      this.ruleHasOrganizeStep(rule) &&
+      (rule.previewHash ?? '').trim().length === 0
     );
   }
 
-  /** True when a rule's content conditions reference a missing binary. */
+  private ruleUsesContentTokens(rule: AutomationRule): boolean {
+    return (rule.steps ?? []).some(
+      (step) =>
+        step.type === ORGANIZE_STEP &&
+        (this.templateUsesContentTokens(step.folderTemplate ?? '') ||
+          this.templateUsesContentTokens(step.nameTemplate ?? '')),
+    );
+  }
+
+  private ruleMayReceivePdf(rule: AutomationRule): boolean {
+    const extensions = rule.extensions ?? [];
+    if (extensions.length === 0) {
+      return !this.ruleHasRecipeStep(rule);
+    }
+    return extensions.some((extension) => extension.toLowerCase() === 'pdf');
+  }
+
+  private ruleTokensMayReceivePdf(rule: AutomationRule): boolean {
+    const steps = rule.steps ?? [];
+    for (let index = 0; index < steps.length; index += 1) {
+      if (steps[index].type !== ORGANIZE_STEP) {
+        continue;
+      }
+      if (
+        steps
+          .slice(0, index)
+          .some((candidate) => candidate.type === RECIPE_STEP)
+      ) {
+        return true;
+      }
+      if (this.ruleMayReceivePdf(rule)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** True when a rule's content conditions, recipe or tokens reference a missing binary. */
   ruleNeedsDependency(rule: AutomationRule): boolean {
     const needsDocument =
       (rule.documentTextContains ?? []).length > 0 &&
@@ -702,9 +895,18 @@ export class Automations implements OnInit, OnDestroy {
     const needsOCR =
       (rule.ocrTextContains ?? []).length > 0 && !this.ocrAvailable();
     const needsOCRPipeline =
-      OCR_RECIPE_IDS.has(rule.recipeId) && !this.ocrAvailable();
+      (rule.steps ?? []).some(
+        (step) =>
+          step.type === RECIPE_STEP &&
+          OCR_RECIPE_IDS.has(step.recipeId ?? ''),
+      ) && !this.ocrAvailable();
+    const needsTokens =
+      this.ruleUsesContentTokens(rule) &&
+      (!this.tesseractAvailable() ||
+        (this.ruleTokensMayReceivePdf(rule) &&
+          (!this.documentTextAvailable() || !this.pdftoppmAvailable())));
 
-    return needsDocument || needsOCR || needsOCRPipeline;
+    return needsDocument || needsOCR || needsOCRPipeline || needsTokens;
   }
 
   /** Copy that explains why a rule cannot be enabled yet. */
@@ -718,7 +920,21 @@ export class Automations implements OnInit, OnDestroy {
     ) {
       return this.i18n.t('automations.validation.documentDependency');
     }
-    return this.i18n.t('automations.validation.ocrDependency');
+    if (
+      (rule.ocrTextContains ?? []).length > 0 &&
+      !this.ocrAvailable()
+    ) {
+      return this.i18n.t('automations.validation.ocrDependency');
+    }
+    if (
+      this.ruleUsesContentTokens(rule) &&
+      (!this.tesseractAvailable() ||
+        (this.ruleTokensMayReceivePdf(rule) &&
+          (!this.documentTextAvailable() || !this.pdftoppmAvailable())))
+    ) {
+      return this.i18n.t('automations.validation.tokenDependency');
+    }
+    return this.i18n.t('automations.validation.recipeDependency');
   }
 
   /** An enabled rule is always stoppable; only enabling is gated. */
@@ -818,6 +1034,24 @@ export class Automations implements OnInit, OnDestroy {
     );
   }
 
+  runStepLabel(step: AutomationStepResult): string {
+    if (step.type === ORGANIZE_STEP) {
+      return this.i18n.t('automations.step.organize');
+    }
+    const name = (step.name ?? '').trim();
+    return name.length > 0 ? name : this.i18n.t('automations.step.recipe');
+  }
+
+  runStepDetail(step: AutomationStepResult): string {
+    return (step.error || step.message || step.errorCode || '').trim();
+  }
+
+  runStepOutputNames(step: AutomationStepResult): string[] {
+    return (step.outputs ?? [])
+      .slice(0, OUTPUT_PREVIEW_LIMIT)
+      .map((path) => fileName(path));
+  }
+
   /**
    * Run rows can carry the synthetic organize tool id, a missing rule name or
    * neither. The label never falls back to a raw synthetic id.
@@ -847,27 +1081,22 @@ export class Automations implements OnInit, OnDestroy {
     );
   }
 
-  /**
-   * A suffix is a move the planner renamed to avoid overwriting. The wire model
-   * has no separate action for it, so it is derived from the rule's collision
-   * policy and the numeric suffix the planner appends (-2, -3, ...).
-   */
-  previewActionLabel(move: OrganizePlannedMove): string {
+  previewActionLabel(move: OrganizePlannedMove, stepIndex?: number): string {
     if (move.action !== 'move') {
       return this.i18n.t('automations.organize.actionSkip');
     }
-    if (this.previewUsesSuffix(move)) {
+    if (this.previewUsesSuffix(move, stepIndex)) {
       return this.i18n.t('automations.organize.actionSuffix');
     }
 
     return this.i18n.t('automations.organize.actionMove');
   }
 
-  previewActionClass(move: OrganizePlannedMove): string {
+  previewActionClass(move: OrganizePlannedMove, stepIndex?: number): string {
     if (move.action !== 'move') {
       return 'badge badge-neutral';
     }
-    if (this.previewUsesSuffix(move)) {
+    if (this.previewUsesSuffix(move, stepIndex)) {
       return 'badge badge-warning';
     }
 
@@ -877,19 +1106,17 @@ export class Automations implements OnInit, OnDestroy {
   openCreateForm(): void {
     this.editingRule.set(null);
     this.formName.set('');
-    this.formAction.set(RECIPE_ACTION);
     this.formWatchDir.set('');
-    this.formRecipeId.set(this.recipes()[0]?.id ?? '');
+    const firstRecipe = this.recipes()[0];
+    this.formSteps.set([
+      this.makeRecipeStep(firstRecipe?.id ?? '', undefined),
+    ]);
     this.formExtensionsText.set('');
     this.formRecursive.set(false);
     this.formPatternsText.set('');
     this.formOutputDir.set('');
     this.formDeleteSource.set(false);
     this.formEnabled.set(true);
-    this.formTargetDir.set('');
-    this.formFolderTemplate.set('');
-    this.formNameTemplate.set('');
-    this.formCollisionPolicy.set(COLLISION_SKIP);
     this.resetContentForm();
     this.resetPreview();
     this.formError.set('');
@@ -901,25 +1128,14 @@ export class Automations implements OnInit, OnDestroy {
   openEditForm(rule: AutomationRule): void {
     this.editingRule.set(rule);
     this.formName.set(rule.name);
-    this.formAction.set(
-      rule.action === ORGANIZE_ACTION ? ORGANIZE_ACTION : RECIPE_ACTION,
-    );
     this.formWatchDir.set(rule.watchDir);
-    this.formRecipeId.set(rule.recipeId);
+    this.formSteps.set((rule.steps ?? []).map((step) => this.stepToForm(step)));
     this.formExtensionsText.set((rule.extensions ?? []).join(', '));
     this.formRecursive.set(rule.recursive === true);
     this.formPatternsText.set((rule.patterns ?? []).join(', '));
     this.formOutputDir.set(rule.outputDir ?? '');
     this.formDeleteSource.set(rule.deleteSource === true);
     this.formEnabled.set(rule.enabled);
-    this.formTargetDir.set(rule.targetDir ?? '');
-    this.formFolderTemplate.set(rule.folderTemplate ?? '');
-    this.formNameTemplate.set(rule.nameTemplate ?? '');
-    this.formCollisionPolicy.set(
-      rule.collisionPolicy === COLLISION_SUFFIX
-        ? COLLISION_SUFFIX
-        : COLLISION_SKIP,
-    );
     this.formDocumentText.set([...(rule.documentTextContains ?? [])]);
     this.formOcrText.set([...(rule.ocrTextContains ?? [])]);
     this.formDocumentDraft.set('');
@@ -935,7 +1151,7 @@ export class Automations implements OnInit, OnDestroy {
     // The server only keeps a hash that matched the stored configuration, so a
     // non-empty hash means these exact settings were previewed.
     if (
-      rule.action === ORGANIZE_ACTION &&
+      this.ruleHasOrganizeStep(rule) &&
       (rule.previewHash ?? '').trim().length > 0
     ) {
       this.storedPreviewKey.set(this.ruleConfigKey(rule));
@@ -958,12 +1174,6 @@ export class Automations implements OnInit, OnDestroy {
     this.formName.set((event.target as HTMLInputElement | null)?.value ?? '');
   }
 
-  onActionChange(event: Event): void {
-    const value = (event.target as HTMLSelectElement | null)?.value ?? '';
-    this.formAction.set(value === ORGANIZE_ACTION ? ORGANIZE_ACTION : RECIPE_ACTION);
-    this.formError.set('');
-  }
-
   onExtensionsInput(event: Event): void {
     this.formExtensionsText.set(
       (event.target as HTMLInputElement | null)?.value ?? '',
@@ -982,12 +1192,6 @@ export class Automations implements OnInit, OnDestroy {
     );
   }
 
-  onRecipeChange(event: Event): void {
-    this.formRecipeId.set((event.target as HTMLSelectElement | null)?.value ?? '');
-    // The backend applies the recipe defaults when extensions are empty.
-    this.formExtensionsText.set('');
-  }
-
   onEnabledToggle(event: Event): void {
     this.formEnabled.set(
       (event.target as HTMLInputElement | null)?.checked ?? false,
@@ -1000,23 +1204,228 @@ export class Automations implements OnInit, OnDestroy {
     );
   }
 
-  onFolderTemplateInput(event: Event): void {
-    this.formFolderTemplate.set(
+  addRecipeStep(): void {
+    if (this.stepLimitReached()) {
+      return;
+    }
+    const firstRecipe = this.recipes()[0];
+    this.formSteps.update((steps) => [
+      ...steps,
+      this.makeRecipeStep(firstRecipe?.id ?? '', undefined),
+    ]);
+    this.formError.set('');
+  }
+
+  addOrganizeStep(): void {
+    if (this.stepLimitReached()) {
+      return;
+    }
+    this.formSteps.update((steps) => [
+      ...steps,
+      {
+        kind: ORGANIZE_STEP,
+        recipeId: '',
+        optionValues: {},
+        extraOptions: {},
+        targetDir: '',
+        folderTemplate: '',
+        nameTemplate: '',
+        collisionPolicy: COLLISION_SKIP,
+      },
+    ]);
+    this.formError.set('');
+  }
+
+  removeStep(index: number): void {
+    this.formSteps.update((steps) =>
+      steps.filter((_, position) => position !== index),
+    );
+    this.formError.set('');
+  }
+
+  moveStepUp(index: number): void {
+    if (index <= 0) {
+      return;
+    }
+    this.formSteps.update((steps) => {
+      const reordered = [...steps];
+      [reordered[index - 1], reordered[index]] = [
+        reordered[index],
+        reordered[index - 1],
+      ];
+      return reordered;
+    });
+    this.formError.set('');
+  }
+
+  moveStepDown(index: number): void {
+    this.formSteps.update((steps) => {
+      if (index >= steps.length - 1) {
+        return steps;
+      }
+      const reordered = [...steps];
+      [reordered[index], reordered[index + 1]] = [
+        reordered[index + 1],
+        reordered[index],
+      ];
+      return reordered;
+    });
+    this.formError.set('');
+  }
+
+  onStepRecipeChange(index: number, event: Event): void {
+    const recipeId = (event.target as HTMLSelectElement | null)?.value ?? '';
+    const firstRecipeIndex = this.formSteps().findIndex(
+      (step) => step.kind === RECIPE_STEP,
+    );
+    this.formSteps.update((steps) =>
+      steps.map((step, position) =>
+        position === index ? this.makeRecipeStep(recipeId, undefined) : step,
+      ),
+    );
+    if (index === firstRecipeIndex) {
+      // The backend applies the first recipe defaults when extensions are empty.
+      this.formExtensionsText.set('');
+    }
+    this.formError.set('');
+  }
+
+  onStepOptionChange(index: number, change: RecipeOptionChange): void {
+    this.formSteps.update((steps) =>
+      steps.map((step, position) =>
+        position === index
+          ? {
+              ...step,
+              optionValues: {
+                ...step.optionValues,
+                [change.field.key]: change.value,
+              },
+            }
+          : step,
+      ),
+    );
+    this.formError.set('');
+  }
+
+  onStepFolderTemplateInput(index: number, event: Event): void {
+    this.setStepField(
+      index,
+      'folderTemplate',
       (event.target as HTMLInputElement | null)?.value ?? '',
     );
   }
 
-  onNameTemplateInput(event: Event): void {
-    this.formNameTemplate.set(
+  onStepNameTemplateInput(index: number, event: Event): void {
+    this.setStepField(
+      index,
+      'nameTemplate',
       (event.target as HTMLInputElement | null)?.value ?? '',
     );
   }
 
-  onCollisionChange(event: Event): void {
+  onStepCollisionChange(index: number, event: Event): void {
     const value = (event.target as HTMLSelectElement | null)?.value ?? '';
-    this.formCollisionPolicy.set(
+    this.setStepField(
+      index,
+      'collisionPolicy',
       value === COLLISION_SUFFIX ? COLLISION_SUFFIX : COLLISION_SKIP,
     );
+  }
+
+  insertStepToken(index: number, field: TemplateField, token: OrganizeToken): void {
+    const step = this.formSteps()[index];
+    if (!step || step.kind !== ORGANIZE_STEP) {
+      return;
+    }
+    const property = field === 'folder' ? 'folderTemplate' : 'nameTemplate';
+    const current = step[property];
+    this.setStepField(index, property, `${current}{${token}}`);
+  }
+
+  async chooseStepTargetFolder(index: number): Promise<void> {
+    const directory = (await this.wailsService.openDirectoryDialog()).trim();
+    if (!directory) {
+      return;
+    }
+    this.setStepField(index, 'targetDir', directory);
+    this.formError.set('');
+  }
+
+  private setStepField<K extends keyof FormStep>(
+    index: number,
+    field: K,
+    value: FormStep[K],
+  ): void {
+    this.formSteps.update((steps) =>
+      steps.map((step, position) =>
+        position === index ? { ...step, [field]: value } : step,
+      ),
+    );
+    this.formError.set('');
+  }
+
+  stepRecipeInvalid(index: number): boolean {
+    const step = this.formSteps()[index];
+    return (
+      this.formAttempted() &&
+      step?.kind === RECIPE_STEP &&
+      step.recipeId.trim().length === 0
+    );
+  }
+
+  stepTargetInvalid(index: number): boolean {
+    const step = this.formSteps()[index];
+    return (
+      this.formAttempted() &&
+      step?.kind === ORGANIZE_STEP &&
+      step.targetDir.trim().length === 0
+    );
+  }
+
+  stepFolderIssue(index: number): TemplateIssue | null {
+    const step = this.formSteps()[index];
+    if (!step || step.kind !== ORGANIZE_STEP) {
+      return null;
+    }
+    return this.inspectFolderTemplate(step.folderTemplate);
+  }
+
+  stepNameIssue(index: number): TemplateIssue | null {
+    const step = this.formSteps()[index];
+    if (!step || step.kind !== ORGANIZE_STEP) {
+      return null;
+    }
+    return this.inspectNameTemplate(step.nameTemplate);
+  }
+
+  stepFolderInvalid(index: number): boolean {
+    const step = this.formSteps()[index];
+    if (!step || step.kind !== ORGANIZE_STEP) {
+      return false;
+    }
+    return (
+      this.stepFolderIssue(index) !== null &&
+      (this.formAttempted() || step.folderTemplate.trim().length > 0)
+    );
+  }
+
+  stepNameInvalid(index: number): boolean {
+    const step = this.formSteps()[index];
+    if (!step || step.kind !== ORGANIZE_STEP) {
+      return false;
+    }
+    return (
+      this.stepNameIssue(index) !== null &&
+      (this.formAttempted() || step.nameTemplate.trim().length > 0)
+    );
+  }
+
+  stepFolderError(index: number): string {
+    return this.issueMessage(this.stepFolderIssue(index));
+  }
+
+  stepNameError(index: number): string {
+    return this.issueMessage(this.stepNameIssue(index));
   }
 
   onDocumentDraftInput(event: Event): void {
@@ -1102,15 +1511,6 @@ export class Automations implements OnInit, OnDestroy {
     this.formOutputDir.set(directory);
   }
 
-  async chooseTargetFolder(): Promise<void> {
-    const directory = (await this.wailsService.openDirectoryDialog()).trim();
-    if (!directory) {
-      return;
-    }
-    this.formTargetDir.set(directory);
-    this.formError.set('');
-  }
-
   clearOutputFolder(): void {
     this.formOutputDir.set('');
   }
@@ -1129,23 +1529,51 @@ export class Automations implements OnInit, OnDestroy {
     );
   }
 
-  templateRuleLabel(template: AutomationTemplate, rule: AutomationTemplate['rules'][number]): string {
-    const key = this.templateRuleNameKey(template.id, rule.recipeId);
+  templateRuleLabel(
+    template: AutomationTemplate,
+    rule: AutomationTemplateRule,
+  ): string {
+    const recipeId = (rule.steps ?? []).find(
+      (step) => step.type === RECIPE_STEP,
+    )?.recipeId;
+    const key = this.templateRuleNameKey(template.id, recipeId ?? '');
     return key ? this.i18n.t(key) : rule.name;
   }
 
-  templateRuleRecipeLabel(rule: AutomationRule): string {
-    return this.recipeName(rule);
-  }
-
-  templateRuleExtensions(rule: AutomationRule): string {
-    return this.extensionsLabel(rule);
+  templateDescriptorSteps(descriptor: AutomationTemplateRule): string {
+    return (descriptor.steps ?? [])
+      .map((step) =>
+        step.type === RECIPE_STEP
+          ? this.recipeNameById(step.recipeId)
+          : `${this.i18n.t('automations.step.organize')} → ${this.folderTemplateLabel(step.targetDir)}`,
+      )
+      .join(' · ');
   }
 
   templateDescriptorExtensions(
-    descriptor: AutomationTemplate['rules'][number],
+    descriptor: AutomationTemplateRule,
   ): string {
     return (descriptor.extensions ?? []).join(' · ');
+  }
+
+  templateRuleStepsLabel(rule: AutomationRule): string {
+    return (rule.steps ?? [])
+      .map((step) =>
+        step.type === RECIPE_STEP
+          ? this.recipeNameById(step.recipeId)
+          : `${this.i18n.t('automations.step.organize')} → ${this.ruleStepTarget(step)}`,
+      )
+      .join(' · ');
+  }
+
+  templateRuleDestination(rule: AutomationRule): string {
+    const organize = (rule.steps ?? []).find(
+      (step) => step.type === ORGANIZE_STEP,
+    );
+    if (organize?.targetDir) {
+      return organize.targetDir;
+    }
+    return rule.outputDir?.trim() || this.i18n.t('automations.form.nextToSource');
   }
 
   templateWarningList(): string[] {
@@ -1232,7 +1660,10 @@ export class Automations implements OnInit, OnDestroy {
       });
     this.templatePreviewLoading.set(false);
 
-    if (this.activeTemplateId() !== template.id || this.templateFolder() !== folder) {
+    if (
+      this.activeTemplateId() !== template.id ||
+      this.templateFolder() !== folder
+    ) {
       return;
     }
     if (!response.success) {
@@ -1254,7 +1685,10 @@ export class Automations implements OnInit, OnDestroy {
 
   private templateRuleNames(template: AutomationTemplate): string[] {
     return template.rules.map((rule) => {
-      const key = this.templateRuleNameKey(template.id, rule.recipeId);
+      const recipeId = (rule.steps ?? []).find(
+        (step) => step.type === RECIPE_STEP,
+      )?.recipeId;
+      const key = this.templateRuleNameKey(template.id, recipeId ?? '');
       return key ? this.i18n.t(key) : rule.name;
     });
   }
@@ -1284,6 +1718,11 @@ export class Automations implements OnInit, OnDestroy {
     this.formAttempted.set(true);
     this.previewError.set('');
 
+    if (!this.hasOrganizeStep()) {
+      this.previewError.set(this.i18n.t('automations.organize.noOrganizeStep'));
+      return;
+    }
+
     const validationError = this.previewValidationError();
     if (validationError.length > 0) {
       this.previewError.set(validationError);
@@ -1297,6 +1736,8 @@ export class Automations implements OnInit, OnDestroy {
 
     if (!response.success) {
       this.previewMoves.set([]);
+      this.previewSteps.set([]);
+      this.previewWarnings.set([]);
       this.previewStored.set(false);
       this.lastPreviewKey.set('');
       this.previewError.set(
@@ -1309,7 +1750,27 @@ export class Automations implements OnInit, OnDestroy {
     }
 
     const key = this.formConfigKey();
-    this.previewMoves.set(response.moves ?? []);
+    const moves = response.moves ?? [];
+    const steps =
+      response.steps && response.steps.length > 0
+        ? response.steps
+        : [
+            {
+              stepIndex: 0,
+              targetDir: response.targetDir ?? '',
+              moves,
+              warnings: [],
+            },
+          ];
+    this.previewMoves.set(moves);
+    this.previewSteps.set(steps);
+    this.previewWarnings.set([...(response.warnings ?? [])]);
+    this.previewContentConditionsDeferred.set(
+      response.contentConditionsDeferred === true,
+    );
+    this.previewContentTokensDeferred.set(
+      response.contentTokensDeferred === true,
+    );
     this.previewStored.set(response.previewStored === true);
     this.previewExpanded.set(false);
     this.previewError.set('');
@@ -1344,14 +1805,9 @@ export class Automations implements OnInit, OnDestroy {
       this.formError.set(this.i18n.t('automations.validation.watchFolder'));
       return;
     }
-    if (this.isOrganize()) {
-      const organizeError = this.organizeValidationError();
-      if (organizeError.length > 0) {
-        this.formError.set(organizeError);
-        return;
-      }
-    } else if (this.formRecipeId().trim().length === 0) {
-      this.formError.set(this.i18n.t('automations.validation.recipe'));
+    const stepsError = this.stepsValidationError();
+    if (stepsError.length > 0) {
+      this.formError.set(stepsError);
       return;
     }
     const patternsError = this.patternsError();
@@ -1391,8 +1847,8 @@ export class Automations implements OnInit, OnDestroy {
       return;
     }
 
-    // Mirrors the server gate: never ask to enable an organize rule whose
-    // current settings have no stored preview.
+    // Mirrors the server gate: never ask to enable a rule containing organize
+    // steps whose current settings have no stored preview.
     if (this.toggleBlocked(rule)) {
       this.setAction('danger', this.ruleGateMessage(rule));
       return;
@@ -1498,7 +1954,6 @@ export class Automations implements OnInit, OnDestroy {
 
   private buildPayload(): AutomationRule {
     const base = this.editingRule();
-    const organize = this.isOrganize();
 
     return {
       ...(base ?? {
@@ -1506,16 +1961,15 @@ export class Automations implements OnInit, OnDestroy {
         name: '',
         enabled: true,
         watchDir: '',
-        recipeId: '',
+        steps: [],
         createdAt: 0,
       }),
       name: this.formName().trim(),
-      action: organize ? ORGANIZE_ACTION : RECIPE_ACTION,
       // The gate mirrors the server: a configuration without a stored preview
       // is saved disabled instead of being sent as enabled and silently reverted.
       enabled: this.formEnabled() && !this.enableGateActive(),
       watchDir: this.formWatchDir().trim(),
-      recipeId: this.formRecipeId().trim(),
+      steps: this.formSteps().map((step) => this.stepPayload(step)),
       extensions: this.parseExtensions(this.formExtensionsText()),
       recursive: this.formRecursive(),
       patterns: this.parsePatterns(this.formPatternsText()),
@@ -1525,19 +1979,96 @@ export class Automations implements OnInit, OnDestroy {
         this.sizeBytes(this.formMinSizeText(), this.formMinSizeUnit()) ?? 0,
       maxSizeBytes:
         this.sizeBytes(this.formMaxSizeText(), this.formMaxSizeUnit()) ?? 0,
-      outputDir: organize ? '' : this.formOutputDir().trim(),
-      deleteSource: organize ? false : this.formDeleteSource(),
-      targetDir: organize ? this.formTargetDir().trim() : '',
-      folderTemplate: organize ? this.formFolderTemplate().trim() : '',
-      nameTemplate: organize ? this.formNameTemplate().trim() : '',
-      collisionPolicy: organize ? this.formCollisionPolicy() : '',
+      outputDir: this.hasRecipeStep() ? this.formOutputDir().trim() : '',
+      deleteSource: this.formDeleteSource(),
     };
   }
 
-  /**
-   * Validates one chip before it enters the list. The caps mirror the backend;
-   * the message is shown next to the content section instead of a round trip.
-   */
+  private makeRecipeStep(
+    recipeId: string,
+    extraOptions: Record<string, unknown> | undefined,
+  ): FormStep {
+    const fields =
+      this.recipes().find((recipe) => recipe.id === recipeId)?.optionSchema ??
+      [];
+    return {
+      kind: RECIPE_STEP,
+      recipeId,
+      optionValues: optionInitialValues(fields, extraOptions),
+      extraOptions: extraOptions ? { ...extraOptions } : {},
+      targetDir: '',
+      folderTemplate: '',
+      nameTemplate: '',
+      collisionPolicy: COLLISION_SKIP,
+    };
+  }
+
+  private stepToForm(step: AutomationStep): FormStep {
+    if (step.type === ORGANIZE_STEP) {
+      return {
+        kind: ORGANIZE_STEP,
+        recipeId: '',
+        optionValues: {},
+        extraOptions: {},
+        targetDir: step.targetDir ?? '',
+        folderTemplate: step.folderTemplate ?? '',
+        nameTemplate: step.nameTemplate ?? '',
+        collisionPolicy:
+          step.collisionPolicy === COLLISION_SUFFIX
+            ? COLLISION_SUFFIX
+            : COLLISION_SKIP,
+      };
+    }
+
+    const recipeId = (step.recipeId ?? '').trim();
+    const fields =
+      this.recipes().find((recipe) => recipe.id === recipeId)?.optionSchema ??
+      [];
+    const saved = (step.options ?? {}) as Record<string, unknown>;
+    const declared = new Set(fields.map((field) => field.key));
+    const extraOptions: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(saved)) {
+      if (!declared.has(key)) {
+        extraOptions[key] = value;
+      }
+    }
+    return {
+      kind: RECIPE_STEP,
+      recipeId,
+      optionValues: optionInitialValues(fields, saved),
+      extraOptions,
+      targetDir: '',
+      folderTemplate: '',
+      nameTemplate: '',
+      collisionPolicy: COLLISION_SKIP,
+    };
+  }
+
+  private stepPayload(step: FormStep): AutomationStep {
+    if (step.kind === ORGANIZE_STEP) {
+      return {
+        type: ORGANIZE_STEP,
+        targetDir: step.targetDir.trim(),
+        folderTemplate: step.folderTemplate.trim(),
+        nameTemplate: step.nameTemplate.trim(),
+        collisionPolicy: step.collisionPolicy,
+      };
+    }
+
+    const fields = this.formStepOptionFields(step);
+    const options: Record<string, unknown> = { ...step.extraOptions };
+    for (const [key, value] of Object.entries(
+      optionRequestValues(fields, step.optionValues),
+    )) {
+      options[key] = value;
+    }
+    return {
+      type: RECIPE_STEP,
+      recipeId: step.recipeId.trim(),
+      ...(Object.keys(options).length > 0 ? { options } : {}),
+    };
+  }
+
   private addContentCondition(
     list: () => string[],
     condition: string,
@@ -1637,8 +2168,13 @@ export class Automations implements OnInit, OnDestroy {
       (response.checks ?? []).some(
         (check) => check.id === id && check.available === true,
       );
-    this.documentTextAvailable.set(available('pdftotext'));
-    this.ocrAvailable.set(available('tesseract') && available('pdftoppm'));
+    const pdfToText = available('pdftotext');
+    const tesseract = available('tesseract');
+    const pdftoppm = available('pdftoppm');
+    this.documentTextAvailable.set(pdfToText);
+    this.tesseractAvailable.set(tesseract);
+    this.pdftoppmAvailable.set(pdftoppm);
+    this.ocrAvailable.set(tesseract && pdftoppm);
   }
 
   private parseExtensions(value: string): string[] {
@@ -1689,21 +2225,40 @@ export class Automations implements OnInit, OnDestroy {
       return contentError;
     }
 
-    return this.organizeValidationError();
+    return this.stepsValidationError();
   }
 
-  /** Mirrors validateOrganizeRule: target, templates, in that order. */
-  private organizeValidationError(): string {
-    if (this.formTargetDir().trim().length === 0) {
-      return this.i18n.t('automations.validation.targetFolder');
+  private stepsValidationError(): string {
+    const steps = this.formSteps();
+    if (steps.length === 0) {
+      return this.i18n.t('automations.validation.stepsRequired');
     }
-    const folderIssue = this.folderTemplateIssue();
-    if (folderIssue) {
-      return this.issueMessage(folderIssue);
+    if (steps.length > MAX_STEPS) {
+      return this.i18n.t('automations.validation.stepLimit');
     }
-    const nameIssue = this.nameTemplateIssue();
-    if (nameIssue) {
-      return this.issueMessage(nameIssue);
+    for (let index = 0; index < steps.length; index += 1) {
+      const step = steps[index];
+      if (step.kind === RECIPE_STEP) {
+        if (step.recipeId.trim().length === 0) {
+          return this.i18n.t('automations.validation.recipeAtStep', {
+            step: index + 1,
+          });
+        }
+        continue;
+      }
+      if (step.targetDir.trim().length === 0) {
+        return this.i18n.t('automations.validation.targetFolderAtStep', {
+          step: index + 1,
+        });
+      }
+      const folderIssue = this.stepFolderIssue(index);
+      if (folderIssue) {
+        return this.issueMessage(folderIssue);
+      }
+      const nameIssue = this.stepNameIssue(index);
+      if (nameIssue) {
+        return this.issueMessage(nameIssue);
+      }
     }
 
     return '';
@@ -1739,6 +2294,15 @@ export class Automations implements OnInit, OnDestroy {
     }
 
     return null;
+  }
+
+  private templateUsesContentTokens(template: string): boolean {
+    for (const token of CONTENT_TOKENS) {
+      if (template.includes(`{${token}}`)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private inspectFolderTemplate(template: string): TemplateIssue | null {
@@ -1792,6 +2356,10 @@ export class Automations implements OnInit, OnDestroy {
 
   private resetPreview(): void {
     this.previewMoves.set([]);
+    this.previewSteps.set([]);
+    this.previewWarnings.set([]);
+    this.previewContentConditionsDeferred.set(false);
+    this.previewContentTokensDeferred.set(false);
     this.previewStored.set(false);
     this.previewError.set('');
     this.previewExpanded.set(false);
@@ -1813,46 +2381,91 @@ export class Automations implements OnInit, OnDestroy {
     return 'automations.organize.gatePreview';
   }
 
-  /** Serializes the exact fields organizeConfigHash fingerprints. */
-  private configKey(config: {
-    action: string;
-    watchDir: string;
-    extensions: string[];
-    recursive: boolean;
-    patterns: string[];
-    targetDir: string;
-    folderTemplate: string;
-    nameTemplate: string;
-    collisionPolicy: string;
-  }): string {
-    return JSON.stringify({
-      action: config.action === ORGANIZE_ACTION ? ORGANIZE_ACTION : RECIPE_ACTION,
+  private configKeyFromPayloadSteps(
+    steps: AutomationStep[],
+    config: {
+      watchDir: string;
+      extensions: string[];
+      recursive: boolean;
+      patterns: string[];
+      outputDir: string;
+      deleteSource: boolean;
+      documentTextContains: string[];
+      ocrTextContains: string[];
+      minSizeBytes: number;
+      maxSizeBytes: number;
+    },
+  ): string {
+    const normalizedSteps = steps.map((step) => {
+      if (step.type === ORGANIZE_STEP) {
+        return {
+          type: ORGANIZE_STEP,
+          targetDir: this.normalizeDirectory(step.targetDir ?? ''),
+          folderTemplate: (step.folderTemplate ?? '').trim(),
+          nameTemplate: (step.nameTemplate ?? '').trim(),
+          collisionPolicy:
+            step.collisionPolicy === COLLISION_SUFFIX
+              ? COLLISION_SUFFIX
+              : COLLISION_SKIP,
+        };
+      }
+      const options = step.options ?? {};
+      return {
+        type: RECIPE_STEP,
+        recipeId: (step.recipeId ?? '').trim(),
+        ...(Object.keys(options).length > 0 ? { options } : {}),
+      };
+    });
+
+    return this.stableStringify({
       watchDir: this.normalizeDirectory(config.watchDir),
       extensions: [...config.extensions].sort(),
       recursive: config.recursive === true,
       patterns: [...config.patterns].sort(),
-      targetDir: this.normalizeDirectory(config.targetDir),
-      folderTemplate: config.folderTemplate.trim(),
-      nameTemplate: config.nameTemplate.trim(),
-      collisionPolicy:
-        config.collisionPolicy === COLLISION_SUFFIX
-          ? COLLISION_SUFFIX
-          : COLLISION_SKIP,
+      outputDir: this.normalizeDirectory(config.outputDir),
+      deleteSource: config.deleteSource === true,
+      documentTextContains: [...config.documentTextContains].sort(),
+      ocrTextContains: [...config.ocrTextContains].sort(),
+      minSizeBytes: config.minSizeBytes ?? 0,
+      maxSizeBytes: config.maxSizeBytes ?? 0,
+      steps: normalizedSteps,
     });
   }
 
   private ruleConfigKey(rule: AutomationRule): string {
-    return this.configKey({
-      action: rule.action ?? RECIPE_ACTION,
+    const steps = (rule.steps ?? []).map((step) =>
+      this.stepPayload(this.stepToForm(step)),
+    );
+    return this.configKeyFromPayloadSteps(steps, {
       watchDir: rule.watchDir ?? '',
       extensions: this.parseExtensions((rule.extensions ?? []).join(', ')),
       recursive: rule.recursive === true,
       patterns: this.parsePatterns((rule.patterns ?? []).join(', ')),
-      targetDir: rule.targetDir ?? '',
-      folderTemplate: rule.folderTemplate ?? '',
-      nameTemplate: rule.nameTemplate ?? '',
-      collisionPolicy: rule.collisionPolicy ?? COLLISION_SKIP,
+      outputDir: rule.outputDir ?? '',
+      deleteSource: rule.deleteSource === true,
+      documentTextContains: [...(rule.documentTextContains ?? [])],
+      ocrTextContains: [...(rule.ocrTextContains ?? [])],
+      minSizeBytes: rule.minSizeBytes ?? 0,
+      maxSizeBytes: rule.maxSizeBytes ?? 0,
     });
+  }
+
+  private stableStringify(value: unknown): string {
+    if (Array.isArray(value)) {
+      return `[${value.map((item) => this.stableStringify(item)).join(',')}]`;
+    }
+    if (value && typeof value === 'object') {
+      const entries = Object.entries(value as Record<string, unknown>)
+        .filter(([, entry]) => entry !== undefined)
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+      return `{${entries
+        .map(
+          ([key, entry]) =>
+            `${JSON.stringify(key)}:${this.stableStringify(entry)}`,
+        )
+        .join(',')}}`;
+    }
+    return JSON.stringify(value ?? null);
   }
 
   private normalizeDirectory(path: string): string {
@@ -1869,15 +2482,37 @@ export class Automations implements OnInit, OnDestroy {
   }
 
   /**
-   * The planner only appends a suffix when the rule policy asks for it, so a
+   * The planner only appends a suffix when the step policy asks for it, so a
    * template-produced "-2" never claims a collision rename under skip.
    */
-  private previewUsesSuffix(move: OrganizePlannedMove): boolean {
-    return (
-      move.action === 'move' &&
-      this.formCollisionPolicy() === COLLISION_SUFFIX &&
-      this.hasCollisionSuffix(move.destination ?? '')
-    );
+  private previewUsesSuffix(
+    move: OrganizePlannedMove,
+    stepIndex?: number,
+  ): boolean {
+    if (move.action !== 'move') {
+      return false;
+    }
+    const steps = this.formSteps();
+    let policy: CollisionPolicy = COLLISION_SKIP;
+    if (stepIndex && stepIndex > 0) {
+      const step = steps[stepIndex - 1];
+      if (step?.kind === ORGANIZE_STEP) {
+        policy = step.collisionPolicy;
+      }
+    } else if (
+      steps.some(
+        (step) =>
+          step.kind === ORGANIZE_STEP &&
+          step.collisionPolicy === COLLISION_SUFFIX,
+      )
+    ) {
+      policy = COLLISION_SUFFIX;
+    }
+    if (policy !== COLLISION_SUFFIX) {
+      return false;
+    }
+
+    return this.hasCollisionSuffix(move.destination ?? '');
   }
 
   private async refreshRules(): Promise<void> {
@@ -2037,6 +2672,7 @@ export class Automations implements OnInit, OnDestroy {
       status: event.status,
       message: event.message ?? '',
       outputs,
+      steps: event.steps ? event.steps.map((step) => ({ ...step })) : [],
       at,
     };
 

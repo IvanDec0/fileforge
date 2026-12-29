@@ -2,10 +2,10 @@ export const automationsEn = {
   'automations.page.titleLead': 'Local',
   'automations.page.titleTail': 'Automations',
   'automations.page.sub':
-    'Watch a folder and run a recipe whenever a matching file arrives. Everything stays on this machine.',
+    'Watch a folder and run an ordered chain of recipe and organize steps whenever a matching file arrives. Everything stays on this machine.',
   'automations.page.localBadge': 'Local only',
   'automations.rules.title': 'Folder rules',
-  'automations.rules.subtitle': 'One rule run per arriving file.',
+  'automations.rules.subtitle': 'One ordered step chain per arriving file.',
   'automations.rules.new': 'New rule',
   'automations.stats.total': 'Total rules',
   'automations.stats.active': 'Active rules',
@@ -26,18 +26,14 @@ export const automationsEn = {
   'automations.template.scannedDocuments.pdfsName': 'Scanned PDFs',
   'automations.template.scanned-documents.name': 'Scanned documents',
   'automations.template.scanned-documents.description':
-    'Watch a folder for new scans and turn them into searchable PDFs under a scanned subfolder, without deleting the originals.',
+    'Watch a folder for new scans, run a make-searchable recipe and organize the results into a scanned subfolder, without deleting the originals.',
   'automations.form.titleEdit': 'Edit rule',
-  'automations.form.subtitle': 'A file in the watch folder runs the rule once.',
+  'automations.form.subtitle':
+    'A file in the watch folder runs every step in order.',
   'automations.form.badgeEditing': 'Editing',
   'automations.form.badgeDraft': 'Draft',
   'automations.form.name': 'Name',
   'automations.form.namePlaceholder': 'Inbox PDFs',
-  'automations.form.action': 'Action',
-  'automations.form.actionRecipe': 'Process with a recipe',
-  'automations.form.actionOrganize': 'Organize files',
-  'automations.form.actionHelp':
-    'Process runs a recipe on every matching file. Organize moves the files into a target folder, without touching their contents.',
   'automations.form.watchFolder': 'Watch folder',
   'automations.form.noFolder': 'No folder chosen',
   'automations.form.chooseFolder': 'Choose folder',
@@ -46,15 +42,13 @@ export const automationsEn = {
   'automations.form.recursive': 'Include subfolders',
   'automations.form.recursiveHelp':
     'Also watch the subfolders of this folder, including ones created later. Without this, only files placed directly in the folder are processed.',
-  'automations.form.recipe': 'Recipe',
-  'automations.form.chooseRecipe': 'Choose a recipe',
-  'automations.form.accepts': 'Accepts {extensions}.',
   'automations.form.extensions': 'Extensions',
   'automations.form.extensionsHelp':
-    "Comma-separated. Leave empty to use the recipe's accepted types.",
+    "Comma-separated. Leave empty to use the first recipe's accepted types.",
   'automations.form.extensionsHelpOrganize':
     'Comma-separated. Leave empty to move every file in the watch folder.',
   'automations.form.extensionsPlaceholderOrganize': 'pdf, jpg',
+  'automations.form.accepts': 'Accepts {extensions}.',
   'automations.form.patterns': 'File name patterns',
   'automations.form.patternsPlaceholder': 'invoice-*.pdf, report-*.xlsx',
   'automations.form.patternsHelp':
@@ -84,14 +78,16 @@ export const automationsEn = {
   'automations.form.sizeUnitMib': 'MiB',
   'automations.form.sizeHelp':
     'Optional. Files below the minimum or above the maximum are ignored. Leave a field empty for no limit.',
-  'automations.form.outputFolder': 'Output folder',
-  'automations.form.nextToSource': 'Next to the source',
-  'automations.form.useSourceFolder': 'Use the source folder',
-  'automations.form.outputFolderHelp':
-    'Leave empty to save next to the source.',
+  'automations.form.stepsTitle': 'Steps',
+  'automations.form.stepsHelp':
+    'Steps run in order. Recipe steps process the current files; organize steps move every output into a target folder. Up to 10 steps.',
+  'automations.form.addRecipeStep': 'Add recipe step',
+  'automations.form.addOrganizeStep': 'Add organize step',
+  'automations.form.recipe': 'Recipe',
+  'automations.form.chooseRecipe': 'Choose a recipe',
   'automations.form.targetFolder': 'Target folder',
   'automations.form.targetFolderHelp':
-    'Files are moved here. Choose a folder outside the watch folder.',
+    'Files produced by the previous step are moved here. Choose a folder outside the watch folder unless an earlier recipe step creates the files.',
   'automations.form.folderTemplate': 'Folder template',
   'automations.form.folderTemplatePlaceholder': '{year}/{month}',
   'automations.form.folderTemplateHelp':
@@ -105,17 +101,31 @@ export const automationsEn = {
   'automations.form.collisionSuffix': 'Add a numeric suffix',
   'automations.form.collisionHelp':
     'Nothing is ever overwritten. A suffix names the file -2, -3 and so on.',
+  'automations.form.outputFolder': 'Output folder',
+  'automations.form.nextToSource': 'Next to the source',
+  'automations.form.useSourceFolder': 'Use the source folder',
+  'automations.form.outputFolderHelp':
+    'Leave empty to save next to the source.',
   'automations.form.enabled': 'Enabled',
-  'automations.form.deleteSource': 'Delete source after success',
+  'automations.form.deleteSource': 'Delete source after all steps succeed',
   'automations.form.deleteSourceHelp':
-    'Deletes the source file after a successful run. This cannot be undone.',
+    'Deletes the source file only after every step succeeds and the source has not changed. This cannot be undone.',
   'automations.form.saving': 'Saving…',
   'automations.form.saveChanges': 'Save changes',
   'automations.form.create': 'Create rule',
   'automations.action.cancel': 'Cancel',
+  'automations.step.number': 'Step {index}',
+  'automations.step.recipe': 'Recipe',
+  'automations.step.organize': 'Organize',
+  'automations.step.moveUpAria': 'Move step {index} up',
+  'automations.step.moveDownAria': 'Move step {index} down',
+  'automations.step.removeAria': 'Remove step {index}',
   'automations.validation.name': 'Give the rule a name.',
   'automations.validation.watchFolder': 'Choose a folder to watch.',
   'automations.validation.recipe': 'Choose a recipe to run.',
+  'automations.validation.recipeAtStep': 'Choose a recipe for step {step}.',
+  'automations.validation.stepsRequired': 'Add at least one step to the rule.',
+  'automations.validation.stepLimit': 'A rule can have at most 10 steps.',
   'automations.validation.patternsScope':
     'Patterns match the file name only. Remove folder separators and use the subfolder toggle instead.',
   'automations.validation.patternInvalid':
@@ -136,7 +146,13 @@ export const automationsEn = {
     'Document text conditions need pdftotext (poppler-utils). Install it from Settings → Tools & Models before enabling this rule.',
   'automations.validation.ocrDependency':
     'OCR conditions need tesseract and pdftoppm. Install them from Settings → Tools & Models before enabling this rule.',
+  'automations.validation.tokenDependency':
+    'Naming tokens need tesseract and, for PDFs, pdftotext and pdftoppm. Install them from Settings → Tools & Models before enabling this rule.',
+  'automations.validation.recipeDependency':
+    'This recipe needs tesseract and pdftoppm. Install them from Settings → Tools & Models before enabling this rule.',
   'automations.validation.targetFolder': 'Choose a target folder.',
+  'automations.validation.targetFolderAtStep':
+    'Choose a target folder for step {step}.',
   'automations.validation.templateUnknownToken':
     'The template uses the unknown token “{token}”. Available tokens: {tokens}.',
   'automations.validation.templateUnclosedBrace':
@@ -157,7 +173,7 @@ export const automationsEn = {
     'The name template cannot be “.” or “..”.',
   'automations.empty.title': 'No folder rules yet',
   'automations.empty.body':
-    'Watch a folder and FileForge runs the recipe whenever a file lands in it. Nothing leaves this machine.',
+    'Watch a folder and FileForge runs the step chain whenever a file lands in it. Nothing leaves this machine.',
   'automations.empty.action': 'Create your first rule',
   'automations.rule.enable': 'Enable',
   'automations.rule.disable': 'Disable',
@@ -166,8 +182,10 @@ export const automationsEn = {
   'automations.rule.editAria': 'Edit {name}',
   'automations.rule.deleteAria': 'Delete {name}',
   'automations.rule.recipeDefaults': 'Recipe defaults',
-  'automations.rule.actionProcess': 'Process',
-  'automations.rule.actionOrganize': 'Organize',
+  'automations.rule.organizeOnly': 'Organize only',
+  'automations.rule.oneStep': '1 step',
+  'automations.rule.stepCount': '{count} steps',
+  'automations.rule.stepsAria': 'Rule steps',
   'automations.rule.previewNeeded': 'Preview needed',
   'automations.rule.dependencyNeeded': 'Dependency missing',
   'automations.rule.subfoldersIncluded': 'Included',
@@ -189,11 +207,12 @@ export const automationsEn = {
   'automations.runs.unknownFile': 'Unknown file',
   'automations.runs.organizeRule': 'Organize files',
   'automations.runs.dependencyMissing': 'Dependency missing',
+  'automations.runs.step': 'Step {index}',
   'automations.organize.previewTitle': 'Preview',
   'automations.organize.preview': 'Preview moves',
   'automations.organize.previewing': 'Previewing…',
   'automations.organize.previewHelp':
-    'Lists every file the rule would move right now. Nothing is moved or created.',
+    'Lists every file each organize step would move right now. Nothing is moved or created.',
   'automations.organize.previewStored':
     'Preview stored. The rule can be enabled now.',
   'automations.organize.previewNotStored':
@@ -218,11 +237,26 @@ export const automationsEn = {
   'automations.organize.token.date': 'File date as YYYY-MM-DD.',
   'automations.organize.token.title':
     'Document title when the format has one, otherwise the file name.',
+  'automations.organize.token.docTitle':
+    'First non-empty line of the document or OCR text; falls back to the metadata title or file name.',
+  'automations.organize.token.docDate':
+    'First recognizable date in the document or OCR text as YYYY-MM-DD; falls back to the file date.',
+  'automations.organize.token.firstLine':
+    'First non-empty line of the document or OCR text, sanitized and capped.',
   'automations.organize.allFiles': 'All files',
   'automations.organize.noFolderTemplate': 'Directly in the target folder',
   'automations.organize.keepName': 'Keep the original name',
   'automations.organize.collisionSkip': 'Skip on collision',
   'automations.organize.collisionSuffix': 'Suffix on collision',
+  'automations.organize.insertTokenFolderAria':
+    'Insert a token into the folder template',
+  'automations.organize.insertTokenNameAria':
+    'Insert a token into the name template',
+  'automations.organize.noOrganizeStep':
+    'This rule has no organize step to preview.',
+  'automations.organize.contentTokensDeferred':
+    'Content tokens could not be resolved during preview and will be evaluated when the rule runs.',
+  'automations.organize.stepPreview': 'Step {step}',
   'automations.organize.gatePreview':
     'Preview the current settings to enable this rule.',
   'automations.organize.gateChanged':
@@ -237,8 +271,7 @@ export const automationsEn = {
   'automations.error.rules': 'The automation rules could not be loaded.',
   'automations.error.status': 'The automation status could not be read.',
   'automations.error.runs': 'The automation run history could not be loaded.',
-  'automations.error.templates':
-    'The automation templates could not be loaded.',
+  'automations.error.templates': 'The automation templates could not be loaded.',
   'automations.error.templatePreview':
     'The template preview could not be completed.',
   'automations.error.templateInstall':

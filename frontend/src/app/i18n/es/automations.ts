@@ -2,11 +2,11 @@ export const automationsEs = {
   'automations.page.titleLead': 'Automatizaciones',
   'automations.page.titleTail': 'locales',
   'automations.page.sub':
-    'Vigila una carpeta y ejecuta una receta cada vez que llegue un archivo compatible. Todo se queda en este equipo.',
+    'Vigila una carpeta y ejecuta una cadena ordenada de pasos de receta y organización cada vez que llega un archivo compatible. Todo se queda en este equipo.',
   'automations.page.localBadge': 'Solo local',
   'automations.rules.title': 'Reglas de carpeta',
   'automations.rules.subtitle':
-    'Una ejecución de regla por cada archivo que llega.',
+    'Una cadena ordenada de pasos por cada archivo que llega.',
   'automations.rules.new': 'Nueva regla',
   'automations.stats.total': 'Reglas totales',
   'automations.stats.active': 'Reglas activas',
@@ -27,19 +27,14 @@ export const automationsEs = {
   'automations.template.scannedDocuments.pdfsName': 'PDF escaneados',
   'automations.template.scanned-documents.name': 'Documentos escaneados',
   'automations.template.scanned-documents.description':
-    'Vigila una carpeta en busca de escaneos nuevos y los convierte en PDF buscables dentro de una subcarpeta scanned, sin borrar los originales.',
+    'Vigila una carpeta en busca de escaneos nuevos, ejecuta una receta para hacerlos buscables y organiza los resultados en una subcarpeta scanned, sin borrar los originales.',
   'automations.form.titleEdit': 'Editar regla',
   'automations.form.subtitle':
-    'Un archivo en la carpeta vigilada ejecuta la regla una vez.',
+    'Un archivo en la carpeta vigilada ejecuta todos los pasos en orden.',
   'automations.form.badgeEditing': 'Editando',
   'automations.form.badgeDraft': 'Borrador',
   'automations.form.name': 'Nombre',
   'automations.form.namePlaceholder': 'PDF del correo',
-  'automations.form.action': 'Acción',
-  'automations.form.actionRecipe': 'Procesar con una receta',
-  'automations.form.actionOrganize': 'Organizar archivos',
-  'automations.form.actionHelp':
-    'Procesar ejecuta una receta sobre cada archivo compatible. Organizar mueve los archivos a una carpeta destino sin modificar su contenido.',
   'automations.form.watchFolder': 'Carpeta vigilada',
   'automations.form.noFolder': 'Ninguna carpeta elegida',
   'automations.form.chooseFolder': 'Elegir carpeta',
@@ -48,15 +43,13 @@ export const automationsEs = {
   'automations.form.recursive': 'Incluir subcarpetas',
   'automations.form.recursiveHelp':
     'También vigila las subcarpetas de esta carpeta, incluidas las que se creen después. Sin esta opción, solo se procesan los archivos colocados directamente en la carpeta.',
-  'automations.form.recipe': 'Receta',
-  'automations.form.chooseRecipe': 'Elige una receta',
-  'automations.form.accepts': 'Acepta {extensions}.',
   'automations.form.extensions': 'Extensiones',
   'automations.form.extensionsHelp':
-    'Separadas por comas. Déjalo vacío para usar los tipos aceptados por la receta.',
+    'Separadas por comas. Déjalo vacío para usar los tipos aceptados por la primera receta.',
   'automations.form.extensionsHelpOrganize':
     'Separadas por comas. Déjalo vacío para mover todos los archivos de la carpeta vigilada.',
   'automations.form.extensionsPlaceholderOrganize': 'pdf, jpg',
+  'automations.form.accepts': 'Acepta {extensions}.',
   'automations.form.patterns': 'Patrones de nombre de archivo',
   'automations.form.patternsPlaceholder': 'factura-*.pdf, informe-*.xlsx',
   'automations.form.patternsHelp':
@@ -86,14 +79,16 @@ export const automationsEs = {
   'automations.form.sizeUnitMib': 'MiB',
   'automations.form.sizeHelp':
     'Opcional. Los archivos menores que el mínimo o mayores que el máximo se ignoran. Deja un campo vacío para no aplicar límite.',
-  'automations.form.outputFolder': 'Carpeta de salida',
-  'automations.form.nextToSource': 'Junto al origen',
-  'automations.form.useSourceFolder': 'Usar la carpeta de origen',
-  'automations.form.outputFolderHelp':
-    'Déjalo vacío para guardar junto al origen.',
+  'automations.form.stepsTitle': 'Pasos',
+  'automations.form.stepsHelp':
+    'Los pasos se ejecutan en orden. Los pasos de receta procesan los archivos actuales; los pasos de organización mueven cada resultado a una carpeta destino. Hasta 10 pasos.',
+  'automations.form.addRecipeStep': 'Agregar paso de receta',
+  'automations.form.addOrganizeStep': 'Agregar paso de organización',
+  'automations.form.recipe': 'Receta',
+  'automations.form.chooseRecipe': 'Elige una receta',
   'automations.form.targetFolder': 'Carpeta destino',
   'automations.form.targetFolderHelp':
-    'Los archivos se mueven aquí. Elige una carpeta fuera de la carpeta vigilada.',
+    'Los archivos producidos por el paso anterior se mueven aquí. Elige una carpeta fuera de la carpeta vigilada salvo que un paso de receta anterior cree los archivos.',
   'automations.form.folderTemplate': 'Plantilla de carpetas',
   'automations.form.folderTemplatePlaceholder': '{year}/{month}',
   'automations.form.folderTemplateHelp':
@@ -107,17 +102,31 @@ export const automationsEs = {
   'automations.form.collisionSuffix': 'Agregar un sufijo numérico',
   'automations.form.collisionHelp':
     'Nunca se sobrescribe nada. El sufijo nombra el archivo -2, -3 y así sucesivamente.',
+  'automations.form.outputFolder': 'Carpeta de salida',
+  'automations.form.nextToSource': 'Junto al origen',
+  'automations.form.useSourceFolder': 'Usar la carpeta de origen',
+  'automations.form.outputFolderHelp':
+    'Déjalo vacío para guardar junto al origen.',
   'automations.form.enabled': 'Activada',
-  'automations.form.deleteSource': 'Eliminar el origen al completar',
+  'automations.form.deleteSource': 'Eliminar el origen cuando todos los pasos terminen bien',
   'automations.form.deleteSourceHelp':
-    'Elimina el archivo de origen después de una ejecución correcta. Esta acción no se puede deshacer.',
+    'Elimina el archivo de origen solo después de que todos los pasos terminen correctamente y el origen no haya cambiado. Esta acción no se puede deshacer.',
   'automations.form.saving': 'Guardando…',
   'automations.form.saveChanges': 'Guardar cambios',
   'automations.form.create': 'Crear regla',
   'automations.action.cancel': 'Cancelar',
+  'automations.step.number': 'Paso {index}',
+  'automations.step.recipe': 'Receta',
+  'automations.step.organize': 'Organizar',
+  'automations.step.moveUpAria': 'Mover el paso {index} hacia arriba',
+  'automations.step.moveDownAria': 'Mover el paso {index} hacia abajo',
+  'automations.step.removeAria': 'Quitar el paso {index}',
   'automations.validation.name': 'Dale un nombre a la regla.',
   'automations.validation.watchFolder': 'Elige una carpeta para vigilar.',
   'automations.validation.recipe': 'Elige una receta para ejecutar.',
+  'automations.validation.recipeAtStep': 'Elige una receta para el paso {step}.',
+  'automations.validation.stepsRequired': 'Agrega al menos un paso a la regla.',
+  'automations.validation.stepLimit': 'Una regla puede tener como máximo 10 pasos.',
   'automations.validation.patternsScope':
     'Los patrones solo coinciden con el nombre del archivo. Quita los separadores de carpeta y usa la opción de subcarpetas.',
   'automations.validation.patternInvalid':
@@ -138,7 +147,13 @@ export const automationsEs = {
     'Las condiciones de texto del documento necesitan pdftotext (poppler-utils). Instálalo desde Configuración → Herramientas y modelos antes de activar esta regla.',
   'automations.validation.ocrDependency':
     'Las condiciones OCR necesitan tesseract y pdftoppm. Instálalos desde Configuración → Herramientas y modelos antes de activar esta regla.',
+  'automations.validation.tokenDependency':
+    'Los tokens de nombre necesitan tesseract y, para PDF, pdftotext y pdftoppm. Instálalos desde Configuración → Herramientas y modelos antes de activar esta regla.',
+  'automations.validation.recipeDependency':
+    'Esta receta necesita tesseract y pdftoppm. Instálalos desde Configuración → Herramientas y modelos antes de activar esta regla.',
   'automations.validation.targetFolder': 'Elige una carpeta destino.',
+  'automations.validation.targetFolderAtStep':
+    'Elige una carpeta destino para el paso {step}.',
   'automations.validation.templateUnknownToken':
     'La plantilla usa el token desconocido «{token}». Tokens disponibles: {tokens}.',
   'automations.validation.templateUnclosedBrace':
@@ -159,7 +174,7 @@ export const automationsEs = {
     'La plantilla de nombre no puede ser «.» ni «..».',
   'automations.empty.title': 'Aún no hay reglas de carpeta',
   'automations.empty.body':
-    'Vigila una carpeta y FileForge ejecutará la receta cada vez que llegue un archivo. Nada sale de este equipo.',
+    'Vigila una carpeta y FileForge ejecutará la cadena de pasos cada vez que llegue un archivo. Nada sale de este equipo.',
   'automations.empty.action': 'Crea tu primera regla',
   'automations.rule.enable': 'Activar',
   'automations.rule.disable': 'Desactivar',
@@ -168,8 +183,10 @@ export const automationsEs = {
   'automations.rule.editAria': 'Editar {name}',
   'automations.rule.deleteAria': 'Eliminar {name}',
   'automations.rule.recipeDefaults': 'Valores de la receta',
-  'automations.rule.actionProcess': 'Procesar',
-  'automations.rule.actionOrganize': 'Organizar',
+  'automations.rule.organizeOnly': 'Solo organizar',
+  'automations.rule.oneStep': '1 paso',
+  'automations.rule.stepCount': '{count} pasos',
+  'automations.rule.stepsAria': 'Pasos de la regla',
   'automations.rule.previewNeeded': 'Falta la vista previa',
   'automations.rule.dependencyNeeded': 'Falta una dependencia',
   'automations.rule.subfoldersIncluded': 'Incluidas',
@@ -192,11 +209,12 @@ export const automationsEs = {
   'automations.runs.unknownFile': 'Archivo desconocido',
   'automations.runs.organizeRule': 'Organizar archivos',
   'automations.runs.dependencyMissing': 'Falta una dependencia',
+  'automations.runs.step': 'Paso {index}',
   'automations.organize.previewTitle': 'Vista previa',
   'automations.organize.preview': 'Ver movimientos',
   'automations.organize.previewing': 'Calculando…',
   'automations.organize.previewHelp':
-    'Enumera cada archivo que la regla movería ahora mismo. No se mueve ni se crea nada.',
+    'Enumera cada archivo que cada paso de organización movería ahora mismo. No se mueve ni se crea nada.',
   'automations.organize.previewStored':
     'Vista previa guardada. La regla ya se puede activar.',
   'automations.organize.previewNotStored':
@@ -222,12 +240,27 @@ export const automationsEs = {
   'automations.organize.token.date': 'Fecha del archivo como AAAA-MM-DD.',
   'automations.organize.token.title':
     'Título del documento cuando el formato lo tiene; si no, el nombre del archivo.',
+  'automations.organize.token.docTitle':
+    'Primera línea no vacía del documento o del texto OCR; si no hay, usa el título de metadatos o el nombre del archivo.',
+  'automations.organize.token.docDate':
+    'Primera fecha reconocible del documento o del texto OCR como AAAA-MM-DD; si no hay, usa la fecha del archivo.',
+  'automations.organize.token.firstLine':
+    'Primera línea no vacía del documento o del texto OCR, saneada y acotada.',
   'automations.organize.allFiles': 'Todos los archivos',
   'automations.organize.noFolderTemplate':
     'Directamente en la carpeta destino',
   'automations.organize.keepName': 'Conservar el nombre original',
   'automations.organize.collisionSkip': 'Omitir si ya existe',
   'automations.organize.collisionSuffix': 'Agregar sufijo si ya existe',
+  'automations.organize.insertTokenFolderAria':
+    'Insertar un token en la plantilla de carpetas',
+  'automations.organize.insertTokenNameAria':
+    'Insertar un token en la plantilla de nombre',
+  'automations.organize.noOrganizeStep':
+    'Esta regla no tiene ningún paso de organización para previsualizar.',
+  'automations.organize.contentTokensDeferred':
+    'Los tokens de contenido no se pudieron resolver durante la vista previa y se evaluarán cuando se ejecute la regla.',
+  'automations.organize.stepPreview': 'Paso {step}',
   'automations.organize.gatePreview':
     'Genera una vista previa de la configuración actual para activar esta regla.',
   'automations.organize.gateChanged':
@@ -271,4 +304,4 @@ export const automationsEs = {
     'Vista previa lista. La regla ya se puede activar.',
   'automations.success.templateInstalled':
     'Se instalaron {count} reglas desactivadas. Revísalas y activa cada una cuando quieras.',
-};
+} as const;

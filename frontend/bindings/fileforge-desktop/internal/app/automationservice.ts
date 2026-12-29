@@ -66,9 +66,10 @@ export function ListAutomationTemplates(): $CancellablePromise<models$0.ListAuto
 }
 
 /**
- * PreviewAutomationRule returns the planned organize moves for a rule without
- * moving, creating or recording anything. A successful preview of the saved
- * configuration is what allows an organize rule to be enabled.
+ * PreviewAutomationRule returns the dry-run plan of every organize step in a
+ * rule without moving, creating or recording anything. A successful preview of
+ * the saved configuration is what allows a rule with organize steps to be
+ * enabled.
  */
 export function PreviewAutomationRule(rule: models$0.AutomationRule): $CancellablePromise<models$0.AutomationOrganizePreviewResponse> {
     return $Call.ByName("fileforge-desktop/internal/app.AutomationService.PreviewAutomationRule", rule);

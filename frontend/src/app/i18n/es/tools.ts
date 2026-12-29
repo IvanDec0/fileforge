@@ -138,6 +138,11 @@ export const toolsEs = {
   'tools.tool.video.trim.description':
     'Recorta videos individuales o por lotes según la hora de inicio y fin que definas.',
 
+  'tools.tool.video.enhance.name': 'Mejorar video',
+  'tools.tool.video.enhance.navName': 'Mejorar',
+  'tools.tool.video.enhance.description':
+    'Estabiliza tomas con movimiento y reduce ruido, bandas, parpadeo y entrelazado con preajustes de ffmpeg.',
+
   'tools.tool.video.merge.name': 'Unir video',
   'tools.tool.video.merge.navName': 'Unir',
   'tools.tool.video.merge.description':

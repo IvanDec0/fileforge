@@ -86,6 +86,7 @@ var toolWindowRoutes = map[string]string{
 	"/doc-to-markdown":      "tool.doc.to_markdown",
 	"/video-convert":        "tool.video.convert",
 	"/video-trim":           "tool.video.trim",
+	"/video-enhance":        "tool.video.enhance",
 	"/video-merge":          "tool.video.merge",
 	"/video-transcribe":     "tool.video.transcribe",
 	"/video-audio-sync":     "tool.video.audio_sync",

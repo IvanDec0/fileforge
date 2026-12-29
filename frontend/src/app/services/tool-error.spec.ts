@@ -41,6 +41,37 @@ describe('describeToolError', () => {
     expect(verify.action).toBe('none');
   });
 
+  it('maps video enhance codes', () => {
+    const options = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'VIDEO_ENHANCE_OPTION_INVALID',
+      message: 'bad options',
+    });
+    expect(options.kind).toBe('invalidOptions');
+    expect(options.action).toBe('none');
+
+    const limit = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'VIDEO_ENHANCE_DURATION_LIMIT',
+      message: 'too long',
+    });
+    expect(limit.kind).toBe('invalidInput');
+
+    const filter = describeToolError({
+      code: 'RUNTIME_DEP_MISSING',
+      detail_code: 'VIDEO_ENHANCE_FILTER_UNAVAILABLE',
+      message: 'missing filter',
+    });
+    expect(filter.kind).toBe('dependencyMissing');
+
+    const verify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'VIDEO_ENHANCE_VERIFY_FAILED',
+      message: 'duration mismatch',
+    });
+    expect(verify.kind).toBe('unclassified');
+  });
+
   it('maps output collision detail codes to changeName', () => {
     const copy = describeToolError({
       code: 'VALIDATION_INVALID_INPUT',

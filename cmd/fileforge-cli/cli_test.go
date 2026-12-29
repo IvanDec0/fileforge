@@ -257,6 +257,7 @@ func TestOutputPathAllowlistFollowsPlannerReads(t *testing.T) {
 		"tool.image.background",
 		"tool.image.anonymize",
 		"tool.video.transcribe",
+		"tool.video.enhance",
 	}
 	for _, toolID := range rejecting {
 		unknown, keys, found := unknownToolOption(toolID, map[string]any{"outputPath": "/tmp/chosen.pdf"})

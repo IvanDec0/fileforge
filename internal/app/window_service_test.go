@@ -59,6 +59,7 @@ func TestResolveToolRouteAcceptsToolPages(t *testing.T) {
 		"/pdf-page-labels":       {wantRoute: "/pdf-page-labels", wantTool: "tool.pdf.page_labels"},
 		"/image-compare":         {wantRoute: "/image-compare", wantTool: "tool.image.compare"},
 		"/pdf-redact":            {wantRoute: "/pdf-redact", wantTool: "tool.pdf.redact"},
+		"/video-enhance":         {wantRoute: "/video-enhance", wantTool: "tool.video.enhance"},
 		"/audio-normalize":       {wantRoute: "/audio-normalize", wantTool: "tool.audio.normalize"},
 		"/audio-cleanup":         {wantRoute: "/audio-cleanup", wantTool: "tool.audio.cleanup"},
 		"/audio-trim-silence":    {wantRoute: "/audio-trim-silence", wantTool: "tool.audio.trim_silence"},

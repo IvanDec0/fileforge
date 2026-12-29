@@ -174,6 +174,7 @@ describe('GlobalDrop', () => {
     expect(cardNames()).toEqual([
       'Video Convert',
       'Video Trim',
+      'Video Enhance',
       'Video Transcribe',
       'Audio in Video',
       'GIF Export',
@@ -185,6 +186,7 @@ describe('GlobalDrop', () => {
     expect(cardNames()).toEqual([
       'Video Convert',
       'Video Trim',
+      'Video Enhance',
       'Video Merge',
       'Video Transcribe',
       'Audio in Video',
@@ -198,6 +200,7 @@ describe('GlobalDrop', () => {
     show(['/tmp/clip.avi']);
 
     expect(cardNames()).toContain('GIF Export');
+    expect(cardNames()).toContain('Video Enhance');
     expect(cardNames()).toContain('Contact Sheet');
     expect(cardNames()).toContain('Anonymize Faces in Video');
     expect(
@@ -336,6 +339,7 @@ describe('GlobalDrop', () => {
       'Document → Markdown',
       'Video Convert',
       'Video Trim',
+      'Video Enhance',
       'Video Transcribe',
       'Audio in Video',
       'GIF Export',

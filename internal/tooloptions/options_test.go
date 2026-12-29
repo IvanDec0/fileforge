@@ -40,6 +40,32 @@ func TestNewAudioToolsAcceptOnlyTheirOptions(t *testing.T) {
 	}
 }
 
+func TestVideoEnhanceAcceptsOnlyItsOptions(t *testing.T) {
+	options := map[string]any{
+		"outputDir":   "/tmp",
+		"preset":      "custom",
+		"stabilize":   true,
+		"shakiness":   6,
+		"smoothing":   15,
+		"denoise":     "medium",
+		"deband":      true,
+		"deflicker":   true,
+		"deinterlace": true,
+	}
+	unknown, keys, found := UnknownKey("tool.video.enhance", options)
+	if !found {
+		t.Fatal("tool.video.enhance is not catalogued")
+	}
+	if unknown != "" {
+		t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+	}
+	for _, key := range []string{"outputPath", "targetFormat", "format"} {
+		if unknown, _, _ := UnknownKey("tool.video.enhance", map[string]any{key: "x"}); unknown != key {
+			t.Fatalf("unknown key = %q, want %q", unknown, key)
+		}
+	}
+}
+
 func TestProtectIsNotRemembered(t *testing.T) {
 	if RememberOptions("tool.pdf.protect") {
 		t.Fatal("tool.pdf.protect must never have its options persisted")

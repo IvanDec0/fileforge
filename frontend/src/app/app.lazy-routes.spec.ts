@@ -64,6 +64,11 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
   },
   { path: '/video-trim', tag: 'app-video-trim', selector: 'h1.page-title' },
   {
+    path: '/video-enhance',
+    tag: 'app-video-enhance',
+    selector: 'h1.page-title',
+  },
+  {
     path: '/video-gif',
     tag: 'app-video-gif',
     selector: '#video-gif-duration',

@@ -51,6 +51,7 @@ export const resultCardEn = {
   'resultCard.showAllOutputs': 'Show all {count} outputs',
   'resultCard.showFewerOutputs': 'Show fewer outputs',
   'resultCard.verb.converted': 'converted',
+  'resultCard.verb.enhanced': 'enhanced',
   'resultCard.verb.recognized': 'recognized',
   'resultCard.verb.annotated': 'annotated',
   'resultCard.verb.split': 'split',

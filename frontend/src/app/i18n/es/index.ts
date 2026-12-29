@@ -93,6 +93,7 @@ import { videoContactSheetEs } from './video-contact-sheet';
 import { videoAnonymizeEs } from './video-anonymize';
 import { videoGifEs } from './video-gif';
 import { videoTrimEs } from './video-trim';
+import { videoEnhanceEs } from './video-enhance';
 import { webDownloadEs } from './web-download';
 
 export const es: Record<TranslationKey, DictionaryValue> = {
@@ -177,6 +178,7 @@ export const es: Record<TranslationKey, DictionaryValue> = {
   ...toolchainEs,
   ...videoConvertEs,
   ...videoTrimEs,
+  ...videoEnhanceEs,
   ...videoGifEs,
   ...videoContactSheetEs,
   ...videoAnonymizeEs,

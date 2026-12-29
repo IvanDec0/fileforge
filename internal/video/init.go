@@ -5,6 +5,7 @@ import "fileforge-desktop/internal/registry"
 func init() {
 	registry.GetGlobalRegistry().SafeRegisterTool(NewConvertTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewTrimTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewEnhanceTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewMergeTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewTranscribeTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewAudioSyncTool())

@@ -61,6 +61,7 @@ var toolKeys = map[string][]string{
 
 	"tool.video.convert":       {"targetFormat", "qualityPreset", "resolution", "bitrateKbps", "removeAudio", "targetSizeBytes", "outputPath"},
 	"tool.video.trim":          {"startTime", "endTime", "trimMode", "targetFormat", "qualityPreset", "targetSizeBytes", "outputPath"},
+	"tool.video.enhance":       {"preset", "stabilize", "shakiness", "smoothing", "denoise", "deband", "deflicker", "deinterlace"},
 	"tool.video.merge":         {"mergeMode", "transition", "transitionDuration", "targetFormat", "qualityPreset", "removeAudio", "targetSizeBytes", "outputPath"},
 	"tool.video.transcribe":    {"language", "whisperPath", "modelPath", "formats"},
 	"tool.video.audio_sync":    {"mode", "sourcePath", "offsetSeconds", "sourceStartSeconds", "segments", "originalAudio", "originalGainDb", "sourceGainDb", "audioBitrateKbps", "normalize", "outputPath"},

@@ -19,12 +19,12 @@ describe('ToolRegistryService', () => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
   });
 
-  it('exposes the sixty-five conversion tools', () => {
-    expect(service.tools.length).toBe(65);
+  it('exposes the sixty-six conversion tools', () => {
+    expect(service.tools.length).toBe(66);
   });
 
-  it('exposes seventy-two navigation entries', () => {
-    expect(service.navigation.length).toBe(72);
+  it('exposes seventy-three navigation entries', () => {
+    expect(service.navigation.length).toBe(73);
     expect(service.navigation[0].route).toBe('/');
     expect(service.navigation[service.navigation.length - 3].route).toBe(
       '/automations',
@@ -135,7 +135,7 @@ describe('ToolRegistryService', () => {
     ).toBe(26);
     expect(
       service.navGroups.find((group) => group.id === 'video')?.items.length,
-    ).toBe(9);
+    ).toBe(10);
     expect(
       service.navGroups.find((group) => group.id === 'audio')?.items.length,
     ).toBe(8);
@@ -194,6 +194,18 @@ describe('ToolRegistryService', () => {
     expect(tags?.id).toBe('tool.audio.tags');
     expect(tags?.category).toBe('audio');
     expect(tags?.formats).toEqual(['MP3', 'M4A', 'FLAC', 'OGG']);
+  });
+
+  it('registers the video enhance tool in the Video group', () => {
+    const videoGroup = service.navGroups.find((group) => group.id === 'video');
+    expect(videoGroup?.items.map((item) => item.id)).toContain(
+      'tool.video.enhance',
+    );
+
+    const enhance = service.findByRoute('/video-enhance');
+    expect(enhance?.id).toBe('tool.video.enhance');
+    expect(enhance?.category).toBe('video');
+    expect(enhance?.formats).toEqual(['MP4', 'MOV', 'MKV', 'WebM']);
   });
 
   it('registers the resize tool in the Image group', () => {
@@ -353,8 +365,8 @@ describe('ToolRegistryService', () => {
   it('exposes the seven recipes as navigation entries outside the tool counts', () => {
     expect(service.recipes.length).toBe(8);
     expect(service.recipeNav.length).toBe(8);
-    expect(service.navigation.length).toBe(72);
-    expect(service.tools.length).toBe(65);
+    expect(service.navigation.length).toBe(73);
+    expect(service.tools.length).toBe(66);
   });
 
   it('resolves recipes by route', () => {

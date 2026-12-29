@@ -308,6 +308,13 @@ export const routes: Routes = [
       import('./components/video-trim/video-trim').then((m) => m.VideoTrim),
   },
   {
+    path: 'video-enhance',
+    loadComponent: () =>
+      import('./components/video-enhance/video-enhance').then(
+        (m) => m.VideoEnhance,
+      ),
+  },
+  {
     path: 'video-merge',
     loadComponent: () =>
       import('./components/video-merge/video-merge').then((m) => m.VideoMerge),

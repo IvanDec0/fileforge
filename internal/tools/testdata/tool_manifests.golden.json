@@ -1860,6 +1860,39 @@
     "maxWorkers": 1
   },
   {
+    "toolId": "tool.video.enhance",
+    "name": "Video Enhance",
+    "description": "Stabilize, denoise and restore videos with two-pass vidstab presets and custom filters",
+    "domain": "video",
+    "capability": "tool.video.enhance",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "mp4",
+      "mov",
+      "mkv",
+      "webm"
+    ],
+    "outputExtensions": [
+      "mp4",
+      "webm"
+    ],
+    "runtimeDependencies": [
+      "ffmpeg",
+      "ffprobe"
+    ],
+    "tags": [
+      "video",
+      "enhance",
+      "stabilize",
+      "denoise",
+      "ffmpeg"
+    ],
+    "resourceClass": "external",
+    "maxWorkers": 1
+  },
+  {
     "toolId": "tool.video.gif",
     "name": "GIF Export",
     "description": "Export a clip as an animated GIF with a two-pass palette",

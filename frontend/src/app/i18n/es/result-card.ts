@@ -53,6 +53,7 @@ export const resultCardEs = {
   'resultCard.showAllOutputs': 'Mostrar las {count} salidas',
   'resultCard.showFewerOutputs': 'Mostrar menos salidas',
   'resultCard.verb.converted': 'convertidos',
+  'resultCard.verb.enhanced': 'mejorados',
   'resultCard.verb.recognized': 'reconocidos',
   'resultCard.verb.annotated': 'anotados',
   'resultCard.verb.split': 'divididos',

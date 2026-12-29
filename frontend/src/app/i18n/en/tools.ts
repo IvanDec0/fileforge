@@ -140,6 +140,11 @@ export const toolsEn = {
   'tools.tool.video.trim.description':
     'Trim single or batch videos to the start and end time you set.',
 
+  'tools.tool.video.enhance.name': 'Video Enhance',
+  'tools.tool.video.enhance.navName': 'Enhance',
+  'tools.tool.video.enhance.description':
+    'Stabilize shaky footage and reduce noise, banding, flicker and interlacing with ffmpeg presets.',
+
   'tools.tool.video.merge.name': 'Video Merge',
   'tools.tool.video.merge.navName': 'Merge',
   'tools.tool.video.merge.description':

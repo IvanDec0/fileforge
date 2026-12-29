@@ -90,6 +90,7 @@ import { videoContactSheetEn } from './video-contact-sheet';
 import { videoAnonymizeEn } from './video-anonymize';
 import { videoGifEn } from './video-gif';
 import { videoTrimEn } from './video-trim';
+import { videoEnhanceEn } from './video-enhance';
 import { webDownloadEn } from './web-download';
 
 export const en = {
@@ -174,6 +175,7 @@ export const en = {
   ...toolchainEn,
   ...videoConvertEn,
   ...videoTrimEn,
+  ...videoEnhanceEn,
   ...videoGifEn,
   ...videoContactSheetEn,
   ...videoAnonymizeEn,

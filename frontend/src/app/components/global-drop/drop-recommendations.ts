@@ -213,6 +213,7 @@ export function recommendDropTools(
   if (videoCount > 0) {
     routes.add('/video-convert');
     routes.add('/video-trim');
+    routes.add('/video-enhance');
     if (videoCount >= 2) {
       routes.add('/video-merge');
     }

@@ -23,8 +23,10 @@ import { contentSearchEn } from './content-search';
 import { fileDecryptEn } from './file-decrypt';
 import { fileDropEn } from './file-drop';
 import { fileEncryptEn } from './file-encrypt';
+import { fileJoinEn } from './file-join';
 import { fileQueueEn } from './file-queue';
 import { fileShredEn } from './file-shred';
+import { fileSplitEn } from './file-split';
 import { globalDropEn } from './global-drop';
 import { homeEn } from './home';
 import { imageAnnotateEn } from './image-annotate';
@@ -171,6 +173,8 @@ export const en = {
   ...fileShredEn,
   ...fileEncryptEn,
   ...fileDecryptEn,
+  ...fileSplitEn,
+  ...fileJoinEn,
   ...outputPlanEn,
   ...presetBarEn,
   ...jobCardEn,

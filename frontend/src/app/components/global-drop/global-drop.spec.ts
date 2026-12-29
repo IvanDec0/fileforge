@@ -356,6 +356,16 @@ describe('GlobalDrop', () => {
     ).toBeNull();
   });
 
+  it('recommends the join tool for split part files', () => {
+    show(['/tmp/data.part001', '/tmp/data.part002']);
+
+    expect(cardNames()).toEqual(['Join Parts']);
+    expect(text('.drop-files-types')).toBe('PART001 · PART002');
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
+  });
+
   it('combines the relevant tools for mixed file types', () => {
     show(['/tmp/photo.png', '/tmp/one.pdf', '/tmp/notes.md', '/tmp/clip.mp4']);
 

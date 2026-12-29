@@ -1,0 +1,13 @@
+:host {
+  display: block;
+}
+
+.join-banner {
+  align-items: flex-start;
+  margin-top: 14px;
+}
+
+.join-banner span {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}

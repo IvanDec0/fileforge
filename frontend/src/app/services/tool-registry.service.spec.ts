@@ -19,12 +19,12 @@ describe('ToolRegistryService', () => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
   });
 
-  it('exposes the seventy conversion tools', () => {
-    expect(service.tools.length).toBe(70);
+  it('exposes the seventy-two conversion tools', () => {
+    expect(service.tools.length).toBe(72);
   });
 
-  it('exposes seventy-eight navigation entries', () => {
-    expect(service.navigation.length).toBe(78);
+  it('exposes eighty navigation entries', () => {
+    expect(service.navigation.length).toBe(80);
     expect(service.navigation[0].route).toBe('/');
     expect(service.navigation[service.navigation.length - 4].route).toBe(
       '/automations',
@@ -131,7 +131,7 @@ describe('ToolRegistryService', () => {
     ).toBe(8);
     expect(
       service.navGroups.find((group) => group.id === 'files')?.items.length,
-    ).toBe(8);
+    ).toBe(10);
     expect(
       service.navGroups.find((group) => group.id === 'image')?.items.length,
     ).toBe(13);
@@ -264,6 +264,8 @@ describe('ToolRegistryService', () => {
       'tool.files.shred',
       'tool.files.encrypt',
       'tool.files.decrypt',
+      'tool.files.split',
+      'tool.files.join',
       'tool.metadata.scrub',
     ]);
 
@@ -277,6 +279,20 @@ describe('ToolRegistryService', () => {
     expect(checksum?.category).toBe('files');
     expect(checksum?.formats).toEqual(['SHA-256', 'SHA-1', 'MD5']);
     expect(service.categoryLabel('files')).toBe('Files');
+
+    const split = service.findByRoute('/file-split');
+    expect(split?.id).toBe('tool.files.split');
+    expect(split?.name).toBe('Split File');
+    expect(split?.navName).toBe('Split');
+    expect(split?.category).toBe('files');
+    expect(split?.formats).toEqual(['PART001', 'JSON']);
+
+    const join = service.findByRoute('/file-join');
+    expect(join?.id).toBe('tool.files.join');
+    expect(join?.name).toBe('Join Parts');
+    expect(join?.navName).toBe('Join');
+    expect(join?.category).toBe('files');
+    expect(join?.formats).toEqual(['PART001']);
   });
 
   it('registers every PDF tool in the PDF group', () => {
@@ -399,8 +415,8 @@ describe('ToolRegistryService', () => {
   it('exposes the recipes as navigation entries outside the tool counts', () => {
     expect(service.recipes.length).toBe(8);
     expect(service.recipeNav.length).toBe(8);
-    expect(service.navigation.length).toBe(78);
-    expect(service.tools.length).toBe(70);
+    expect(service.navigation.length).toBe(80);
+    expect(service.tools.length).toBe(72);
   });
 
   it('registers the search page as a non-tool system entry', () => {

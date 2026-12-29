@@ -113,6 +113,8 @@ var toolWindowRoutes = map[string]string{
 	"/file-shred":           "tool.files.shred",
 	"/file-encrypt":         "tool.files.encrypt",
 	"/file-decrypt":         "tool.files.decrypt",
+	"/file-split":           "tool.files.split",
+	"/file-join":            "tool.files.join",
 	"/metadata-scrub":       "tool.metadata.scrub",
 }
 

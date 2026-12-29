@@ -68,6 +68,8 @@ func TestResolveToolRouteAcceptsToolPages(t *testing.T) {
 		"/audio-cleanup":         {wantRoute: "/audio-cleanup", wantTool: "tool.audio.cleanup"},
 		"/audio-trim-silence":    {wantRoute: "/audio-trim-silence", wantTool: "tool.audio.trim_silence"},
 		"/audio-merge":           {wantRoute: "/audio-merge", wantTool: "tool.audio.merge"},
+		"/file-split":            {wantRoute: "/file-split", wantTool: "tool.files.split"},
+		"/file-join":             {wantRoute: "/file-join", wantTool: "tool.files.join"},
 	}
 
 	for raw, want := range cases {

@@ -44,6 +44,9 @@ const SUBTITLE_EXTENSIONS = new Set(['srt', 'vtt', 'ass', 'ssa']);
  */
 const ARCHIVE_EXTENSIONS = new Set(['zip', '7z', 'rar', 'tar', 'tgz', 'gz']);
 
+/** Split part files: `<stem>.partNNN` (any zero-padding width). */
+const PART_FILE_PATTERN = /\.part\d+$/i;
+
 export interface DropFileSummary {
   total: number;
   /** Names shown in the overlay (at most four). */
@@ -70,7 +73,8 @@ export function isSupportedDropPath(path: string): boolean {
     ARCHIVE_EXTENSIONS.has(extension) ||
     extension === 'pdf' ||
     extension === 'ffdoc' ||
-    extension === 'age'
+    extension === 'age' ||
+    PART_FILE_PATTERN.test(path)
   );
 }
 
@@ -124,10 +128,13 @@ export function recommendDropTools(
   let archiveCount = 0;
   let ffdocCount = 0;
   let ageCount = 0;
+  let partCount = 0;
 
   for (const path of paths) {
     const extension = extensionOf(path);
-    if (IMAGE_EXTENSIONS.has(extension)) {
+    if (PART_FILE_PATTERN.test(path)) {
+      partCount += 1;
+    } else if (IMAGE_EXTENSIONS.has(extension)) {
       imageCount += 1;
     } else if (VIDEO_EXTENSIONS.has(extension)) {
       videoCount += 1;
@@ -261,6 +268,10 @@ export function recommendDropTools(
 
   if (ageCount > 0) {
     routes.add('/file-decrypt');
+  }
+
+  if (partCount > 0) {
+    routes.add('/file-join');
   }
 
   const candidates = tools.some((tool) => tool.route === DOCUMENT_EDITOR_TOOL.route)

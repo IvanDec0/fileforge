@@ -1,0 +1,38 @@
+:host {
+  display: block;
+}
+
+.part-size-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.part-size-unit {
+  max-width: 110px;
+}
+
+.split-banner {
+  align-items: flex-start;
+  margin-top: 14px;
+}
+
+.split-banner span {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.split-error {
+  color: var(--danger, var(--text));
+}
+
+@media (max-width: 640px) {
+  .part-size-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .part-size-unit {
+    max-width: none;
+  }
+}

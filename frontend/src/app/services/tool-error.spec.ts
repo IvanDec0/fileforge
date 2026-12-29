@@ -581,6 +581,52 @@ describe('describeToolError', () => {
     expect(verify.kind).toBe('unclassified');
   });
 
+  it('maps split and join codes to deterministic recovery copy', () => {
+    const splitOptions = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_SPLIT_TOO_MANY_PARTS',
+      message: 'too many parts',
+    });
+    expect(splitOptions.kind).toBe('invalidOptions');
+    expect(splitOptions.action).toBe('none');
+
+    const splitInput = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_SPLIT_INPUT_SYMLINK',
+      message: 'symlink refused',
+    });
+    expect(splitInput.kind).toBe('invalidInput');
+
+    const splitVerify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'FILES_SPLIT_VERIFY_FAILED',
+      message: 'verify failed',
+    });
+    expect(splitVerify.kind).toBe('unclassified');
+
+    const joinHash = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'FILES_JOIN_HASH_MISMATCH',
+      message: 'hash mismatch',
+    });
+    expect(joinHash.kind).toBe('checksumMismatch');
+    expect(joinHash.action).toBe('none');
+
+    const joinManifest = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_JOIN_MANIFEST_INVALID',
+      message: 'bad manifest',
+    });
+    expect(joinManifest.kind).toBe('invalidInput');
+
+    const joinMissing = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_JOIN_PART_MISSING',
+      message: 'missing part',
+    });
+    expect(joinMissing.kind).toBe('invalidInput');
+  });
+
   it('maps cancellation codes', () => {
     const copy = describeToolError({
       code: 'CANCELLED_BY_USER',

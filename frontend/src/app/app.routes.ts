@@ -495,6 +495,18 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'file-split',
+    loadComponent: () =>
+      import('./components/file-split/file-split').then(
+        (m) => m.FileSplit,
+      ),
+  },
+  {
+    path: 'file-join',
+    loadComponent: () =>
+      import('./components/file-join/file-join').then((m) => m.FileJoin),
+  },
+  {
     path: 'recipe/email-pdf',
     loadComponent: () =>
       import('./components/recipe-run/recipe-run').then((m) => m.RecipeRun),

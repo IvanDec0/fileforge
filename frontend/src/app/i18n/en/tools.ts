@@ -390,6 +390,16 @@ export const toolsEn = {
   'tools.tool.files.decrypt.description':
     'Decrypt age files with a passphrase or a local age identity file.',
 
+  'tools.tool.files.split.name': 'Split File',
+  'tools.tool.files.split.navName': 'Split',
+  'tools.tool.files.split.description':
+    'Split files into numbered .partNNN pieces with a deterministic SHA-256 manifest.',
+
+  'tools.tool.files.join.name': 'Join Parts',
+  'tools.tool.files.join.navName': 'Join',
+  'tools.tool.files.join.description':
+    'Join .partNNN pieces back into one file and verify the manifest SHA-256.',
+
   'tools.tool.pdf.to_images.name': 'PDF to Images',
   'tools.tool.pdf.to_images.navName': 'To images',
   'tools.tool.pdf.to_images.description':

@@ -26,8 +26,10 @@ import { contentSearchEs } from './content-search';
 import { fileDecryptEs } from './file-decrypt';
 import { fileDropEs } from './file-drop';
 import { fileEncryptEs } from './file-encrypt';
+import { fileJoinEs } from './file-join';
 import { fileQueueEs } from './file-queue';
 import { fileShredEs } from './file-shred';
+import { fileSplitEs } from './file-split';
 import { globalDropEs } from './global-drop';
 import { homeEs } from './home';
 import { imageAnnotateEs } from './image-annotate';
@@ -174,6 +176,8 @@ export const es: Record<TranslationKey, DictionaryValue> = {
   ...fileShredEs,
   ...fileEncryptEs,
   ...fileDecryptEs,
+  ...fileSplitEs,
+  ...fileJoinEs,
   ...outputPlanEs,
   ...presetBarEs,
   ...jobCardEs,

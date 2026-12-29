@@ -80,6 +80,7 @@ export const resultCardEn = {
   'resultCard.verb.shredded': 'shredded',
   'resultCard.verb.encrypted': 'encrypted',
   'resultCard.verb.decrypted': 'decrypted',
+  'resultCard.verb.joined': 'joined',
   'resultCard.runAgain': 'Run again',
   'resultCard.runAgain.aria': 'Run this job again with the same inputs and settings',
   'resultCard.runAgain.title': 'Run again with the same settings?',

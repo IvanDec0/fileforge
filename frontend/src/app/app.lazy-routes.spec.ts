@@ -171,6 +171,17 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
     expectText: false,
   },
   {
+    path: '/file-split',
+    tag: 'app-file-split',
+    selector: '#file-split-part-size',
+    expectText: false,
+  },
+  {
+    path: '/file-join',
+    tag: 'app-file-join',
+    selector: 'h1.page-title',
+  },
+  {
     path: '/image-restore',
     tag: 'app-image-restore',
     selector: '#image-restore-blend',

@@ -81,6 +81,7 @@ export const resultCardEs = {
   'resultCard.verb.scrubbed': 'limpiados',
   'resultCard.verb.shredded': 'destruidos',
   'resultCard.verb.encrypted': 'cifrados',
+  'resultCard.verb.joined': 'unidos',
   'resultCard.verb.decrypted': 'descifrados',
   'resultCard.runAgain': 'Ejecutar de nuevo',
   'resultCard.runAgain.aria':

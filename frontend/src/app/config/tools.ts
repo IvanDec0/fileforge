@@ -277,7 +277,7 @@ export const SEARCH_TOOL: ToolDefinition = {
   ],
 };
 
-/** The seventy conversion tools. Ids mirror the backend toolId contract. */
+/** The seventy-two conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -1519,6 +1519,48 @@ export const TOOLS: readonly ToolDefinition[] = [
     ],
   },
   {
+    id: 'tool.files.split',
+    name: 'Split File',
+    navName: 'Split',
+    description:
+      'Split files into numbered .partNNN pieces with a deterministic SHA-256 manifest.',
+    route: '/file-split',
+    category: 'files',
+    icon: Scissors,
+    formats: ['PART001', 'JSON'],
+    keywords: [
+      'split',
+      'parts',
+      'chunks',
+      'slice',
+      'pieces',
+      'manifest',
+      'sha256',
+      'files',
+    ],
+  },
+  {
+    id: 'tool.files.join',
+    name: 'Join Parts',
+    navName: 'Join',
+    description:
+      'Join .partNNN pieces back into one file and verify the manifest SHA-256.',
+    route: '/file-join',
+    category: 'files',
+    icon: Combine,
+    formats: ['PART001'],
+    keywords: [
+      'join',
+      'parts',
+      'merge',
+      'assemble',
+      'combine',
+      'manifest',
+      'sha256',
+      'files',
+    ],
+  },
+  {
     id: 'tool.metadata.scrub',
     name: 'Metadata Scrub',
     navName: 'Metadata',
@@ -1544,7 +1586,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates, Search and Settings: the full 78-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates, Search and Settings: the full 80-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

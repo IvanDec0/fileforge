@@ -32,10 +32,10 @@ import { I18nService } from './i18n.service';
 export class ToolRegistryService {
   private readonly i18n = inject(I18nService);
 
-  /** The seventy conversion tools, without Home or System Status. */
+  /** The seventy-two conversion tools, without Home or System Status. */
   readonly tools: readonly ToolDefinition[] = TOOLS;
 
-  /** Home + seventy tools + the document editor + System Status + Automations + Duplicates + Search + Settings (78 entries). */
+  /** Home + seventy-two tools + the document editor + System Status + Automations + Duplicates + Search + Settings (80 entries). */
   readonly navigation: readonly ToolDefinition[] = NAVIGATION;
 
   /** Navigation grouped for the sidebar rail, with Recipes after Workspace. */

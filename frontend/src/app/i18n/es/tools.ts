@@ -388,6 +388,16 @@ export const toolsEs = {
   'tools.tool.files.decrypt.description':
     'Descifra archivos age con una frase de contraseña o un archivo de identidad age local.',
 
+  'tools.tool.files.split.name': 'Dividir archivo',
+  'tools.tool.files.split.navName': 'Dividir',
+  'tools.tool.files.split.description':
+    'Divide archivos en piezas numeradas .partNNN con un manifiesto SHA-256 determinista.',
+
+  'tools.tool.files.join.name': 'Unir partes',
+  'tools.tool.files.join.navName': 'Unir',
+  'tools.tool.files.join.description':
+    'Une piezas .partNNN en un solo archivo y verifica el SHA-256 del manifiesto.',
+
   'tools.tool.pdf.to_images.name': 'PDF a imágenes',
   'tools.tool.pdf.to_images.navName': 'A imágenes',
   'tools.tool.pdf.to_images.description':

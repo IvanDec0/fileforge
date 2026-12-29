@@ -49,6 +49,7 @@ var registeredToolIDs = []string{
 	"tool.video.merge",
 	"tool.video.anonymize",
 	"tool.video.transcribe",
+	"tool.video.subtitles",
 	"tool.audio.extract",
 	"tool.audio.convert",
 	"tool.audio.normalize",
@@ -260,6 +261,10 @@ func TestIsRetryableErrorMatchesEmittedDetailCodes(t *testing.T) {
 		{name: "video merge validation", toolID: "tool.video.merge", detailCode: "VIDEO_MERGE_INSUFFICIENT_INPUTS", want: false},
 		{name: "transcribe runtime missing", toolID: "tool.video.transcribe", detailCode: "TRANSCRIBE_RUNTIME_UNAVAILABLE", want: false},
 		{name: "transcribe model missing", toolID: "tool.video.transcribe", detailCode: "TRANSCRIBE_MODEL_MISSING", want: false},
+		{name: "subtitle failed is deterministic in-process", toolID: "tool.video.subtitles", detailCode: "VIDEO_SUBTITLE_FAILED", want: false},
+		{name: "subtitle parse failed", toolID: "tool.video.subtitles", detailCode: "VIDEO_SUBTITLE_PARSE_FAILED", want: false},
+		{name: "subtitle verify failed", toolID: "tool.video.subtitles", detailCode: "VIDEO_SUBTITLE_VERIFY_FAILED", want: false},
+		{name: "subtitle cancelled", toolID: "tool.video.subtitles", detailCode: "VIDEO_SUBTITLE_CANCELLED", want: false},
 
 		// Deterministic audio codes never retry.
 		{name: "audio runtime missing", toolID: "tool.audio.convert", detailCode: "AUDIO_RUNTIME_UNAVAILABLE", want: false},

@@ -93,6 +93,7 @@ var toolWindowRoutes = map[string]string{
 	"/video-gif":            "tool.video.gif",
 	"/video-contact-sheet":  "tool.video.contact_sheet",
 	"/video-anonymize":      "tool.video.anonymize",
+	"/video-subtitles":      "tool.video.subtitles",
 	"/web-download":         "tool.web.download",
 	"/audio-extract":        "tool.audio.extract",
 	"/audio-convert":        "tool.audio.convert",

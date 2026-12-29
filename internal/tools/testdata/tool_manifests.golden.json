@@ -1957,6 +1957,40 @@
     "maxWorkers": 1
   },
   {
+    "toolId": "tool.video.subtitles",
+    "name": "Video Subtitles",
+    "description": "Convert, retime and fix SRT, WebVTT and ASS subtitles locally",
+    "domain": "video",
+    "capability": "tool.video.subtitles",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "srt",
+      "vtt",
+      "ass",
+      "ssa"
+    ],
+    "outputExtensions": [
+      "srt",
+      "vtt",
+      "ass"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "video",
+      "subtitles",
+      "srt",
+      "vtt",
+      "ass",
+      "retime",
+      "fix",
+      "convert"
+    ],
+    "resourceClass": "cpu",
+    "maxWorkers": 1
+  },
+  {
     "toolId": "tool.video.transcribe",
     "name": "Video Transcribe",
     "description": "Transcribe video and audio locally with Whisper",

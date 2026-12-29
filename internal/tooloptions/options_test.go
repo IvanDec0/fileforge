@@ -66,6 +66,29 @@ func TestVideoEnhanceAcceptsOnlyItsOptions(t *testing.T) {
 	}
 }
 
+func TestVideoSubtitlesAcceptsOnlyItsOptions(t *testing.T) {
+	cases := []map[string]any{
+		{"outputDir": "/tmp", "mode": "convert", "format": "vtt"},
+		{"outputDir": "/tmp", "mode": "retime", "offsetSeconds": 1.5, "scaleFactor": 1.25},
+		{"outputDir": "/tmp", "mode": "fix", "fixOverlaps": true, "dropEmpty": false},
+	}
+	for _, options := range cases {
+		unknown, keys, found := UnknownKey("tool.video.subtitles", options)
+		if !found {
+			t.Fatal("tool.video.subtitles is not catalogued")
+		}
+		if unknown != "" {
+			t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+		}
+	}
+	if unknown, _, _ := UnknownKey("tool.video.subtitles", map[string]any{"outputPath": "/tmp/out.srt"}); unknown != "outputPath" {
+		t.Fatalf("unknown key = %q, want outputPath", unknown)
+	}
+	if !RememberOptions("tool.video.subtitles") {
+		t.Fatal("tool.video.subtitles options are safe to remember")
+	}
+}
+
 func TestProtectIsNotRemembered(t *testing.T) {
 	if RememberOptions("tool.pdf.protect") {
 		t.Fatal("tool.pdf.protect must never have its options persisted")

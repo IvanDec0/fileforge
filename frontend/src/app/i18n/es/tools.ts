@@ -153,6 +153,11 @@ export const toolsEs = {
   'tools.tool.video.transcribe.description':
     'Transcribe video y audio localmente con Whisper. Sin subidas.',
 
+  'tools.tool.video.subtitles.name': 'Herramientas de subtítulos',
+  'tools.tool.video.subtitles.navName': 'Subtítulos',
+  'tools.tool.video.subtitles.description':
+    'Convierte, ajusta tiempos y corrige subtítulos SRT, WebVTT y ASS localmente.',
+
   'tools.tool.video.audio_sync.name': 'Audio en video',
   'tools.tool.video.audio_sync.navName': 'Audio sync',
   'tools.tool.video.audio_sync.description':

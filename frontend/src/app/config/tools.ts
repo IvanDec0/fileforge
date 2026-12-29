@@ -243,7 +243,7 @@ export const DUPLICATES_TOOL: ToolDefinition = {
   ],
 };
 
-/** The sixty-two conversion tools. Ids mirror the backend toolId contract. */
+/** The sixty-seven conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -735,6 +735,32 @@ export const TOOLS: readonly ToolDefinition[] = [
     icon: Captions,
     formats: ['SRT', 'VTT', 'TXT'],
     keywords: ['video', 'audio', 'transcribe', 'whisper', 'subtitles', 'srt', 'vtt'],
+  },
+  {
+    id: 'tool.video.subtitles',
+    name: 'Video Subtitles',
+    navName: 'Subtitles',
+    description: 'Convert, retime and fix SRT, WebVTT and ASS subtitles locally.',
+    route: '/video-subtitles',
+    category: 'video',
+    icon: Captions,
+    formats: ['SRT', 'VTT', 'ASS', 'SSA'],
+    keywords: [
+      'video',
+      'subtitles',
+      'subtitle',
+      'srt',
+      'vtt',
+      'webvtt',
+      'ass',
+      'ssa',
+      'retime',
+      'shift',
+      'sync',
+      'fix',
+      'overlap',
+      'convert',
+    ],
   },
   {
     id: 'tool.video.audio_sync',
@@ -1416,7 +1442,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 72-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 74-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

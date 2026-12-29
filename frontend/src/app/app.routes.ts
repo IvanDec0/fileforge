@@ -327,6 +327,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'video-subtitles',
+    loadComponent: () =>
+      import('./components/video-subtitles/video-subtitles').then(
+        (m) => m.VideoSubtitles,
+      ),
+  },
+  {
     path: 'video-audio-sync',
     loadComponent: () =>
       import('./components/video-audio-sync/video-audio-sync').then(

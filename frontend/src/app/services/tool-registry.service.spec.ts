@@ -19,12 +19,12 @@ describe('ToolRegistryService', () => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
   });
 
-  it('exposes the sixty-six conversion tools', () => {
-    expect(service.tools.length).toBe(66);
+  it('exposes the sixty-seven conversion tools', () => {
+    expect(service.tools.length).toBe(67);
   });
 
-  it('exposes seventy-three navigation entries', () => {
-    expect(service.navigation.length).toBe(73);
+  it('exposes seventy-four navigation entries', () => {
+    expect(service.navigation.length).toBe(74);
     expect(service.navigation[0].route).toBe('/');
     expect(service.navigation[service.navigation.length - 3].route).toBe(
       '/automations',
@@ -135,7 +135,7 @@ describe('ToolRegistryService', () => {
     ).toBe(26);
     expect(
       service.navGroups.find((group) => group.id === 'video')?.items.length,
-    ).toBe(10);
+    ).toBe(11);
     expect(
       service.navGroups.find((group) => group.id === 'audio')?.items.length,
     ).toBe(8);
@@ -206,6 +206,20 @@ describe('ToolRegistryService', () => {
     expect(enhance?.id).toBe('tool.video.enhance');
     expect(enhance?.category).toBe('video');
     expect(enhance?.formats).toEqual(['MP4', 'MOV', 'MKV', 'WebM']);
+  });
+
+  it('registers the video subtitles tool in the Video group', () => {
+    const videoGroup = service.navGroups.find((group) => group.id === 'video');
+    expect(videoGroup?.items.map((item) => item.id)).toContain(
+      'tool.video.subtitles',
+    );
+
+    const subtitles = service.findByRoute('/video-subtitles');
+    expect(subtitles?.id).toBe('tool.video.subtitles');
+    expect(subtitles?.name).toBe('Video Subtitles');
+    expect(subtitles?.navName).toBe('Subtitles');
+    expect(subtitles?.category).toBe('video');
+    expect(subtitles?.formats).toEqual(['SRT', 'VTT', 'ASS', 'SSA']);
   });
 
   it('registers the resize tool in the Image group', () => {
@@ -365,8 +379,8 @@ describe('ToolRegistryService', () => {
   it('exposes the seven recipes as navigation entries outside the tool counts', () => {
     expect(service.recipes.length).toBe(8);
     expect(service.recipeNav.length).toBe(8);
-    expect(service.navigation.length).toBe(73);
-    expect(service.tools.length).toBe(66);
+    expect(service.navigation.length).toBe(74);
+    expect(service.tools.length).toBe(67);
   });
 
   it('resolves recipes by route', () => {

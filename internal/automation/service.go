@@ -264,21 +264,21 @@ func (s *Service) SaveRule(rule models.AutomationRule) models.AutomationRuleActi
 	}
 
 	// A preview hash is server-owned. The client value is discarded and the
-	// stored one is carried over only when the organize configuration did not
-	// change, so editing any relevant field always invalidates the preview.
+	// stored one is carried over only when the whole previewed configuration
+	// did not change, so editing any relevant field invalidates the preview.
 	normalized.PreviewHash = ""
 	normalized.PreviewedAt = 0
-	if existingFound && normalized.Action == models.AutomationActionOrganize &&
+	if existingFound && ruleHasOrganizeStep(normalized) &&
 		strings.TrimSpace(existing.PreviewHash) != "" &&
-		organizeConfigHash(existing) == organizeConfigHash(normalized) {
+		previewConfigHash(existing) == previewConfigHash(normalized) {
 		normalized.PreviewHash = existing.PreviewHash
 		normalized.PreviewedAt = existing.PreviewedAt
 	}
 
 	previewGated := false
-	if normalized.Action == models.AutomationActionOrganize &&
+	if ruleHasOrganizeStep(normalized) &&
 		normalized.Enabled &&
-		!organizePreviewCurrent(normalized) {
+		!previewCurrent(normalized) {
 		// Never start a watcher that moves files without a preview of this
 		// exact configuration, even when the client asked to enable it.
 		normalized.Enabled = false
@@ -377,9 +377,9 @@ func (s *Service) SetRuleEnabled(id string, enabled bool) models.AutomationRuleA
 		)
 	}
 
-	if enabled && rule.Action == models.AutomationActionOrganize && !organizePreviewCurrent(rule) {
+	if enabled && ruleHasOrganizeStep(rule) && !previewCurrent(rule) {
 		return s.failure(
-			"Run a preview of the current settings before enabling this rule; enabling an organize rule without previewing could move files into the wrong place.",
+			"Run a preview of the current settings before enabling this rule; enabling a rule with organize steps without previewing could move files into the wrong place.",
 			"AUTOMATION_RULE_PREVIEW_REQUIRED",
 			map[string]any{"ruleId": rule.ID},
 		)
@@ -529,19 +529,12 @@ func (s *Service) validateRuleWithProbe(rule models.AutomationRule, probe bool) 
 	normalized := cloneRule(rule)
 	normalized.ID = strings.TrimSpace(normalized.ID)
 	normalized.Name = strings.TrimSpace(normalized.Name)
-	normalized.RecipeID = strings.TrimSpace(normalized.RecipeID)
 	normalized.RuntimeStatus = ""
 	normalized.RuntimeReason = ""
 
 	if normalized.Name == "" {
 		return normalized, automationError("AUTOMATION_RULE_NAME_REQUIRED", "Give the automation rule a name.")
 	}
-
-	action, actionErr := normalizeRuleAction(normalized.Action)
-	if actionErr != nil {
-		return normalized, actionErr
-	}
-	normalized.Action = action
 
 	watchDir, jobErr := resolveExistingDirectory(normalized.WatchDir, "watch folder")
 	if jobErr != nil {
@@ -554,39 +547,56 @@ func (s *Service) validateRuleWithProbe(rule models.AutomationRule, probe bool) 
 		return normalized, jobErr
 	}
 
-	if normalized.Action == models.AutomationActionOrganize {
-		return s.validateOrganizeRule(normalized, probe)
+	if len(normalized.Steps) == 0 {
+		return normalized, automationError(
+			"AUTOMATION_RULE_STEPS_REQUIRED",
+			"Add at least one step to the automation rule.",
+		)
+	}
+	if len(normalized.Steps) > models.MaxAutomationSteps {
+		return normalized, automationError(
+			"AUTOMATION_RULE_STEP_LIMIT",
+			fmt.Sprintf("An automation rule can have at most %d steps.", models.MaxAutomationSteps),
+		)
 	}
 
-	if s.recipes == nil {
-		return normalized, automationError("AUTOMATION_RECIPE_UNAVAILABLE", "Recipes are not available.")
-	}
-	recipe := findRecipe(s.recipes.List(), normalized.RecipeID)
-	if recipe == nil {
-		message := "Choose a recipe for the automation rule."
-		if normalized.RecipeID != "" {
-			message = fmt.Sprintf("Recipe '%s' was not found.", normalized.RecipeID)
+	steps := make([]models.AutomationStep, len(normalized.Steps))
+	for index, rawStep := range normalized.Steps {
+		step, stepErr := s.validateStep(normalized, index, rawStep, probe)
+		if stepErr != nil {
+			return normalized, stepErr
 		}
-		return normalized, automationError("AUTOMATION_RECIPE_NOT_FOUND", message)
+		steps[index] = step
 	}
+	normalized.Steps = steps
 
-	accepted := normalizeExtensions(recipe.AcceptExtensions)
 	requested := normalizeExtensions(normalized.Extensions)
-	if len(requested) == 0 {
-		normalized.Extensions = accepted
-	} else {
-		acceptedSet := make(map[string]struct{}, len(accepted))
-		for _, extension := range accepted {
-			acceptedSet[extension] = struct{}{}
-		}
-		for _, extension := range requested {
-			if _, ok := acceptedSet[extension]; !ok {
-				return normalized, automationError(
-					"AUTOMATION_RULE_EXTENSION_UNSUPPORTED",
-					fmt.Sprintf("The %s recipe does not accept .%s files.", recipe.Name, extension),
-				)
+	firstRecipeIndex := firstRecipeStepIndex(normalized)
+	if firstRecipeIndex >= 0 {
+		recipe := findRecipe(s.recipes.List(), normalized.Steps[firstRecipeIndex].RecipeID)
+		if recipe != nil {
+			accepted := normalizeExtensions(recipe.AcceptExtensions)
+			if len(requested) == 0 {
+				normalized.Extensions = accepted
+			} else {
+				acceptedSet := make(map[string]struct{}, len(accepted))
+				for _, extension := range accepted {
+					acceptedSet[extension] = struct{}{}
+				}
+				for _, extension := range requested {
+					if _, ok := acceptedSet[extension]; !ok {
+						return normalized, automationError(
+							"AUTOMATION_RULE_EXTENSION_UNSUPPORTED",
+							fmt.Sprintf("The %s recipe does not accept .%s files.", recipe.Name, extension),
+						)
+					}
+				}
+				normalized.Extensions = requested
 			}
+		} else {
+			normalized.Extensions = requested
 		}
+	} else {
 		normalized.Extensions = requested
 	}
 
@@ -596,7 +606,11 @@ func (s *Service) validateRuleWithProbe(rule models.AutomationRule, probe bool) 
 	}
 	normalized.Patterns = patterns
 
-	if strings.TrimSpace(normalized.OutputDir) != "" {
+	// A rule without recipe steps never writes a processed copy, so a leftover
+	// output folder would only act as a hidden file filter.
+	if firstRecipeIndex < 0 {
+		normalized.OutputDir = ""
+	} else if strings.TrimSpace(normalized.OutputDir) != "" {
 		outputDir, dirErr := resolveExistingDirectory(normalized.OutputDir, "output folder")
 		if dirErr != nil {
 			return normalized, dirErr
@@ -617,108 +631,159 @@ func (s *Service) validateRuleWithProbe(rule models.AutomationRule, probe bool) 
 	return normalized, nil
 }
 
-// validateOrganizeRule validates the move configuration. The safety rules that
-// execution depends on are enforced here, at save time: the target folder can
-// never be the watch folder or live inside it, so loop protection does not
-// rely on the watcher noticing its own moves.
-func (s *Service) validateOrganizeRule(normalized models.AutomationRule, probe bool) (models.AutomationRule, *models.JobError) {
-	normalized.Extensions = normalizeExtensions(normalized.Extensions)
-	// An organize rule never writes a processed copy, so a leftover output
-	// folder from a recipe rule would only act as a hidden file filter.
-	normalized.OutputDir = ""
+// validateStep normalizes and validates one ordered step. Fields that belong
+// to the other step type are rejected instead of silently dropped.
+func (s *Service) validateStep(
+	rule models.AutomationRule,
+	index int,
+	step models.AutomationStep,
+	probe bool,
+) (models.AutomationStep, *models.JobError) {
+	step.Type = normalizeStepType(step.Type)
+	step.RecipeID = strings.TrimSpace(step.RecipeID)
+	step.TargetDir = strings.TrimSpace(step.TargetDir)
+	step.FolderTemplate = strings.TrimSpace(step.FolderTemplate)
+	step.NameTemplate = strings.TrimSpace(step.NameTemplate)
+	step.CollisionPolicy = strings.TrimSpace(step.CollisionPolicy)
 
-	patterns, patternErr := normalizePatterns(normalized.Patterns)
-	if patternErr != nil {
-		return normalized, patternErr
+	switch step.Type {
+	case models.AutomationStepTypeRecipe:
+		return s.validateRecipeStep(step, index)
+	case models.AutomationStepTypeOrganize:
+		return s.validateOrganizeStep(rule, index, step, probe)
+	default:
+		return step, automationError(
+			"AUTOMATION_RULE_STEP_TYPE_INVALID",
+			fmt.Sprintf(
+				"Step %d: the step type '%s' is not supported. Use '%s' or '%s'.",
+				index+1,
+				strings.TrimSpace(step.Type),
+				models.AutomationStepTypeRecipe,
+				models.AutomationStepTypeOrganize,
+			),
+		)
 	}
-	normalized.Patterns = patterns
+}
 
-	targetDir, targetErr := resolveExistingDirectory(normalized.TargetDir, "target folder")
+func (s *Service) validateRecipeStep(step models.AutomationStep, index int) (models.AutomationStep, *models.JobError) {
+	if step.TargetDir != "" || step.FolderTemplate != "" || step.NameTemplate != "" || step.CollisionPolicy != "" {
+		return step, automationError(
+			"AUTOMATION_RULE_STEP_INVALID",
+			fmt.Sprintf("Step %d: recipe steps only accept a recipe and recipe options.", index+1),
+		)
+	}
+	if s.recipes == nil {
+		return step, automationError("AUTOMATION_RECIPE_UNAVAILABLE", "Recipes are not available.")
+	}
+	if step.RecipeID == "" {
+		return step, automationError(
+			"AUTOMATION_RECIPE_NOT_FOUND",
+			fmt.Sprintf("Choose a recipe for step %d.", index+1),
+		)
+	}
+	recipe := findRecipe(s.recipes.List(), step.RecipeID)
+	if recipe == nil {
+		return step, automationError(
+			"AUTOMATION_RECIPE_NOT_FOUND",
+			fmt.Sprintf("Recipe '%s' was not found (step %d).", step.RecipeID, index+1),
+		)
+	}
+	step.RecipeID = recipe.ID
+	if len(step.Options) == 0 {
+		step.Options = nil
+	} else {
+		step.Options = cloneOptions(step.Options)
+	}
+
+	return step, nil
+}
+
+func (s *Service) validateOrganizeStep(
+	rule models.AutomationRule,
+	index int,
+	step models.AutomationStep,
+	probe bool,
+) (models.AutomationStep, *models.JobError) {
+	if step.RecipeID != "" || len(step.Options) > 0 {
+		return step, automationError(
+			"AUTOMATION_RULE_STEP_INVALID",
+			fmt.Sprintf("Step %d: organize steps only accept a target folder, templates and collision policy.", index+1),
+		)
+	}
+
+	targetDir, targetErr := resolveExistingDirectory(step.TargetDir, "target folder")
 	if targetErr != nil {
-		return normalized, targetErr
+		return step, targetErr
 	}
 	if probe {
 		if err := probeWritableDirectory(targetDir); err != nil {
-			return normalized, automationError(
+			return step, automationError(
 				"AUTOMATION_RULE_TARGET_NOT_WRITABLE",
 				fmt.Sprintf("The target folder is not writable: %v", err),
 			)
 		}
 	}
 
-	if sameDirectory(normalized.WatchDir, targetDir) {
-		return normalized, automationError(
+	if sameDirectory(rule.WatchDir, targetDir) {
+		return step, automationError(
 			"AUTOMATION_RULE_TARGET_INSIDE_WATCH",
 			"The target folder cannot be the watch folder. Choose a folder outside it so the rule never sees its own moves.",
 		)
 	}
-	if directoryWithin(normalized.WatchDir, targetDir) {
-		return normalized, automationError(
+	// A recipe output may be organized into a dedicated subfolder of the watch
+	// folder: the watcher excludes every organize target inside the watch tree
+	// and tracks produced paths, so the rule never sees its own moves. An
+	// organize step that moves the watched source itself keeps the strict
+	// outside-the-watch rule.
+	if directoryWithin(rule.WatchDir, targetDir) && !hasPrecedingRecipeStep(rule, index) {
+		return step, automationError(
 			"AUTOMATION_RULE_TARGET_INSIDE_WATCH",
 			fmt.Sprintf(
 				"The target folder cannot be inside the watch folder (%s). Choose a folder outside it so the rule never sees its own moves.",
-				normalized.WatchDir,
+				rule.WatchDir,
 			),
 		)
 	}
-	normalized.TargetDir = targetDir
+	step.TargetDir = targetDir
 
-	normalized.FolderTemplate = strings.TrimSpace(normalized.FolderTemplate)
-	normalized.NameTemplate = strings.TrimSpace(normalized.NameTemplate)
-	if templateErr := validateOrganizeTemplates(normalized.FolderTemplate, normalized.NameTemplate); templateErr != nil {
-		return normalized, automationError("AUTOMATION_RULE_TEMPLATE_INVALID", templateErr.Error())
+	step.FolderTemplate = strings.TrimSpace(step.FolderTemplate)
+	step.NameTemplate = strings.TrimSpace(step.NameTemplate)
+	if templateErr := validateOrganizeTemplates(step.FolderTemplate, step.NameTemplate); templateErr != nil {
+		return step, automationError("AUTOMATION_RULE_TEMPLATE_INVALID", templateErr.Error())
 	}
 
-	policy := normalizeCollisionPolicy(normalized.CollisionPolicy)
-	if requested := strings.ToLower(strings.TrimSpace(normalized.CollisionPolicy)); requested != "" &&
+	policy := normalizeCollisionPolicy(step.CollisionPolicy)
+	if requested := strings.ToLower(strings.TrimSpace(step.CollisionPolicy)); requested != "" &&
 		requested != models.AutomationCollisionSkip &&
 		requested != models.AutomationCollisionSuffix {
-		return normalized, automationError(
+		return step, automationError(
 			"AUTOMATION_RULE_COLLISION_INVALID",
 			fmt.Sprintf(
 				"The collision policy '%s' is not supported. Use '%s' or '%s'.",
-				strings.TrimSpace(normalized.CollisionPolicy),
+				strings.TrimSpace(step.CollisionPolicy),
 				models.AutomationCollisionSkip,
 				models.AutomationCollisionSuffix,
 			),
 		)
 	}
-	normalized.CollisionPolicy = policy
+	step.CollisionPolicy = policy
 
-	return normalized, nil
+	return step, nil
 }
 
-// normalizeRuleAction returns the effective action and rejects an unknown one.
-func normalizeRuleAction(value string) (string, *models.JobError) {
-	switch strings.ToLower(strings.TrimSpace(value)) {
-	case "", models.AutomationActionRecipe:
-		return models.AutomationActionRecipe, nil
-	case models.AutomationActionOrganize:
-		return models.AutomationActionOrganize, nil
-	default:
-		return "", automationError(
-			"AUTOMATION_RULE_ACTION_INVALID",
-			fmt.Sprintf(
-				"The action '%s' is not supported. Use '%s' or '%s'.",
-				strings.TrimSpace(value),
-				models.AutomationActionRecipe,
-				models.AutomationActionOrganize,
-			),
-		)
-	}
-}
-
-// PreviewOrganize returns the planned moves of an organize rule without
-// writing a file or recording history. The plan is built with the exact
-// template, collision and containment logic execution uses.
+// PreviewRule returns the dry-run plan of every organize step in a rule
+// without writing a file or recording history. The plan is built with the
+// exact template, content-token, collision and containment logic execution
+// uses.
 //
 // When the previewed configuration matches the saved rule, the preview hash is
 // stored on that rule and the rule becomes enableable. Previewing unsaved edits
 // returns the plan but does not store the hash.
-func (s *Service) PreviewOrganize(rule models.AutomationRule) models.AutomationOrganizePreviewResponse {
+func (s *Service) PreviewRule(rule models.AutomationRule) models.AutomationOrganizePreviewResponse {
 	response := models.AutomationOrganizePreviewResponse{
 		Success:     false,
 		Moves:       []models.OrganizePlannedMove{},
+		Steps:       []models.AutomationPreviewStep{},
 		GeneratedAt: time.Now().UnixMilli(),
 	}
 
@@ -729,10 +794,10 @@ func (s *Service) PreviewOrganize(rule models.AutomationRule) models.AutomationO
 
 		return response
 	}
-	if normalized.Action != models.AutomationActionOrganize {
+	if !ruleHasOrganizeStep(normalized) {
 		jobErr := automationError(
-			"AUTOMATION_RULE_ACTION_NOT_ORGANIZE",
-			"This rule does not organize files. Choose the organize action to preview moves.",
+			"AUTOMATION_RULE_NO_ORGANIZE_STEP",
+			"This rule has no organize step. Add an organize step to preview moves.",
 		)
 		response.Message = jobErr.Message
 		response.Error = jobErr
@@ -740,7 +805,7 @@ func (s *Service) PreviewOrganize(rule models.AutomationRule) models.AutomationO
 		return response
 	}
 
-	moves, planErr := s.planOrganizeMoves(normalized)
+	plan, planErr := s.planRulePreview(normalized)
 	if planErr != nil {
 		response.Message = planErr.Message
 		response.Error = planErr
@@ -748,16 +813,19 @@ func (s *Service) PreviewOrganize(rule models.AutomationRule) models.AutomationO
 		return response
 	}
 
-	hash := organizeConfigHash(normalized)
+	hash := previewConfigHash(normalized)
 	response.Success = true
-	response.Moves = moves
+	response.Steps = plan.steps
+	response.Moves = plan.moves
+	response.Warnings = plan.warnings
 	response.RuleID = normalized.ID
-	response.TargetDir = normalized.TargetDir
+	response.TargetDir = plan.targetDir
 	response.PreviewHash = hash
 	response.ContentConditionsDeferred = hasContentConditions(normalized)
+	response.ContentTokensDeferred = plan.contentTokensDeferred
 
 	if normalized.ID != "" && s.store != nil {
-		if stored, found := s.store.Get(normalized.ID); found && organizeConfigHash(stored) == hash {
+		if stored, found := s.store.Get(normalized.ID); found && previewConfigHash(stored) == hash {
 			if err := s.store.SetPreview(normalized.ID, hash, response.GeneratedAt); err != nil {
 				log.Printf("automation.rule.preview.persist_failed ruleId=%s err=%v", normalized.ID, err)
 			} else {
@@ -766,7 +834,7 @@ func (s *Service) PreviewOrganize(rule models.AutomationRule) models.AutomationO
 		}
 	}
 
-	response.Message = organizePreviewMessage(moves, response.PreviewStored)
+	response.Message = organizePreviewMessage(plan.moves, response.PreviewStored)
 
 	return response
 }
@@ -963,23 +1031,26 @@ func (s *Service) checkRuleRuntime(rule models.AutomationRule) string {
 		return fmt.Sprintf("The watch folder is not available: %s", rule.WatchDir)
 	}
 
-	if rule.Action == models.AutomationActionOrganize {
-		if !organizePreviewCurrent(rule) {
-			return "Preview the current settings before enabling this rule."
-		}
-		targetInfo, targetErr := os.Stat(rule.TargetDir)
-		if targetErr != nil || !targetInfo.IsDir() {
-			return fmt.Sprintf("The target folder is not available: %s", rule.TargetDir)
-		}
-		if sameDirectory(rule.WatchDir, rule.TargetDir) || directoryWithin(rule.WatchDir, rule.TargetDir) {
-			return "The target folder is inside the watch folder."
-		}
-
-		return ""
+	if ruleHasOrganizeStep(rule) && !previewCurrent(rule) {
+		return "Preview the current settings before enabling this rule."
 	}
 
-	if s.recipes == nil || findRecipe(s.recipes.List(), rule.RecipeID) == nil {
-		return fmt.Sprintf("Recipe '%s' is not available.", rule.RecipeID)
+	for index, step := range rule.Steps {
+		switch normalizeStepType(step.Type) {
+		case models.AutomationStepTypeOrganize:
+			targetInfo, targetErr := os.Stat(step.TargetDir)
+			if targetErr != nil || !targetInfo.IsDir() {
+				return fmt.Sprintf("The target folder is not available: %s", step.TargetDir)
+			}
+			if sameDirectory(rule.WatchDir, step.TargetDir) ||
+				(directoryWithin(rule.WatchDir, step.TargetDir) && !hasPrecedingRecipeStep(rule, index)) {
+				return "The target folder is inside the watch folder."
+			}
+		case models.AutomationStepTypeRecipe:
+			if s.recipes == nil || findRecipe(s.recipes.List(), step.RecipeID) == nil {
+				return fmt.Sprintf("Recipe '%s' is not available.", step.RecipeID)
+			}
+		}
 	}
 
 	return ""
@@ -1034,7 +1105,7 @@ func (s *Service) clearRuntimeError(id string) {
 	s.mu.Unlock()
 }
 
-func (s *Service) recordRun(ruleID, status, errorCode, message, file string, outputs []string) {
+func (s *Service) recordRun(ruleID, status, errorCode, message, file string, outputs []string, steps []models.AutomationStepResult) {
 	at := time.Now().UnixMilli()
 
 	if s.store != nil {
@@ -1063,7 +1134,8 @@ func (s *Service) recordRun(ruleID, status, errorCode, message, file string, out
 		Status:    status,
 		Message:   message,
 		ErrorCode: errorCode,
-		Outputs:   outputs,
+		Outputs:   append([]string{}, outputs...),
+		Steps:     cloneStepResults(steps),
 		At:        at,
 	})
 }
@@ -1076,6 +1148,7 @@ func (s *Service) emitRun(event models.AutomationRunEvent) {
 		event.At = time.Now().UnixMilli()
 	}
 	event.Outputs = append([]string{}, event.Outputs...)
+	event.Steps = cloneStepResults(event.Steps)
 
 	s.emit(event)
 }

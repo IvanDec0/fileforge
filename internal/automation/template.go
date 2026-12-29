@@ -12,7 +12,12 @@ import (
 
 // organizeTokens lists every token a folder or name template may use. The list
 // is also part of the save-time error message, so a user sees what exists.
-var organizeTokens = []string{"name", "ext", "year", "month", "date", "title"}
+// The last three tokens come from the extracted document or OCR text.
+var organizeTokens = []string{"name", "ext", "year", "month", "date", "title", "docTitle", "docDate", "firstLine"}
+
+// contentTokens are the tokens that require reading the file contents. Their
+// values are bounded and cached per file during a run.
+var contentTokens = []string{"docTitle", "docDate", "firstLine"}
 
 const (
 	// organizeTokenSuffix is appended to a title source in the error details.
@@ -105,14 +110,48 @@ func knownOrganizeToken(token string) bool {
 	return false
 }
 
+func isContentToken(token string) bool {
+	for _, candidate := range contentTokens {
+		if candidate == token {
+			return true
+		}
+	}
+
+	return false
+}
+
+// templatesUseContentTokens reports whether either organize template references
+// a token derived from extracted document or OCR text.
+func templatesUseContentTokens(folderTemplate, nameTemplate string) bool {
+	for _, template := range []string{folderTemplate, nameTemplate} {
+		parts, err := parseOrganizeTemplate(template)
+		if err != nil {
+			continue
+		}
+		for _, part := range parts {
+			if part.token != "" && isContentToken(part.token) {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
 // organizeFileMeta holds the values a template can interpolate for one file.
+// The doc* and firstLine fields hold bounded values extracted from the document
+// or OCR text; when extraction is unavailable each token falls back to a safe
+// file-derived value.
 type organizeFileMeta struct {
-	name  string
-	ext   string
-	year  string
-	month string
-	date  string
-	title string
+	name      string
+	ext       string
+	year      string
+	month     string
+	date      string
+	title     string
+	docTitle  string
+	docDate   string
+	firstLine string
 }
 
 func (m organizeFileMeta) tokenValue(token string) (string, bool) {
@@ -130,6 +169,27 @@ func (m organizeFileMeta) tokenValue(token string) (string, bool) {
 	case "title":
 		if strings.TrimSpace(m.title) != "" {
 			return m.title, true
+		}
+
+		return m.name, true
+	case "docTitle":
+		if strings.TrimSpace(m.docTitle) != "" {
+			return m.docTitle, true
+		}
+		if strings.TrimSpace(m.title) != "" {
+			return m.title, true
+		}
+
+		return m.name, true
+	case "docDate":
+		if strings.TrimSpace(m.docDate) != "" {
+			return m.docDate, true
+		}
+
+		return m.date, true
+	case "firstLine":
+		if strings.TrimSpace(m.firstLine) != "" {
+			return m.firstLine, true
 		}
 
 		return m.name, true

@@ -2,7 +2,6 @@ package automation
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -21,12 +20,14 @@ import (
 // directory and the txt extension the fake recipe runner also accepts.
 func organizeTestRule(watch, target string) models.AutomationRule {
 	return models.AutomationRule{
-		Name:            "Organize",
-		WatchDir:        watch,
-		Action:          models.AutomationActionOrganize,
-		TargetDir:       target,
-		CollisionPolicy: models.AutomationCollisionSkip,
-		Extensions:      []string{"txt"},
+		Name:     "Organize",
+		WatchDir: watch,
+		Steps: []models.AutomationStep{{
+			Type:            models.AutomationStepTypeOrganize,
+			TargetDir:       target,
+			CollisionPolicy: models.AutomationCollisionSkip,
+		}},
+		Extensions: []string{"txt"},
 	}
 }
 
@@ -36,9 +37,9 @@ func planOncePreview(t *testing.T, service *Service, rule models.AutomationRule)
 	t.Helper()
 
 	saved := saveTestRule(t, service, rule)
-	response := service.PreviewOrganize(saved)
+	response := service.PreviewRule(saved)
 	if !response.Success {
-		t.Fatalf("PreviewOrganize failed: %s (%+v)", response.Message, response.Error)
+		t.Fatalf("PreviewRule failed: %s (%+v)", response.Message, response.Error)
 	}
 	stored, found := service.store.Get(saved.ID)
 	if !found {
@@ -65,7 +66,7 @@ func runOrganizeNow(t *testing.T, service *Service, rule models.AutomationRule, 
 	if err != nil {
 		t.Fatalf("fingerprint %s: %v", path, err)
 	}
-	watcher.runOrganize(queuedPath{path: path, fingerprint: fingerprint, hasFingerprint: true})
+	watcher.runSteps(queuedPath{path: path, fingerprint: fingerprint, hasFingerprint: true}, newContentCache(service.content))
 }
 
 func lastRun(t *testing.T, store *Store, ruleID string) models.AutomationRule {
@@ -232,7 +233,7 @@ func TestOrganizeSaveRejectsUnknownTemplateToken(t *testing.T) {
 	target := t.TempDir()
 
 	rule := organizeTestRule(watch, target)
-	rule.NameTemplate = "{bogus}{ext}"
+	rule.Steps[0].NameTemplate = "{bogus}{ext}"
 	response := service.SaveRule(rule)
 	if response.Success {
 		t.Fatal("a rule with an unknown token must not be saved")
@@ -245,7 +246,7 @@ func TestOrganizeSaveRejectsUnknownTemplateToken(t *testing.T) {
 	}
 
 	rule = organizeTestRule(watch, target)
-	rule.FolderTemplate = "{year}/{unknown}"
+	rule.Steps[0].FolderTemplate = "{year}/{unknown}"
 	if response := service.SaveRule(rule); response.Success {
 		t.Fatal("an unknown folder token must not be saved")
 	}
@@ -306,7 +307,7 @@ func TestOrganizePreviewMatchesExecution(t *testing.T) {
 
 	rule := organizeTestRule(watch, target)
 	rule.Recursive = true
-	rule.CollisionPolicy = models.AutomationCollisionSuffix
+	rule.Steps[0].CollisionPolicy = models.AutomationCollisionSuffix
 	rule.Extensions = nil
 
 	stored, preview := planOncePreview(t, service, rule)
@@ -502,7 +503,7 @@ func TestOrganizeSkipsFileChangedAfterStabilityWindow(t *testing.T) {
 		t.Fatalf("create organizer watcher: %v", err)
 	}
 	t.Cleanup(func() { watcher.stop(time.Now().Add(time.Second)) })
-	watcher.runOrganize(queuedPath{path: source, fingerprint: stabilityFingerprint, hasFingerprint: true})
+	watcher.runSteps(queuedPath{path: source, fingerprint: stabilityFingerprint, hasFingerprint: true}, newContentCache(service.content))
 
 	if _, err := os.Stat(source); err != nil {
 		t.Fatalf("a changed file must stay in the watch folder: %v", err)
@@ -538,8 +539,8 @@ func TestOrganizePreviewWritesNothingAndRecordsNothing(t *testing.T) {
 	targetBefore := treeSnapshot(t, target)
 
 	rule := organizeTestRule(watch, target)
-	rule.FolderTemplate = "{year}/{month}"
-	rule.NameTemplate = "{name}-{date}{ext}"
+	rule.Steps[0].FolderTemplate = "{year}/{month}"
+	rule.Steps[0].NameTemplate = "{name}-{date}{ext}"
 	stored, preview := planOncePreview(t, service, rule)
 
 	if len(preview.Moves) != 2 {
@@ -588,7 +589,7 @@ func TestOrganizeEnableRequiresMatchingPreview(t *testing.T) {
 		t.Fatalf("unexpected enable error: %+v", response.Error)
 	}
 
-	preview := service.PreviewOrganize(saved)
+	preview := service.PreviewRule(saved)
 	if !preview.Success || !preview.PreviewStored {
 		t.Fatalf("preview failed or was not stored: %s", preview.Message)
 	}
@@ -603,7 +604,7 @@ func TestOrganizeEnableRequiresMatchingPreview(t *testing.T) {
 	if !found {
 		t.Fatal("rule missing from the store")
 	}
-	edited.NameTemplate = "{title}{ext}"
+	edited.Steps[0].NameTemplate = "{title}{ext}"
 	saveResponse := service.SaveRule(edited)
 	if !saveResponse.Success || saveResponse.Rule == nil {
 		t.Fatalf("saving the edited rule failed: %s", saveResponse.Message)
@@ -619,7 +620,7 @@ func TestOrganizeEnableRequiresMatchingPreview(t *testing.T) {
 		t.Fatal("enabling after a configuration change must be refused until previewed again")
 	}
 
-	repreview := service.PreviewOrganize(*saveResponse.Rule)
+	repreview := service.PreviewRule(*saveResponse.Rule)
 	if !repreview.Success || !repreview.PreviewStored {
 		t.Fatalf("re-preview failed: %s", repreview.Message)
 	}
@@ -643,7 +644,7 @@ func TestOrganizeUndoRestoresMovedFile(t *testing.T) {
 	writeTestFile(t, source, "undo me")
 
 	rule := organizeTestRule(watch, target)
-	rule.FolderTemplate = "{year}"
+	rule.Steps[0].FolderTemplate = "{year}"
 	stored, _ := planOncePreview(t, service, rule)
 
 	runOrganizeNow(t, service, stored, source)
@@ -736,22 +737,18 @@ func TestLegacyRuleStillRunsAsRecipe(t *testing.T) {
 	service, store := newTestService(t, runner, nil)
 
 	watch := t.TempDir()
-	legacy := models.AutomationRule{
-		ID:         "rule_legacy",
-		Name:       "Legacy",
-		Enabled:    true,
-		WatchDir:   watch,
-		RecipeID:   testRecipeID,
-		Extensions: []string{"txt"},
-		CreatedAt:  1,
-	}
-	// An empty action is omitted by the JSON encoder, which is exactly the
-	// shape written by the version before organize existed.
-	payload, err := json.Marshal([]models.AutomationRule{legacy})
-	if err != nil {
-		t.Fatalf("encode legacy rule: %v", err)
-	}
-	if err := os.WriteFile(store.path, payload, 0o644); err != nil {
+	legacy := fmt.Sprintf(`[
+  {
+    "id": "rule_legacy",
+    "name": "Legacy",
+    "enabled": true,
+    "watchDir": %q,
+    "recipeId": %q,
+    "extensions": ["txt"],
+    "createdAt": 1
+  }
+]`, watch, testRecipeID)
+	if err := os.WriteFile(store.path, []byte(legacy), 0o644); err != nil {
 		t.Fatalf("write legacy store: %v", err)
 	}
 	store.load()
@@ -760,9 +757,10 @@ func TestLegacyRuleStillRunsAsRecipe(t *testing.T) {
 	if !found {
 		t.Fatal("legacy rule was not loaded")
 	}
-	if loaded.Action != models.AutomationActionRecipe {
-		t.Fatalf("legacy rule loaded with action %q, want %q", loaded.Action, models.AutomationActionRecipe)
+	if len(loaded.Steps) != 1 || loaded.Steps[0].Type != models.AutomationStepTypeRecipe || loaded.Steps[0].RecipeID != testRecipeID {
+		t.Fatalf("legacy rule loaded with steps %+v, want one recipe step", loaded.Steps)
 	}
+	assertRewrittenRuleShape(t, store.path)
 
 	startService(t, service)
 	writeTestFile(t, filepath.Join(watch, "incoming.txt"), "legacy rule input")

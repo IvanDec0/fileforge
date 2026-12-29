@@ -26,7 +26,7 @@ func TestSaveRuleValidation(t *testing.T) {
 		return models.AutomationRule{
 			Name:     "Docs",
 			WatchDir: watch,
-			RecipeID: testRecipeID,
+			Steps:    recipeSteps(testRecipeID),
 		}
 	}
 
@@ -42,8 +42,8 @@ func TestSaveRuleValidation(t *testing.T) {
 			rule.WatchDir = filepath.Join(watch, "missing")
 		}, want: false},
 		{name: "watch path is a file", mutate: func(rule *models.AutomationRule) { rule.WatchDir = watchFile }, want: false},
-		{name: "unknown recipe", mutate: func(rule *models.AutomationRule) { rule.RecipeID = "recipe.unknown" }, want: false},
-		{name: "missing recipe", mutate: func(rule *models.AutomationRule) { rule.RecipeID = "" }, want: false},
+		{name: "unknown recipe", mutate: func(rule *models.AutomationRule) { rule.Steps[0].RecipeID = "recipe.unknown" }, want: false},
+		{name: "missing recipe", mutate: func(rule *models.AutomationRule) { rule.Steps[0].RecipeID = "" }, want: false},
 		{name: "unsupported extension", mutate: func(rule *models.AutomationRule) {
 			rule.Extensions = []string{"txt", "png"}
 		}, want: false},
@@ -87,7 +87,7 @@ func TestSaveRuleNormalizesAndPreservesTimestamps(t *testing.T) {
 	saved := saveTestRule(t, service, models.AutomationRule{
 		Name:       "  Inbox  ",
 		WatchDir:   watch + string(filepath.Separator) + ".",
-		RecipeID:   testRecipeID,
+		Steps:      recipeSteps(testRecipeID),
 		Extensions: []string{".TXT", "txt", " ", ".Txt"},
 		OutputDir:  output + string(filepath.Separator) + ".",
 	})
@@ -124,7 +124,7 @@ func TestSaveRuleNormalizesAndPreservesTimestamps(t *testing.T) {
 		t.Fatalf("unexpected edited rule: %+v", response.Rule)
 	}
 
-	missing := models.AutomationRule{ID: "rule_missing", Name: "Ghost", WatchDir: watch, RecipeID: testRecipeID}
+	missing := models.AutomationRule{ID: "rule_missing", Name: "Ghost", WatchDir: watch, Steps: recipeSteps(testRecipeID)}
 	if response := service.SaveRule(missing); response.Success {
 		t.Fatal("expected saving an unknown rule id to fail")
 	}
@@ -140,7 +140,7 @@ func TestRuleLifecycleTogglesWatcher(t *testing.T) {
 		Name:      "Inbox",
 		Enabled:   false,
 		WatchDir:  watch,
-		RecipeID:  testRecipeID,
+		Steps:     recipeSteps(testRecipeID),
 		OutputDir: output,
 	})
 
@@ -213,13 +213,13 @@ func TestListRulesReportsRuntimeState(t *testing.T) {
 		Name:     "Enabled",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	disabled := saveTestRule(t, service, models.AutomationRule{
 		Name:     "Disabled",
 		Enabled:  false,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 
 	startService(t, service)
@@ -251,7 +251,7 @@ func TestStartToleratesMissingWatchFolder(t *testing.T) {
 		Name:     "Gone",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	if err := os.RemoveAll(watch); err != nil {
 		t.Fatalf("remove watch dir: %v", err)

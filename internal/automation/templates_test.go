@@ -45,22 +45,36 @@ func TestScannedDocumentsTemplateFactory(t *testing.T) {
 	}
 
 	images := rules[0]
-	if images.Name != "Scanned images" || images.RecipeID != recipeIDScanToPDF {
+	if images.Name != "Scanned images" || len(images.Steps) != 2 {
 		t.Fatalf("unexpected images rule: %+v", images)
+	}
+	if images.Steps[0].Type != models.AutomationStepTypeRecipe || images.Steps[0].RecipeID != recipeIDScanToPDF {
+		t.Fatalf("unexpected images recipe step: %+v", images.Steps[0])
+	}
+	if images.Steps[1].Type != models.AutomationStepTypeOrganize ||
+		images.Steps[1].TargetDir != filepath.Join(folder, "scanned") ||
+		images.Steps[1].CollisionPolicy != models.AutomationCollisionSuffix {
+		t.Fatalf("unexpected images organize step: %+v", images.Steps[1])
 	}
 	if images.Enabled || images.Recursive || images.DeleteSource {
 		t.Fatalf("expected a disabled, non-recursive rule that keeps the source: %+v", images)
 	}
-	if images.OutputDir != filepath.Join(folder, "scanned") {
-		t.Fatalf("expected the scanned output folder, got %q", images.OutputDir)
+	if images.OutputDir != "" {
+		t.Fatalf("the recipe output must stay next to the source before organizing, got %q", images.OutputDir)
 	}
 	if got := strings.Join(images.Extensions, ","); got != "png,jpg,jpeg,tif,tiff" {
 		t.Fatalf("unexpected image extensions: %q", got)
 	}
 
 	pdfs := rules[1]
-	if pdfs.Name != "Scanned PDFs" || pdfs.RecipeID != recipeIDCleanScan {
+	if pdfs.Name != "Scanned PDFs" || len(pdfs.Steps) != 2 {
 		t.Fatalf("unexpected PDF rule: %+v", pdfs)
+	}
+	if pdfs.Steps[0].Type != models.AutomationStepTypeRecipe || pdfs.Steps[0].RecipeID != recipeIDCleanScan {
+		t.Fatalf("unexpected PDF recipe step: %+v", pdfs.Steps[0])
+	}
+	if pdfs.Steps[1].Type != models.AutomationStepTypeOrganize || pdfs.Steps[1].TargetDir != filepath.Join(folder, "scanned") {
+		t.Fatalf("unexpected PDF organize step: %+v", pdfs.Steps[1])
 	}
 	if got := strings.Join(pdfs.Extensions, ","); got != "pdf" {
 		t.Fatalf("unexpected PDF extensions: %q", got)
@@ -86,6 +100,11 @@ func TestListTemplatesReturnsTheCatalog(t *testing.T) {
 	}
 	if len(template.Rules) != 2 {
 		t.Fatalf("expected two rule descriptors, got %+v", template.Rules)
+	}
+	for _, descriptor := range template.Rules {
+		if len(descriptor.Steps) != 2 || descriptor.Steps[0].Type != models.AutomationStepTypeRecipe || descriptor.Steps[1].Type != models.AutomationStepTypeOrganize {
+			t.Fatalf("expected a two-step template descriptor, got %+v", descriptor)
+		}
 	}
 }
 
@@ -119,8 +138,11 @@ func TestInstallTemplateCreatesTwoDisabledRules(t *testing.T) {
 		if rule.WatchDir != filepath.Clean(folder) {
 			t.Fatalf("expected watch folder %q, got %q", folder, rule.WatchDir)
 		}
-		if rule.OutputDir != filepath.Join(folder, "scanned") {
-			t.Fatalf("unexpected output folder: %q", rule.OutputDir)
+		if rule.OutputDir != "" {
+			t.Fatalf("unexpected recipe output folder: %q", rule.OutputDir)
+		}
+		if len(rule.Steps) != 2 || rule.Steps[1].Type != models.AutomationStepTypeOrganize || rule.Steps[1].TargetDir != filepath.Join(folder, "scanned") {
+			t.Fatalf("unexpected installed steps: %+v", rule.Steps)
 		}
 		if rule.DeleteSource {
 			t.Fatalf("template rules must keep the source: %+v", rule)
@@ -257,6 +279,14 @@ func TestInstallTemplateWarnsAboutMissingOCRAndBlocksEnable(t *testing.T) {
 		t.Fatalf("the rule must stay disabled: %+v", imagesRule)
 	}
 
+	blocked := service.SetRuleEnabled(imagesRule.ID, true)
+	if blocked.Success || blocked.Error == nil || blocked.Error.DetailCode != "AUTOMATION_RULE_PREVIEW_REQUIRED" {
+		t.Fatalf("expected enabling to require a preview first, got %+v", blocked)
+	}
+	preview := service.PreviewRule(imagesRule)
+	if !preview.Success || !preview.PreviewStored {
+		t.Fatalf("expected the preview to store its hash, got %+v", preview)
+	}
 	enabled := service.SetRuleEnabled(imagesRule.ID, true)
 	if enabled.Success || enabled.Error == nil {
 		t.Fatalf("expected enabling to be blocked, got %+v", enabled)

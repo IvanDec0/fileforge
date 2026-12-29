@@ -22,12 +22,15 @@ func TestWatcherRunsRecipeOnceForNewFile(t *testing.T) {
 	watch := t.TempDir()
 	output := t.TempDir()
 	rule := saveTestRule(t, service, models.AutomationRule{
-		Name:      "Inbox",
-		Enabled:   true,
-		WatchDir:  watch,
-		RecipeID:  testRecipeID,
+		Name:     "Inbox",
+		Enabled:  true,
+		WatchDir: watch,
+		Steps: []models.AutomationStep{{
+			Type:     models.AutomationStepTypeRecipe,
+			RecipeID: testRecipeID,
+			Options:  map[string]any{"quality": float64(80)},
+		}},
 		OutputDir: output,
-		Options:   map[string]any{"quality": float64(80)},
 	})
 
 	startService(t, service)
@@ -109,7 +112,7 @@ func TestWatcherDebouncesPartialWrites(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	startService(t, service)
 
@@ -141,7 +144,7 @@ func TestWatcherIgnoresUnsupportedAndTemporaryFiles(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	startService(t, service)
 
@@ -163,7 +166,7 @@ func TestWatcherDoesNotRunOnItsOwnOutput(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	startService(t, service)
 
@@ -194,7 +197,7 @@ func TestWatcherIgnoresOutputSubfolder(t *testing.T) {
 		Name:      "Inbox",
 		Enabled:   true,
 		WatchDir:  watch,
-		RecipeID:  testRecipeID,
+		Steps:     recipeSteps(testRecipeID),
 		OutputDir: output,
 	})
 	startService(t, service)
@@ -235,7 +238,7 @@ func TestDeleteSourceOnlyOnUnchangedSuccess(t *testing.T) {
 				Name:         "Inbox",
 				Enabled:      true,
 				WatchDir:     watch,
-				RecipeID:     testRecipeID,
+				Steps:        recipeSteps(testRecipeID),
 				OutputDir:    output,
 				DeleteSource: test.deleteSource,
 			})
@@ -272,7 +275,7 @@ func TestWatcherPollsUntilTerminal(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	startService(t, service)
 
@@ -297,7 +300,7 @@ func TestShutdownStopsWatcher(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 
 	service.Start(context.Background())
@@ -323,7 +326,7 @@ func TestShutdownDuringRunRecordsCancelled(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 
 	service.Start(context.Background())
@@ -363,7 +366,7 @@ func TestWatcherErrorMarksRuleDegradedAndCanRecover(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	startService(t, service)
 
@@ -406,7 +409,7 @@ func TestWatcherRecordsPlanFailure(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	startService(t, service)
 

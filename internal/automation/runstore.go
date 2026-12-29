@@ -88,6 +88,7 @@ func (s *RunStore) Record(record models.AutomationRunRecord) {
 		record.Outputs = record.Outputs[:maxRunOutputs]
 	}
 	record.Outputs = append([]string{}, record.Outputs...)
+	record.Steps = cloneStepResults(record.Steps)
 	if record.At <= 0 {
 		record.At = time.Now().UnixMilli()
 	}
@@ -253,6 +254,7 @@ func (s *RunStore) saveRuns(runs []models.AutomationRunRecord) error {
 func cloneRunRecord(record models.AutomationRunRecord) models.AutomationRunRecord {
 	cloned := record
 	cloned.Outputs = append([]string{}, record.Outputs...)
+	cloned.Steps = cloneStepResults(record.Steps)
 
 	return cloned
 }

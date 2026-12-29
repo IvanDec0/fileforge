@@ -20,8 +20,7 @@ const (
 
 	filePermissions = 0o644
 
-	rulesFileName       = "automation_rules.json"
-	legacyRulesFileName = "automation_rules_v1.json"
+	rulesFileName = "automation_rules.json"
 )
 
 // ErrRuleNotFound is returned when a rule id is not in the store.
@@ -63,7 +62,6 @@ func newStore(path string, maxRules int) *Store {
 		path:     strings.TrimSpace(path),
 		maxRules: maxRules,
 	}
-	migrateLegacyFile(store.path, rulesFileName, legacyRulesFileName)
 	store.load()
 
 	return store
@@ -237,8 +235,8 @@ func (s *Store) SetEnabled(id string, enabled bool) error {
 }
 
 // SetPreview stores the hash of the configuration a successful preview ran
-// against. Enabling an organize rule requires the stored hash to match the
-// current configuration.
+// against. Enabling a rule containing organize steps requires the stored hash
+// to match the current configuration.
 func (s *Store) SetPreview(id, hash string, at int64) error {
 	trimmed := strings.TrimSpace(id)
 	hash = strings.TrimSpace(hash)
@@ -291,15 +289,116 @@ func (s *Store) load() {
 		return
 	}
 
-	rules := make([]models.AutomationRule, 0)
-	if err := json.Unmarshal(content, &rules); err != nil {
+	var rawRules []json.RawMessage
+	if err := json.Unmarshal(content, &rawRules); err != nil {
 		log.Printf("automation.store.load.malformed path=%s err=%v", s.path, err)
 		s.rules = []models.AutomationRule{}
 		return
 	}
 
+	rules, convertedLegacy, invalid := decodeStoredRules(rawRules)
+	if invalid {
+		// A partially unreadable store is never rewritten so no data is lost.
+		log.Printf("automation.store.load.partial path=%s", s.path)
+		s.rules = normalizeRules(rules)
+		s.pruneLocked()
+		return
+	}
+
 	s.rules = normalizeRules(rules)
 	s.pruneLocked()
+	if convertedLegacy {
+		// Legacy root fields are normalized once into the steps shape and the
+		// same file is rewritten in place so the old fields disappear.
+		if err := s.saveRules(s.rules); err != nil {
+			log.Printf("automation.store.legacy.rewrite_failed path=%s err=%v", s.path, err)
+		}
+	}
+}
+
+// storedRuleWire reads both the current step shape and the legacy single-step
+// root fields. The legacy fields are only ever produced by decoders, never by
+// the current model.
+type storedRuleWire struct {
+	models.AutomationRule
+	LegacyAction          string         `json:"action"`
+	LegacyRecipeID        string         `json:"recipeId"`
+	LegacyTargetDir       string         `json:"targetDir"`
+	LegacyFolderTemplate  string         `json:"folderTemplate"`
+	LegacyNameTemplate    string         `json:"nameTemplate"`
+	LegacyCollisionPolicy string         `json:"collisionPolicy"`
+	LegacyOptions         map[string]any `json:"options"`
+}
+
+var legacyRuleRootKeys = []string{
+	"action",
+	"recipeId",
+	"targetDir",
+	"folderTemplate",
+	"nameTemplate",
+	"collisionPolicy",
+	"options",
+}
+
+// decodeStoredRules decodes the persisted array. A rule without a steps key is
+// the legacy single-step shape and becomes a one-step rule in memory.
+func decodeStoredRules(rawRules []json.RawMessage) (rules []models.AutomationRule, convertedLegacy bool, invalid bool) {
+	rules = make([]models.AutomationRule, 0, len(rawRules))
+	for _, raw := range rawRules {
+		var keys map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &keys); err != nil {
+			invalid = true
+			continue
+		}
+		var wire storedRuleWire
+		if err := json.Unmarshal(raw, &wire); err != nil {
+			invalid = true
+			continue
+		}
+
+		_, hasSteps := keys["steps"]
+		hasLegacyKey := false
+		for _, key := range legacyRuleRootKeys {
+			if _, exists := keys[key]; exists {
+				hasLegacyKey = true
+				break
+			}
+		}
+
+		rule := wire.AutomationRule
+		if !hasSteps {
+			rule.Steps = []models.AutomationStep{legacyStepFromWire(wire)}
+			convertedLegacy = true
+		} else if hasLegacyKey {
+			// The current shape won; legacy leftovers are dropped on rewrite.
+			convertedLegacy = true
+		}
+		rules = append(rules, rule)
+	}
+
+	return rules, convertedLegacy, invalid
+}
+
+func legacyStepFromWire(wire storedRuleWire) models.AutomationStep {
+	if strings.ToLower(strings.TrimSpace(wire.LegacyAction)) == models.AutomationStepTypeOrganize {
+		return models.AutomationStep{
+			Type:            models.AutomationStepTypeOrganize,
+			TargetDir:       strings.TrimSpace(wire.LegacyTargetDir),
+			FolderTemplate:  strings.TrimSpace(wire.LegacyFolderTemplate),
+			NameTemplate:    strings.TrimSpace(wire.LegacyNameTemplate),
+			CollisionPolicy: normalizeCollisionPolicy(wire.LegacyCollisionPolicy),
+		}
+	}
+
+	step := models.AutomationStep{
+		Type:     models.AutomationStepTypeRecipe,
+		RecipeID: strings.TrimSpace(wire.LegacyRecipeID),
+	}
+	if len(wire.LegacyOptions) > 0 {
+		step.Options = cloneOptions(wire.LegacyOptions)
+	}
+
+	return step
 }
 
 func normalizeRules(rules []models.AutomationRule) []models.AutomationRule {
@@ -319,17 +418,7 @@ func normalizeRules(rules []models.AutomationRule) []models.AutomationRule {
 		rule.ID = id
 		rule.RuntimeStatus = ""
 		rule.RuntimeReason = ""
-		// A rule written before the action existed has no action key and keeps
-		// running its recipe. An unknown value is treated as the default so a
-		// hand-edited store still loads a working rule.
-		if action, err := normalizeRuleAction(rule.Action); err == nil {
-			rule.Action = action
-		} else {
-			rule.Action = models.AutomationActionRecipe
-		}
-		if rule.Action == models.AutomationActionOrganize {
-			rule.CollisionPolicy = normalizeCollisionPolicy(rule.CollisionPolicy)
-		}
+		rule.Steps = normalizeStoredSteps(rule.Steps)
 		if len(rule.LastOutputs) > maxLastOutputs {
 			rule.LastOutputs = rule.LastOutputs[:maxLastOutputs]
 		}
@@ -390,12 +479,7 @@ func cloneRule(rule models.AutomationRule) models.AutomationRule {
 	cloned.DocumentTextContains = append([]string{}, rule.DocumentTextContains...)
 	cloned.OCRTextContains = append([]string{}, rule.OCRTextContains...)
 	cloned.LastOutputs = append([]string{}, rule.LastOutputs...)
-	if rule.Options != nil {
-		cloned.Options = make(map[string]any, len(rule.Options))
-		for key, value := range rule.Options {
-			cloned.Options[key] = value
-		}
-	}
+	cloned.Steps = cloneSteps(rule.Steps)
 
 	return cloned
 }

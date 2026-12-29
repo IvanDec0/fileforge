@@ -134,6 +134,13 @@ func (r *fakeContentRunner) callCount() int {
 	return len(r.calls)
 }
 
+func (r *fakeContentRunner) reset() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	r.calls = nil
+}
+
 func fakeLookPath(available ...string) func(string) (string, error) {
 	set := make(map[string]struct{}, len(available))
 	for _, name := range available {
@@ -263,7 +270,7 @@ func TestSaveRuleRejectsInvalidContentConditions(t *testing.T) {
 	response := service.SaveRule(models.AutomationRule{
 		Name:                 "Too many",
 		WatchDir:             watch,
-		RecipeID:             testRecipeID,
+		Steps:                recipeSteps(testRecipeID),
 		DocumentTextContains: []string{"a", "b", "c", "d"},
 	})
 	if response.Success {
@@ -548,7 +555,7 @@ func TestSetRuleEnabledRejectsMissingContentDependency(t *testing.T) {
 		Name:                 "Invoices",
 		Enabled:              false,
 		WatchDir:             t.TempDir(),
-		RecipeID:             testRecipeID,
+		Steps:                recipeSteps(testRecipeID),
 		DocumentTextContains: []string{"invoice"},
 	})
 
@@ -575,7 +582,7 @@ func TestWatcherEvaluatesContentConditions(t *testing.T) {
 		Name:                 "Invoices",
 		Enabled:              true,
 		WatchDir:             watch,
-		RecipeID:             testRecipeID,
+		Steps:                recipeSteps(testRecipeID),
 		Extensions:           []string{"pdf"},
 		DocumentTextContains: []string{"invoice"},
 	})
@@ -611,7 +618,7 @@ func TestWatcherContentCombinedWithExtensionsAndPatterns(t *testing.T) {
 		Name:                 "Invoice subset",
 		Enabled:              true,
 		WatchDir:             watch,
-		RecipeID:             testRecipeID,
+		Steps:                recipeSteps(testRecipeID),
 		Extensions:           []string{"pdf"},
 		Patterns:             []string{"invoice-*"},
 		DocumentTextContains: []string{"invoice"},
@@ -644,7 +651,7 @@ func TestWatcherRecordsDependencyErrorInRunLog(t *testing.T) {
 		Name:                 "Invoices",
 		Enabled:              true,
 		WatchDir:             watch,
-		RecipeID:             testRecipeID,
+		Steps:                recipeSteps(testRecipeID),
 		Extensions:           []string{"pdf"},
 		DocumentTextContains: []string{"invoice"},
 	})
@@ -686,16 +693,18 @@ func TestPreviewDoesNotReadFileContents(t *testing.T) {
 	writeContentFile(t, watch, "invoice.pdf", "%PDF-fake")
 
 	rule := saveTestRule(t, service, models.AutomationRule{
-		Name:                 "Sort invoices",
-		Action:               models.AutomationActionOrganize,
-		WatchDir:             watch,
-		TargetDir:            target,
+		Name:     "Sort invoices",
+		WatchDir: watch,
+		Steps: []models.AutomationStep{{
+			Type:      models.AutomationStepTypeOrganize,
+			TargetDir: target,
+		}},
 		Extensions:           []string{"pdf"},
 		DocumentTextContains: []string{"invoice"},
 		Recursive:            false,
 	})
 
-	response := service.PreviewOrganize(rule)
+	response := service.PreviewRule(rule)
 	if !response.Success {
 		t.Fatalf("preview failed: %s (%+v)", response.Message, response.Error)
 	}

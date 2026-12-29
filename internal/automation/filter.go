@@ -9,23 +9,24 @@ import (
 )
 
 // ruleFilter implements the watch-folder path filters in one place. The
-// watcher and the organize preview both use it, so a file that the preview
-// lists is exactly a file the watcher would accept.
+// watcher and the preview both use it, so a file that the preview lists is
+// exactly a file the watcher would accept.
 type ruleFilter struct {
 	watchDir  string
 	recursive bool
 
 	extensions map[string]struct{}
-	// anyExtension accepts every file when extensions is empty. Only organize
-	// rules can reach it: a recipe rule derives its extensions from the recipe,
-	// and every built-in recipe declares at least one.
+	// anyExtension accepts every file when extensions is empty. Only rules
+	// without recipe steps can reach it: every recipe declares accepted types
+	// and validation fills the root extensions from the first recipe step.
 	anyExtension bool
 
 	// patterns are base-name globs; an empty list means no name filter.
 	patterns []string
-	// excludeDir is a folder subtree that is never accepted, used by recipe
-	// rules that write into a subfolder of the watched folder.
-	excludeDir string
+	// excludeDirs are folder subtrees that are never accepted: the recipe
+	// output folder and any organize target inside the watch tree. Excluding
+	// them keeps a rule from processing its own outputs or moves.
+	excludeDirs []string
 }
 
 // newRuleFilter builds the filter for a rule.
@@ -44,22 +45,50 @@ func newRuleFilter(rule models.AutomationRule) ruleFilter {
 		}
 	}
 
-	excludeDir := ""
-	if rule.Action != models.AutomationActionOrganize &&
-		strings.TrimSpace(rule.OutputDir) != "" &&
-		rule.OutputDir != rule.WatchDir &&
-		pathWithin(rule.WatchDir, rule.OutputDir) {
-		excludeDir = rule.OutputDir
+	excluded := make([]string, 0, 2)
+	addExcluded := func(candidate string) {
+		trimmed := strings.TrimSpace(candidate)
+		if trimmed == "" {
+			return
+		}
+		cleaned := filepath.Clean(trimmed)
+		if cleaned == filepath.Clean(rule.WatchDir) || !pathWithin(rule.WatchDir, cleaned) {
+			return
+		}
+		for _, existing := range excluded {
+			if existing == cleaned {
+				return
+			}
+		}
+		excluded = append(excluded, cleaned)
+	}
+	if ruleHasRecipeStep(rule) {
+		addExcluded(rule.OutputDir)
+	}
+	for _, step := range rule.Steps {
+		if normalizeStepType(step.Type) == models.AutomationStepTypeOrganize {
+			addExcluded(step.TargetDir)
+		}
 	}
 
 	return ruleFilter{
 		watchDir:     rule.WatchDir,
 		recursive:    rule.Recursive,
 		extensions:   extensions,
-		anyExtension: rule.Action == models.AutomationActionOrganize && len(extensions) == 0,
+		anyExtension: !ruleHasRecipeStep(rule) && len(extensions) == 0,
 		patterns:     patterns,
-		excludeDir:   excludeDir,
+		excludeDirs:  excluded,
 	}
+}
+
+func (f ruleFilter) isExcluded(path string) bool {
+	for _, excluded := range f.excludeDirs {
+		if pathWithin(excluded, path) {
+			return true
+		}
+	}
+
+	return false
 }
 
 // acceptsPath applies the path, hidden/temp, extension, pattern and excluded
@@ -83,7 +112,7 @@ func (f ruleFilter) acceptsPath(path string) (os.FileInfo, bool) {
 		return nil, false
 	}
 
-	if f.excludeDir != "" && pathWithin(f.excludeDir, path) {
+	if f.isExcluded(path) {
 		return nil, false
 	}
 
@@ -115,7 +144,7 @@ func (f ruleFilter) acceptsPath(path string) (os.FileInfo, bool) {
 }
 
 // skipsDirectory rejects hidden/temp folders, paths outside the watched tree
-// and the excluded subtree in recursive mode. Symlinked directories are never
+// and excluded subtrees in recursive mode. Symlinked directories are never
 // walked because os.Stat follows links while filepath.WalkDir does not, which
 // keeps cycles out.
 func (f ruleFilter) skipsDirectory(path string) bool {
@@ -125,7 +154,7 @@ func (f ruleFilter) skipsDirectory(path string) bool {
 	if !pathWithin(f.watchDir, path) {
 		return true
 	}
-	if f.excludeDir != "" && pathWithin(f.excludeDir, path) {
+	if f.isExcluded(path) {
 		return true
 	}
 

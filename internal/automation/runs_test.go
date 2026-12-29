@@ -20,7 +20,7 @@ func TestServiceRecordsTerminalRunsAndClears(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 
 	startService(t, service)

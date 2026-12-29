@@ -17,14 +17,17 @@ func TestStoreSavesAndReloadsRules(t *testing.T) {
 	store := NewStore(path)
 
 	rule := models.AutomationRule{
-		ID:            "rule_1",
-		Name:          "Inbox",
-		Enabled:       true,
-		WatchDir:      "/tmp/inbox",
-		RecipeID:      testRecipeID,
+		ID:       "rule_1",
+		Name:     "Inbox",
+		Enabled:  true,
+		WatchDir: "/tmp/inbox",
+		Steps: []models.AutomationStep{{
+			Type:     models.AutomationStepTypeRecipe,
+			RecipeID: testRecipeID,
+			Options:  map[string]any{"quality": float64(80)},
+		}},
 		Extensions:    []string{"txt"},
 		OutputDir:     "/tmp/out",
-		Options:       map[string]any{"quality": float64(80)},
 		DeleteSource:  true,
 		CreatedAt:     1000,
 		LastStatus:    "",
@@ -48,7 +51,7 @@ func TestStoreSavesAndReloadsRules(t *testing.T) {
 	if loaded.ID != rule.ID || loaded.Name != rule.Name || !loaded.Enabled {
 		t.Fatalf("unexpected reloaded rule identity: %+v", loaded)
 	}
-	if loaded.WatchDir != rule.WatchDir || loaded.OutputDir != rule.OutputDir || loaded.RecipeID != rule.RecipeID {
+	if loaded.WatchDir != rule.WatchDir || loaded.OutputDir != rule.OutputDir || len(loaded.Steps) != 1 || loaded.Steps[0].RecipeID != testRecipeID {
 		t.Fatalf("unexpected reloaded paths: %+v", loaded)
 	}
 	if len(loaded.Extensions) != 1 || loaded.Extensions[0] != "txt" {

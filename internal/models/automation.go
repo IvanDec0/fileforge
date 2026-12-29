@@ -1,14 +1,17 @@
 package models
 
-// Rule actions. A rule either runs a recipe for every accepted file or
-// organizes the files into a target folder. An older persisted rule has no
-// action key and loads as ActionRecipe.
+// Automation step types. A rule runs its ordered steps for every accepted
+// file: a recipe step processes the current files and an organize step moves
+// and renames them into a target folder.
 const (
-	AutomationActionRecipe   = "recipe"
-	AutomationActionOrganize = "organize"
+	AutomationStepTypeRecipe   = "recipe"
+	AutomationStepTypeOrganize = "organize"
 )
 
-// Collision policies for organize rules. A destination that already exists is
+// MaxAutomationSteps bounds the ordered step list of one rule.
+const MaxAutomationSteps = 10
+
+// Collision policies for organize steps. A destination that already exists is
 // either left alone (CollisionSkip) or renamed with a -2, -3, ... suffix
 // (CollisionSuffix). Nothing is ever overwritten.
 const (
@@ -16,55 +19,62 @@ const (
 	AutomationCollisionSuffix = "suffix"
 )
 
-// AutomationRule is one watch-folder rule: a folder, an accepted input kind
-// and the action that runs for every arriving file. RuntimeStatus and
-// RuntimeReason are response-only dynamic state and are never persisted.
-//
-// Recursive and Patterns are optional filters added after the first release:
-// an older persisted rule has neither key, so it loads with recursion off and
-// no patterns and keeps matching exactly the direct children of its folder.
-// Patterns match the file base name with filepath.Match semantics; recursion
-// comes from Recursive, never from the pattern.
-//
-// Action was added with organize: an older rule loads as AutomationActionRecipe
-// with every organize field empty, so it keeps behaving exactly as before.
-type AutomationRule struct {
-	ID           string         `json:"id"`
-	Name         string         `json:"name"`
-	Enabled      bool           `json:"enabled"`
-	WatchDir     string         `json:"watchDir"`
-	Action       string         `json:"action,omitempty"`
-	RecipeID     string         `json:"recipeId"`
-	Extensions   []string       `json:"extensions,omitempty"`
-	Recursive    bool           `json:"recursive,omitempty"`
-	Patterns     []string       `json:"patterns,omitempty"`
-	OutputDir    string         `json:"outputDir,omitempty"`
-	Options      map[string]any `json:"options,omitempty"`
-	DeleteSource bool           `json:"deleteSource,omitempty"`
+// AutomationStep is one ordered operation of a rule. A recipe step carries
+// RecipeID and optional recipe Options; an organize step carries TargetDir,
+// FolderTemplate, NameTemplate and CollisionPolicy. Fields that belong to the
+// other step type are rejected during validation so the persisted shape stays
+// unambiguous.
+type AutomationStep struct {
+	Type            string         `json:"type"`
+	RecipeID        string         `json:"recipeId,omitempty"`
+	Options         map[string]any `json:"options,omitempty"`
+	TargetDir       string         `json:"targetDir,omitempty"`
+	FolderTemplate  string         `json:"folderTemplate,omitempty"`
+	NameTemplate    string         `json:"nameTemplate,omitempty"`
+	CollisionPolicy string         `json:"collisionPolicy,omitempty"`
+}
 
-	// Content and size conditions. They are optional and migration-safe: a
-	// rule persisted before they existed has none of these keys, so it keeps
-	// matching exactly by extension and file name.
-	//
-	// DocumentTextContains applies to PDFs only and is read with pdftotext.
-	// OCRTextContains applies to PDFs and images and is opt-in by its presence;
-	// it runs the managed tesseract on at most 20 pages per file. Both are
-	// case-insensitive substring lists where every entry must match (AND).
+// AutomationRule is one watch-folder rule: a folder, an accepted input kind,
+// optional filters and the ordered steps that run for every arriving file.
+// RuntimeStatus and RuntimeReason are response-only dynamic state and are
+// never persisted.
+//
+// Steps are capped at MaxAutomationSteps and must contain at least one entry.
+// A rule containing at least one organize step cannot be enabled until a
+// preview of its exact configuration stored PreviewHash.
+//
+// Recursive and Patterns are optional filters; a rule persisted before they
+// existed loads with recursion off and no patterns and keeps matching exactly
+// the direct children of its folder. Patterns match the file base name with
+// filepath.Match semantics; recursion comes from Recursive, never from the
+// pattern.
+//
+// DocumentTextContains applies to PDFs only and is read with pdftotext.
+// OCRTextContains applies to PDFs and images and is opt-in by its presence; it
+// runs the managed tesseract on at most 20 pages per file. Both are
+// case-insensitive substring lists where every entry must match (AND).
+type AutomationRule struct {
+	ID         string           `json:"id"`
+	Name       string           `json:"name"`
+	Enabled    bool             `json:"enabled"`
+	WatchDir   string           `json:"watchDir"`
+	Steps      []AutomationStep `json:"steps"`
+	Extensions []string         `json:"extensions,omitempty"`
+	Recursive  bool             `json:"recursive,omitempty"`
+	Patterns   []string         `json:"patterns,omitempty"`
+	// OutputDir is the recipe output folder shared by recipe steps. It is
+	// ignored by a rule without recipe steps.
+	OutputDir    string `json:"outputDir,omitempty"`
+	DeleteSource bool   `json:"deleteSource,omitempty"`
+
 	DocumentTextContains []string `json:"documentTextContains,omitempty"`
 	OCRTextContains      []string `json:"ocrTextContains,omitempty"`
 	MinSizeBytes         int64    `json:"minSizeBytes,omitempty"`
 	MaxSizeBytes         int64    `json:"maxSizeBytes,omitempty"`
 
-	// Organize configuration. It is only used when Action is
-	// AutomationActionOrganize.
-	TargetDir       string `json:"targetDir,omitempty"`
-	FolderTemplate  string `json:"folderTemplate,omitempty"`
-	NameTemplate    string `json:"nameTemplate,omitempty"`
-	CollisionPolicy string `json:"collisionPolicy,omitempty"`
-
-	// PreviewHash is the hash of the organize configuration that produced the
-	// last successful preview. An organize rule cannot be enabled until this
-	// hash matches the current configuration.
+	// PreviewHash is the hash of the rule configuration that produced the last
+	// successful preview. A rule containing organize steps cannot be enabled
+	// until this hash matches the current configuration.
 	PreviewHash string `json:"previewHash,omitempty"`
 	PreviewedAt int64  `json:"previewedAt,omitempty"`
 
@@ -111,34 +121,52 @@ type AutomationStatusResponse struct {
 	LastFile    string `json:"lastFile,omitempty"`
 }
 
+// AutomationStepResult is the ordered outcome of one step in a run event or
+// run record. Index is 1-based so it matches the rule editor. Message carries
+// the normal outcome; Error carries the failure or cancellation reason and
+// ErrorCode the stable detail code.
+type AutomationStepResult struct {
+	Index     int      `json:"index"`
+	Type      string   `json:"type"`
+	Name      string   `json:"name,omitempty"`
+	Status    string   `json:"status"`
+	Message   string   `json:"message,omitempty"`
+	Outputs   []string `json:"outputs,omitempty"`
+	Warnings  []string `json:"warnings,omitempty"`
+	ErrorCode string   `json:"errorCode,omitempty"`
+	Error     string   `json:"error,omitempty"`
+}
+
 // AutomationRunEvent is emitted on automation/run when a rule starts
 // processing a file and when that run reaches a terminal state. ErrorCode
 // carries the stable detail code of a rule evaluation failure, such as
 // AUTOMATION_DEPENDENCY_MISSING, so the UI never has to parse the message.
 type AutomationRunEvent struct {
-	RuleID    string   `json:"ruleId"`
-	RuleName  string   `json:"ruleName"`
-	FilePath  string   `json:"filePath"`
-	Status    string   `json:"status"`
-	Message   string   `json:"message"`
-	ErrorCode string   `json:"errorCode,omitempty"`
-	Outputs   []string `json:"outputs,omitempty"`
-	At        int64    `json:"at"`
+	RuleID    string                 `json:"ruleId"`
+	RuleName  string                 `json:"ruleName"`
+	FilePath  string                 `json:"filePath"`
+	Status    string                 `json:"status"`
+	Message   string                 `json:"message"`
+	ErrorCode string                 `json:"errorCode,omitempty"`
+	Outputs   []string               `json:"outputs,omitempty"`
+	Steps     []AutomationStepResult `json:"steps,omitempty"`
+	At        int64                  `json:"at"`
 }
 
 // AutomationRunRecord is one terminal automation run kept in the local run
 // history. RuleName is captured at run time so the history survives rule
 // deletion.
 type AutomationRunRecord struct {
-	ID        string   `json:"id"`
-	RuleID    string   `json:"ruleId"`
-	RuleName  string   `json:"ruleName"`
-	FilePath  string   `json:"filePath"`
-	Status    string   `json:"status"`
-	Message   string   `json:"message"`
-	ErrorCode string   `json:"errorCode,omitempty"`
-	Outputs   []string `json:"outputs,omitempty"`
-	At        int64    `json:"at"`
+	ID        string                 `json:"id"`
+	RuleID    string                 `json:"ruleId"`
+	RuleName  string                 `json:"ruleName"`
+	FilePath  string                 `json:"filePath"`
+	Status    string                 `json:"status"`
+	Message   string                 `json:"message"`
+	ErrorCode string                 `json:"errorCode,omitempty"`
+	Outputs   []string               `json:"outputs,omitempty"`
+	Steps     []AutomationStepResult `json:"steps,omitempty"`
+	At        int64                  `json:"at"`
 }
 
 // ListAutomationRunsResponse lists the persisted automation run history,
@@ -158,10 +186,10 @@ type AutomationRunsActionResponse struct {
 // AutomationTemplateRule describes one rule a template installs. It is catalog
 // metadata: the resolved rule carries the concrete folders.
 type AutomationTemplateRule struct {
-	Name         string   `json:"name"`
-	RecipeID     string   `json:"recipeId"`
-	Extensions   []string `json:"extensions"`
-	DeleteSource bool     `json:"deleteSource"`
+	Name         string           `json:"name"`
+	Extensions   []string         `json:"extensions"`
+	DeleteSource bool             `json:"deleteSource"`
+	Steps        []AutomationStep `json:"steps"`
 }
 
 // AutomationTemplate is one entry of the built-in automation catalog. Rules are
@@ -229,22 +257,39 @@ type OrganizePlannedMove struct {
 	SizeBytes   int64  `json:"sizeBytes,omitempty"`
 }
 
-// AutomationOrganizePreviewResponse is the dry-run plan of an organize rule. It
-// reports every planned move without touching a file or recording history.
-// PreviewStored is true when the preview configuration matched the saved rule
-// and the hash needed to enable it was stored.
+// AutomationPreviewStep is the dry-run plan of one organize step. StepIndex is
+// the 1-based position of the step in the rule.
+type AutomationPreviewStep struct {
+	StepIndex             int                   `json:"stepIndex"`
+	TargetDir             string                `json:"targetDir,omitempty"`
+	Moves                 []OrganizePlannedMove `json:"moves"`
+	Warnings              []string              `json:"warnings,omitempty"`
+	ContentTokensDeferred bool                  `json:"contentTokensDeferred,omitempty"`
+}
+
+// AutomationOrganizePreviewResponse is the dry-run plan of every organize step
+// in a rule. Moves is the flattened plan and Steps groups it per organize
+// step. Nothing is moved or recorded. PreviewStored is true when the preview
+// configuration matched the saved rule and the hash needed to enable it was
+// stored.
 type AutomationOrganizePreviewResponse struct {
-	Success       bool                  `json:"success"`
-	Message       string                `json:"message"`
-	RuleID        string                `json:"ruleId,omitempty"`
-	TargetDir     string                `json:"targetDir,omitempty"`
-	Moves         []OrganizePlannedMove `json:"moves"`
-	PreviewHash   string                `json:"previewHash,omitempty"`
-	PreviewStored bool                  `json:"previewStored"`
+	Success       bool                    `json:"success"`
+	Message       string                  `json:"message"`
+	RuleID        string                  `json:"ruleId,omitempty"`
+	TargetDir     string                  `json:"targetDir,omitempty"`
+	Steps         []AutomationPreviewStep `json:"steps,omitempty"`
+	Moves         []OrganizePlannedMove   `json:"moves"`
+	PreviewHash   string                  `json:"previewHash,omitempty"`
+	PreviewStored bool                    `json:"previewStored"`
 	// ContentConditionsDeferred is true when the rule also filters by content
 	// or size. The preview applies the path filters only, so those conditions
 	// are evaluated when the rule actually runs.
-	ContentConditionsDeferred bool      `json:"contentConditionsDeferred,omitempty"`
-	GeneratedAt               int64     `json:"generatedAt,omitempty"`
-	Error                     *JobError `json:"error,omitempty"`
+	ContentConditionsDeferred bool `json:"contentConditionsDeferred,omitempty"`
+	// ContentTokensDeferred is true when an organize token needed extracted
+	// text that could not be read during the preview (for example a missing
+	// binary or a recipe output that does not exist yet).
+	ContentTokensDeferred bool      `json:"contentTokensDeferred,omitempty"`
+	Warnings              []string  `json:"warnings,omitempty"`
+	GeneratedAt           int64     `json:"generatedAt,omitempty"`
+	Error                 *JobError `json:"error,omitempty"`
 }

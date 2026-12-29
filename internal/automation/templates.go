@@ -27,12 +27,15 @@ const (
 	recipeIDScanToPDF = "recipe.scan_to_pdf"
 )
 
-// templateRuleSpec is the data behind one template rule.
+// templateRuleSpec is the data behind one template rule. When OrganizeSubdir
+// is set the rule becomes a recipe step followed by an organize step into
+// <folder>/<OrganizeSubdir>.
 type templateRuleSpec struct {
-	DefaultName  string
-	RecipeID     string
-	Extensions   []string
-	DeleteSource bool
+	DefaultName    string
+	RecipeID       string
+	Extensions     []string
+	DeleteSource   bool
+	OrganizeSubdir string
 }
 
 // templateDefinition is one catalog entry and its rule factory.
@@ -49,17 +52,19 @@ var templateCatalog = []templateDefinition{
 	{
 		ID:          TemplateIDScannedDocuments,
 		Name:        "Scanned documents",
-		Description: "Watch a folder for new scans and turn them into searchable PDFs under a scanned subfolder, without deleting the originals.",
+		Description: "Watch a folder for new scans, run a make-searchable recipe and organize the results into a scanned subfolder, without deleting the originals.",
 		Rules: []templateRuleSpec{
 			{
-				DefaultName: "Scanned images",
-				RecipeID:    recipeIDScanToPDF,
-				Extensions:  []string{"png", "jpg", "jpeg", "tif", "tiff"},
+				DefaultName:    "Scanned images",
+				RecipeID:       recipeIDScanToPDF,
+				Extensions:     []string{"png", "jpg", "jpeg", "tif", "tiff"},
+				OrganizeSubdir: scannedDocumentsOutputDir,
 			},
 			{
-				DefaultName: "Scanned PDFs",
-				RecipeID:    recipeIDCleanScan,
-				Extensions:  []string{"pdf"},
+				DefaultName:    "Scanned PDFs",
+				RecipeID:       recipeIDCleanScan,
+				Extensions:     []string{"pdf"},
+				OrganizeSubdir: scannedDocumentsOutputDir,
 			},
 		},
 	},
@@ -76,16 +81,17 @@ func templateByID(id string) *templateDefinition {
 	return nil
 }
 
-// model returns the catalog shape sent to the UI. Default names are returned so
-// the page can describe the template before a folder is chosen.
+// model returns the catalog shape sent to the UI. Default names and the
+// relative organize subfolder are returned so the page can describe the
+// template before a folder is chosen.
 func (t templateDefinition) model() models.AutomationTemplate {
 	rules := make([]models.AutomationTemplateRule, 0, len(t.Rules))
 	for _, spec := range t.Rules {
 		rules = append(rules, models.AutomationTemplateRule{
 			Name:         spec.DefaultName,
-			RecipeID:     spec.RecipeID,
 			Extensions:   append([]string{}, spec.Extensions...),
 			DeleteSource: spec.DeleteSource,
+			Steps:        spec.catalogSteps(),
 		})
 	}
 
@@ -97,11 +103,27 @@ func (t templateDefinition) model() models.AutomationTemplate {
 	}
 }
 
+func (spec templateRuleSpec) catalogSteps() []models.AutomationStep {
+	steps := []models.AutomationStep{{
+		Type:     models.AutomationStepTypeRecipe,
+		RecipeID: spec.RecipeID,
+	}}
+	if strings.TrimSpace(spec.OrganizeSubdir) != "" {
+		steps = append(steps, models.AutomationStep{
+			Type:            models.AutomationStepTypeOrganize,
+			TargetDir:       spec.OrganizeSubdir,
+			CollisionPolicy: models.AutomationCollisionSuffix,
+		})
+	}
+
+	return steps
+}
+
 // buildRules is the factory: it turns the chosen folder into concrete, disabled
-// rules that write into <folder>/scanned. names optionally localizes the rule
-// names and is matched by position; a missing entry keeps the default.
+// rules whose recipe step runs first and whose organize step moves every
+// output into <folder>/scanned. names optionally localizes the rule names and
+// is matched by position; a missing entry keeps the default.
 func (t templateDefinition) buildRules(folder string, names []string) []models.AutomationRule {
-	outputDir := filepath.Join(folder, scannedDocumentsOutputDir)
 	rules := make([]models.AutomationRule, 0, len(t.Rules))
 	for index, spec := range t.Rules {
 		name := spec.DefaultName
@@ -111,14 +133,24 @@ func (t templateDefinition) buildRules(folder string, names []string) []models.A
 			}
 		}
 
+		steps := []models.AutomationStep{{
+			Type:     models.AutomationStepTypeRecipe,
+			RecipeID: spec.RecipeID,
+		}}
+		if strings.TrimSpace(spec.OrganizeSubdir) != "" {
+			steps = append(steps, models.AutomationStep{
+				Type:            models.AutomationStepTypeOrganize,
+				TargetDir:       filepath.Join(folder, spec.OrganizeSubdir),
+				CollisionPolicy: models.AutomationCollisionSuffix,
+			})
+		}
+
 		rules = append(rules, models.AutomationRule{
 			Name:         name,
 			Enabled:      false,
 			WatchDir:     folder,
-			Action:       models.AutomationActionRecipe,
-			RecipeID:     spec.RecipeID,
+			Steps:        steps,
 			Extensions:   append([]string{}, spec.Extensions...),
-			OutputDir:    outputDir,
 			DeleteSource: spec.DeleteSource,
 			Recursive:    false,
 		})
@@ -286,18 +318,38 @@ func uniqueTemplateRuleName(base string, used map[string]struct{}) string {
 	return candidate
 }
 
-// validateTemplateRuleReferences checks that every recipe exists and accepts the
-// declared extensions before anything is written.
+// validateTemplateRuleReferences checks that every recipe step references an
+// existing recipe and that the first recipe accepts the declared extensions
+// before anything is written.
 func (s *Service) validateTemplateRuleReferences(rules []models.AutomationRule) *models.JobError {
 	for _, rule := range rules {
-		recipe := findRecipe(s.recipes.List(), rule.RecipeID)
-		if recipe == nil {
-			return automationError(
-				"AUTOMATION_TEMPLATE_RECIPE_MISSING",
-				fmt.Sprintf("Recipe '%s' is not available, so its template rule cannot be installed.", rule.RecipeID),
-			)
+		firstRecipeID := ""
+		for _, step := range rule.Steps {
+			if normalizeStepType(step.Type) != models.AutomationStepTypeRecipe {
+				continue
+			}
+			recipe := findRecipe(s.recipes.List(), step.RecipeID)
+			if recipe == nil {
+				return automationError(
+					"AUTOMATION_TEMPLATE_RECIPE_MISSING",
+					fmt.Sprintf("Recipe '%s' is not available, so its template rule cannot be installed.", step.RecipeID),
+				)
+			}
+			if firstRecipeID == "" {
+				firstRecipeID = recipe.ID
+			}
 		}
 
+		if firstRecipeID == "" {
+			return automationError(
+				"AUTOMATION_TEMPLATE_RECIPE_MISSING",
+				"A template rule must contain at least one recipe step.",
+			)
+		}
+		recipe := findRecipe(s.recipes.List(), firstRecipeID)
+		if recipe == nil {
+			continue
+		}
 		accepted := make(map[string]struct{}, len(recipe.AcceptExtensions))
 		for _, extension := range normalizeExtensions(recipe.AcceptExtensions) {
 			accepted[extension] = struct{}{}
@@ -399,8 +451,8 @@ func resolveTemplateFolder(raw string) (string, *models.JobError) {
 	return absolute, nil
 }
 
-// ensureTemplateOutputDir creates <folder>/scanned so the rule's output folder
-// exists before save-time validation runs.
+// ensureTemplateOutputDir creates <folder>/scanned so the organize target of
+// the template rules exists before save-time validation runs.
 func ensureTemplateOutputDir(folder string) *models.JobError {
 	outputDir := filepath.Join(folder, scannedDocumentsOutputDir)
 	info, err := os.Stat(outputDir)
@@ -417,13 +469,13 @@ func ensureTemplateOutputDir(folder string) *models.JobError {
 	if !os.IsNotExist(err) {
 		return automationError(
 			"AUTOMATION_TEMPLATE_OUTPUT_FAILED",
-			fmt.Sprintf("The output folder cannot be accessed: %v", err),
+			fmt.Sprintf("The organize folder cannot be accessed: %v", err),
 		)
 	}
 	if mkdirErr := os.MkdirAll(outputDir, 0o755); mkdirErr != nil {
 		return automationError(
 			"AUTOMATION_TEMPLATE_OUTPUT_FAILED",
-			fmt.Sprintf("The output folder could not be created: %v", mkdirErr),
+			fmt.Sprintf("The organize folder could not be created: %v", mkdirErr),
 		)
 	}
 

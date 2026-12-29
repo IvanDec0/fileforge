@@ -36,11 +36,12 @@ func (s *AutomationService) GetAutomationStatus() models.AutomationStatusRespons
 	return s.service.Status()
 }
 
-// PreviewAutomationRule returns the planned organize moves for a rule without
-// moving, creating or recording anything. A successful preview of the saved
-// configuration is what allows an organize rule to be enabled.
+// PreviewAutomationRule returns the dry-run plan of every organize step in a
+// rule without moving, creating or recording anything. A successful preview of
+// the saved configuration is what allows a rule with organize steps to be
+// enabled.
 func (s *AutomationService) PreviewAutomationRule(rule models.AutomationRule) models.AutomationOrganizePreviewResponse {
-	return s.service.PreviewOrganize(rule)
+	return s.service.PreviewRule(rule)
 }
 
 // ListAutomationRuns returns the persisted terminal automation runs, newest

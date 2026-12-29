@@ -24,7 +24,7 @@ func TestWatcherRunTimeoutCancelsRecipeJob(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	startService(t, service)
 
@@ -68,7 +68,7 @@ func TestWatcherBurstProcessesFilesSequentially(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	startService(t, service)
 
@@ -105,7 +105,7 @@ func TestWatcherQueueDropsWhenFull(t *testing.T) {
 		Name:     "Queue",
 		Enabled:  true,
 		WatchDir: t.TempDir(),
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	}
 
 	watcher, err := newRuleWatcher(service, rule, context.Background())
@@ -194,7 +194,7 @@ func TestStartRuleWaitsForDeadWatcherBeforeReplacement(t *testing.T) {
 		Name:     "Inbox",
 		Enabled:  true,
 		WatchDir: watch,
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 	})
 	startService(t, service)
 

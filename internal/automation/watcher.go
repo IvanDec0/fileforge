@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"fileforge-desktop/internal/jobhistory"
 	"fileforge-desktop/internal/models"
 
 	"github.com/fsnotify/fsnotify"
@@ -628,10 +629,13 @@ func (w *ruleWatcher) process(queued queuedPath) {
 		return
 	}
 
+	// One extraction cache per file and run, shared by content conditions, the
+	// content-derived organize tokens and every organize step of the chain.
+	cache := newContentCache(w.service.content)
 	if hasContentConditions(w.rule) {
 		info, err := os.Stat(queued.path)
 		if err == nil && !info.IsDir() {
-			matched, contentErr := w.service.content.evaluate(w.ctx, w.rule, queued.path, info)
+			matched, contentErr := w.service.content.evaluateWithCache(w.ctx, w.rule, queued.path, info, cache)
 			if contentErr != nil {
 				// A missing binary referenced by an active condition is a
 				// typed rule failure, never a silent no-match.
@@ -654,111 +658,217 @@ func (w *ruleWatcher) process(queued queuedPath) {
 		}
 	}
 
-	if w.rule.Action == models.AutomationActionOrganize {
-		w.runOrganize(queued)
-
-		return
-	}
-
-	w.runRecipe(queued.path)
+	w.runSteps(queued, cache)
 }
 
-// runOrganize moves one stable file to the destination the planner resolves.
-// The safety order is: re-stat, plan with the same code the preview uses,
-// re-stat immediately before the move, then move without ever overwriting or
-// deleting the source before its copy is verified.
-func (w *ruleWatcher) runOrganize(queued queuedPath) {
+// runSteps executes the rule's ordered steps for one stable file. The current
+// file set starts with the watched source; a recipe step replaces it with its
+// outputs and an organize step replaces it with the moved destinations. The
+// chain stops on the first failure, empty output or organize skip, keeping any
+// files already created or moved in place (there is no rollback). DeleteSource
+// runs only after every step succeeds, guarded by the source fingerprint.
+func (w *ruleWatcher) runSteps(queued queuedPath, cache *contentCache) {
 	path := queued.path
 
-	baseline, err := fingerprintFile(path)
+	sourceBefore, err := fingerprintFile(path)
 	if err != nil {
 		w.finish(path, models.JobStatusFailed, "The file is no longer available.", nil)
 
 		return
 	}
-	if queued.hasFingerprint && queued.fingerprint != baseline {
-		w.finish(
+	if len(w.rule.Steps) == 0 {
+		w.finishWithCode(
 			path,
-			models.JobStatusPartialSuccess,
-			"The file changed after the stability window, so it was not moved.",
+			models.JobStatusFailed,
+			"AUTOMATION_RULE_NO_STEPS",
+			"The automation rule has no steps.",
 			nil,
 		)
 
 		return
 	}
 
-	info, err := os.Stat(path)
-	if err != nil || info.IsDir() {
-		w.finish(path, models.JobStatusFailed, "The file is no longer available.", nil)
-
-		return
-	}
-
-	planner, err := newOrganizePlanner(w.service, w.rule)
-	if err != nil {
-		w.finish(path, models.JobStatusFailed, err.Error(), nil)
-
-		return
-	}
-	move := planner.planPath(path, info)
-	if move.Action != models.OrganizeMoveAction {
-		w.finish(path, models.JobStatusPartialSuccess, move.Reason, nil)
-
-		return
-	}
-
-	w.service.emitRun(models.AutomationRunEvent{
-		RuleID:   w.rule.ID,
-		RuleName: w.rule.Name,
-		FilePath: path,
-		Status:   models.JobStatusRunning,
-		Message:  fmt.Sprintf("Organizing %s", filepath.Base(path)),
-		At:       time.Now().UnixMilli(),
-	})
-
-	// Re-stat immediately before the move: a file that changed after the
-	// stability window is never moved.
-	current, statErr := os.Stat(path)
-	if statErr != nil || fingerprintInfo(current) != baseline {
-		w.finish(
+	// A rule whose first step organizes the watched source keeps the strict
+	// stability-window fingerprint guard before any move.
+	if normalizeStepType(w.rule.Steps[0].Type) == models.AutomationStepTypeOrganize &&
+		queued.hasFingerprint && queued.fingerprint != sourceBefore {
+		message := "The file changed after the stability window, so it was not moved."
+		w.finishWithSteps(
 			path,
 			models.JobStatusPartialSuccess,
-			"The file changed while the rule was running, so it was not moved.",
+			message,
 			nil,
+			[]models.AutomationStepResult{{
+				Index:   1,
+				Type:    models.AutomationStepTypeOrganize,
+				Name:    w.stepName(w.rule.Steps[0]),
+				Status:  models.JobStatusPartialSuccess,
+				Message: message,
+			}},
 		)
 
 		return
 	}
 
-	if err := w.service.moveOrganizedFile(path, move.Destination); err != nil {
-		w.finish(path, models.JobStatusFailed, err.Error(), nil)
+	current := []string{path}
+	stepResults := make([]models.AutomationStepResult, 0, len(w.rule.Steps))
+	overallStatus := models.JobStatusSuccess
+	overallMessage := ""
+	producedOutputs := []string{}
+	sourceMoved := false
+	stopped := false
 
-		return
+	for index, step := range w.rule.Steps {
+		stepIndex := index + 1
+		if stopped {
+			break
+		}
+		if w.ctx.Err() != nil {
+			stepResult := models.AutomationStepResult{
+				Index:  stepIndex,
+				Type:   normalizeStepType(step.Type),
+				Name:   w.stepName(step),
+				Status: models.JobStatusCancelled,
+				Error:  "Automation stopped before the step started.",
+			}
+			stepResults = append(stepResults, stepResult)
+			overallStatus = models.JobStatusCancelled
+			overallMessage = stepResult.Error
+			stopped = true
+			break
+		}
+
+		var (
+			stepResult     models.AutomationStepResult
+			next           []string
+			stop           bool
+			stepSourceMove bool
+		)
+		switch normalizeStepType(step.Type) {
+		case models.AutomationStepTypeRecipe:
+			stepResult, next, stop = w.executeRecipeStep(step, stepIndex, path, current)
+		case models.AutomationStepTypeOrganize:
+			stepResult, next, stop, stepSourceMove = w.executeOrganizeStep(
+				step,
+				stepIndex,
+				path,
+				current,
+				cache,
+			)
+			sourceMoved = sourceMoved || stepSourceMove
+		default:
+			stepResult = models.AutomationStepResult{
+				Index:     stepIndex,
+				Type:      normalizeStepType(step.Type),
+				Name:      w.stepName(step),
+				Status:    models.JobStatusFailed,
+				Error:     fmt.Sprintf("The step type '%s' is not supported.", step.Type),
+				ErrorCode: "AUTOMATION_RULE_STEP_TYPE_INVALID",
+			}
+			stop = true
+		}
+
+		stepResults = append(stepResults, stepResult)
+		if stop {
+			stopped = true
+			switch stepResult.Status {
+			case models.JobStatusPartialSuccess:
+				overallStatus = models.JobStatusPartialSuccess
+			case models.JobStatusCancelled:
+				overallStatus = models.JobStatusCancelled
+			default:
+				overallStatus = models.JobStatusFailed
+			}
+			overallMessage = stepResultText(stepResult)
+			if len(stepResult.Outputs) > 0 {
+				producedOutputs = append([]string{}, stepResult.Outputs...)
+			}
+			break
+		}
+
+		if stepResult.Status == models.JobStatusPartialSuccess && overallStatus == models.JobStatusSuccess {
+			overallStatus = models.JobStatusPartialSuccess
+		}
+		current = next
+		producedOutputs = append([]string{}, next...)
+		overallMessage = stepResultText(stepResult)
 	}
 
-	w.service.recordOrganizeMove(w.rule, path, move.Destination)
-	w.addProduced([]string{move.Destination})
-	w.finish(
-		path,
-		models.JobStatusSuccess,
-		fmt.Sprintf("Moved to %s.", move.Destination),
-		[]string{move.Destination},
-	)
+	if !stopped && overallStatus == models.JobStatusSuccess && w.rule.DeleteSource && !sourceMoved {
+		if note := deleteSafely(path, sourceBefore); note != "" {
+			if overallMessage == "" {
+				overallMessage = note
+			} else {
+				overallMessage = strings.TrimSpace(overallMessage + " " + note)
+			}
+		}
+	}
+
+	w.finishWithSteps(path, overallStatus, overallMessage, producedOutputs, stepResults)
 }
 
-func (w *ruleWatcher) runRecipe(path string) {
-	before, err := fingerprintFile(path)
-	if err != nil {
-		w.finish(path, models.JobStatusFailed, "The file is no longer available.", nil)
+func stepResultText(result models.AutomationStepResult) string {
+	if strings.TrimSpace(result.Error) != "" {
+		return strings.TrimSpace(result.Error)
+	}
 
-		return
+	return strings.TrimSpace(result.Message)
+}
+
+func (w *ruleWatcher) stepName(step models.AutomationStep) string {
+	switch normalizeStepType(step.Type) {
+	case models.AutomationStepTypeRecipe:
+		if w.service.recipes != nil {
+			if recipe := findRecipe(w.service.recipes.List(), step.RecipeID); recipe != nil && strings.TrimSpace(recipe.Name) != "" {
+				return recipe.Name
+			}
+		}
+
+		return step.RecipeID
+	case models.AutomationStepTypeOrganize:
+		return "Organize"
+	default:
+		return normalizeStepType(step.Type)
+	}
+}
+
+func (w *ruleWatcher) runningMessage(stepIndex int, base string) string {
+	if len(w.rule.Steps) <= 1 {
+		return base
+	}
+
+	return fmt.Sprintf("Step %d/%d: %s", stepIndex, len(w.rule.Steps), base)
+}
+
+func (w *ruleWatcher) executeRecipeStep(
+	step models.AutomationStep,
+	stepIndex int,
+	sourcePath string,
+	current []string,
+) (models.AutomationStepResult, []string, bool) {
+	result := models.AutomationStepResult{
+		Index:  stepIndex,
+		Type:   models.AutomationStepTypeRecipe,
+		Name:   w.stepName(step),
+		Status: models.JobStatusFailed,
+	}
+	if len(current) == 0 {
+		result.Error = "The previous step produced no output."
+
+		return result, nil, true
+	}
+	if w.service.recipes == nil {
+		result.Error = "Recipes are not available."
+		result.ErrorCode = "AUTOMATION_RECIPE_UNAVAILABLE"
+
+		return result, nil, true
 	}
 
 	request := models.RecipeRequest{
-		RecipeID:   w.rule.RecipeID,
-		InputPaths: []string{path},
+		RecipeID:   step.RecipeID,
+		InputPaths: append([]string{}, current...),
 		OutputDir:  w.rule.OutputDir,
-		Options:    w.rule.Options,
+		Options:    cloneOptions(step.Options),
 	}
 
 	plan := w.service.recipes.Plan(request)
@@ -767,18 +877,22 @@ func (w *ruleWatcher) runRecipe(path string) {
 		if message == "" {
 			message = "The recipe could not plan this file."
 		}
-		w.finish(path, models.JobStatusFailed, message, nil)
+		result.Error = message
+		if plan.Error != nil {
+			result.ErrorCode = plan.Error.DetailCode
+		}
 
-		return
+		return result, nil, true
 	}
+	result.Warnings = append([]string{}, plan.Warnings...)
 
 	w.addProduced(plannedOutputPaths(plan))
 	w.service.emitRun(models.AutomationRunEvent{
 		RuleID:   w.rule.ID,
 		RuleName: w.rule.Name,
-		FilePath: path,
+		FilePath: sourcePath,
 		Status:   models.JobStatusRunning,
-		Message:  fmt.Sprintf("Processing %s", filepath.Base(path)),
+		Message:  w.runningMessage(stepIndex, fmt.Sprintf("Processing %s", filepath.Base(current[0]))),
 		At:       time.Now().UnixMilli(),
 	})
 
@@ -788,42 +902,216 @@ func (w *ruleWatcher) runRecipe(path string) {
 		if message == "" {
 			message = "The recipe could not be started."
 		}
-		w.finish(path, models.JobStatusFailed, message, nil)
+		result.Error = message
+		if run.Error != nil {
+			result.ErrorCode = run.Error.DetailCode
+		}
 
-		return
+		return result, nil, true
 	}
 
-	result, waitErr := w.waitForTerminal(run.JobID)
+	recipeResult, waitErr := w.waitForTerminal(run.JobID)
 	if waitErr != nil {
 		switch {
 		case errors.Is(waitErr, errWatcherStopped):
 			// Shutdown or rule disable: never delete the source.
-			w.finish(path, models.JobStatusCancelled, "Automation stopped before the recipe finished.", nil)
+			result.Status = models.JobStatusCancelled
+			result.Error = "Automation stopped before the recipe finished."
 		case errors.Is(waitErr, errRunTimeout):
-			w.finish(path, models.JobStatusFailed, "The recipe did not finish in time.", nil)
+			result.Status = models.JobStatusFailed
+			result.Error = "The recipe did not finish in time."
 		default:
-			w.finish(path, models.JobStatusFailed, waitErr.Error(), nil)
+			result.Status = models.JobStatusFailed
+			result.Error = waitErr.Error()
 		}
 
-		return
+		return result, nil, true
 	}
 
-	status := result.Status
-	message := strings.TrimSpace(result.Message)
-	outputs := append([]string{}, result.Outputs...)
+	status := recipeResult.Status
+	message := strings.TrimSpace(recipeResult.Message)
+	outputs := nonEmptyOutputs(recipeResult.Outputs)
 
-	if status == models.JobStatusSuccess && w.rule.DeleteSource {
-		if note := deleteSafely(path, before); note != "" {
-			if message == "" {
-				message = note
-			} else {
-				message = strings.TrimSpace(message + " " + note)
-			}
+	result.Status = status
+	result.Outputs = outputs
+	switch status {
+	case models.JobStatusSuccess, models.JobStatusPartialSuccess:
+		if len(outputs) == 0 {
+			result.Status = models.JobStatusFailed
+			result.Error = "The recipe produced no output."
+			result.Outputs = nil
+
+			return result, nil, true
+		}
+		result.Message = message
+		w.addProduced(outputs)
+
+		return result, outputs, false
+	default:
+		if message == "" {
+			message = "The recipe failed."
+		}
+		result.Error = message
+		if recipeResult.Error != nil {
+			result.ErrorCode = recipeResult.Error.DetailCode
+		}
+
+		return result, nil, true
+	}
+}
+
+func (w *ruleWatcher) executeOrganizeStep(
+	step models.AutomationStep,
+	stepIndex int,
+	sourcePath string,
+	current []string,
+	cache *contentCache,
+) (models.AutomationStepResult, []string, bool, bool) {
+	result := models.AutomationStepResult{
+		Index:  stepIndex,
+		Type:   models.AutomationStepTypeOrganize,
+		Name:   w.stepName(step),
+		Status: models.JobStatusFailed,
+	}
+	if len(current) == 0 {
+		result.Error = "The previous step produced no output."
+
+		return result, nil, true, false
+	}
+
+	planner, err := newOrganizePlanner(w.service, w.rule, step, w.ctx, cache, false)
+	if err != nil {
+		result.Error = err.Error()
+
+		return result, nil, true, false
+	}
+
+	moved := make([]jobhistory.MoveRecord, 0, len(current))
+	movedPaths := make([]string, 0, len(current))
+	sourceMoved := false
+	runningEmitted := false
+
+	recordMoves := func() {
+		if len(moved) == 0 {
+			return
+		}
+		w.service.recordOrganizeMoves(w.rule, moved)
+		moved = nil
+	}
+
+	for _, source := range current {
+		if w.ctx.Err() != nil {
+			recordMoves()
+			result.Status = models.JobStatusCancelled
+			result.Error = "Automation stopped before the move finished."
+			result.Outputs = movedPaths
+
+			return result, nil, true, sourceMoved
+		}
+
+		info, statErr := os.Stat(source)
+		if statErr != nil || info.IsDir() {
+			recordMoves()
+			result.Error = "The file is no longer available."
+			result.Outputs = movedPaths
+
+			return result, nil, true, sourceMoved
+		}
+		baseline, fingerprintErr := fingerprintFile(source)
+		if fingerprintErr != nil {
+			recordMoves()
+			result.Error = "The file is no longer available."
+			result.Outputs = movedPaths
+
+			return result, nil, true, sourceMoved
+		}
+
+		move, jobErr := planner.planPath(source, info)
+		if jobErr != nil {
+			recordMoves()
+			result.Error = jobErr.Message
+			result.ErrorCode = jobErr.DetailCode
+			result.Outputs = movedPaths
+
+			return result, nil, true, sourceMoved
+		}
+		if move.Action != models.OrganizeMoveAction {
+			recordMoves()
+			result.Status = models.JobStatusPartialSuccess
+			result.Message = move.Reason
+			result.Outputs = movedPaths
+
+			return result, nil, true, sourceMoved
+		}
+
+		if !runningEmitted {
+			runningEmitted = true
+			w.service.emitRun(models.AutomationRunEvent{
+				RuleID:   w.rule.ID,
+				RuleName: w.rule.Name,
+				FilePath: sourcePath,
+				Status:   models.JobStatusRunning,
+				Message:  w.runningMessage(stepIndex, fmt.Sprintf("Organizing %s", filepath.Base(source))),
+				At:       time.Now().UnixMilli(),
+			})
+		}
+
+		// Re-stat immediately before the move: a file that changed after the
+		// stability window is never moved.
+		currentInfo, reStatErr := os.Stat(source)
+		if reStatErr != nil || fingerprintInfo(currentInfo) != baseline {
+			recordMoves()
+			result.Status = models.JobStatusPartialSuccess
+			result.Message = "The file changed while the rule was running, so it was not moved."
+			result.Outputs = movedPaths
+
+			return result, nil, true, sourceMoved
+		}
+
+		if moveErr := w.service.moveOrganizedFile(source, move.Destination); moveErr != nil {
+			recordMoves()
+			result.Error = moveErr.Error()
+			result.Outputs = movedPaths
+
+			return result, nil, true, sourceMoved
+		}
+
+		moved = append(moved, jobhistory.MoveRecord{Source: source, Destination: move.Destination})
+		movedPaths = append(movedPaths, move.Destination)
+		if source == sourcePath {
+			sourceMoved = true
+		}
+		cache.carryOver(source, move.Destination)
+		w.addProduced([]string{move.Destination})
+	}
+	recordMoves()
+
+	result.Status = models.JobStatusSuccess
+	result.Outputs = movedPaths
+	switch len(movedPaths) {
+	case 0:
+		result.Status = models.JobStatusFailed
+		result.Error = "The organize step produced no output."
+
+		return result, nil, true, sourceMoved
+	case 1:
+		result.Message = fmt.Sprintf("Moved to %s.", movedPaths[0])
+	default:
+		result.Message = fmt.Sprintf("Moved %d files to %s.", len(movedPaths), planner.targetDir)
+	}
+
+	return result, movedPaths, false, sourceMoved
+}
+
+func nonEmptyOutputs(outputs []string) []string {
+	cleaned := make([]string, 0, len(outputs))
+	for _, output := range outputs {
+		if trimmed := strings.TrimSpace(output); trimmed != "" {
+			cleaned = append(cleaned, trimmed)
 		}
 	}
 
-	w.addProduced(outputs)
-	w.finish(path, status, message, outputs)
+	return cleaned
 }
 
 func (w *ruleWatcher) waitForTerminal(jobID string) (*models.RecipeResult, error) {
@@ -892,7 +1180,23 @@ func (w *ruleWatcher) finish(path, status, message string, outputs []string) {
 // the UI and the run history can explain a rule-level failure such as a missing
 // content dependency without parsing the message.
 func (w *ruleWatcher) finishWithCode(path, status, code, message string, outputs []string) {
-	w.service.recordRun(w.rule.ID, status, code, message, path, outputs)
+	w.finishWithCodeAndSteps(path, status, code, message, outputs, nil)
+}
+
+func (w *ruleWatcher) finishWithSteps(
+	path, status, message string,
+	outputs []string,
+	steps []models.AutomationStepResult,
+) {
+	w.finishWithCodeAndSteps(path, status, "", message, outputs, steps)
+}
+
+func (w *ruleWatcher) finishWithCodeAndSteps(
+	path, status, code, message string,
+	outputs []string,
+	steps []models.AutomationStepResult,
+) {
+	w.service.recordRun(w.rule.ID, status, code, message, path, outputs, steps)
 	w.service.emitRun(models.AutomationRunEvent{
 		RuleID:    w.rule.ID,
 		RuleName:  w.rule.Name,
@@ -901,6 +1205,7 @@ func (w *ruleWatcher) finishWithCode(path, status, code, message string, outputs
 		Message:   message,
 		ErrorCode: code,
 		Outputs:   outputs,
+		Steps:     cloneStepResults(steps),
 		At:        time.Now().UnixMilli(),
 	})
 }

@@ -54,7 +54,7 @@ func TestWatcherRecursiveMatchesNestedFolder(t *testing.T) {
 				Name:      "Nested",
 				Enabled:   true,
 				WatchDir:  watch,
-				RecipeID:  testRecipeID,
+				Steps:     recipeSteps(testRecipeID),
 				Recursive: test.recursive,
 			})
 			startService(t, service)
@@ -80,7 +80,7 @@ func TestWatcherRecursiveAdoptsNewSubdirectory(t *testing.T) {
 		Name:      "Nested",
 		Enabled:   true,
 		WatchDir:  watch,
-		RecipeID:  testRecipeID,
+		Steps:     recipeSteps(testRecipeID),
 		Recursive: true,
 	})
 	startService(t, service)
@@ -110,7 +110,7 @@ func TestWatcherRecursiveAdoptsMovedInDirectory(t *testing.T) {
 		Name:      "Nested",
 		Enabled:   true,
 		WatchDir:  watch,
-		RecipeID:  testRecipeID,
+		Steps:     recipeSteps(testRecipeID),
 		Recursive: true,
 	})
 	startService(t, service)
@@ -133,7 +133,7 @@ func TestWatcherPatternsFilterByBaseName(t *testing.T) {
 		Name:       "Reports",
 		Enabled:    true,
 		WatchDir:   watch,
-		RecipeID:   testRecipeID,
+		Steps:      recipeSteps(testRecipeID),
 		Extensions: []string{"txt"},
 		Patterns:   []string{"report-*"},
 	})
@@ -166,7 +166,7 @@ func TestWatcherPatternsMatchNestedBaseName(t *testing.T) {
 		Name:      "Reports",
 		Enabled:   true,
 		WatchDir:  watch,
-		RecipeID:  testRecipeID,
+		Steps:     recipeSteps(testRecipeID),
 		Recursive: true,
 		Patterns:  []string{"report-*"},
 	})
@@ -199,7 +199,7 @@ func TestSaveRuleRejectsInvalidPatterns(t *testing.T) {
 			response := service.SaveRule(models.AutomationRule{
 				Name:     "Reports",
 				WatchDir: watch,
-				RecipeID: testRecipeID,
+				Steps:    recipeSteps(testRecipeID),
 				Patterns: test.patterns,
 			})
 
@@ -223,7 +223,7 @@ func TestSaveRuleNormalizesPatterns(t *testing.T) {
 	saved := saveTestRule(t, service, models.AutomationRule{
 		Name:     "Reports",
 		WatchDir: t.TempDir(),
-		RecipeID: testRecipeID,
+		Steps:    recipeSteps(testRecipeID),
 		Patterns: []string{"  report-*.txt ", "report-*.txt", "", "*.pdf"},
 	})
 
@@ -252,7 +252,7 @@ func TestWatcherRecursiveIgnoresOutputSubfolder(t *testing.T) {
 		Name:      "Inbox",
 		Enabled:   true,
 		WatchDir:  watch,
-		RecipeID:  testRecipeID,
+		Steps:     recipeSteps(testRecipeID),
 		Recursive: true,
 		OutputDir: output,
 	})
@@ -289,7 +289,7 @@ func TestWatcherRecursiveCapsWatchedDirectories(t *testing.T) {
 		Name:      "Huge tree",
 		Enabled:   true,
 		WatchDir:  watch,
-		RecipeID:  testRecipeID,
+		Steps:     recipeSteps(testRecipeID),
 		Recursive: true,
 	})
 	startService(t, service)

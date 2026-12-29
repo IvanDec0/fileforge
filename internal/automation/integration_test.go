@@ -49,7 +49,7 @@ func TestAutomationRunsRealEmailPDFRecipe(t *testing.T) {
 		Name:      "Email PDFs",
 		Enabled:   true,
 		WatchDir:  watchDir,
-		RecipeID:  recipes.RecipeIDEmailPDF,
+		Steps:     recipeSteps(recipes.RecipeIDEmailPDF),
 		OutputDir: outputDir,
 	})
 	if !saved.Success || saved.Rule == nil {

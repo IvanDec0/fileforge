@@ -26,6 +26,30 @@ func TestImageRestoreAcceptsOnlyItsOptions(t *testing.T) {
 	}
 }
 
+func TestImageEraseAcceptsOnlyItsOptions(t *testing.T) {
+	regions := `[{"x":0.1,"y":0.2,"w":0.3,"h":0.4}]`
+	for _, options := range []map[string]any{
+		{"regions": regions},
+		{"outputDir": "/tmp", "regions": regions},
+	} {
+		unknown, keys, found := UnknownKey("tool.image.erase", options)
+		if !found {
+			t.Fatal("tool.image.erase is not catalogued")
+		}
+		if unknown != "" {
+			t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+		}
+	}
+	for _, key := range []string{"format", "quality", "blendPercent", "outputPath"} {
+		if unknown, _, _ := UnknownKey("tool.image.erase", map[string]any{key: "x"}); unknown != key {
+			t.Fatalf("unknown key = %q, want %q", unknown, key)
+		}
+	}
+	if !RememberOptions("tool.image.erase") {
+		t.Fatal("tool.image.erase options are safe to remember")
+	}
+}
+
 func TestNewAudioToolsAcceptOnlyTheirOptions(t *testing.T) {
 	cases := map[string]map[string]any{
 		"tool.audio.cleanup": {

@@ -57,6 +57,7 @@ var toolKeys = map[string][]string{
 	"tool.image.upscale":    {"scale", "model", "modelPath", "tileSize", "format", "quality"},
 	"tool.image.anonymize":  {"method", "strength", "scoreThreshold", "expand", "format"},
 	"tool.image.restore":    {"blendPercent"},
+	"tool.image.erase":      {"regions"},
 	"tool.image.resize":     {"mode", "longestEdge", "width", "height", "percent", "fit", "allowUpscale", "format", "quality", "avifQuality", "avifSpeed", "metadata"},
 	"tool.image.compare":    {"threshold"},
 

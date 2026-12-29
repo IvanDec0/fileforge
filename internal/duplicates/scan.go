@@ -77,13 +77,17 @@ type Result struct {
 	TemporaryFiles  []models.DuplicateScanTemporaryFile
 	InvalidSymlinks []models.DuplicateScanInvalidSymlink
 	BadExtensions   []models.DuplicateScanBadExtension
+	DiskUsage       *models.DuplicateScanDiskUsage
 	Totals          models.DuplicateScanTotals
 	Warnings        []models.DuplicateScanWarning
 
-	// roots and entries are the scan metadata kept for library cleanup. They
-	// are unexported so the Result JSON contract stays unchanged.
-	roots   []string
-	entries []models.CleanupScanEntry
+	// roots and entries are the scan metadata kept for library cleanup, and
+	// diskUsageTree is the unbounded-in-depth tree retained for lazy treemap
+	// drill-down. They are unexported so the Result JSON contract stays
+	// unchanged.
+	roots         []string
+	entries       []models.CleanupScanEntry
+	diskUsageTree *diskUsageTree
 }
 
 // fileCandidate is one file that passed the walk filters.
@@ -160,6 +164,8 @@ func Scan(ctx context.Context, request models.DuplicateScanRequest, onProgress f
 		result, err = scanInvalidSymlinks(ctx, plan, emit)
 	case models.ScanModeBadExtensions:
 		result, err = scanBadExtensions(ctx, plan, emit)
+	case models.ScanModeDiskUsage:
+		result, err = scanDiskUsage(ctx, plan, emit)
 	default:
 		result, err = scanExact(ctx, plan, emit)
 	}
@@ -315,6 +321,17 @@ func resultMessage(result Result) string {
 			len(result.BadExtensions),
 			pluralize("file", len(result.BadExtensions)),
 		)
+	case models.ScanModeDiskUsage:
+		if result.Totals.FilesScanned == 0 {
+			return "No files measured"
+		}
+
+		return fmt.Sprintf(
+			"Measured %d %s using %s",
+			result.Totals.FilesScanned,
+			pluralize("file", result.Totals.FilesScanned),
+			formatBytes(result.Totals.BytesScanned),
+		)
 	default:
 		if result.Totals.Groups == 0 {
 			return "No duplicate files found"
@@ -381,6 +398,11 @@ func prepareRequest(request models.DuplicateScanRequest) (scanPlan, error) {
 	}
 	if len(plan.directories) == 0 {
 		return plan, errors.New("duplicates: at least one folder is required")
+	}
+	// A treemap has one root folder. Overlapping or repeated entries resolve
+	// to one folder, so only distinct folders trip this check.
+	if mode == models.ScanModeDiskUsage && len(plan.directories) > 1 {
+		return plan, errors.New("duplicates: disk-usage scans require exactly one folder")
 	}
 
 	if request.Recursive != nil {

@@ -53,6 +53,21 @@ func (s *DuplicatesService) CancelScan(scanID string) models.DuplicateScanAction
 	return s.service.CancelScan(scanID)
 }
 
+// GetDiskUsageChildren returns the bounded direct children of one folder in a
+// retained diskUsage scan for lazy treemap drill-down. It never touches disk.
+func (s *DuplicatesService) GetDiskUsageChildren(scanID string, path string) models.DuplicateScanDiskUsageChildrenResponse {
+	if s.service == nil {
+		return models.DuplicateScanDiskUsageChildrenResponse{
+			Success:  false,
+			Message:  "the duplicate scanner is not available",
+			Code:     models.DiskUsageCodeScanNotReady,
+			Children: []models.DuplicateScanDiskUsageNode{},
+		}
+	}
+
+	return s.service.GetDiskUsageChildren(scanID, path)
+}
+
 // ListScans lists the retained scans, newest first.
 func (s *DuplicatesService) ListScans() models.DuplicateScanListResponse {
 	if s.service == nil {

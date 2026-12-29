@@ -504,4 +504,103 @@ describe('Wails', () => {
     expect(consent).toHaveBeenCalledTimes(1);
     expect(install).toHaveBeenCalledTimes(1);
   });
+
+  it('normalizes disk usage children and falls back when IPC fails', async () => {
+    const call = vi.spyOn(ipc, 'getDiskUsageChildren').mockResolvedValue({
+      success: true,
+      message: 'children listed',
+      path: '/tmp/lib',
+      children: [
+        {
+          path: '/tmp/lib/a.txt',
+          name: 'a.txt',
+          kind: 'file',
+          sizeBytes: 12,
+          fileCount: 1,
+        },
+      ],
+    });
+
+    const children = await service.getDiskUsageChildren('scan_1', '/tmp/lib');
+    expect(call).toHaveBeenCalledWith('scan_1', '/tmp/lib');
+    expect(children.success).toBe(true);
+    expect(children.children).toHaveLength(1);
+    expect(children.children[0].name).toBe('a.txt');
+
+    call.mockRejectedValue(new Error('ipc down'));
+    const failed = await service.getDiskUsageChildren('scan_1', '/tmp/lib');
+    expect(failed.success).toBe(false);
+    expect(failed.code).toBe('unavailable');
+    expect(failed.children).toEqual([]);
+    expect(failed.message).toContain('ipc down');
+  });
+
+  it('normalizes disk usage payloads in scan snapshots', async () => {
+    vi.spyOn(ipc, 'getDuplicateScan').mockResolvedValue({
+      success: true,
+      message: 'scan found',
+      found: true,
+      scan: {
+        scanId: 'scan_1',
+        kind: 'duplicates',
+        mode: 'diskUsage',
+        success: true,
+        message: 'Measured 1 file using 12 B',
+        status: 'success',
+        progress: { current: 1, total: 1, stage: 'done', message: '' },
+        groups: [],
+        similarGroups: [],
+        bigFiles: [],
+        folderRollup: [],
+        brokenFiles: [],
+        emptyFiles: [],
+        emptyFolders: [],
+        temporaryFiles: [],
+        invalidSymlinks: [],
+        badExtensions: [],
+        diskUsage: {
+          root: {
+            path: '/tmp/lib',
+            name: 'lib',
+            kind: 'directory',
+            sizeBytes: 12,
+            fileCount: 1,
+            childCount: 1,
+            children: [
+              {
+                path: '/tmp/lib/a.txt',
+                name: 'a.txt',
+                kind: 'file',
+                sizeBytes: 12,
+                fileCount: 1,
+              },
+            ],
+          },
+          totalBytes: 12,
+          totalFiles: 1,
+          totalFolders: 1,
+          maxNodes: 200000,
+          maxChildren: 100,
+        },
+        totals: {
+          filesScanned: 1,
+          filesHashed: 0,
+          filesProbed: 0,
+          groups: 0,
+          wastedBytes: 0,
+          bytesScanned: 12,
+          bytesHashed: 0,
+          comparisons: 0,
+          foldersScanned: 1,
+        },
+        warnings: [],
+        startedAt: 1,
+        endedAt: 2,
+      },
+    });
+
+    const response = await service.getDuplicateScan('scan_1');
+    expect(response.scan?.diskUsage?.root.children).toHaveLength(1);
+    expect(response.scan?.diskUsage?.root.children?.[0].name).toBe('a.txt');
+  });
 });

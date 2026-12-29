@@ -572,6 +572,21 @@ export type DuplicateScanTemporaryFile = Models.DuplicateScanTemporaryFile;
 export type DuplicateScanInvalidSymlink = Models.DuplicateScanInvalidSymlink;
 export type DuplicateScanBadExtension = Models.DuplicateScanBadExtension;
 
+export interface DuplicateScanDiskUsageNode
+  extends Omit<Models.DuplicateScanDiskUsageNode, 'children'> {
+  children?: DuplicateScanDiskUsageNode[];
+}
+
+export interface DuplicateScanDiskUsage
+  extends Omit<Models.DuplicateScanDiskUsage, 'root'> {
+  root: DuplicateScanDiskUsageNode;
+}
+
+export interface DuplicateScanDiskUsageChildrenResponse
+  extends Omit<Models.DuplicateScanDiskUsageChildrenResponse, 'children'> {
+  children: DuplicateScanDiskUsageNode[];
+}
+
 export type DuplicateScanPlanResponse = Models.DuplicateScanPlanResponse;
 
 export type DuplicateScanTotals = Models.DuplicateScanTotals;
@@ -591,6 +606,7 @@ export interface DuplicateScanState extends Models.DuplicateScanState {
   temporaryFiles: DuplicateScanTemporaryFile[];
   invalidSymlinks: DuplicateScanInvalidSymlink[];
   badExtensions: DuplicateScanBadExtension[];
+  diskUsage?: DuplicateScanDiskUsage | null;
   warnings: DuplicateScanWarning[];
 }
 
@@ -3344,6 +3360,28 @@ export class Wails {
     }
   }
 
+  async getDiskUsageChildren(
+    scanId: string,
+    path: string,
+  ): Promise<DuplicateScanDiskUsageChildrenResponse> {
+    try {
+      const response = await this.ipc.getDiskUsageChildren(scanId, path);
+      return {
+        ...response,
+        children: (response.children ?? []).map((child) =>
+          this.normalizeDiskUsageNode(child),
+        ),
+      };
+    } catch (error) {
+      return {
+        success: false,
+        message: this.formatMessage('Get disk usage children failed', error),
+        code: 'unavailable',
+        children: [],
+      };
+    }
+  }
+
   async planCleanup(request: CleanupRequest): Promise<CleanupPlanResponse> {
     try {
       const response = await this.ipc.planCleanup(request);
@@ -3873,8 +3911,42 @@ export class Wails {
       temporaryFiles: scan.temporaryFiles ?? [],
       invalidSymlinks: scan.invalidSymlinks ?? [],
       badExtensions: scan.badExtensions ?? [],
+      diskUsage: scan.diskUsage ? this.normalizeDiskUsage(scan.diskUsage) : undefined,
       warnings: scan.warnings ?? [],
     };
+  }
+
+  private normalizeDiskUsage(
+    usage: Models.DuplicateScanDiskUsage,
+  ): DuplicateScanDiskUsage {
+    return {
+      ...usage,
+      root: this.normalizeDiskUsageNode(usage.root),
+    };
+  }
+
+  private normalizeDiskUsageNode(
+    node: Models.DuplicateScanDiskUsageNode,
+  ): DuplicateScanDiskUsageNode {
+    const normalized: DuplicateScanDiskUsageNode = {
+      path: node.path,
+      name: node.name,
+      kind: node.kind,
+      sizeBytes: node.sizeBytes,
+      fileCount: node.fileCount,
+      childCount: node.childCount,
+      truncated: node.truncated,
+      otherBytes: node.otherBytes,
+      otherFileCount: node.otherFileCount,
+      otherChildren: node.otherChildren,
+    };
+    if (node.children && node.children.length > 0) {
+      normalized.children = node.children.map((child) =>
+        this.normalizeDiskUsageNode(child),
+      );
+    }
+
+    return normalized;
   }
 
   private normalizeVerificationReport(

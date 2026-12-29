@@ -14,6 +14,7 @@ import (
 
 	"fileforge-desktop/internal/models"
 	"fileforge-desktop/internal/platform/eventbus"
+	"fileforge-desktop/internal/platform/fsx"
 )
 
 const (
@@ -66,6 +67,7 @@ type scanRecord struct {
 	cancelling bool
 	roots      []string
 	entries    []models.CleanupScanEntry
+	diskUsage  *diskUsageTree
 }
 
 // NewService builds a scanner service.
@@ -250,6 +252,80 @@ func (s *Service) CancelScan(scanID string) models.DuplicateScanActionResponse {
 	}
 
 	return models.DuplicateScanActionResponse{Success: true, Message: "cancellation requested", ScanID: trimmed}
+}
+
+// GetDiskUsageChildren returns the bounded direct children of one folder in a
+// retained diskUsage scan. The path must belong to that scan's tree and be a
+// folder; unknown scans, unfinished scans and invalid paths return typed codes.
+func (s *Service) GetDiskUsageChildren(scanID string, path string) models.DuplicateScanDiskUsageChildrenResponse {
+	empty := func(code string, message string) models.DuplicateScanDiskUsageChildrenResponse {
+		return models.DuplicateScanDiskUsageChildrenResponse{
+			Success:  false,
+			Message:  message,
+			Code:     code,
+			Children: []models.DuplicateScanDiskUsageNode{},
+		}
+	}
+	if s == nil {
+		return empty(models.DiskUsageCodeScanNotReady, "the duplicate scanner is not available")
+	}
+
+	trimmedID := strings.TrimSpace(scanID)
+	if trimmedID == "" {
+		return empty(models.DiskUsageCodeScanNotFound, "a scan id is required")
+	}
+	if strings.TrimSpace(path) == "" {
+		response := empty(models.DiskUsageCodeInvalidPath, "a folder path is required")
+		response.ScanID = trimmedID
+
+		return response
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	record, found := s.scans[trimmedID]
+	if !found {
+		response := empty(models.DiskUsageCodeScanNotFound, "scan not found")
+		response.ScanID = trimmedID
+
+		return response
+	}
+	if record.diskUsage == nil {
+		message := "the scan is not a disk-usage scan"
+		if record.state.Mode == models.ScanModeDiskUsage {
+			if !isTerminalStatus(record.state.Status) {
+				message = "the scan is still running"
+			} else {
+				message = "the disk-usage scan did not finish successfully"
+			}
+		}
+		response := empty(models.DiskUsageCodeScanNotReady, message)
+		response.ScanID = trimmedID
+
+		return response
+	}
+
+	key := fsx.HostPathKey(path)
+	if dir, ok := record.diskUsage.dirs[key]; ok {
+		response := record.diskUsage.childrenPayload(dir)
+		response.ScanID = trimmedID
+
+		return response
+	}
+	if node := record.diskUsage.findNode(key); node != nil {
+		response := empty(models.DiskUsageCodeNotDirectory, "the path is not a folder")
+		response.ScanID = trimmedID
+		response.Path = node.path
+
+		return response
+	}
+
+	response := empty(models.DiskUsageCodeInvalidPath, "the path is not part of this scan")
+	response.ScanID = trimmedID
+	response.Path = path
+
+	return response
 }
 
 // ListScans returns every retained scan, newest first.
@@ -437,6 +513,7 @@ func (s *Service) complete(scanID string, result Result, scanErr error) {
 	record.state.TemporaryFiles = result.TemporaryFiles
 	record.state.InvalidSymlinks = result.InvalidSymlinks
 	record.state.BadExtensions = result.BadExtensions
+	record.state.DiskUsage = cloneDiskUsage(result.DiskUsage)
 	record.state.Totals = result.Totals
 	record.state.Warnings = result.Warnings
 	record.state.Progress = models.JobProgress{
@@ -449,6 +526,9 @@ func (s *Service) complete(scanID string, result Result, scanErr error) {
 	if scanErr == nil {
 		record.roots = append([]string(nil), result.roots...)
 		record.entries = append([]models.CleanupScanEntry(nil), result.entries...)
+		record.diskUsage = result.diskUsageTree
+	} else {
+		record.diskUsage = nil
 	}
 	release := record.cancel
 	record.cancel = nil
@@ -580,6 +660,7 @@ func cloneScanState(state models.DuplicateScanState) models.DuplicateScanState {
 	copied.TemporaryFiles = append([]models.DuplicateScanTemporaryFile(nil), state.TemporaryFiles...)
 	copied.InvalidSymlinks = append([]models.DuplicateScanInvalidSymlink(nil), state.InvalidSymlinks...)
 	copied.BadExtensions = append([]models.DuplicateScanBadExtension(nil), state.BadExtensions...)
+	copied.DiskUsage = cloneDiskUsage(state.DiskUsage)
 	copied.Warnings = append([]models.DuplicateScanWarning(nil), state.Warnings...)
 
 	copied.Groups = nonNilGroups(copied.Groups)
@@ -593,6 +674,28 @@ func cloneScanState(state models.DuplicateScanState) models.DuplicateScanState {
 	copied.InvalidSymlinks = nonNilInvalidSymlinks(copied.InvalidSymlinks)
 	copied.BadExtensions = nonNilBadExtensions(copied.BadExtensions)
 	copied.Warnings = nonNilWarnings(copied.Warnings)
+
+	return copied
+}
+
+func cloneDiskUsage(value *models.DuplicateScanDiskUsage) *models.DuplicateScanDiskUsage {
+	if value == nil {
+		return nil
+	}
+	copied := *value
+	copied.Root = cloneDiskUsageNode(value.Root)
+
+	return &copied
+}
+
+func cloneDiskUsageNode(node models.DuplicateScanDiskUsageNode) models.DuplicateScanDiskUsageNode {
+	copied := node
+	if node.Children != nil {
+		copied.Children = make([]models.DuplicateScanDiskUsageNode, len(node.Children))
+		for index, child := range node.Children {
+			copied.Children[index] = cloneDiskUsageNode(child)
+		}
+	}
 
 	return copied
 }

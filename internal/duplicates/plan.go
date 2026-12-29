@@ -54,7 +54,8 @@ func parseMode(raw string) (string, error) {
 		models.ScanModeEmptyFolders,
 		models.ScanModeTemporaryFiles,
 		models.ScanModeInvalidSymlinks,
-		models.ScanModeBadExtensions:
+		models.ScanModeBadExtensions,
+		models.ScanModeDiskUsage:
 		return mode, nil
 	default:
 		return "", fmt.Errorf("duplicates: unknown scan mode %q", raw)
@@ -225,6 +226,19 @@ func Plan(request models.DuplicateScanRequest) models.DuplicateScanPlanResponse 
 		plan.Warnings = append(plan.Warnings,
 			fmt.Sprintf("Extension checks read up to %d leading bytes per file and compare a known detected format against the extension; unknown formats and extensions are skipped.", MaxSniffBytes),
 		)
+	case models.ScanModeDiskUsage:
+		plan.Caps.MaxNodes = MaxDiskUsageNodes
+		plan.Caps.MaxChildren = MaxDiskUsageChildren
+		plan.Warnings = append(plan.Warnings,
+			"Disk-usage scans read folder metadata only and never write. Sizes are apparent regular-file sizes: hardlinks are counted once per path and sparse files use their apparent size.",
+			"Symlinks are skipped and never followed; hidden and temporary names are skipped like the other Library modes. Size and extension filters do not apply.",
+			fmt.Sprintf("One folder is measured per scan; each folder lists its %d largest children and aggregates the rest as other. The tree is capped at %d nodes.", MaxDiskUsageChildren, MaxDiskUsageNodes),
+		)
+		if !prepared.recursive {
+			plan.Warnings = append(plan.Warnings,
+				"Non-recursive disk-usage scans measure only files directly inside the requested folder.",
+			)
+		}
 	case models.ScanModeExact:
 		plan.Warnings = append(plan.Warnings, "Exact mode hashes full contents and writes nothing.")
 	}

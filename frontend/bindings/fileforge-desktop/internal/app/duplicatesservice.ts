@@ -33,6 +33,14 @@ export function ExecuteCleanup(request: models$0.CleanupRequest): $CancellablePr
 }
 
 /**
+ * GetDiskUsageChildren returns the bounded direct children of one folder in a
+ * retained diskUsage scan for lazy treemap drill-down. It never touches disk.
+ */
+export function GetDiskUsageChildren(scanID: string, path: string): $CancellablePromise<models$0.DuplicateScanDiskUsageChildrenResponse> {
+    return $Call.ByName("fileforge-desktop/internal/app.DuplicatesService.GetDiskUsageChildren", scanID, path);
+}
+
+/**
  * GetScan returns one scan snapshot, including its groups and warnings.
  */
 export function GetScan(scanID: string): $CancellablePromise<models$0.DuplicateScanStatusResponse> {

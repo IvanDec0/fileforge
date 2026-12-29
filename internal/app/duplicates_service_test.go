@@ -65,6 +65,54 @@ func TestDuplicatesServiceScanLifecycle(t *testing.T) {
 	}
 }
 
+func TestDuplicatesServiceDiskUsageAndLazyChildren(t *testing.T) {
+	bundle := newTestApp(t)
+
+	directory := t.TempDir()
+	sub := filepath.Join(directory, "media")
+	testutil.WriteFile(t, filepath.Join(sub, "clip.bin"), bytes.Repeat([]byte("m"), 64))
+	testutil.WriteFile(t, filepath.Join(directory, "note.txt"), bytes.Repeat([]byte("n"), 16))
+
+	start := bundle.Duplicates.StartScan(models.DuplicateScanRequest{
+		Directories: []string{directory},
+		Mode:        models.ScanModeDiskUsage,
+	})
+	if !start.Success || start.ScanID == "" {
+		t.Fatalf("start disk usage scan = %+v", start)
+	}
+	var scan models.DuplicateScanState
+	testutil.Eventually(t, 10*time.Second, 5*time.Millisecond, func() bool {
+		status := bundle.Duplicates.GetScan(start.ScanID)
+		if !status.Found || status.Scan == nil {
+			return false
+		}
+		if status.Scan.Status == models.JobStatusQueued || status.Scan.Status == models.JobStatusRunning {
+			return false
+		}
+		scan = *status.Scan
+
+		return true
+	})
+	if scan.Status != models.JobStatusSuccess || scan.DiskUsage == nil {
+		t.Fatalf("scan = %+v, want successful disk usage payload", scan)
+	}
+	if scan.DiskUsage.Root.SizeBytes != 80 || scan.DiskUsage.Root.FileCount != 2 {
+		t.Fatalf("root = %+v, want 80 bytes/2 files", scan.DiskUsage.Root)
+	}
+
+	children := bundle.Duplicates.GetDiskUsageChildren(start.ScanID, sub)
+	if !children.Success || len(children.Children) != 1 || children.Children[0].Name != "clip.bin" {
+		t.Fatalf("children = %+v, want clip.bin", children)
+	}
+	missing := bundle.Duplicates.GetDiskUsageChildren("missing", sub)
+	if missing.Success || missing.Code != models.DiskUsageCodeScanNotFound {
+		t.Fatalf("missing scan children = %+v, want scan_not_found", missing)
+	}
+	if missing.Children == nil {
+		t.Fatal("failed children response must carry an empty slice, not null")
+	}
+}
+
 func TestDuplicatesServiceRejectsEmptyRequest(t *testing.T) {
 	bundle := newTestApp(t)
 

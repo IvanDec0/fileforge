@@ -588,6 +588,77 @@ export interface DuplicateScanCaps {
      * MaxSniffBytes bounds the leading bytes read by badExtensions.
      */
     "maxSniffBytes"?: number;
+
+    /**
+     * MaxNodes bounds the diskUsage tree stored for lazy drill-down.
+     */
+    "maxNodes"?: number;
+
+    /**
+     * MaxChildren bounds how many direct children each folder lists in a
+     * diskUsage payload; the rest are aggregated as other.
+     */
+    "maxChildren"?: number;
+}
+
+/**
+ * DuplicateScanDiskUsage is the bounded diskUsage report. Root carries the
+ * scanned folder summary and its largest direct children; deeper folders are
+ * fetched lazily with GetDiskUsageChildren. Partial is true when a walk or
+ * node cap stopped the measurement early.
+ */
+export interface DuplicateScanDiskUsage {
+    "root": DuplicateScanDiskUsageNode;
+    "totalBytes": number;
+    "totalFiles": number;
+    "totalFolders": number;
+    "partial"?: boolean;
+    "maxNodes": number;
+    "maxChildren": number;
+}
+
+/**
+ * DuplicateScanDiskUsageChildrenResponse is the lazy drill-down payload for
+ * one folder of a retained diskUsage scan. Code is a stable typed error when
+ * Success is false.
+ */
+export interface DuplicateScanDiskUsageChildrenResponse {
+    "success": boolean;
+    "message": string;
+    "code"?: string;
+    "scanId"?: string;
+    "path"?: string;
+    "children": DuplicateScanDiskUsageNode[] | null;
+    "childCount"?: number;
+    "truncated"?: boolean;
+    "otherBytes"?: number;
+    "otherFileCount"?: number;
+    "otherChildren"?: number;
+}
+
+/**
+ * DuplicateScanDiskUsageNode is one folder or file in a diskUsage tree. Sizes
+ * are apparent regular-file sizes (Info().Size()); hardlinks are counted once
+ * per path and sparse files use their apparent size. Path is absolute and
+ * resolved. ChildCount is the number of direct files and folders measured
+ * (beyond the payload listing cap). Truncated is true when this folder has
+ * more children than the payload lists, in which case OtherBytes,
+ * OtherFileCount and OtherChildren aggregate the remaining direct children.
+ * Children is only populated for the root in the scan snapshot and by
+ * GetDiskUsageChildren; every other listed node is shallow.
+ */
+export interface DuplicateScanDiskUsageNode {
+    "path": string;
+    "name": string;
+    "kind": string;
+    "sizeBytes": number;
+    "fileCount": number;
+    "childCount"?: number;
+    "truncated"?: boolean;
+    "otherBytes"?: number;
+    "otherFileCount"?: number;
+    "otherChildren"?: number;
+    "children"?: DuplicateScanDiskUsageNode[] | null;
 }
 
 /**
@@ -714,8 +785,10 @@ export interface DuplicateScanRequest {
     "workers"?: number;
 
     /**
-     * Mode is exact, similarImages, similarVideos, bigFiles or brokenFiles.
-     * Omitted means exact.
+     * Mode is exact, similarImages, similarVideos, bigFiles, brokenFiles,
+     * emptyFiles, emptyFolders, temporaryFiles, invalidSymlinks, badExtensions
+     * or diskUsage. Omitted means exact. diskUsage accepts exactly one folder
+     * and ignores MinSizeBytes, Extensions and Workers.
      */
     "mode"?: string;
 
@@ -784,6 +857,7 @@ export interface DuplicateScanState {
     "temporaryFiles": DuplicateScanTemporaryFile[] | null;
     "invalidSymlinks": DuplicateScanInvalidSymlink[] | null;
     "badExtensions": DuplicateScanBadExtension[] | null;
+    "diskUsage"?: DuplicateScanDiskUsage | null;
     "totals": DuplicateScanTotals;
     "warnings": DuplicateScanWarning[] | null;
     "startedAt": number;

@@ -14,6 +14,21 @@ const (
 	ScanModeTemporaryFiles  = "temporaryFiles"
 	ScanModeInvalidSymlinks = "invalidSymlinks"
 	ScanModeBadExtensions   = "badExtensions"
+	ScanModeDiskUsage       = "diskUsage"
+)
+
+// Disk-usage node kinds.
+const (
+	DiskUsageKindDirectory = "directory"
+	DiskUsageKindFile      = "file"
+)
+
+// Disk-usage lazy-children error codes.
+const (
+	DiskUsageCodeScanNotFound = "scan_not_found"
+	DiskUsageCodeScanNotReady = "scan_not_ready"
+	DiskUsageCodeInvalidPath  = "invalid_path"
+	DiskUsageCodeNotDirectory = "not_a_directory"
 )
 
 // Invalid-symlink reason codes.
@@ -63,8 +78,10 @@ type DuplicateScanRequest struct {
 	MaxFiles int `json:"maxFiles,omitempty"`
 	// Workers is the hashing/probing concurrency. Zero uses the service default.
 	Workers int `json:"workers,omitempty"`
-	// Mode is exact, similarImages, similarVideos, bigFiles or brokenFiles.
-	// Omitted means exact.
+	// Mode is exact, similarImages, similarVideos, bigFiles, brokenFiles,
+	// emptyFiles, emptyFolders, temporaryFiles, invalidSymlinks, badExtensions
+	// or diskUsage. Omitted means exact. diskUsage accepts exactly one folder
+	// and ignores MinSizeBytes, Extensions and Workers.
 	Mode string `json:"mode,omitempty"`
 	// MaxDistance is the dHash Hamming threshold for the similarity modes.
 	// Omitted uses 5; 0 is a valid threshold and is honoured through the
@@ -176,6 +193,60 @@ type DuplicateScanBadExtension struct {
 	SizeBytes          int64  `json:"sizeBytes"`
 }
 
+// DuplicateScanDiskUsageNode is one folder or file in a diskUsage tree. Sizes
+// are apparent regular-file sizes (Info().Size()); hardlinks are counted once
+// per path and sparse files use their apparent size. Path is absolute and
+// resolved. ChildCount is the number of direct files and folders measured
+// (beyond the payload listing cap). Truncated is true when this folder has
+// more children than the payload lists, in which case OtherBytes,
+// OtherFileCount and OtherChildren aggregate the remaining direct children.
+// Children is only populated for the root in the scan snapshot and by
+// GetDiskUsageChildren; every other listed node is shallow.
+type DuplicateScanDiskUsageNode struct {
+	Path           string                       `json:"path"`
+	Name           string                       `json:"name"`
+	Kind           string                       `json:"kind"`
+	SizeBytes      int64                        `json:"sizeBytes"`
+	FileCount      int                          `json:"fileCount"`
+	ChildCount     int                          `json:"childCount,omitempty"`
+	Truncated      bool                         `json:"truncated,omitempty"`
+	OtherBytes     int64                        `json:"otherBytes,omitempty"`
+	OtherFileCount int                          `json:"otherFileCount,omitempty"`
+	OtherChildren  int                          `json:"otherChildren,omitempty"`
+	Children       []DuplicateScanDiskUsageNode `json:"children,omitempty"`
+}
+
+// DuplicateScanDiskUsage is the bounded diskUsage report. Root carries the
+// scanned folder summary and its largest direct children; deeper folders are
+// fetched lazily with GetDiskUsageChildren. Partial is true when a walk or
+// node cap stopped the measurement early.
+type DuplicateScanDiskUsage struct {
+	Root         DuplicateScanDiskUsageNode `json:"root"`
+	TotalBytes   int64                      `json:"totalBytes"`
+	TotalFiles   int                        `json:"totalFiles"`
+	TotalFolders int                        `json:"totalFolders"`
+	Partial      bool                       `json:"partial,omitempty"`
+	MaxNodes     int                        `json:"maxNodes"`
+	MaxChildren  int                        `json:"maxChildren"`
+}
+
+// DuplicateScanDiskUsageChildrenResponse is the lazy drill-down payload for
+// one folder of a retained diskUsage scan. Code is a stable typed error when
+// Success is false.
+type DuplicateScanDiskUsageChildrenResponse struct {
+	Success        bool                         `json:"success"`
+	Message        string                       `json:"message"`
+	Code           string                       `json:"code,omitempty"`
+	ScanID         string                       `json:"scanId,omitempty"`
+	Path           string                       `json:"path,omitempty"`
+	Children       []DuplicateScanDiskUsageNode `json:"children"`
+	ChildCount     int                          `json:"childCount,omitempty"`
+	Truncated      bool                         `json:"truncated,omitempty"`
+	OtherBytes     int64                        `json:"otherBytes,omitempty"`
+	OtherFileCount int                          `json:"otherFileCount,omitempty"`
+	OtherChildren  int                          `json:"otherChildren,omitempty"`
+}
+
 // DuplicateScanTotals summarises one scan. FilesScanned counts the files that
 // passed the name, extension and size filters; FilesHashed counts the subset
 // that a similarity mode hashed. FilesProbed counts the files a brokenFiles
@@ -234,6 +305,7 @@ type DuplicateScanState struct {
 	TemporaryFiles  []DuplicateScanTemporaryFile  `json:"temporaryFiles"`
 	InvalidSymlinks []DuplicateScanInvalidSymlink `json:"invalidSymlinks"`
 	BadExtensions   []DuplicateScanBadExtension   `json:"badExtensions"`
+	DiskUsage       *DuplicateScanDiskUsage       `json:"diskUsage,omitempty"`
 	Totals          DuplicateScanTotals           `json:"totals"`
 	Warnings        []DuplicateScanWarning        `json:"warnings"`
 	StartedAt       int64                         `json:"startedAt"`
@@ -254,6 +326,11 @@ type DuplicateScanCaps struct {
 	MaxFolders int `json:"maxFolders,omitempty"`
 	// MaxSniffBytes bounds the leading bytes read by badExtensions.
 	MaxSniffBytes int64 `json:"maxSniffBytes,omitempty"`
+	// MaxNodes bounds the diskUsage tree stored for lazy drill-down.
+	MaxNodes int `json:"maxNodes,omitempty"`
+	// MaxChildren bounds how many direct children each folder lists in a
+	// diskUsage payload; the rest are aggregated as other.
+	MaxChildren int `json:"maxChildren,omitempty"`
 }
 
 // DuplicateScanPlanResponse validates a request without reading file contents.

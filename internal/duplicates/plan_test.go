@@ -173,6 +173,12 @@ func TestPlanNewReportModesExposeCapsAndWarnings(t *testing.T) {
 			wantSniff:    MaxSniffBytes,
 			warningPart:  "leading bytes",
 		},
+		{
+			name:         "disk usage",
+			request:      models.DuplicateScanRequest{Directories: []string{directory}, Mode: models.ScanModeDiskUsage},
+			wantMaxFiles: MaxScanFiles,
+			warningPart:  "apparent",
+		},
 	}
 
 	for _, testCase := range cases {

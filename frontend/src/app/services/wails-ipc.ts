@@ -316,6 +316,13 @@ export class WailsIpc {
     return DuplicatesService.ListScans();
   }
 
+  getDiskUsageChildren(
+    scanId: string,
+    path: string,
+  ): Promise<Models.DuplicateScanDiskUsageChildrenResponse> {
+    return DuplicatesService.GetDiskUsageChildren(scanId, path);
+  }
+
   planCleanup(request: Models.CleanupRequest): Promise<Models.CleanupPlanResponse> {
     return DuplicatesService.PlanCleanup(request);
   }

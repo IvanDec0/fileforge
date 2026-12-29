@@ -77,7 +77,7 @@ func TestSignPDFPKCS12InvisibleAndVerify(t *testing.T) {
 	pfxPath := filepath.Join(dir, "signer.p12")
 	identity.WritePFX(t, pfxPath, signTestPassword)
 
-	signingTime := time.Date(2026, 12, 28, 12, 0, 0, 0, time.UTC)
+	signingTime := time.Now().UTC().Truncate(time.Second)
 	outcome, signErr := SignPDF(context.Background(), input, output, SignOptions{
 		CertificatePath: pfxPath,
 		Password:        signTestPassword,

@@ -1049,6 +1049,52 @@ func TestCanonicalErrorCodeClassifiesShredAndAgeCodes(t *testing.T) {
 	})
 }
 
+func TestCanonicalErrorCodeClassifiesSplitAndJoinCodes(t *testing.T) {
+	assertCanonicalCodes(t, map[string]string{
+		"FILES_SPLIT_INPUT_REQUIRED":      ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_INPUT_NOT_FOUND":     ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_INPUT_SYMLINK":       ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_INPUT_DIRECTORY":     ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_INPUT_INVALID":       ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_INPUT_LIMIT":         ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_OPTION_INVALID":      ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_PART_SIZE_INVALID":   ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_PART_SIZE_TOO_SMALL": ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_PART_SIZE_TOO_LARGE": ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_TOO_MANY_PARTS":      ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_OUTPUT_DIR_INVALID":  ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_OUTPUT_EXISTS":       ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_SOURCE_CHANGED":      ErrorCodeValidationInvalidInput,
+		"FILES_SPLIT_INPUT_ERROR":         ErrorCodeExecIOTransient,
+		"FILES_SPLIT_WRITE_FAILED":        ErrorCodeExecIOTransient,
+		"FILES_SPLIT_BATCH_ITEM":          ErrorCodeExecIOTransient,
+		"FILES_SPLIT_EXECUTION":           ErrorCodeExecIOTransient,
+		"FILES_SPLIT_CANCELLED":           ErrorCodeCancelledByUser,
+		"FILES_SPLIT_VERIFY_FAILED":       ErrorCodeUnclassified,
+		"FILES_JOIN_INPUT_REQUIRED":       ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_INPUT_NOT_FOUND":      ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_INPUT_SYMLINK":        ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_INPUT_DIRECTORY":      ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_INPUT_NOT_REGULAR":    ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_INPUT_INVALID":        ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_OPTION_INVALID":       ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_OUTPUT_DIR_INVALID":   ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_OUTPUT_EXISTS":        ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_PART_MISSING":         ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_PARTS_NON_CONTIGUOUS": ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_PARTS_LIMIT":          ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_MANIFEST_INVALID":     ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_MANIFEST_MISMATCH":    ErrorCodeValidationInvalidInput,
+		"FILES_JOIN_READ_FAILED":          ErrorCodeExecIOTransient,
+		"FILES_JOIN_WRITE_FAILED":         ErrorCodeExecIOTransient,
+		"FILES_JOIN_EXECUTION":            ErrorCodeExecIOTransient,
+		"FILES_JOIN_CANCELLED":            ErrorCodeCancelledByUser,
+		"FILES_JOIN_SIZE_MISMATCH":        ErrorCodeUnclassified,
+		"FILES_JOIN_HASH_MISMATCH":        ErrorCodeUnclassified,
+		"FILES_JOIN_VERIFY_FAILED":        ErrorCodeUnclassified,
+	})
+}
+
 func TestCanonicalErrorCodeFallbackIsConservative(t *testing.T) {
 	tests := []struct {
 		name       string

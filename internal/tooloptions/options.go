@@ -91,6 +91,8 @@ var toolKeys = map[string][]string{
 	"tool.files.shred":    {"passes", "confirm", "confirmPlan"},
 	"tool.files.encrypt":  {"mode", "password", "recipient"},
 	"tool.files.decrypt":  {"mode", "password", "identityPath"},
+	"tool.files.split":    {"partSizeBytes"},
+	"tool.files.join":     {},
 
 	"tool.metadata.scrub": {
 		"keepEXIF", "keepXMP", "keepIPTC", "keepComments", "stripICC", "dropOrientation",

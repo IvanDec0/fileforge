@@ -99,6 +99,8 @@ var toolIDs = []string{
 	files.ToolIDFilesShred,
 	files.ToolIDFilesEncrypt,
 	files.ToolIDFilesDecrypt,
+	files.ToolIDFilesSplit,
+	files.ToolIDFilesJoin,
 	metadata.ToolIDMetadataScrub,
 }
 
@@ -110,8 +112,8 @@ func TestToolRegistryContract(t *testing.T) {
 	}
 
 	catalog := reg.ListTools(context.Background())
-	if len(catalog) != 70 {
-		t.Fatalf("registered tools = %d, want 70", len(catalog))
+	if len(catalog) != 72 {
+		t.Fatalf("registered tools = %d, want 72", len(catalog))
 	}
 
 	seen := make(map[string]struct{}, len(catalog))

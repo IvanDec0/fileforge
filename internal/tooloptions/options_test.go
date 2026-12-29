@@ -415,6 +415,32 @@ func TestMetadataScrubAcceptsOnlyItsOptions(t *testing.T) {
 	}
 }
 
+func TestSplitAndJoinAcceptOnlyTheirOptions(t *testing.T) {
+	if unknown, keys, found := UnknownKey("tool.files.split", map[string]any{"outputDir": "/tmp", "partSizeBytes": 1048576}); !found || unknown != "" {
+		t.Fatalf("split options: found=%v unknown=%q keys=%v", found, unknown, keys)
+	}
+	for _, key := range []string{"format", "quality", "passes", "confirm", "outputPath"} {
+		if unknown, _, _ := UnknownKey("tool.files.split", map[string]any{key: "x"}); unknown != key {
+			t.Fatalf("split unknown key = %q, want %q", unknown, key)
+		}
+	}
+	if !RememberOptions("tool.files.split") {
+		t.Fatal("tool.files.split options are safe to remember")
+	}
+
+	if unknown, keys, found := UnknownKey("tool.files.join", map[string]any{"outputDir": "/tmp"}); !found || unknown != "" {
+		t.Fatalf("join options: found=%v unknown=%q keys=%v", found, unknown, keys)
+	}
+	for _, key := range []string{"partSizeBytes", "format", "outputPath"} {
+		if unknown, _, _ := UnknownKey("tool.files.join", map[string]any{key: "x"}); unknown != key {
+			t.Fatalf("join unknown key = %q, want %q", unknown, key)
+		}
+	}
+	if !RememberOptions("tool.files.join") {
+		t.Fatal("tool.files.join options are safe to remember")
+	}
+}
+
 func TestShredEncryptDecryptAreNotRememberedAndAcceptTheirOptions(t *testing.T) {
 	for _, toolID := range []string{"tool.files.shred", "tool.files.encrypt", "tool.files.decrypt"} {
 		if RememberOptions(toolID) {

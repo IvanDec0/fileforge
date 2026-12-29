@@ -569,6 +569,32 @@
     "resourceClass": "io"
   },
   {
+    "toolId": "tool.files.join",
+    "name": "Join Parts",
+    "description": "Join .partNNN pieces back into one file and verify the manifest SHA-256",
+    "domain": "files",
+    "capability": "tool.files.join",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": false,
+    "inputExtensions": [
+      "part001"
+    ],
+    "outputExtensions": [
+      "*"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "join",
+      "parts",
+      "merge",
+      "assemble",
+      "files",
+      "manifest"
+    ],
+    "resourceClass": "io"
+  },
+  {
     "toolId": "tool.files.rename",
     "name": "Batch Rename",
     "description": "Rename files with a template, counters and metadata tokens",
@@ -614,6 +640,32 @@
       "overwrite",
       "files",
       "privacy"
+    ],
+    "resourceClass": "io"
+  },
+  {
+    "toolId": "tool.files.split",
+    "name": "Split File",
+    "description": "Split files into numbered .partNNN pieces with a SHA-256 manifest",
+    "domain": "files",
+    "capability": "tool.files.split",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "*"
+    ],
+    "outputExtensions": [
+      "part001"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "split",
+      "parts",
+      "chunks",
+      "slice",
+      "files",
+      "manifest"
     ],
     "resourceClass": "io"
   },

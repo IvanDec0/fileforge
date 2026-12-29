@@ -10,4 +10,6 @@ func init() {
 	registry.GetGlobalRegistry().SafeRegisterTool(NewShredTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewEncryptTool())
 	registry.GetGlobalRegistry().SafeRegisterTool(NewDecryptTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewSplitTool())
+	registry.GetGlobalRegistry().SafeRegisterTool(NewJoinTool())
 }

@@ -292,4 +292,49 @@ export const duplicatesEn = {
   'duplicates.status.failed': 'Failed',
   'duplicates.status.cancelled': 'Cancelled',
   'duplicates.status.interrupted': 'Interrupted',
+  'duplicates.mode.diskUsage': 'Disk usage',
+  'duplicates.mode.diskUsageHint':
+    'Read-only treemap of folder sizes. Sizes are apparent file sizes; hardlinks are counted once per path and symlinks are never followed.',
+  'duplicates.form.diskUsageFolderHelp':
+    'Disk usage scans one folder at a time. Adding another folder replaces the current one.',
+  'duplicates.error.diskUsageOneFolder':
+    'Disk usage scans one folder at a time. Remove the extra folders to continue.',
+  'duplicates.plan.maxNodes': 'Tree node cap',
+  'duplicates.plan.maxChildren': 'Children per folder',
+  'duplicates.history.diskUsageSummary': '{files} files · {size}',
+  'duplicates.history.diskUsageEmpty': 'No files measured',
+  'duplicates.empty.diskUsageTitle': 'No disk usage data',
+  'duplicates.empty.diskUsageBody':
+    'The scan finished without a treemap payload. Run the scan again.',
+  'duplicates.treemap.title': 'Disk usage',
+  'duplicates.treemap.breadcrumbLabel': 'Folder breadcrumb',
+  'duplicates.treemap.svgLabel': 'Folder size treemap for {path}',
+  'duplicates.treemap.tooltip': '{name}: {size} ({percent} of folder)',
+  'duplicates.treemap.otherLabel': 'Other ({count})',
+  'duplicates.treemap.otherTooltip':
+    'Other: {count} more items · {size} ({percent} of folder)',
+  'duplicates.treemap.note':
+    'Read-only: sizes are apparent file sizes; hardlinks are counted once per path; symlinks are never followed.',
+  'duplicates.treemap.partial':
+    'The scan hit a cap and is partial; some files or folders were not measured.',
+  'duplicates.treemap.truncated':
+    'Showing the {shown} largest children; {other} more are aggregated as other ({size}).',
+  'duplicates.treemap.emptyFolder': 'This folder has no measured files.',
+  'duplicates.treemap.zeroSize': 'This folder only contains 0-byte files.',
+  'duplicates.treemap.up': 'Up one folder',
+  'duplicates.treemap.upLabel': 'Up',
+  'duplicates.treemap.root': 'Root folder',
+  'duplicates.treemap.rootLabel': 'Root',
+  'duplicates.treemap.crumb': 'Go to {name}',
+  'duplicates.treemap.childrenTitle': 'Largest children',
+  'duplicates.treemap.drill': 'Open {name}',
+  'duplicates.treemap.loading': 'Loading folder…',
+  'duplicates.treemap.scanTotal': 'Scan total: {summary}',
+  'duplicates.treemap.error.children': 'This folder could not be loaded.',
+  'duplicates.treemap.error.scanNotFound':
+    'The scan is no longer available. Run a new disk usage scan.',
+  'duplicates.treemap.error.scanNotReady':
+    'The disk usage data is not ready yet.',
+  'duplicates.treemap.error.invalidPath':
+    'That folder is not part of this scan.',
 } as const;

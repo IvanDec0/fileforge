@@ -126,6 +126,12 @@
             </button>
           </div>
 
+          @if (isDiskUsageMode()) {
+            <p class="field-help duplicates-folder-help">
+              {{ i18n.t('duplicates.form.diskUsageFolderHelp') }}
+            </p>
+          }
+
           @if (folders().length === 0) {
             <p
               class="field-help duplicates-folders-empty"
@@ -245,47 +251,49 @@
             </div>
           }
 
-          <div class="field">
-            <label class="label" for="duplicates-min-size">{{
-              i18n.t('duplicates.form.minSize')
-            }}</label>
-            <input
-              id="duplicates-min-size"
-              class="input mono"
-              type="number"
-              min="0"
-              step="1"
-              inputmode="numeric"
-              autocomplete="off"
-              [placeholder]="i18n.t('duplicates.form.minSizePlaceholder')"
-              [value]="minSizeKiB()"
-              aria-describedby="duplicates-min-size-help"
-              (input)="onMinSizeInput($event)"
-            />
-            <p id="duplicates-min-size-help" class="field-help">
-              {{ i18n.t('duplicates.form.minSizeHelp') }}
-            </p>
-          </div>
+          @if (!isDiskUsageMode()) {
+            <div class="field">
+              <label class="label" for="duplicates-min-size">{{
+                i18n.t('duplicates.form.minSize')
+              }}</label>
+              <input
+                id="duplicates-min-size"
+                class="input mono"
+                type="number"
+                min="0"
+                step="1"
+                inputmode="numeric"
+                autocomplete="off"
+                [placeholder]="i18n.t('duplicates.form.minSizePlaceholder')"
+                [value]="minSizeKiB()"
+                aria-describedby="duplicates-min-size-help"
+                (input)="onMinSizeInput($event)"
+              />
+              <p id="duplicates-min-size-help" class="field-help">
+                {{ i18n.t('duplicates.form.minSizeHelp') }}
+              </p>
+            </div>
 
-          <div class="field">
-            <label class="label" for="duplicates-extensions">{{
-              i18n.t('duplicates.form.extensions')
-            }}</label>
-            <input
-              id="duplicates-extensions"
-              class="input mono"
-              type="text"
-              autocomplete="off"
-              spellcheck="false"
-              [placeholder]="i18n.t('duplicates.form.extensionsPlaceholder')"
-              [value]="extensionsText()"
-              aria-describedby="duplicates-extensions-help"
-              (input)="onExtensionsInput($event)"
-            />
-            <p id="duplicates-extensions-help" class="field-help">
-              {{ i18n.t('duplicates.form.extensionsHelp') }}
-            </p>
-          </div>
+            <div class="field">
+              <label class="label" for="duplicates-extensions">{{
+                i18n.t('duplicates.form.extensions')
+              }}</label>
+              <input
+                id="duplicates-extensions"
+                class="input mono"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                [placeholder]="i18n.t('duplicates.form.extensionsPlaceholder')"
+                [value]="extensionsText()"
+                aria-describedby="duplicates-extensions-help"
+                (input)="onExtensionsInput($event)"
+              />
+              <p id="duplicates-extensions-help" class="field-help">
+                {{ i18n.t('duplicates.form.extensionsHelp') }}
+              </p>
+            </div>
+          }
 
           <div class="field">
             <label class="label" for="duplicates-max-files">{{
@@ -384,6 +392,18 @@
                   <dd class="mono">
                     {{ formatBytes(scanPlan.caps.maxSniffBytes ?? 0) }}
                   </dd>
+                </div>
+              }
+              @if (scanPlan.mode === 'diskUsage') {
+                <div>
+                  <dt>{{ i18n.t('duplicates.plan.maxNodes') }}</dt>
+                  <dd class="mono">
+                    {{ (scanPlan.caps.maxNodes ?? 0).toLocaleString(i18n.locale()) }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{{ i18n.t('duplicates.plan.maxChildren') }}</dt>
+                  <dd class="mono">{{ scanPlan.caps.maxChildren ?? 0 }}</dd>
                 </div>
               }
             </dl>
@@ -611,9 +631,20 @@
                   <dd class="mono">{{ formatBytes(summary.bytesScanned) }}</dd>
                 </div>
               }
+              @if (resultMode() === 'diskUsage') {
+                <div class="duplicates-stat">
+                  <dt>{{ i18n.t('duplicates.totals.scannedSize') }}</dt>
+                  <dd class="mono">{{ formatBytes(summary.bytesScanned) }}</dd>
+                </div>
+                <div class="duplicates-stat">
+                  <dt>{{ i18n.t('duplicates.totals.foldersScanned') }}</dt>
+                  <dd class="mono">{{ summary.foldersScanned ?? 0 }}</dd>
+                </div>
+              }
             </dl>
           }
 
+          @if (resultMode() !== 'diskUsage') {
           <section
             class="duplicates-cleanup"
             aria-labelledby="duplicates-cleanup-title"
@@ -685,6 +716,7 @@
               </button>
             </div>
           </section>
+          }
 
           @if (cleanupResult(); as outcome) {
             <section
@@ -749,6 +781,26 @@
                 </button>
               </div>
             </section>
+          }
+
+          @if (resultMode() === 'diskUsage') {
+            @if (diskUsage(); as usage) {
+              <app-duplicates-treemap
+                [scanId]="activeScan()?.scanId ?? ''"
+                [diskUsage]="usage"
+              />
+            } @else {
+              <div class="empty-state duplicates-empty">
+                <svg
+                  [lucideIcon]="scanIcon"
+                  [size]="22"
+                  [strokeWidth]="1.5"
+                  aria-hidden="true"
+                ></svg>
+                <strong>{{ i18n.t('duplicates.empty.diskUsageTitle') }}</strong>
+                <p>{{ i18n.t('duplicates.empty.diskUsageBody') }}</p>
+              </div>
+            }
           }
 
           @if (resultMode() === 'exact') {

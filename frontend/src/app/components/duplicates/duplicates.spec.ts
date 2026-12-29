@@ -249,6 +249,7 @@ describe('Duplicates', () => {
       planCleanup: vi.fn().mockName('Wails.planCleanup'),
       executeCleanup: vi.fn().mockName('Wails.executeCleanup'),
       restoreJob: vi.fn().mockName('Wails.restoreJob'),
+      getDiskUsageChildren: vi.fn().mockName('Wails.getDiskUsageChildren'),
     } as unknown as MockedObject<Wails>;
 
     wailsSpy.listDuplicateScans.mockResolvedValue({
@@ -303,6 +304,12 @@ describe('Duplicates', () => {
       message: 'restored',
       moved: ['/tmp/photos/a.bin'],
       skipped: [],
+    });
+    wailsSpy.getDiskUsageChildren.mockResolvedValue({
+      success: false,
+      message: 'not mocked',
+      code: 'unavailable',
+      children: [],
     });
 
     clipboardSpy = {
@@ -1211,6 +1218,176 @@ describe('Duplicates', () => {
     );
     expect(text('.duplicates-plan')).toContain('Folder cap');
     expect(text('.duplicates-plan')).toContain('500,000');
+  });
+
+  it('selects disk usage, keeps one folder, sends its request and shows plan caps', async () => {
+    await open();
+    await addFolder('/tmp/photos');
+    await addFolder('/tmp/archive');
+    expect(component.folders()).toEqual(['/tmp/photos', '/tmp/archive']);
+
+    clickAll('.duplicates-mode')
+      .find((button) => (button.textContent ?? '').includes('Disk usage'))
+      ?.click();
+    detectChanges(fixture);
+
+    expect(component.mode()).toBe('diskUsage');
+    expect(component.isDiskUsageMode()).toBe(true);
+    expect(text('.duplicates-folder-help')).toContain('one folder at a time');
+    expect(query('#duplicates-extensions')).toBeNull();
+    expect(query('#duplicates-min-size')).toBeNull();
+
+    // Adding a folder in disk-usage mode replaces the current selection.
+    await addFolder('/tmp/library');
+    expect(component.folders()).toEqual(['/tmp/library']);
+
+    wailsSpy.previewDuplicateScan.mockResolvedValue({
+      ...EMPTY_PLAN,
+      mode: 'diskUsage',
+      caps: {
+        ...EMPTY_PLAN.caps,
+        maxFiles: 500000,
+        maxNodes: 200000,
+        maxChildren: 100,
+      },
+      warnings: ['Sizes are apparent regular-file sizes.'],
+    });
+    wailsSpy.startDuplicateScan.mockResolvedValue({
+      success: true,
+      message: 'scan started',
+      scanId: 'scan_disk',
+    });
+    wailsSpy.getDuplicateScan.mockResolvedValue({
+      success: true,
+      message: 'scan found',
+      found: true,
+      scan: sampleScan({
+        scanId: 'scan_disk',
+        mode: 'diskUsage',
+        status: 'running',
+        success: false,
+        progress: { current: 0, total: 0, stage: 'walking', message: 'Measuring folders' },
+      }),
+    });
+
+    click('.duplicates-start');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(wailsSpy.startDuplicateScan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        directories: ['/tmp/library'],
+        mode: 'diskUsage',
+        minSizeBytes: 0,
+        extensions: [],
+        maxFiles: 500000,
+      }),
+    );
+    expect(text('.duplicates-plan')).toContain('Tree node cap');
+    expect(text('.duplicates-plan')).toContain('200,000');
+    expect(text('.duplicates-plan')).toContain('Children per folder');
+  });
+
+  it('rejects starting disk usage with more than one folder', async () => {
+    await open();
+    await addFolder('/tmp/photos');
+    await addFolder('/tmp/archive');
+    clickAll('.duplicates-mode')
+      .find((button) => (button.textContent ?? '').includes('Disk usage'))
+      ?.click();
+    detectChanges(fixture);
+
+    click('.duplicates-start');
+    await whenStable(fixture);
+    detectChanges(fixture);
+
+    expect(wailsSpy.startDuplicateScan).not.toHaveBeenCalled();
+    expect(text('.banner-danger')).toContain('one folder at a time');
+  });
+
+  it('renders the disk usage treemap, totals and history without cleanup', async () => {
+    wailsSpy.getDiskUsageChildren.mockResolvedValue({
+      success: true,
+      message: 'children listed',
+      path: '/tmp/library/photos',
+      children: [
+        {
+          path: '/tmp/library/photos/one.png',
+          name: 'one.png',
+          kind: 'file',
+          sizeBytes: 1024,
+          fileCount: 1,
+        },
+      ],
+      childCount: 1,
+    });
+    await open([
+      sampleScan({
+        scanId: 'scan_disk',
+        mode: 'diskUsage',
+        status: 'success',
+        totals: {
+          ...EMPTY_TOTALS,
+          filesScanned: 2,
+          bytesScanned: 2048,
+          foldersScanned: 2,
+        },
+        diskUsage: {
+          root: {
+            path: '/tmp/library',
+            name: 'library',
+            kind: 'directory',
+            sizeBytes: 2048,
+            fileCount: 2,
+            childCount: 2,
+            children: [
+              {
+                path: '/tmp/library/photos',
+                name: 'photos',
+                kind: 'directory',
+                sizeBytes: 1024,
+                fileCount: 1,
+                childCount: 1,
+              },
+              {
+                path: '/tmp/library/readme.txt',
+                name: 'readme.txt',
+                kind: 'file',
+                sizeBytes: 1024,
+                fileCount: 1,
+              },
+            ],
+          },
+          totalBytes: 2048,
+          totalFiles: 2,
+          totalFolders: 2,
+          maxNodes: 200000,
+          maxChildren: 100,
+        },
+      }),
+    ]);
+
+    expect(component.resultMode()).toBe('diskUsage');
+    expect(query('app-duplicates-treemap')).not.toBeNull();
+    expect(queryAll('rect.treemap-rect')).toHaveLength(2);
+    expect(text('app-duplicates-treemap')).toContain('/tmp/library');
+    expect(text('app-duplicates-treemap')).toContain('Read-only');
+    expect(query('.duplicates-cleanup')).toBeNull();
+    expect(
+      queryAll('.duplicates-stat dd').map((entry) => entry.textContent?.trim()),
+    ).toEqual(['2', '2 KB', '2']);
+
+    const historyRow = text('.duplicates-history-row');
+    expect(historyRow).toContain('2 files · 2 KB');
+
+    const photosRect = (queryAll('rect.treemap-rect') as unknown as SVGRectElement[]).find(
+      (rect) => rect.getAttribute('aria-label')?.startsWith('photos:') ?? false,
+    );
+    photosRect?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await whenStable(fixture);
+    detectChanges(fixture);
+    expect(wailsSpy.getDiskUsageChildren).toHaveBeenCalledWith('scan_disk', '/tmp/library/photos');
+    expect(text('app-duplicates-treemap')).toContain('/tmp/library/photos');
   });
 
   it('shows the byte sniff limit for the wrong-extension plan', async () => {

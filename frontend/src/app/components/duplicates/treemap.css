@@ -1,0 +1,338 @@
+:host {
+  display: block;
+}
+
+.treemap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.treemap-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.treemap-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.treemap-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.treemap-path {
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.treemap-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 0;
+  font-size: 0.6875rem;
+  color: var(--text-soft);
+}
+
+.treemap-current-size {
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.treemap-scan-total {
+  color: var(--muted);
+}
+
+.treemap-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.treemap-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 0.6875rem;
+  color: var(--muted);
+}
+
+.treemap-crumb {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  cursor: pointer;
+}
+
+button.treemap-crumb:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.treemap-crumb.is-current {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.treemap-crumb-sep {
+  color: var(--muted);
+}
+
+.treemap-banner,
+.treemap-loading {
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.6875rem;
+  line-height: 1.45;
+  color: var(--text-soft);
+  background: var(--surface-2);
+}
+
+.treemap-banner-warning {
+  border-color: var(--warning-line);
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.treemap-banner-info {
+  border-color: var(--info-line);
+  color: var(--info);
+  background: var(--info-soft);
+}
+
+.treemap-banner-danger {
+  border-color: var(--danger-line);
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.treemap-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 260px);
+  gap: 12px;
+  align-items: start;
+}
+
+.treemap-canvas-wrap {
+  min-width: 0;
+  min-height: 300px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.treemap-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1000 / 560;
+}
+
+.treemap-rect {
+  stroke: var(--surface-2);
+  stroke-width: 1.5;
+  fill: color-mix(in srgb, var(--muted) 24%, var(--surface-2));
+}
+
+.treemap-dir {
+  cursor: pointer;
+}
+
+.treemap-dir:hover,
+.treemap-dir:focus-visible {
+  stroke: var(--text);
+  stroke-width: 2.5;
+  outline: none;
+}
+
+.treemap-family-dir.treemap-depth-0 {
+  fill: color-mix(in srgb, var(--accent) 38%, var(--surface-2));
+}
+
+.treemap-family-dir.treemap-depth-1 {
+  fill: color-mix(in srgb, var(--info) 34%, var(--surface-2));
+}
+
+.treemap-family-dir.treemap-depth-2 {
+  fill: color-mix(in srgb, var(--success) 32%, var(--surface-2));
+}
+
+.treemap-family-dir.treemap-depth-3 {
+  fill: color-mix(in srgb, var(--warning) 32%, var(--surface-2));
+}
+
+.treemap-family-dir.treemap-depth-4 {
+  fill: color-mix(in srgb, var(--danger) 28%, var(--surface-2));
+}
+
+.treemap-family-image {
+  fill: color-mix(in srgb, var(--accent) 26%, var(--surface-2));
+}
+
+.treemap-family-video {
+  fill: color-mix(in srgb, var(--info) 30%, var(--surface-2));
+}
+
+.treemap-family-audio {
+  fill: color-mix(in srgb, var(--success) 26%, var(--surface-2));
+}
+
+.treemap-family-archive {
+  fill: color-mix(in srgb, var(--warning) 28%, var(--surface-2));
+}
+
+.treemap-family-pdf {
+  fill: color-mix(in srgb, var(--danger) 26%, var(--surface-2));
+}
+
+.treemap-family-document {
+  fill: color-mix(in srgb, var(--danger) 18%, var(--surface-2));
+}
+
+.treemap-family-code {
+  fill: color-mix(in srgb, var(--info) 18%, var(--surface-2));
+}
+
+.treemap-family-text {
+  fill: color-mix(in srgb, var(--text-soft) 20%, var(--surface-2));
+}
+
+.treemap-family-other {
+  fill: color-mix(in srgb, var(--muted) 24%, var(--surface-2));
+}
+
+.treemap-family-other-bucket {
+  fill: color-mix(in srgb, var(--warning) 20%, var(--surface-2));
+}
+
+.treemap-label {
+  fill: var(--text);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.treemap-empty {
+  min-height: 280px;
+  justify-content: center;
+}
+
+.treemap-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.treemap-side-title {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.treemap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 360px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.treemap-list-link,
+.treemap-list-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 0.6875rem;
+  text-align: left;
+}
+
+.treemap-list-link {
+  cursor: pointer;
+}
+
+.treemap-list-link:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.treemap-list-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.treemap-list-size {
+  color: var(--text);
+}
+
+.treemap-list-percent {
+  min-width: 38px;
+  color: var(--muted);
+  text-align: right;
+}
+
+.treemap-list-other {
+  border-top: 1px dashed var(--border);
+  margin-top: 2px;
+}
+
+.treemap-list-other .treemap-list-name {
+  color: var(--warning);
+}
+
+.treemap-note {
+  margin: 0;
+}
+
+@media (max-width: 820px) {
+  .treemap-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .treemap-list {
+    max-height: 240px;
+  }
+}

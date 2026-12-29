@@ -48,6 +48,7 @@ import { ClipboardService } from '../../services/clipboard.service';
 import { fileName, formatBytes, formatRelativeTime } from '../../utils/format';
 import { isTerminalJobStatus } from '../../utils/job-status';
 import type { TranslationKey } from '../../i18n';
+import { DuplicatesTreemap } from './treemap';
 
 export type DuplicateScanMode =
   | 'exact'
@@ -59,7 +60,8 @@ export type DuplicateScanMode =
   | 'emptyFolders'
   | 'temporaryFiles'
   | 'invalidSymlinks'
-  | 'badExtensions';
+  | 'badExtensions'
+  | 'diskUsage';
 
 export type CleanupKeepPolicy =
   | 'keepOldest'
@@ -135,6 +137,11 @@ export const DUPLICATE_MODE_OPTIONS: readonly ModeOption[] = [
     labelKey: 'duplicates.mode.badExtensions',
     hintKey: 'duplicates.mode.badExtensionsHint',
   },
+  {
+    id: 'diskUsage',
+    labelKey: 'duplicates.mode.diskUsage',
+    hintKey: 'duplicates.mode.diskUsageHint',
+  },
 ] as const;
 
 export const CLEANUP_KEEP_POLICY_OPTIONS: readonly {
@@ -161,7 +168,7 @@ export const CLEANUP_KEEP_POLICY_OPTIONS: readonly {
 @Component({
   selector: 'app-duplicates',
   standalone: true,
-  imports: [LucideDynamicIcon],
+  imports: [LucideDynamicIcon, DuplicatesTreemap],
   templateUrl: './duplicates.html',
   styleUrl: './duplicates.css',
 })
@@ -265,6 +272,7 @@ export class Duplicates implements OnInit, OnDestroy {
   readonly isBrokenMode = computed(() => this.mode() === 'brokenFiles');
   readonly isEmptyFoldersMode = computed(() => this.mode() === 'emptyFolders');
   readonly isBadExtensionsMode = computed(() => this.mode() === 'badExtensions');
+  readonly isDiskUsageMode = computed(() => this.mode() === 'diskUsage');
 
   readonly hasSelection = computed(
     () => this.selectedPaths().size > 0 || this.groupPolicies().size > 0,
@@ -327,6 +335,8 @@ export class Duplicates implements OnInit, OnDestroy {
   readonly badExtensions = computed<DuplicateScanBadExtension[]>(
     () => this.activeScan()?.badExtensions ?? [],
   );
+
+  readonly diskUsage = computed(() => this.activeScan()?.diskUsage ?? null);
 
   readonly warnings = computed(() => this.activeScan()?.warnings ?? []);
 
@@ -497,9 +507,14 @@ export class Duplicates implements OnInit, OnDestroy {
       return;
     }
 
-    this.folders.update((folders) =>
-      folders.includes(directory) ? folders : [...folders, directory],
-    );
+    if (this.isDiskUsageMode()) {
+      // A treemap has one root folder; picking another replaces the current.
+      this.folders.set([directory]);
+    } else {
+      this.folders.update((folders) =>
+        folders.includes(directory) ? folders : [...folders, directory],
+      );
+    }
     this.formError.set('');
     this.schedulePlan();
   }
@@ -1243,6 +1258,14 @@ export class Duplicates implements OnInit, OnDestroy {
         return this.i18n.t('duplicates.history.badExtensionsSummary', {
           count: (scan.badExtensions ?? []).length,
         });
+      case 'diskUsage':
+        if (!scan.diskUsage || scan.diskUsage.totalFiles === 0) {
+          return this.i18n.t('duplicates.history.diskUsageEmpty');
+        }
+        return this.i18n.t('duplicates.history.diskUsageSummary', {
+          files: scan.diskUsage.totalFiles,
+          size: formatBytes(scan.diskUsage.totalBytes),
+        });
       default:
         if (scan.totals.groups === 0) {
           return this.i18n.t('duplicates.history.noGroups');
@@ -1338,10 +1361,18 @@ export class Duplicates implements OnInit, OnDestroy {
       return null;
     }
 
+    const diskUsage = this.isDiskUsageMode();
+    if (diskUsage && this.folders().length > 1) {
+      if (requireFolders) {
+        this.formError.set(this.i18n.t('duplicates.error.diskUsageOneFolder'));
+      }
+      return null;
+    }
+
     const minRaw = this.minSizeKiB().trim();
     const defaultMinKiB = this.isExactMode() ? DUPLICATES_DEFAULT_MIN_SIZE_KIB : 0;
-    let minKiB = defaultMinKiB;
-    if (minRaw.length > 0) {
+    let minKiB = diskUsage ? 0 : defaultMinKiB;
+    if (!diskUsage && minRaw.length > 0) {
       if (!/^\d+$/.test(minRaw) || Number(minRaw) < 0) {
         if (requireFolders) {
           this.formError.set(this.i18n.t('duplicates.error.minSize'));
@@ -1374,8 +1405,8 @@ export class Duplicates implements OnInit, OnDestroy {
     const request: DuplicateScanRequest = {
       directories: [...this.folders()],
       recursive: this.recursive(),
-      minSizeBytes: minKiB * 1024,
-      extensions: this.parseExtensions(this.extensionsText()),
+      minSizeBytes: diskUsage ? 0 : minKiB * 1024,
+      extensions: diskUsage ? [] : this.parseExtensions(this.extensionsText()),
       maxFiles,
     };
 
@@ -1570,6 +1601,7 @@ function normalizeMode(mode: string | undefined): DuplicateScanMode | null {
     case 'temporaryFiles':
     case 'invalidSymlinks':
     case 'badExtensions':
+    case 'diskUsage':
       return mode;
     default:
       return null;

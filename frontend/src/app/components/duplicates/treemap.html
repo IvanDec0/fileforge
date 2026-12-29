@@ -1,0 +1,236 @@
+@if (current(); as folder) {
+  <section class="treemap" aria-labelledby="duplicates-treemap-title">
+    <header class="treemap-head">
+      <div class="treemap-head-copy">
+        <h3 id="duplicates-treemap-title" class="treemap-title">
+          {{ i18n.t('duplicates.treemap.title') }}
+        </h3>
+        <p class="treemap-path mono" [title]="folder.path">{{ folder.path }}</p>
+        <p class="treemap-meta">
+          <span class="treemap-current-size mono">
+            {{ formatBytes(folder.sizeBytes) }}
+          </span>
+          <span class="badge badge-neutral">
+            {{ filesLabel(folder.fileCount) }}
+          </span>
+          @if (scanTotalSummary(); as total) {
+            <span class="treemap-scan-total">
+              {{ i18n.t('duplicates.treemap.scanTotal', { summary: total }) }}
+            </span>
+          }
+        </p>
+      </div>
+      <div class="treemap-nav">
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm treemap-root"
+          [disabled]="!canGoUp()"
+          [attr.aria-label]="i18n.t('duplicates.treemap.root')"
+          [title]="i18n.t('duplicates.treemap.root')"
+          (click)="goToRoot()"
+        >
+          <svg
+            [lucideIcon]="rootIcon"
+            [size]="14"
+            [strokeWidth]="1.75"
+            aria-hidden="true"
+          ></svg>
+          {{ i18n.t('duplicates.treemap.rootLabel') }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm treemap-up"
+          [disabled]="!canGoUp()"
+          [attr.aria-label]="i18n.t('duplicates.treemap.up')"
+          [title]="i18n.t('duplicates.treemap.up')"
+          (click)="goUp()"
+        >
+          <svg
+            [lucideIcon]="upIcon"
+            [size]="14"
+            [strokeWidth]="1.75"
+            aria-hidden="true"
+          ></svg>
+          {{ i18n.t('duplicates.treemap.upLabel') }}
+        </button>
+      </div>
+    </header>
+
+    <nav
+      class="treemap-breadcrumb"
+      [attr.aria-label]="i18n.t('duplicates.treemap.breadcrumbLabel')"
+    >
+      @for (crumb of trail(); track crumb.path; let index = $index; let last = $last) {
+        @if (index > 0) {
+          <span class="treemap-crumb-sep" aria-hidden="true">/</span>
+        }
+        @if (last) {
+          <span
+            class="treemap-crumb is-current mono"
+            aria-current="location"
+            [title]="crumb.path"
+          >{{ crumb.name }}</span>
+        } @else {
+          <button
+            type="button"
+            class="treemap-crumb mono"
+            [title]="crumb.path"
+            [attr.aria-label]="i18n.t('duplicates.treemap.crumb', { name: crumb.name })"
+            (click)="goToCrumb(index)"
+          >{{ crumb.name }}</button>
+        }
+      }
+    </nav>
+
+    @if (diskUsage()?.partial) {
+      <p class="treemap-banner treemap-banner-warning" role="status">
+        {{ i18n.t('duplicates.treemap.partial') }}
+      </p>
+    }
+    @if (error(); as message) {
+      <p class="treemap-banner treemap-banner-danger" role="alert">
+        {{ message }}
+      </p>
+    }
+    @if (loading()) {
+      <p class="treemap-loading" role="status">
+        {{ i18n.t('duplicates.treemap.loading') }}
+      </p>
+    }
+    @if (folder.truncated) {
+      <p class="treemap-banner treemap-banner-info" role="status">
+        {{
+          i18n.t('duplicates.treemap.truncated', {
+            shown: folder.children.length,
+            other: folder.otherChildren,
+            size: formatBytes(folder.otherBytes),
+          })
+        }}
+      </p>
+    }
+
+    <div class="treemap-body">
+      <div class="treemap-canvas-wrap" [attr.aria-busy]="loading()">
+        @if (cells().length > 0) {
+          <svg
+            class="treemap-canvas"
+            [attr.viewBox]="viewBox"
+            role="img"
+            [attr.aria-label]="i18n.t('duplicates.treemap.svgLabel', { path: folder.path })"
+          >
+            @for (cell of cells(); track cell.key) {
+              <rect
+                [class]="cell.className"
+                [attr.x]="cell.x"
+                [attr.y]="cell.y"
+                [attr.width]="cell.width"
+                [attr.height]="cell.height"
+                [attr.role]="cell.directory ? 'button' : 'img'"
+                [attr.tabindex]="cell.directory ? 0 : null"
+                [attr.aria-label]="cell.tooltip"
+                (click)="onCellClick(cell)"
+                (keydown.enter)="onCellActivate($event, cell)"
+                (keydown.space)="onCellActivate($event, cell)"
+              >
+                <title>{{ cell.tooltip }}</title>
+              </rect>
+              @if (cell.showLabel) {
+                <text
+                  class="treemap-label mono"
+                  [attr.x]="cell.x + 6"
+                  [attr.y]="cell.y + 15"
+                  aria-hidden="true"
+                >{{ cell.shortLabel }}</text>
+              }
+            }
+          </svg>
+        } @else {
+          <div class="empty-state treemap-empty">
+            <svg
+              [lucideIcon]="folderIcon"
+              [size]="22"
+              [strokeWidth]="1.5"
+              aria-hidden="true"
+            ></svg>
+            <strong>
+              {{
+                folder.children.length === 0
+                  ? i18n.t('duplicates.treemap.emptyFolder')
+                  : i18n.t('duplicates.treemap.zeroSize')
+              }}
+            </strong>
+          </div>
+        }
+      </div>
+
+      <aside
+        class="treemap-sidebar"
+        [attr.aria-label]="i18n.t('duplicates.treemap.childrenTitle')"
+      >
+        <h4 class="treemap-side-title">
+          {{ i18n.t('duplicates.treemap.childrenTitle') }}
+        </h4>
+        @if (folder.children.length === 0) {
+          <p class="field-help">{{ i18n.t('duplicates.treemap.emptyFolder') }}</p>
+        } @else {
+          <ul class="treemap-list">
+            @for (child of folder.children; track child.path) {
+              <li class="treemap-list-row">
+                @if (isDirectory(child)) {
+                  <button
+                    type="button"
+                    class="treemap-list-link"
+                    [title]="child.path"
+                    [attr.aria-label]="i18n.t('duplicates.treemap.drill', { name: child.name })"
+                    (click)="drillInto(child)"
+                  >
+                    <span class="treemap-list-name mono">{{ child.name }}</span>
+                    <span class="treemap-list-size mono">
+                      {{ formatBytes(child.sizeBytes) }}
+                    </span>
+                    <span class="treemap-list-percent mono">
+                      {{ percentLabel(child.sizeBytes, folder.sizeBytes) }}
+                    </span>
+                  </button>
+                } @else {
+                  <span class="treemap-list-item" [title]="child.path">
+                    <span class="treemap-list-name mono">{{ child.name }}</span>
+                    <span class="treemap-list-size mono">
+                      {{ formatBytes(child.sizeBytes) }}
+                    </span>
+                    <span class="treemap-list-percent mono">
+                      {{ percentLabel(child.sizeBytes, folder.sizeBytes) }}
+                    </span>
+                  </span>
+                }
+              </li>
+            }
+            @if (folder.truncated && folder.otherChildren > 0) {
+              <li class="treemap-list-row treemap-list-other">
+                <span class="treemap-list-item">
+                  <span class="treemap-list-name">
+                    {{
+                      i18n.t('duplicates.treemap.otherLabel', {
+                        count: folder.otherChildren,
+                      })
+                    }}
+                  </span>
+                  <span class="treemap-list-size mono">
+                    {{ formatBytes(folder.otherBytes) }}
+                  </span>
+                  <span class="treemap-list-percent mono">
+                    {{ percentLabel(folder.otherBytes, folder.sizeBytes) }}
+                  </span>
+                </span>
+              </li>
+            }
+          </ul>
+        }
+      </aside>
+    </div>
+
+    <p class="treemap-note field-help">
+      {{ i18n.t('duplicates.treemap.note') }}
+    </p>
+  </section>
+}

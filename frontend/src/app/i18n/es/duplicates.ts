@@ -306,4 +306,50 @@ export const duplicatesEs = {
   'duplicates.status.failed': 'Fallido',
   'duplicates.status.cancelled': 'Cancelado',
   'duplicates.status.interrupted': 'Interrumpido',
+  'duplicates.mode.diskUsage': 'Uso de disco',
+  'duplicates.mode.diskUsageHint':
+    'Mapa de árbol de solo lectura con los tamaños de carpeta. Los tamaños son tamaños aparentes de archivo; los enlaces duros se cuentan una vez por ruta y los enlaces simbólicos nunca se siguen.',
+  'duplicates.form.diskUsageFolderHelp':
+    'Uso de disco analiza una carpeta a la vez. Agregar otra carpeta reemplaza la actual.',
+  'duplicates.error.diskUsageOneFolder':
+    'Uso de disco analiza una carpeta a la vez. Quita las carpetas adicionales para continuar.',
+  'duplicates.plan.maxNodes': 'Límite de nodos del árbol',
+  'duplicates.plan.maxChildren': 'Hijos por carpeta',
+  'duplicates.history.diskUsageSummary': '{files} archivos · {size}',
+  'duplicates.history.diskUsageEmpty': 'Sin archivos medidos',
+  'duplicates.empty.diskUsageTitle': 'Sin datos de uso de disco',
+  'duplicates.empty.diskUsageBody':
+    'El análisis terminó sin datos para el mapa de árbol. Ejecuta el análisis de nuevo.',
+  'duplicates.treemap.title': 'Uso de disco',
+  'duplicates.treemap.breadcrumbLabel': 'Ruta de carpetas',
+  'duplicates.treemap.svgLabel': 'Mapa de árbol de tamaño de la carpeta {path}',
+  'duplicates.treemap.tooltip': '{name}: {size} ({percent} de la carpeta)',
+  'duplicates.treemap.otherLabel': 'Otros ({count})',
+  'duplicates.treemap.otherTooltip':
+    'Otros: {count} elementos más · {size} ({percent} de la carpeta)',
+  'duplicates.treemap.note':
+    'Solo lectura: los tamaños son tamaños aparentes de archivo; los enlaces duros se cuentan una vez por ruta; los enlaces simbólicos nunca se siguen.',
+  'duplicates.treemap.partial':
+    'El análisis alcanzó un límite y es parcial; algunos archivos o carpetas no se midieron.',
+  'duplicates.treemap.truncated':
+    'Se muestran los {shown} hijos más grandes; {other} más se agrupan como otros ({size}).',
+  'duplicates.treemap.emptyFolder': 'Esta carpeta no tiene archivos medidos.',
+  'duplicates.treemap.zeroSize':
+    'Esta carpeta solo contiene archivos de 0 bytes.',
+  'duplicates.treemap.up': 'Subir una carpeta',
+  'duplicates.treemap.upLabel': 'Subir',
+  'duplicates.treemap.root': 'Carpeta raíz',
+  'duplicates.treemap.rootLabel': 'Raíz',
+  'duplicates.treemap.crumb': 'Ir a {name}',
+  'duplicates.treemap.childrenTitle': 'Hijos más grandes',
+  'duplicates.treemap.drill': 'Abrir {name}',
+  'duplicates.treemap.loading': 'Cargando carpeta…',
+  'duplicates.treemap.scanTotal': 'Total del análisis: {summary}',
+  'duplicates.treemap.error.children': 'No se pudo cargar esta carpeta.',
+  'duplicates.treemap.error.scanNotFound':
+    'El análisis ya no está disponible. Ejecuta un análisis de uso de disco nuevo.',
+  'duplicates.treemap.error.scanNotReady':
+    'Los datos de uso de disco aún no están listos.',
+  'duplicates.treemap.error.invalidPath':
+    'Esa carpeta no forma parte de este análisis.',
 } as const;

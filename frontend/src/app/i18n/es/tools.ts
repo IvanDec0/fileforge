@@ -328,6 +328,21 @@ export const toolsEs = {
   'tools.tool.files.rename.description':
     'Renombra archivos en el lugar con una plantilla, contadores y tokens de metadatos.',
 
+  'tools.tool.files.shred.name': 'Borrado seguro',
+  'tools.tool.files.shred.navName': 'Borrar',
+  'tools.tool.files.shred.description':
+    'Sobrescribe, trunca y elimina archivos regulares en el lugar con confirmación bloqueante; rechaza enlaces simbólicos y carpetas.',
+
+  'tools.tool.files.encrypt.name': 'Cifrar archivo',
+  'tools.tool.files.encrypt.navName': 'Cifrar',
+  'tools.tool.files.encrypt.description':
+    'Cifra archivos con age usando una frase de contraseña o una clave pública X25519.',
+
+  'tools.tool.files.decrypt.name': 'Descifrar archivo',
+  'tools.tool.files.decrypt.navName': 'Descifrar',
+  'tools.tool.files.decrypt.description':
+    'Descifra archivos age con una frase de contraseña o un archivo de identidad age local.',
+
   'tools.tool.pdf.to_images.name': 'PDF a imágenes',
   'tools.tool.pdf.to_images.navName': 'A imágenes',
   'tools.tool.pdf.to_images.description':

@@ -19,8 +19,11 @@ import { docMdToPdfEs } from './doc-md-to-pdf';
 import { docToMarkdownEs } from './doc-to-markdown';
 import { documentEditorEs } from './document-editor';
 import { duplicatesEs } from './duplicates';
+import { fileDecryptEs } from './file-decrypt';
 import { fileDropEs } from './file-drop';
+import { fileEncryptEs } from './file-encrypt';
 import { fileQueueEs } from './file-queue';
+import { fileShredEs } from './file-shred';
 import { globalDropEs } from './global-drop';
 import { homeEs } from './home';
 import { imageAnnotateEs } from './image-annotate';
@@ -153,6 +156,9 @@ export const es: Record<TranslationKey, DictionaryValue> = {
   ...recipeRunEs,
   ...fileDropEs,
   ...fileQueueEs,
+  ...fileShredEs,
+  ...fileEncryptEs,
+  ...fileDecryptEs,
   ...outputPlanEs,
   ...presetBarEs,
   ...jobCardEs,

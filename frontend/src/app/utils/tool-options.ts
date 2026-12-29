@@ -49,6 +49,9 @@ export const NON_REMEMBERED_TOOL_IDS: ReadonlySet<string> = new Set([
   'tool.pdf.sign',
   'tool.files.archive',
   'tool.files.extract',
+  'tool.files.shred',
+  'tool.files.encrypt',
+  'tool.files.decrypt',
 ]);
 
 export interface ToolOptionsStore<T extends Record<string, unknown>> {

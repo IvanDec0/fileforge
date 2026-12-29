@@ -201,6 +201,24 @@ describe('createToolOptions', () => {
     redactStore.save({ terms: 'SECRET', regions: '1,10,20,30,40' });
     expect(localStorage.getItem('ff-tool-options:tool.pdf.redact')).toBeNull();
     expect(redactStore.restore()).toEqual({ terms: '', regions: '' });
+
+    for (const toolId of [
+      'tool.files.shred',
+      'tool.files.encrypt',
+      'tool.files.decrypt',
+    ]) {
+      const store = createToolOptions<{ password: string; passes: number }>(
+        TestBed.inject(PreferencesService),
+        {
+          toolId,
+          schemaVersion: 1,
+          defaults: () => ({ password: '', passes: 1 }),
+        },
+      );
+      store.save({ password: 'sentinel-age-secret', passes: 2 });
+      expect(localStorage.getItem(`ff-tool-options:${toolId}`)).toBeNull();
+      expect(store.restore()).toEqual({ password: '', passes: 1 });
+    }
   });
 
   it('keeps each tool isolated and clears only its own document', () => {

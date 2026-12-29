@@ -78,6 +78,9 @@ export const resultCardEs = {
   'resultCard.verb.exported': 'exportados',
   'resultCard.verb.renamed': 'renombrados',
   'resultCard.verb.scrubbed': 'limpiados',
+  'resultCard.verb.shredded': 'destruidos',
+  'resultCard.verb.encrypted': 'cifrados',
+  'resultCard.verb.decrypted': 'descifrados',
   'resultCard.runAgain': 'Ejecutar de nuevo',
   'resultCard.runAgain.aria':
     'Ejecutar este trabajo otra vez con las mismas entradas y opciones',

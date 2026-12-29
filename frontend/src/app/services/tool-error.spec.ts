@@ -276,6 +276,66 @@ describe('describeToolError', () => {
     expect(verify.action).toBe('none');
   });
 
+  it('maps shred and age codes to deterministic recovery copy', () => {
+    const wrongPassphrase = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_DECRYPT_WRONG_PASSWORD',
+      message: 'wrong passphrase',
+    });
+    expect(wrongPassphrase.kind).toBe('wrongPassphrase');
+    expect(wrongPassphrase.action).toBe('none');
+
+    const wrongIdentity = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_DECRYPT_WRONG_IDENTITY',
+      message: 'wrong identity',
+    });
+    expect(wrongIdentity.kind).toBe('wrongIdentity');
+
+    const invalidIdentity = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_DECRYPT_IDENTITY_NOT_FOUND',
+      message: 'missing identity',
+    });
+    expect(invalidIdentity.kind).toBe('invalidIdentity');
+
+    const tampered = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_DECRYPT_TAMPERED',
+      message: 'corrupt payload',
+    });
+    expect(tampered.kind).toBe('tamperedInput');
+    expect(tampered.action).toBe('none');
+
+    const confirm = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_SHRED_CONFIRM_REQUIRED',
+      message: 'confirm first',
+    });
+    expect(confirm.kind).toBe('shredConfirmRequired');
+
+    const refused = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_SHRED_SYMLINK_REFUSED',
+      message: 'symlink refused',
+    });
+    expect(refused.kind).toBe('shredRefused');
+
+    const options = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'FILES_ENCRYPT_RECIPIENT_INVALID',
+      message: 'bad recipient',
+    });
+    expect(options.kind).toBe('invalidOptions');
+
+    const verify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'FILES_ENCRYPT_VERIFY_FAILED',
+      message: 'verify failed',
+    });
+    expect(verify.kind).toBe('unclassified');
+  });
+
   it('maps cancellation codes', () => {
     const copy = describeToolError({
       code: 'CANCELLED_BY_USER',

@@ -1,0 +1,23 @@
+:host {
+  display: block;
+}
+
+.decrypt-banner {
+  align-items: flex-start;
+  margin-top: 14px;
+}
+
+.decrypt-banner span {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.decrypt-warning {
+  align-items: flex-start;
+}
+
+.decrypt-warning .banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

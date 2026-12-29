@@ -30,6 +30,12 @@ export type ToolErrorKind =
   | 'redactionNoMatches'
   | 'redactionUnsupported'
   | 'redactionOptionalContent'
+  | 'wrongPassphrase'
+  | 'wrongIdentity'
+  | 'invalidIdentity'
+  | 'tamperedInput'
+  | 'shredConfirmRequired'
+  | 'shredRefused'
   | 'invalidOptions'
   | 'invalidInput'
   | 'unclassified'
@@ -202,6 +208,52 @@ const REDACTION_OPTIONAL_CONTENT: ToolErrorSeed = {
   action: 'none',
 };
 
+const WRONG_PASSPHRASE: ToolErrorSeed = {
+  kind: 'wrongPassphrase',
+  title: 'The passphrase is incorrect.',
+  description:
+    'This file was not encrypted with that passphrase. Enter the right passphrase and try again.',
+  action: 'none',
+};
+
+const WRONG_IDENTITY: ToolErrorSeed = {
+  kind: 'wrongIdentity',
+  title: 'The identity file does not match.',
+  description:
+    'Choose the age identity file that matches the recipient of this file.',
+  action: 'none',
+};
+
+const INVALID_IDENTITY: ToolErrorSeed = {
+  kind: 'invalidIdentity',
+  title: "That identity file can't be used.",
+  description: 'Choose a file containing an age secret key (AGE-SECRET-KEY-...).',
+  action: 'none',
+};
+
+const TAMPERED_INPUT: ToolErrorSeed = {
+  kind: 'tamperedInput',
+  title: 'The encrypted file is damaged or was modified.',
+  description: 'age authentication failed. Restore an intact copy and try again.',
+  action: 'none',
+};
+
+const SHRED_CONFIRM_REQUIRED: ToolErrorSeed = {
+  kind: 'shredConfirmRequired',
+  title: 'Confirm before shredding.',
+  description:
+    'Review the preview and confirm the irreversible overwrite before running.',
+  action: 'none',
+};
+
+const SHRED_REFUSED: ToolErrorSeed = {
+  kind: 'shredRefused',
+  title: 'This file cannot be shredded safely.',
+  description:
+    'Shred only accepts regular files; symbolic links and folders are refused untouched.',
+  action: 'none',
+};
+
 const INVALID_OPTIONS: ToolErrorSeed = {
   kind: 'invalidOptions',
   title: 'Check the inputs and options.',
@@ -314,6 +366,20 @@ const REDACTION_NO_MATCHES_CODES = ['PDF_REDACT_NO_MATCHES'];
 const REDACTION_UNSUPPORTED_CODES = ['PDF_REDACT_UNSUPPORTED'];
 const REDACTION_OPTIONAL_CONTENT_CODES = ['PDF_REDACT_OPTIONAL_CONTENT'];
 const REDACTION_VERIFY_FAILED_CODES = ['PDF_REDACT_VERIFY_FAILED'];
+const WRONG_PASSPHRASE_CODES = ['FILES_DECRYPT_WRONG_PASSWORD'];
+const WRONG_IDENTITY_CODES = ['FILES_DECRYPT_WRONG_IDENTITY'];
+const INVALID_IDENTITY_CODES = [
+  'FILES_DECRYPT_IDENTITY_INVALID',
+  'FILES_DECRYPT_IDENTITY_NOT_FOUND',
+  'FILES_DECRYPT_IDENTITY_REQUIRED',
+];
+const TAMPERED_INPUT_CODES = ['FILES_DECRYPT_TAMPERED'];
+const SHRED_CONFIRM_REQUIRED_CODES = ['FILES_SHRED_CONFIRM_REQUIRED'];
+const SHRED_REFUSED_CODES = [
+  'FILES_SHRED_SYMLINK_REFUSED',
+  'FILES_SHRED_DIRECTORY_REFUSED',
+  'FILES_SHRED_NOT_REGULAR',
+];
 const INVALID_OPTIONS_CODES = [
   'IMAGE_COMPARE_INPUT_COUNT',
   'IMAGE_COMPARE_THRESHOLD_INVALID',
@@ -321,14 +387,36 @@ const INVALID_OPTIONS_CODES = [
   'PDF_PAGE_LABELS_INVALID_OPTIONS',
   'PDF_PAGE_LABELS_INVALID_RANGES',
   'PDF_PAGE_LABELS_PAGE_OUT_OF_BOUNDS',
+  'FILES_SHRED_OPTION_INVALID',
+  'FILES_SHRED_PASSES_INVALID',
+  'FILES_ENCRYPT_MODE_INVALID',
+  'FILES_ENCRYPT_OPTION_INVALID',
+  'FILES_ENCRYPT_PASSWORD_REQUIRED',
+  'FILES_ENCRYPT_RECIPIENT_REQUIRED',
+  'FILES_ENCRYPT_RECIPIENT_INVALID',
+  'FILES_DECRYPT_MODE_INVALID',
+  'FILES_DECRYPT_OPTION_INVALID',
+  'FILES_DECRYPT_PASSWORD_REQUIRED',
 ];
 const INVALID_INPUT_CODES = [
   'IMAGE_COMPARE_INPUT_INVALID',
   'PDF_PAGE_LABELS_INVALID_INPUT',
+  'FILES_SHRED_INPUT_REQUIRED',
+  'FILES_SHRED_DUPLICATE_INPUT',
+  'FILES_SHRED_PLAN_STALE',
+  'FILES_SHRED_PLAN_MISMATCH',
+  'FILES_SHRED_SOURCE_CHANGED',
+  'FILES_ENCRYPT_INPUT_REQUIRED',
+  'FILES_ENCRYPT_INPUT_INVALID',
+  'FILES_DECRYPT_INPUT_REQUIRED',
+  'FILES_DECRYPT_INPUT_INVALID',
 ];
 const NEW_TOOL_VERIFY_FAILED_CODES = [
   'IMAGE_COMPARE_VERIFY_FAILED',
   'PDF_PAGE_LABELS_VERIFY_FAILED',
+  'FILES_SHRED_VERIFY_FAILED',
+  'FILES_ENCRYPT_VERIFY_FAILED',
+  'FILES_DECRYPT_VERIFY_FAILED',
 ];
 
 function globMatch(value: string, pattern: string): boolean {
@@ -402,6 +490,24 @@ function seedForCode(code: string): ToolErrorSeed | null {
   }
   if (matchesAny(code, INVALID_INPUT_CODES)) {
     return INVALID_INPUT;
+  }
+  if (matchesAny(code, WRONG_PASSPHRASE_CODES)) {
+    return WRONG_PASSPHRASE;
+  }
+  if (matchesAny(code, WRONG_IDENTITY_CODES)) {
+    return WRONG_IDENTITY;
+  }
+  if (matchesAny(code, INVALID_IDENTITY_CODES)) {
+    return INVALID_IDENTITY;
+  }
+  if (matchesAny(code, TAMPERED_INPUT_CODES)) {
+    return TAMPERED_INPUT;
+  }
+  if (matchesAny(code, SHRED_CONFIRM_REQUIRED_CODES)) {
+    return SHRED_CONFIRM_REQUIRED;
+  }
+  if (matchesAny(code, SHRED_REFUSED_CODES)) {
+    return SHRED_REFUSED;
   }
   if (matchesAny(code, NEW_TOOL_VERIFY_FAILED_CODES)) {
     return UNCLASSIFIED;

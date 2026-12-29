@@ -69,5 +69,23 @@ export const toolErrorEn = {
   'toolError.invalidInput.title': "That file can't be used.",
   'toolError.invalidInput.description':
     'Check that the file is valid and matches what the tool expects.',
+  'toolError.wrongPassphrase.title': 'The passphrase is incorrect.',
+  'toolError.wrongPassphrase.description':
+    'This file was not encrypted with that passphrase. Enter the right passphrase and try again.',
+  'toolError.wrongIdentity.title': 'The identity file does not match.',
+  'toolError.wrongIdentity.description':
+    'Choose the age identity file that matches the recipient of this file.',
+  'toolError.invalidIdentity.title': "That identity file can't be used.",
+  'toolError.invalidIdentity.description':
+    'Choose a file containing an age secret key (AGE-SECRET-KEY-...).',
+  'toolError.tamperedInput.title': 'The encrypted file is damaged or was modified.',
+  'toolError.tamperedInput.description':
+    'age authentication failed. Restore an intact copy and try again.',
+  'toolError.shredConfirmRequired.title': 'Confirm before shredding.',
+  'toolError.shredConfirmRequired.description':
+    'Review the preview and confirm the irreversible overwrite before running.',
+  'toolError.shredRefused.title': 'This file cannot be shredded safely.',
+  'toolError.shredRefused.description':
+    'Shred only accepts regular files; symbolic links and folders are refused untouched.',
   'toolError.generic.title': 'Something went wrong.',
 } as const;

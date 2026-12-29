@@ -16,8 +16,11 @@ import { docMdToPdfEn } from './doc-md-to-pdf';
 import { docToMarkdownEn } from './doc-to-markdown';
 import { documentEditorEn } from './document-editor';
 import { duplicatesEn } from './duplicates';
+import { fileDecryptEn } from './file-decrypt';
 import { fileDropEn } from './file-drop';
+import { fileEncryptEn } from './file-encrypt';
 import { fileQueueEn } from './file-queue';
+import { fileShredEn } from './file-shred';
 import { globalDropEn } from './global-drop';
 import { homeEn } from './home';
 import { imageAnnotateEn } from './image-annotate';
@@ -150,6 +153,9 @@ export const en = {
   ...recipeRunEn,
   ...fileDropEn,
   ...fileQueueEn,
+  ...fileShredEn,
+  ...fileEncryptEn,
+  ...fileDecryptEn,
   ...outputPlanEn,
   ...presetBarEn,
   ...jobCardEn,

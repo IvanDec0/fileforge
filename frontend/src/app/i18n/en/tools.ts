@@ -330,6 +330,21 @@ export const toolsEn = {
   'tools.tool.files.rename.description':
     'Rename files in place with a template, counters and metadata tokens.',
 
+  'tools.tool.files.shred.name': 'Secure Shred',
+  'tools.tool.files.shred.navName': 'Shred',
+  'tools.tool.files.shred.description':
+    'Overwrite, truncate and remove regular files in place with a blocking confirmation; refuses symlinks and folders.',
+
+  'tools.tool.files.encrypt.name': 'Encrypt File',
+  'tools.tool.files.encrypt.navName': 'Encrypt',
+  'tools.tool.files.encrypt.description':
+    'Encrypt files with age using a passphrase or an X25519 public key.',
+
+  'tools.tool.files.decrypt.name': 'Decrypt File',
+  'tools.tool.files.decrypt.navName': 'Decrypt',
+  'tools.tool.files.decrypt.description':
+    'Decrypt age files with a passphrase or a local age identity file.',
+
   'tools.tool.pdf.to_images.name': 'PDF to Images',
   'tools.tool.pdf.to_images.navName': 'To images',
   'tools.tool.pdf.to_images.description':

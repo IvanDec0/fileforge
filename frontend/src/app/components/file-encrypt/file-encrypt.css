@@ -1,0 +1,27 @@
+:host {
+  display: block;
+}
+
+.encrypt-banner {
+  align-items: flex-start;
+  margin-top: 14px;
+}
+
+.encrypt-banner span {
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.encrypt-warning {
+  align-items: flex-start;
+}
+
+.encrypt-warning .banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.encrypt-error {
+  color: var(--danger, var(--text));
+}

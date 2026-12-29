@@ -280,6 +280,16 @@ describe('GlobalDrop', () => {
     ).toBeNull();
   });
 
+  it('recommends the decrypt tool for age files', () => {
+    show(['/tmp/secret.txt.age']);
+
+    expect(cardNames()).toEqual(['Decrypt File']);
+    expect(text('.drop-files-types')).toBe('AGE');
+    expect(
+      fixture.nativeElement.querySelector('.drop-files-warning'),
+    ).toBeNull();
+  });
+
   it('combines the relevant tools for mixed file types', () => {
     show(['/tmp/photo.png', '/tmp/one.pdf', '/tmp/notes.md', '/tmp/clip.mp4']);
 

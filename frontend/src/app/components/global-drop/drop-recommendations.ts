@@ -65,7 +65,8 @@ export function isSupportedDropPath(path: string): boolean {
     DOCUMENT_EXTENSIONS.has(extension) ||
     ARCHIVE_EXTENSIONS.has(extension) ||
     extension === 'pdf' ||
-    extension === 'ffdoc'
+    extension === 'ffdoc' ||
+    extension === 'age'
   );
 }
 
@@ -117,6 +118,7 @@ export function recommendDropTools(
   let docxCount = 0;
   let archiveCount = 0;
   let ffdocCount = 0;
+  let ageCount = 0;
 
   for (const path of paths) {
     const extension = extensionOf(path);
@@ -139,6 +141,8 @@ export function recommendDropTools(
       pdfCount += 1;
     } else if (extension === 'ffdoc') {
       ffdocCount += 1;
+    } else if (extension === 'age') {
+      ageCount += 1;
     }
   }
 
@@ -233,6 +237,10 @@ export function recommendDropTools(
 
   if (ffdocCount > 0) {
     routes.add('/document-editor');
+  }
+
+  if (ageCount > 0) {
+    routes.add('/file-decrypt');
   }
 
   const candidates = tools.some((tool) => tool.route === DOCUMENT_EDITOR_TOOL.route)

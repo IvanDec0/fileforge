@@ -13,7 +13,7 @@ Insights, the dashboard in the navigation rail, reads a bounded local aggregate 
 | Image | Convert (PNG/JPG/WebP/AVIF; reads HEIC/HEIF), Crop, Annotate (text, arrow, box, blur, redact), Compress to target size (AVIF output; HEIC input), Resize (presets, percent, exact; AVIF output; HEIC input), Watermark (text/logo), OCR, Remove background, Upscale 2x/4x, Anonymize faces (blur/mosaic), Compare (two images: pixel metrics, size-mismatch report, report.json and diff PNG) — single and batch (Compare is single-pair) |
 | PDF | Merge (explicit order), Split (pages, ranges, page count or bookmarks), Crop (presets or margins), Optimize (compression + metadata), OCR (searchable PDF + text sidecar), Stamp (page numbers, Bates, watermark, image), N-up and booklet imposition, Forms (list/fill/lock, JSON and CSV), Protect (AES-128/256, decrypt, permissions), Flatten (field lock, visual annotation flatten), Conformance (PDF/A and PDF/UA readiness, optional veraPDF), PDF/A Converter (PDF/A-1b/2b/3b via Ghostscript, validated with readiness and veraPDF), Repair (bounded go-pdfgen recovery with optional Ghostscript fallback), E-Invoice (Factur-X/ZUGFeRD CII profile and arithmetic), Sign (PAdES B-B with a local PKCS#12 or PEM certificate, invisible or visible), Verify Signature (per-signature validity, coverage, warnings and optional trust bundle), Compare (two PDFs: line text diff, visual pixel metrics, report.json and diff PNGs), Redact (true content redaction of terms, regexes and page regions with preview, verification and optional pdftotext cross-check), Page Labels (set or clear viewer numbering with roman/alpha/decimal styles, prefixes and start numbers), Images → PDF, PDF → DOCX, Pages → PNG/JPEG (72–600 DPI) |
 | Documents | Markdown → PDF (GFM tables, optional header/footer, single and batch), DOCX → PDF (bundled pure-Go renderer, single and batch), Document → Markdown (DOCX/PDF/HTML/EPUB/TXT with a per-feature fidelity report) |
-| Files | Checksums (SHA-256, SHA-1, MD5: write `sha256sum`-compatible sidecars or verify files against them), Metadata Scrub (inspect EXIF/GPS/XMP/IPTC and PDF/DOCX metadata, scrub clean copies with re-inspection), Batch rename (template + counter + metadata tokens, in-place with preview and undo), Create archive (ZIP/TAR/TAR.GZ natively; 7z and AES-256 with 7-Zip), Extract archive (content-detected ZIP/TAR/TAR.GZ natively; 7z/RAR/split volumes with 7-Zip; integrity test) |
+| Files | Checksums (SHA-256, SHA-1, MD5: write `sha256sum`-compatible sidecars or verify files against them), Metadata Scrub (inspect EXIF/GPS/XMP/IPTC and PDF/DOCX metadata, scrub clean copies with re-inspection), Batch rename (template + counter + metadata tokens, in-place with preview and undo), Secure Shred (overwrite, truncate and remove regular files in place with a blocking confirmation; refuses symlinks and folders), Encrypt (age passphrase or X25519 recipient to `<stem>.age`), Decrypt (age passphrase or local identity file), Create archive (ZIP/TAR/TAR.GZ natively; 7z and AES-256 with 7-Zip), Extract archive (content-detected ZIP/TAR/TAR.GZ natively; 7z/RAR/split volumes with 7-Zip; integrity test) |
 | Library | Exact duplicates (SHA-256), Similar images and videos (64-bit dHash + Hamming threshold), Big files (top N + folder rollup), Broken files (image/PDF/media decode probes), Empty files, Empty folders (deepest first), Temporary files (.tmp, .temp, .bak, .old, .part, .partial, .crdownload, .download, ~, .swp), Invalid symlinks (never followed), Wrong extension (leading-byte sniffer) — read-only folder scans plus explicit, undoable cleanup to the app Trash |
 | Video | Convert, Trim, Merge, Transcribe (Whisper), Audio in Video (replace or section-based sync), GIF export (paletted clip), Contact sheet (sampled preview grid), Anonymize faces (blur/mosaic, audio preserved) |
 | Audio | Extract (with optional time range), Convert, Normalize (EBU R128), Chapters (silence, fixed interval or embedded marks, stream copy), Tags (read to JSON, edit text tags on a copy; MP3/M4A/FLAC/OGG) |
@@ -106,6 +106,33 @@ validity at signing time, document coverage and trailing changes, structured
 warnings, and chain trust against an optional PEM trust bundle. It never
 rewrites the input PDF.
 
+Secure Shred overwrites regular files with cryptographically random bytes in
+bounded chunks, fsyncs each pass, truncates to zero, renames the file to a
+random name in the same directory and removes it. It refuses symbolic links
+without following them and refuses directories; the preview names every file
+and the run requires a blocking confirmation and a strict `confirm` boolean
+(`fileforge-cli run tool tool.files.shred --input FILE --option confirm=true`,
+with optional `passes=1..3`, default 1). **No overwrite can guarantee erasure
+on SSDs with TRIM, copy-on-write or journaled filesystems, RAID, snapshots or
+backups**; the UI and README state that caveat. "Securely empty trash" in
+Settings applies the same overwrite-before-remove to regular files in the app
+trash, removes trashed symlinks and folders, clears trash references like Empty
+Trash, and shows the same caveat.
+
+Encrypt and Decrypt use `age` (`age-encryption.org/v1`) with streaming writes to
+a staged temporary file and an atomic publish that never overwrites an existing
+file. Encrypt takes a passphrase or an X25519 public key (`age1...`), writes a
+collision-safe `<stem>.age`, and streams-decrypts the staged ciphertext to prove
+it opens before publishing. Decrypt accepts `.age` files (or files with a valid
+age header), writes the stripped name or `<stem>_decrypted` collision-safely,
+uses a passphrase or the path to a local identity file containing
+`AGE-SECRET-KEY-...` (the path only; the file is read during execution), and
+verifies the published output. There is no passphrase recovery and no key
+management: losing the passphrase or identity file makes the data unrecoverable.
+age encrypts file contents only, so names and sizes stay visible. Passwords and
+identity contents are never persisted, remembered, written to presets, history or
+logs, and both tools are non-remembered; `tool.files.*` stays hidden from MCP.
+
 Metadata Scrub inspects queued JPG/PNG/WebP images, PDFs and DOCX documents
 with a read-only local report of EXIF/GPS/XMP/IPTC, PDF Info/XMP/JavaScript/
 forms/annotations/attachments/thumbnails and DOCX properties/comments/
@@ -126,7 +153,7 @@ Closing the window while a job or recipe is running keeps the process alive in t
 
 ## Workbench capabilities
 
-- **Trash and job history:** Settings → Trash and history lists finished jobs with open, reveal, undo and restore actions. It shows the trash size read from disk and empties the trash only after an explicit confirmation.
+- **Trash and job history:** Settings → Trash and history lists finished jobs with open, reveal, undo and restore actions. It shows the trash size read from disk and empties the trash only after an explicit confirmation; a separate "Securely empty trash" confirmation overwrites trashed regular files before removal and warns that SSDs/TRIM, copy-on-write or journaled filesystems, RAID, snapshots and backups may retain copies.
 - **Remembered options:** tool pages with durable options restore the last values used for that tool. The store is versioned per tool and validates the stored shape on read, so a corrupt or outdated payload falls back to defaults instead of breaking the form.
 - **Named presets:** Image Compress, Image Resize, Video Convert and PDF Optimize save the current options as a named preset, then apply, rename, delete, export and import them (`.ffpreset.json`). Applying re-plans and never runs; every option key is validated against the tool catalog, passwords and destinations are refused, and the headless CLI can run a tool from a preset with `--preset`. See [docs/presets.md](docs/presets.md).
 - **Automation content conditions:** a folder rule can also require size bounds, PDF text (`pdftotext`) or OCR text (`tesseract`, opt-in and capped at 20 pages per file). Matching is case-insensitive, every entry must match, caps are enforced in the editor and backend, and a missing binary is a typed dependency error in the rule and the run log instead of a silent no-match. The organize preview stays path-only and says so. See [docs/automation-conditions.md](docs/automation-conditions.md).

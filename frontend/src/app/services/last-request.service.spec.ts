@@ -171,6 +171,26 @@ describe('LastRequestService', () => {
     expect(JSON.stringify(localStorage)).not.toContain('sentinel-term');
   });
 
+  it('never stores requests for shred or age tools', () => {
+    const service = TestBed.inject(LastRequestService);
+    for (const toolId of [
+      'tool.files.shred',
+      'tool.files.encrypt',
+      'tool.files.decrypt',
+    ]) {
+      service.save(
+        request({
+          toolId,
+          inputPaths: ['/tmp/a.txt'],
+          options: { password: 'sentinel-age-secret', confirm: true },
+        }),
+      );
+      expect(service.get(toolId)).toBeNull();
+      expect(localStorage.getItem(`ff-last-request:${toolId}`)).toBeNull();
+    }
+    expect(JSON.stringify(localStorage)).not.toContain('sentinel-age-secret');
+  });
+
   it('clears one tool without touching another', () => {
     const service = TestBed.inject(LastRequestService);
     service.save(request());

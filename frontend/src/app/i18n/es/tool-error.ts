@@ -70,5 +70,23 @@ export const toolErrorEs = {
   'toolError.invalidInput.title': 'Ese archivo no se puede usar.',
   'toolError.invalidInput.description':
     'Comprueba que el archivo sea válido y coincida con lo que espera la herramienta.',
+  'toolError.wrongPassphrase.title': 'La frase de contraseña es incorrecta.',
+  'toolError.wrongPassphrase.description':
+    'Este archivo no se cifró con esa frase. Ingresa la frase correcta e inténtalo de nuevo.',
+  'toolError.wrongIdentity.title': 'El archivo de identidad no coincide.',
+  'toolError.wrongIdentity.description':
+    'Elige el archivo de identidad age que corresponde al destinatario de este archivo.',
+  'toolError.invalidIdentity.title': 'Ese archivo de identidad no se puede usar.',
+  'toolError.invalidIdentity.description':
+    'Elige un archivo que contenga una clave secreta age (AGE-SECRET-KEY-...).',
+  'toolError.tamperedInput.title': 'El archivo cifrado está dañado o fue modificado.',
+  'toolError.tamperedInput.description':
+    'Falló la autenticación de age. Restaura una copia intacta e inténtalo de nuevo.',
+  'toolError.shredConfirmRequired.title': 'Confirma antes de destruir.',
+  'toolError.shredConfirmRequired.description':
+    'Revisa la vista previa y confirma la sobrescritura irreversible antes de ejecutar.',
+  'toolError.shredRefused.title': 'Este archivo no se puede destruir de forma segura.',
+  'toolError.shredRefused.description':
+    'El borrado seguro solo acepta archivos regulares; los enlaces simbólicos y las carpetas se rechazan sin tocarlos.',
   'toolError.generic.title': 'Algo salió mal.',
 } as const;

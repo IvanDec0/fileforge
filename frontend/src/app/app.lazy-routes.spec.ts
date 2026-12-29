@@ -121,6 +121,23 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
     expectText: false,
   },
   {
+    path: '/file-shred',
+    tag: 'app-file-shred',
+    selector: 'h1.page-title',
+  },
+  {
+    path: '/file-encrypt',
+    tag: 'app-file-encrypt',
+    selector: '#file-encrypt-password',
+    expectText: false,
+  },
+  {
+    path: '/file-decrypt',
+    tag: 'app-file-decrypt',
+    selector: '#file-decrypt-password',
+    expectText: false,
+  },
+  {
     path: '/image-resize',
     tag: 'app-image-resize',
     selector: '#image-resize-longest-edge',

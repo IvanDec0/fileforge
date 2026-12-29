@@ -1,0 +1,248 @@
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div class="page-head-copy">
+        <p class="eyebrow">{{ i18n.t('fileShred.eyebrow') }}</p>
+        <h1 class="page-title">
+          {{ i18n.t('fileShred.titleLead') }}
+          <em>{{ i18n.t('fileShred.titleTail') }}</em>
+        </h1>
+        <p class="page-sub">{{ i18n.t('fileShred.sub') }}</p>
+      </div>
+
+      <span class="badge badge-neutral page-local">
+        <svg [lucideIcon]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+        {{ i18n.t('fileShred.localBadge') }}
+      </span>
+      <app-open-window-action />
+    </div>
+  </header>
+
+  <div class="page-stack">
+    <div class="flow-grid">
+      <section class="panel intake-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('fileShred.intake.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('fileShred.intake.sub') }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ fileCountLabel() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <app-file-drop
+            accept="*/*"
+            [title]="i18n.t('fileShred.intake.dropTitle')"
+            [hint]="i18n.t('fileShred.intake.dropHint')"
+            [ariaLabel]="i18n.t('fileShred.intake.dropAria')"
+            [nativePicker]="true"
+            (pathsSelected)="onPathsSelected($event)"
+            (browseRequested)="chooseFiles()"
+          ></app-file-drop>
+
+          <div class="toolbar" role="group">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('fileShred.intake.choose') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm toolbar-end"
+              [disabled]="selectedPaths().length === 0"
+              (click)="clear()"
+            >
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('fileShred.intake.clear') }}
+            </button>
+          </div>
+
+          @if (notice(); as note) {
+            <div class="banner error-banner" [class.banner-warning]="note.tone === 'warning'" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ note.text }}</span>
+            </div>
+          }
+
+          @if (fileItems().length > 0) {
+            <app-file-queue [items]="fileItems()" (remove)="removeFile($event)"></app-file-queue>
+          }
+
+          <div class="banner banner-danger shred-warning" role="note">
+            <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+            <div class="banner-copy">
+              <strong>{{ i18n.t('fileShred.warning.label') }}</strong>
+              <span>{{ i18n.t('fileShred.warning.caveat') }}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel options-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('fileShred.options.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('fileShred.options.sub') }}</p>
+          </div>
+          <span class="badge badge-neutral">
+            <svg [lucideIcon]="trashIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+            {{ i18n.t('fileShred.options.badge') }}
+          </span>
+        </div>
+
+        <div class="panel-body">
+          <div class="field">
+            <span class="label" id="file-shred-passes-label">{{ i18n.t('fileShred.passes.label') }}</span>
+            <div class="preset-grid" role="group" aria-labelledby="file-shred-passes-label">
+              @for (option of passOptions; track option) {
+                <button
+                  type="button"
+                  class="preset-card"
+                  [class.is-active]="option === passes()"
+                  [attr.aria-pressed]="option === passes()"
+                  [attr.data-passes]="option"
+                  (click)="selectPasses(option)"
+                >
+                  <span class="preset-label">{{ passLabel(option) }}</span>
+                </button>
+              }
+            </div>
+            <p class="field-help">{{ i18n.t('fileShred.passes.help') }}</p>
+          </div>
+
+          @if (jobErrorCopy(); as error) {
+            <div class="banner banner-danger error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <div class="banner-copy">
+                <strong>{{ error.title }}</strong>
+                <span>{{ error.description }}</span>
+              </div>
+            </div>
+          }
+
+          @if (actionMessage(); as message) {
+            <div class="banner banner-warning error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ message }}</span>
+            </div>
+          }
+
+          @if (helperText(); as helper) {
+            <p class="action-helper">{{ helper }}</p>
+          }
+
+          <div class="action-row">
+            <button
+              type="button"
+              class="btn btn-primary btn-lg action-primary"
+              [disabled]="!canRun()"
+              (click)="requestRun()"
+            >
+              {{ primaryLabel() }}
+            </button>
+
+            @if (isPolling()) {
+              <button type="button" class="btn btn-ghost" (click)="cancel()">
+                {{ i18n.t('fileShred.action.cancel') }}
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel preview-panel" aria-labelledby="file-shred-preview-title">
+      <div class="panel-head">
+        <div>
+          <h2 id="file-shred-preview-title" class="panel-title">{{ i18n.t('fileShred.preview.title') }}</h2>
+          <p class="panel-sub">{{ i18n.t('fileShred.preview.sub') }}</p>
+        </div>
+        @if (rows().length > 0) {
+          <span class="badge badge-neutral">{{ plannedLabel() }}</span>
+        }
+      </div>
+
+      <div class="panel-body">
+        @if (planLoading()) {
+          <p class="preview-status" role="status">{{ i18n.t('fileShred.preview.loading') }}</p>
+        } @else if (rows().length === 0) {
+          <p class="preview-status">{{ i18n.t('fileShred.preview.empty') }}</p>
+        } @else {
+          <ul class="shred-list" [attr.aria-label]="i18n.t('fileShred.preview.aria')">
+            @for (row of rows(); track row.key) {
+              <li class="shred-row" [attr.data-state]="row.problem ? 'error' : 'ready'">
+                <div class="shred-main">
+                  <span class="shred-name mono" [title]="row.path">{{ row.name }}</span>
+                  <span class="shred-meta mono">{{ row.path }} · {{ row.sizeLabel }}</span>
+                </div>
+                @if (row.problem) {
+                  <span class="badge badge-danger">{{ problemText(row) }}</span>
+                } @else {
+                  <span class="badge badge-info">{{ i18n.t('fileShred.preview.ready') }}</span>
+                }
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </section>
+
+    @if (showProgress()) {
+      <section class="panel progress-panel">
+        <div class="panel-body progress-body">
+          <app-job-card [job]="jobResult()"></app-job-card>
+        </div>
+      </section>
+    }
+
+    @if (terminalJob(); as job) {
+      <app-result-card
+        [job]="job"
+        [fileInfos]="outputInfos()"
+        [verification]="verification()"
+        [verificationLoading]="verificationLoading()"
+        [verificationUnavailable]="verificationUnavailable()"
+        [undoEnabled]="false"
+        toolLabel="file"
+        verbPast="shredded"
+        (open)="onOpen($event)"
+        (reveal)="onReveal($event)"
+        (retryFailed)="retryFailed()"
+        (reset)="reset()"
+        (runAgainStarted)="onRunAgainStarted($event)"
+      ></app-result-card>
+    }
+  </div>
+</div>
+
+@if (confirmOpen()) {
+  <div class="confirm-backdrop" aria-hidden="true"></div>
+  <div
+    #confirmDialog
+    class="confirm-dialog"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="file-shred-confirm-title"
+    aria-describedby="file-shred-confirm-body"
+    (keydown.escape)="cancelConfirm()"
+    tabindex="-1"
+  >
+    <h2 id="file-shred-confirm-title" class="confirm-title">
+      {{ i18n.t('fileShred.confirm.title') }}
+    </h2>
+    <p id="file-shred-confirm-body" class="confirm-body">
+      {{ confirmBody() }}
+    </p>
+    <div class="banner banner-danger confirm-warning" role="note">
+      <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+      <span>{{ i18n.t('fileShred.confirm.caveat') }}</span>
+    </div>
+    <div class="confirm-actions">
+      <button type="button" class="btn btn-secondary btn-sm shred-confirm-cancel" (click)="cancelConfirm()">
+        {{ i18n.t('fileShred.confirm.cancel') }}
+      </button>
+      <button type="button" class="btn btn-danger btn-sm shred-confirm-run" (click)="confirmRun()">
+        {{ confirmRunLabel() }}
+      </button>
+    </div>
+  </div>
+}

@@ -1,0 +1,248 @@
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div class="page-head-copy">
+        <p class="eyebrow">{{ i18n.t('fileEncrypt.eyebrow') }}</p>
+        <h1 class="page-title">
+          {{ i18n.t('fileEncrypt.titleLead') }}
+          <em>{{ i18n.t('fileEncrypt.titleTail') }}</em>
+        </h1>
+        <p class="page-sub">{{ i18n.t('fileEncrypt.sub') }}</p>
+      </div>
+
+      <span class="badge badge-neutral page-local">
+        <svg [lucideIcon]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+        {{ i18n.t('fileEncrypt.localBadge') }}
+      </span>
+      <app-open-window-action />
+    </div>
+  </header>
+
+  <div class="page-stack">
+    <div class="flow-grid">
+      <section class="panel intake-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('fileEncrypt.intake.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('fileEncrypt.intake.sub') }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ fileCountLabel() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <app-file-drop
+            accept=""
+            [title]="i18n.t('fileEncrypt.intake.dropTitle')"
+            [hint]="i18n.t('fileEncrypt.intake.dropHint')"
+            [ariaLabel]="i18n.t('fileEncrypt.intake.dropAria')"
+            [nativePicker]="true"
+            (pathsSelected)="onPathsSelected($event)"
+            (browseRequested)="chooseFiles()"
+          ></app-file-drop>
+
+          <div class="toolbar" role="group">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('fileEncrypt.intake.choose') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm toolbar-end"
+              [disabled]="selectedPaths().length === 0"
+              (click)="clear()"
+            >
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('fileEncrypt.intake.clear') }}
+            </button>
+          </div>
+
+          @if (notice(); as note) {
+            <div class="banner error-banner" [class.banner-warning]="note.tone === 'warning'" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ note.text }}</span>
+            </div>
+          }
+
+          @if (fileItems().length > 0) {
+            <app-file-queue [items]="fileItems()" (remove)="removeFile($event)"></app-file-queue>
+          }
+
+          <div class="banner encrypt-banner" role="note">
+            <svg [lucideIcon]="shieldIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+            <span>{{ i18n.t('fileEncrypt.warning.notRemembered') }}</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel options-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('fileEncrypt.options.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('fileEncrypt.options.sub') }}</p>
+          </div>
+          <span class="badge badge-neutral">
+            <svg [lucideIcon]="lockIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+            {{ i18n.t('fileEncrypt.options.badge') }}
+          </span>
+        </div>
+
+        <div class="panel-body">
+          <div class="field">
+            <span class="label" id="file-encrypt-mode-label">{{ i18n.t('fileEncrypt.mode.label') }}</span>
+            <div class="preset-grid" role="group" aria-labelledby="file-encrypt-mode-label">
+              @for (option of modes; track option) {
+                <button
+                  type="button"
+                  class="preset-card"
+                  [class.is-active]="option === mode()"
+                  [attr.aria-pressed]="option === mode()"
+                  [attr.data-encrypt-mode]="option"
+                  (click)="selectMode(option)"
+                >
+                  <span class="preset-label">{{ modeLabel(option) }}</span>
+                  <span class="preset-hint">{{ modeHint(option) }}</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (mode() === 'passphrase') {
+            <div class="field">
+              <label class="label" for="file-encrypt-password">{{ i18n.t('fileEncrypt.password.label') }}</label>
+              <input
+                id="file-encrypt-password"
+                class="input"
+                type="password"
+                autocomplete="new-password"
+                spellcheck="false"
+                [value]="password()"
+                (input)="onPassword($event)"
+              />
+              <p class="field-help">{{ i18n.t('fileEncrypt.password.help') }}</p>
+            </div>
+
+            <div class="field">
+              <label class="label" for="file-encrypt-confirm">{{ i18n.t('fileEncrypt.password.confirm') }}</label>
+              <input
+                id="file-encrypt-confirm"
+                class="input"
+                type="password"
+                autocomplete="new-password"
+                spellcheck="false"
+                [value]="confirmPassword()"
+                (input)="onConfirmPassword($event)"
+              />
+              @if (!passwordsMatch()) {
+                <p class="field-help encrypt-error" role="alert">{{ i18n.t('fileEncrypt.password.mismatch') }}</p>
+              }
+            </div>
+          } @else {
+            <div class="field">
+              <label class="label" for="file-encrypt-recipient">{{ i18n.t('fileEncrypt.recipient.label') }}</label>
+              <input
+                id="file-encrypt-recipient"
+                class="input mono"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                [value]="recipient()"
+                [attr.placeholder]="i18n.t('fileEncrypt.recipient.placeholder')"
+                (input)="onRecipient($event)"
+              />
+              <p class="field-help">{{ i18n.t('fileEncrypt.recipient.help') }}</p>
+            </div>
+          }
+
+          <div class="banner banner-warning encrypt-warning" role="note">
+            <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+            <div class="banner-copy">
+              <span>{{ i18n.t(mode() === 'passphrase' ? 'fileEncrypt.warning.lostPassphrase' : 'fileEncrypt.warning.lostIdentity') }}</span>
+              <span>{{ i18n.t('fileEncrypt.warning.metadata') }}</span>
+            </div>
+          </div>
+
+          <app-output-plan-card
+            [plan]="plan()"
+            [loading]="planLoading()"
+            [title]="planTitle()"
+            [sub]="planSub()"
+            [destinationLabel]="destinationLabel()"
+            [isDefaultDestination]="isDefaultDestination()"
+            (changeDestination)="chooseOutputFolder()"
+          ></app-output-plan-card>
+
+          @if (!isDefaultDestination()) {
+            <div class="destination-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="useOriginalFolders()">
+                {{ i18n.t('fileEncrypt.destination.original') }}
+              </button>
+            </div>
+          }
+
+          @if (jobErrorCopy(); as error) {
+            <div class="banner banner-danger error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <div class="banner-copy">
+                <strong>{{ error.title }}</strong>
+                <span>{{ error.description }}</span>
+              </div>
+            </div>
+          }
+
+          @if (actionMessage(); as message) {
+            <div class="banner banner-warning error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ message }}</span>
+            </div>
+          }
+
+          @if (helperText(); as helper) {
+            <p class="action-helper">{{ helper }}</p>
+          }
+
+          <div class="action-row">
+            <button
+              type="button"
+              class="btn btn-primary btn-lg action-primary"
+              [disabled]="!canRun()"
+              (click)="run()"
+            >
+              {{ primaryLabel() }}
+            </button>
+
+            @if (isPolling()) {
+              <button type="button" class="btn btn-ghost" (click)="cancel()">
+                {{ i18n.t('fileEncrypt.action.cancel') }}
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+
+    @if (showProgress()) {
+      <section class="panel progress-panel">
+        <div class="panel-body progress-body">
+          <app-job-card [job]="jobResult()"></app-job-card>
+        </div>
+      </section>
+    }
+
+    @if (terminalJob(); as job) {
+      <app-result-card
+        [job]="job"
+        [fileInfos]="outputInfos()"
+        [verification]="verification()"
+        [verificationLoading]="verificationLoading()"
+        [verificationUnavailable]="verificationUnavailable()"
+        toolLabel="file"
+        verbPast="encrypted"
+        (open)="onOpen($event)"
+        (reveal)="onReveal($event)"
+        (retryFailed)="retryFailed()"
+        (reset)="reset()"
+        (runAgainStarted)="onRunAgainStarted($event)"
+      ></app-result-card>
+    }
+  </div>
+</div>

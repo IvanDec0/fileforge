@@ -413,6 +413,25 @@ export const routes: Routes = [
       import('./components/rename/rename').then((m) => m.Rename),
   },
   {
+    path: 'file-shred',
+    loadComponent: () =>
+      import('./components/file-shred/file-shred').then((m) => m.FileShred),
+  },
+  {
+    path: 'file-encrypt',
+    loadComponent: () =>
+      import('./components/file-encrypt/file-encrypt').then(
+        (m) => m.FileEncrypt,
+      ),
+  },
+  {
+    path: 'file-decrypt',
+    loadComponent: () =>
+      import('./components/file-decrypt/file-decrypt').then(
+        (m) => m.FileDecrypt,
+      ),
+  },
+  {
     path: 'recipe/email-pdf',
     loadComponent: () =>
       import('./components/recipe-run/recipe-run').then((m) => m.RecipeRun),

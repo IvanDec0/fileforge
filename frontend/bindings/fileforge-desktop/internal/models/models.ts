@@ -246,6 +246,103 @@ export interface CancelJobResponse {
 }
 
 /**
+ * CleanupExecuteResponse reports what a cleanup actually changed. HistoryEntryID
+ * is the id of the jobhistory entry whose Restore puts files back (and recreates
+ * removed empty folders); it is empty when nothing was changed.
+ */
+export interface CleanupExecuteResponse {
+    "success": boolean;
+    "code"?: string;
+    "message": string;
+    "scanId"?: string;
+    "action": string;
+    "trashed": CleanupItem[] | null;
+    "trashedCount": number;
+    "trashedBytes": number;
+    "trashedDirs": number;
+    "trashedSymlinks": number;
+    "skipped": CleanupSkippedItem[] | null;
+    "warnings": CleanupWarning[] | null;
+    "historyEntryId"?: string;
+    "maxItems": number;
+}
+
+/**
+ * CleanupGroupSelection applies a keep policy to one scan group. GroupKey is
+ * the group hash for exact-mode groups and either the hash or the
+ * representative path for similarity groups.
+ */
+export interface CleanupGroupSelection {
+    "groupKey": string;
+    "policy": string;
+}
+
+/**
+ * CleanupItem is one actionable (or already trashed) item in a cleanup plan or
+ * result.
+ */
+export interface CleanupItem {
+    "path": string;
+    "kind": string;
+    "sizeBytes": number;
+    "modifiedAt"?: number;
+}
+
+/**
+ * CleanupPlanResponse is the read-only dry run. Items is a bounded preview
+ * (first MaxPlanPreviewItems actionable items); TotalItems and TotalBytes cover
+ * every actionable item.
+ */
+export interface CleanupPlanResponse {
+    "success": boolean;
+    "code"?: string;
+    "message": string;
+    "scanId"?: string;
+    "action": string;
+    "items": CleanupItem[] | null;
+    "totalItems": number;
+    "totalBytes": number;
+    "itemsTruncated"?: boolean;
+    "maxItems": number;
+    "warnings": CleanupWarning[] | null;
+}
+
+/**
+ * CleanupRequest selects items from a recent in-memory scan. SelectedPaths are
+ * explicit scan paths; GroupSelections resolve a keep policy per group;
+ * ReferencePaths are files or folders that are never trashed (containment is
+ * checked both ways). Action defaults to "trash" and no other action exists.
+ */
+export interface CleanupRequest {
+    "scanId": string;
+    "action"?: string;
+    "selectedPaths"?: string[] | null;
+    "groupSelections"?: CleanupGroupSelection[] | null;
+    "referencePaths"?: string[] | null;
+}
+
+/**
+ * CleanupSkippedItem reports one selected item left untouched during execute,
+ * with a stable code and a human reason.
+ */
+export interface CleanupSkippedItem {
+    "path": string;
+    "kind"?: string;
+    "code"?: string;
+    "reason": string;
+}
+
+/**
+ * CleanupWarning reports an item skipped while planning a cleanup. Path is
+ * empty for scan-wide warnings; Code is a stable skip code.
+ */
+export interface CleanupWarning {
+    "path"?: string;
+    "code"?: string;
+    "message": string;
+}
+
+/**
  * DocumentExportRequest asks for one export. Format is "md", "docx" or "pdf".
  * An empty OutputPath opens the native save dialog with the matching filter.
  */
@@ -387,6 +484,18 @@ export interface DuplicateScanActionResponse {
 }
 
 /**
+ * DuplicateScanBadExtension is one file whose leading bytes identify a known
+ * format that does not match its extension.
+ */
+export interface DuplicateScanBadExtension {
+    "path": string;
+    "currentExtension": string;
+    "actualFormat": string;
+    "suggestedExtension": string;
+    "sizeBytes": number;
+}
+
+/**
  * DuplicateScanBigFile is one entry in the bigFiles report.
  */
 export interface DuplicateScanBigFile {
@@ -420,6 +529,34 @@ export interface DuplicateScanCaps {
     "bigFilesLimit": number;
     "maxHashedBytes": number;
     "maxProbeImageBytes": number;
+
+    /**
+     * MaxFolders bounds reported empty folders; zero means not applicable.
+     */
+    "maxFolders"?: number;
+
+    /**
+     * MaxSniffBytes bounds the leading bytes read by badExtensions.
+     */
+    "maxSniffBytes"?: number;
+}
+
+/**
+ * DuplicateScanEmptyFile is one 0-byte regular file found by emptyFiles.
+ */
+export interface DuplicateScanEmptyFile {
+    "path": string;
+    "directory": string;
+}
+
+/**
+ * DuplicateScanEmptyFolder is one folder with no files and only empty
+ * subfolders. Depth is the number of path components below the scanned root;
+ * results are ordered deepest first.
+ */
+export interface DuplicateScanEmptyFolder {
+    "path": string;
+    "depth": number;
 }
 
 /**
@@ -441,6 +578,17 @@ export interface DuplicateScanGroup {
     "count": number;
     "wastedBytes": number;
     "paths": string[] | null;
+}
+
+/**
+ * DuplicateScanInvalidSymlink is one symbolic link whose target cannot be
+ * resolved. Target is the raw link target from os.Readlink; Reason is a stable
+ * code (broken, loop or unresolvable).
+ */
+export interface DuplicateScanInvalidSymlink {
+    "path": string;
+    "target": string;
+    "reason": string;
 }
 
 /**
@@ -582,6 +730,11 @@ export interface DuplicateScanState {
     "bigFiles": DuplicateScanBigFile[] | null;
     "folderRollup": DuplicateScanFolderRollup[] | null;
     "brokenFiles": DuplicateScanBrokenFile[] | null;
+    "emptyFiles": DuplicateScanEmptyFile[] | null;
+    "emptyFolders": DuplicateScanEmptyFolder[] | null;
+    "temporaryFiles": DuplicateScanTemporaryFile[] | null;
+    "invalidSymlinks": DuplicateScanInvalidSymlink[] | null;
+    "badExtensions": DuplicateScanBadExtension[] | null;
     "totals": DuplicateScanTotals;
     "warnings": DuplicateScanWarning[] | null;
     "startedAt": number;
@@ -599,10 +752,22 @@ export interface DuplicateScanStatusResponse {
 }
 
 /**
+ * DuplicateScanTemporaryFile is one regular file whose name ends with one of
+ * the scan's temporary suffixes. Suffix is the matched lowercase suffix.
+ */
+export interface DuplicateScanTemporaryFile {
+    "path": string;
+    "directory": string;
+    "suffix": string;
+    "sizeBytes": number;
+}
+
+/**
  * DuplicateScanTotals summarises one scan. FilesScanned counts the files that
  * passed the name, extension and size filters; FilesHashed counts the subset
  * that a similarity mode hashed. FilesProbed counts the files a brokenFiles
- * scan decoded.
+ * scan decoded. Matched counts the findings of the report modes, and
+ * FoldersScanned counts the folders inspected by emptyFolders.
  */
 export interface DuplicateScanTotals {
     "filesScanned": number;
@@ -613,14 +778,18 @@ export interface DuplicateScanTotals {
     "bytesScanned": number;
     "bytesHashed": number;
     "comparisons": number;
+    "matched"?: number;
+    "foldersScanned"?: number;
 }
 
 /**
  * DuplicateScanWarning is a non-fatal problem: an unreadable file or folder, or
- * a cap that stopped the walk. Path is empty for scan-wide warnings.
+ * a cap that stopped the walk. Path is empty for scan-wide warnings. Code is an
+ * optional stable code for typed warnings such as an unsupported platform.
  */
 export interface DuplicateScanWarning {
     "path"?: string;
+    "code"?: string;
     "message": string;
 }
 
@@ -1034,6 +1203,15 @@ export interface JobOutputRecord {
     "restorePath"?: string;
     "trashedPath"?: string;
     "undone"?: boolean;
+
+    /**
+     * Kind is empty for regular tool outputs (treated as a file) and may be
+     * "file", "directory" or "symlink" for library cleanup entries. Mode and
+     * LinkTarget let Restore recreate a removed empty folder or a symlink.
+     */
+    "kind"?: string;
+    "mode"?: number;
+    "linkTarget"?: string;
 }
 
 export interface JobProgress {

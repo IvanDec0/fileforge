@@ -15,6 +15,12 @@ type JobOutputRecord struct {
 	RestorePath string `json:"restorePath,omitempty"`
 	TrashedPath string `json:"trashedPath,omitempty"`
 	Undone      bool   `json:"undone,omitempty"`
+	// Kind is empty for regular tool outputs (treated as a file) and may be
+	// "file", "directory" or "symlink" for library cleanup entries. Mode and
+	// LinkTarget let Restore recreate a removed empty folder or a symlink.
+	Kind       string `json:"kind,omitempty"`
+	Mode       uint32 `json:"mode,omitempty"`
+	LinkTarget string `json:"linkTarget,omitempty"`
 }
 
 // JobHistoryEntry is one recorded job with its undoable outputs.

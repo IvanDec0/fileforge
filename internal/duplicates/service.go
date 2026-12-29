@@ -64,6 +64,8 @@ type scanRecord struct {
 	state      models.DuplicateScanState
 	cancel     context.CancelFunc
 	cancelling bool
+	roots      []string
+	entries    []models.CleanupScanEntry
 }
 
 // NewService builds a scanner service.
@@ -274,6 +276,41 @@ func (s *Service) ListScans() models.DuplicateScanListResponse {
 	return models.DuplicateScanListResponse{Success: true, Message: "scans listed", Scans: scans}
 }
 
+// CleanupSnapshot returns the immutable metadata of a finished successful scan
+// for the cleanup engine. Running, failed, cancelled or unknown scans report
+// false.
+func (s *Service) CleanupSnapshot(scanID string) (models.CleanupScanSnapshot, bool) {
+	if s == nil {
+		return models.CleanupScanSnapshot{}, false
+	}
+	trimmed := strings.TrimSpace(scanID)
+	if trimmed == "" {
+		return models.CleanupScanSnapshot{}, false
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	record, found := s.scans[trimmed]
+	if !found || !record.state.Success || !isTerminalStatus(record.state.Status) {
+		return models.CleanupScanSnapshot{}, false
+	}
+	state := cloneScanState(record.state)
+	snapshot := models.CleanupScanSnapshot{
+		ScanID:        trimmed,
+		Mode:          state.Mode,
+		Roots:         append([]string(nil), record.roots...),
+		Entries:       append([]models.CleanupScanEntry(nil), record.entries...),
+		Groups:        state.Groups,
+		SimilarGroups: state.SimilarGroups,
+	}
+	if snapshot.Entries == nil {
+		snapshot.Entries = []models.CleanupScanEntry{}
+	}
+
+	return snapshot, true
+}
+
 // Shutdown cancels every running scan and waits for its goroutine to exit.
 func (s *Service) Shutdown(ctx context.Context) error {
 	if s == nil {
@@ -409,6 +446,10 @@ func (s *Service) complete(scanID string, result Result, scanErr error) {
 		Message: message,
 	}
 	record.state.EndedAt = time.Now().UnixMilli()
+	if scanErr == nil {
+		record.roots = append([]string(nil), result.roots...)
+		record.entries = append([]models.CleanupScanEntry(nil), result.entries...)
+	}
 	release := record.cancel
 	record.cancel = nil
 	record.state.Groups = nonNilGroups(record.state.Groups)

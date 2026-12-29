@@ -11,6 +11,7 @@ import (
 
 	_ "fileforge-desktop/internal/audio"
 	"fileforge-desktop/internal/automation"
+	"fileforge-desktop/internal/cleanup"
 	_ "fileforge-desktop/internal/doc"
 	"fileforge-desktop/internal/duplicates"
 	_ "fileforge-desktop/internal/files"
@@ -116,6 +117,10 @@ func New(notifier *Notifier) *Services {
 	previewService := preview.NewPreviewService(preview.Config{AllowedRoots: allowed, MaxQueue: 1024})
 	toolchainService := newToolchainService()
 	duplicatesService := duplicates.NewService(duplicates.Config{Bus: WailsBus{}})
+	cleanupService := cleanup.NewService(cleanup.Config{
+		Scans:   duplicatesService,
+		History: toolingService.JobHistory(),
+	})
 	presetService := presets.NewService(func(toolID string) bool {
 		_, err := reg.GetTool(toolID)
 
@@ -143,7 +148,7 @@ func New(notifier *Notifier) *Services {
 		Preview:    &PreviewService{service: previewService, runtime: runtime},
 		System:     &SystemService{runtime: runtime, notifier: notifier},
 		Notifier:   notifier,
-		Duplicates: &DuplicatesService{service: duplicatesService, runtime: runtime},
+		Duplicates: &DuplicatesService{service: duplicatesService, cleanup: cleanupService, runtime: runtime},
 		Update:     newUpdateService(runtime),
 		Windows:    NewWindowService(toolingService),
 		Media:      NewMediaService(),

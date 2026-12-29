@@ -243,14 +243,20 @@ func (s *Store) record(jobID, toolID string, outputs []string, createdAt, target
 // insertEntry prepends one entry unless its job id is already recorded, then
 // persists the snapshot. A job id is recorded at most once.
 func (s *Store) insertEntry(entry models.JobHistoryEntry) {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+
+	s.insertEntryLocked(entry)
+}
+
+// insertEntryLocked is insertEntry for callers that already hold opMu (for
+// example a cleanup move that must serialize with undo, restore and retention).
+func (s *Store) insertEntryLocked(entry models.JobHistoryEntry) {
 	jobID := strings.TrimSpace(entry.JobID)
 	if jobID == "" || len(entry.Outputs) == 0 {
 		return
 	}
 	entry.JobID = jobID
-
-	s.opMu.Lock()
-	defer s.opMu.Unlock()
 
 	s.mu.Lock()
 	if s.findIndexLocked(jobID) >= 0 {
@@ -574,6 +580,7 @@ func (s *Store) Undo(jobID string) models.UndoResult {
 	type movedOutput struct {
 		path      string
 		trashPath string
+		kind      string
 	}
 	moved := make([]movedOutput, 0, len(entry.Outputs))
 
@@ -583,7 +590,45 @@ func (s *Store) Undo(jobID string) models.UndoResult {
 			continue
 		}
 
-		info, err := os.Stat(output.Path)
+		if output.Kind == models.CleanupKindDirectory {
+			info, err := os.Lstat(output.Path)
+			if err != nil {
+				reason := reasonMissing
+				if !errors.Is(err, os.ErrNotExist) {
+					reason = fmt.Sprintf("folder cannot be accessed: %v", err)
+				}
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: output.Path, Reason: reason})
+				continue
+			}
+			if !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: output.Path, Reason: "path is not a folder"})
+				continue
+			}
+			entries, readErr := os.ReadDir(output.Path)
+			if readErr != nil {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{
+					Path:   output.Path,
+					Reason: fmt.Sprintf("folder cannot be inspected: %v", readErr),
+				})
+				continue
+			}
+			if len(entries) != 0 {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: output.Path, Reason: "folder is not empty"})
+				continue
+			}
+			if err := os.Remove(output.Path); err != nil {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{
+					Path:   output.Path,
+					Reason: fmt.Sprintf("could not remove empty folder: %v", err),
+				})
+				continue
+			}
+			moved = append(moved, movedOutput{path: output.Path, kind: models.CleanupKindDirectory})
+			result.Moved = append(result.Moved, output.Path)
+			continue
+		}
+
+		info, err := os.Lstat(output.Path)
 		if err != nil {
 			reason := reasonMissing
 			if !errors.Is(err, os.ErrNotExist) {
@@ -592,13 +637,33 @@ func (s *Store) Undo(jobID string) models.UndoResult {
 			result.Skipped = append(result.Skipped, models.UndoSkipped{Path: output.Path, Reason: reason})
 			continue
 		}
-		if !info.Mode().IsRegular() {
-			result.Skipped = append(result.Skipped, models.UndoSkipped{Path: output.Path, Reason: "path is not a regular file"})
-			continue
-		}
-		if !matchesFingerprint(info, *output) {
-			result.Skipped = append(result.Skipped, models.UndoSkipped{Path: output.Path, Reason: reasonModified})
-			continue
+		isSymlink := output.Kind == models.CleanupKindSymlink
+		if isSymlink {
+			if info.Mode()&os.ModeSymlink == 0 {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: output.Path, Reason: "path is not a symbolic link"})
+				continue
+			}
+			target, readErr := os.Readlink(output.Path)
+			if readErr != nil {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{
+					Path:   output.Path,
+					Reason: fmt.Sprintf("symlink cannot be read: %v", readErr),
+				})
+				continue
+			}
+			if output.LinkTarget != "" && target != output.LinkTarget {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: output.Path, Reason: reasonModified})
+				continue
+			}
+		} else {
+			if !info.Mode().IsRegular() {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: output.Path, Reason: "path is not a regular file"})
+				continue
+			}
+			if !matchesFingerprint(info, *output) {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: output.Path, Reason: reasonModified})
+				continue
+			}
 		}
 
 		trashPath := s.trashPathFor(entry.JobID, outputIndex, output.Path)
@@ -609,7 +674,15 @@ func (s *Store) Undo(jobID string) models.UndoResult {
 			})
 			continue
 		}
-		if err := moveFile(output.Path, trashPath, s.rename); err != nil {
+		if isSymlink {
+			if err := moveSymlink(output.Path, trashPath, s.rename); err != nil {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{
+					Path:   output.Path,
+					Reason: fmt.Sprintf("could not move symlink to trash: %v", err),
+				})
+				continue
+			}
+		} else if err := moveFile(output.Path, trashPath, s.rename); err != nil {
 			result.Skipped = append(result.Skipped, models.UndoSkipped{
 				Path:   output.Path,
 				Reason: fmt.Sprintf("could not move file to trash: %v", err),
@@ -617,7 +690,7 @@ func (s *Store) Undo(jobID string) models.UndoResult {
 			continue
 		}
 
-		moved = append(moved, movedOutput{path: output.Path, trashPath: trashPath})
+		moved = append(moved, movedOutput{path: output.Path, trashPath: trashPath, kind: output.Kind})
 		result.Moved = append(result.Moved, output.Path)
 	}
 
@@ -643,7 +716,17 @@ func (s *Store) Undo(jobID string) models.UndoResult {
 			continue
 		}
 		target := &liveEntry.Outputs[targetIndex]
-		if target.Undone || target.TrashedPath != "" {
+		if target.Undone {
+			continue
+		}
+		if item.kind == models.CleanupKindDirectory {
+			if target.Kind != models.CleanupKindDirectory || target.TrashedPath != "" {
+				continue
+			}
+			target.Undone = true
+			continue
+		}
+		if target.TrashedPath != "" {
 			continue
 		}
 		target.TrashedPath = item.trashPath
@@ -705,7 +788,8 @@ func (s *Store) Restore(jobID string) models.UndoResult {
 
 	hasTrashed := false
 	for _, output := range entry.Outputs {
-		if strings.TrimSpace(output.TrashedPath) != "" {
+		if strings.TrimSpace(output.TrashedPath) != "" ||
+			(output.Kind == models.CleanupKindDirectory && output.Undone && strings.TrimSpace(output.TrashedPath) == "") {
 			hasTrashed = true
 			break
 		}
@@ -723,13 +807,16 @@ func (s *Store) Restore(jobID string) models.UndoResult {
 		recordPath string
 		restoredTo string
 		trashPath  string
+		kind       string
 	}
 	restored := make([]restoredOutput, 0, len(entry.Outputs))
 
 	for outputIndex := range entry.Outputs {
 		output := &entry.Outputs[outputIndex]
 		trashPath := strings.TrimSpace(output.TrashedPath)
-		if trashPath == "" {
+		isDirectory := output.Kind == models.CleanupKindDirectory
+		isSymlink := output.Kind == models.CleanupKindSymlink
+		if trashPath == "" && !(isDirectory && output.Undone) {
 			continue
 		}
 
@@ -738,7 +825,7 @@ func (s *Store) Restore(jobID string) models.UndoResult {
 			restorePath = output.Path
 		}
 
-		if _, err := os.Stat(restorePath); err == nil {
+		if _, err := os.Lstat(restorePath); err == nil {
 			result.Skipped = append(result.Skipped, models.UndoSkipped{Path: restorePath, Reason: "destination already exists"})
 			continue
 		} else if !errors.Is(err, os.ErrNotExist) {
@@ -749,13 +836,78 @@ func (s *Store) Restore(jobID string) models.UndoResult {
 			continue
 		}
 
-		if _, err := os.Stat(trashPath); err != nil {
+		if isDirectory {
+			mode := os.FileMode(output.Mode)
+			if mode == 0 {
+				mode = dirPermissions
+			}
+			if err := os.MkdirAll(filepath.Dir(restorePath), dirPermissions); err != nil {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{
+					Path:   restorePath,
+					Reason: fmt.Sprintf("could not create destination folder: %v", err),
+				})
+				continue
+			}
+			if err := os.Mkdir(restorePath, mode); err != nil {
+				reason := fmt.Sprintf("could not recreate folder: %v", err)
+				if errors.Is(err, os.ErrExist) {
+					reason = "destination already exists"
+				}
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: restorePath, Reason: reason})
+				continue
+			}
+			if err := os.Chmod(restorePath, mode); err != nil {
+				_ = os.Remove(restorePath)
+				result.Skipped = append(result.Skipped, models.UndoSkipped{
+					Path:   restorePath,
+					Reason: fmt.Sprintf("could not set folder permissions: %v", err),
+				})
+				continue
+			}
+			restored = append(restored, restoredOutput{
+				recordPath: output.Path,
+				restoredTo: restorePath,
+				kind:       models.CleanupKindDirectory,
+			})
+			result.Moved = append(result.Moved, restorePath)
+			continue
+		}
+
+		trashInfo, err := os.Lstat(trashPath)
+		if err != nil {
 			reason := "file is missing from trash"
 			if !errors.Is(err, os.ErrNotExist) {
 				reason = fmt.Sprintf("trashed file cannot be accessed: %v", err)
 			}
 			result.Skipped = append(result.Skipped, models.UndoSkipped{Path: restorePath, Reason: reason})
 			continue
+		}
+		if isSymlink {
+			if trashInfo.Mode()&os.ModeSymlink == 0 {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: restorePath, Reason: "trashed item is not a symbolic link"})
+				continue
+			}
+			target, readErr := os.Readlink(trashPath)
+			if readErr != nil {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{
+					Path:   restorePath,
+					Reason: fmt.Sprintf("trashed symlink cannot be read: %v", readErr),
+				})
+				continue
+			}
+			if output.LinkTarget != "" && target != output.LinkTarget {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: restorePath, Reason: "trashed symlink was modified"})
+				continue
+			}
+		} else {
+			if !trashInfo.Mode().IsRegular() {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: restorePath, Reason: "trashed item is not a regular file"})
+				continue
+			}
+			if !matchesFingerprint(trashInfo, *output) {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{Path: restorePath, Reason: "trashed file was modified"})
+				continue
+			}
 		}
 
 		if err := os.MkdirAll(filepath.Dir(restorePath), dirPermissions); err != nil {
@@ -765,7 +917,15 @@ func (s *Store) Restore(jobID string) models.UndoResult {
 			})
 			continue
 		}
-		if err := moveFile(trashPath, restorePath, s.rename); err != nil {
+		if isSymlink {
+			if err := moveSymlink(trashPath, restorePath, s.rename); err != nil {
+				result.Skipped = append(result.Skipped, models.UndoSkipped{
+					Path:   restorePath,
+					Reason: fmt.Sprintf("could not restore symlink: %v", err),
+				})
+				continue
+			}
+		} else if err := moveFile(trashPath, restorePath, s.rename); err != nil {
 			result.Skipped = append(result.Skipped, models.UndoSkipped{
 				Path:   restorePath,
 				Reason: fmt.Sprintf("could not restore file: %v", err),
@@ -777,6 +937,7 @@ func (s *Store) Restore(jobID string) models.UndoResult {
 			recordPath: output.Path,
 			restoredTo: restorePath,
 			trashPath:  trashPath,
+			kind:       output.Kind,
 		})
 		result.Moved = append(result.Moved, restorePath)
 	}
@@ -803,6 +964,13 @@ func (s *Store) Restore(jobID string) models.UndoResult {
 			continue
 		}
 		target := &liveEntry.Outputs[targetIndex]
+		if item.kind == models.CleanupKindDirectory {
+			if target.Kind != models.CleanupKindDirectory || target.TrashedPath != "" || !target.Undone {
+				continue
+			}
+			target.Undone = false
+			continue
+		}
 		if target.TrashedPath != item.trashPath {
 			continue
 		}
@@ -1270,7 +1438,9 @@ func (s *Store) trashPathFor(jobID string, outputIndex int, originalPath string)
 		}
 
 		candidate := filepath.Join(jobDir, name)
-		_, err := os.Stat(candidate)
+		// Lstat keeps a broken symlink or a symlink with a missing target
+		// counted as occupied, so a trash collision is never overwritten.
+		_, err := os.Lstat(candidate)
 		if errors.Is(err, os.ErrNotExist) {
 			return candidate
 		}

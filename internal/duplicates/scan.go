@@ -79,6 +79,11 @@ type Result struct {
 	BadExtensions   []models.DuplicateScanBadExtension
 	Totals          models.DuplicateScanTotals
 	Warnings        []models.DuplicateScanWarning
+
+	// roots and entries are the scan metadata kept for library cleanup. They
+	// are unexported so the Result JSON contract stays unchanged.
+	roots   []string
+	entries []models.CleanupScanEntry
 }
 
 // fileCandidate is one file that passed the walk filters.
@@ -140,24 +145,30 @@ func Scan(ctx context.Context, request models.DuplicateScanRequest, onProgress f
 
 	switch plan.mode {
 	case models.ScanModeSimilarImages, models.ScanModeSimilarVideos:
-		return scanSimilar(ctx, plan, emit)
+		result, err = scanSimilar(ctx, plan, emit)
 	case models.ScanModeBigFiles:
-		return scanBigFiles(ctx, plan, emit)
+		result, err = scanBigFiles(ctx, plan, emit)
 	case models.ScanModeBrokenFiles:
-		return scanBroken(ctx, plan, emit)
+		result, err = scanBroken(ctx, plan, emit)
 	case models.ScanModeEmptyFiles:
-		return scanEmptyFiles(ctx, plan, emit)
+		result, err = scanEmptyFiles(ctx, plan, emit)
 	case models.ScanModeEmptyFolders:
-		return scanEmptyFolders(ctx, plan, emit)
+		result, err = scanEmptyFolders(ctx, plan, emit)
 	case models.ScanModeTemporaryFiles:
-		return scanTemporaryFiles(ctx, plan, emit)
+		result, err = scanTemporaryFiles(ctx, plan, emit)
 	case models.ScanModeInvalidSymlinks:
-		return scanInvalidSymlinks(ctx, plan, emit)
+		result, err = scanInvalidSymlinks(ctx, plan, emit)
 	case models.ScanModeBadExtensions:
-		return scanBadExtensions(ctx, plan, emit)
+		result, err = scanBadExtensions(ctx, plan, emit)
 	default:
-		return scanExact(ctx, plan, emit)
+		result, err = scanExact(ctx, plan, emit)
 	}
+	if err == nil {
+		result.roots = append([]string(nil), plan.directories...)
+		result.entries = collectScanEntries(result)
+	}
+
+	return result, err
 }
 
 // newResult returns a result with every slice non-nil.

@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -70,5 +71,127 @@ func TestDuplicatesServiceRejectsEmptyRequest(t *testing.T) {
 	response := bundle.Duplicates.StartScan(models.DuplicateScanRequest{})
 	if response.Success {
 		t.Fatalf("start scan without folders = %+v, want failure", response)
+	}
+}
+
+func TestDuplicatesServiceCleanupPlanExecuteAndRestore(t *testing.T) {
+	bundle := newTestApp(t)
+
+	directory := t.TempDir()
+	emptyFile := filepath.Join(directory, "empty.txt")
+	testutil.WriteFile(t, emptyFile, nil)
+	emptyFolder := filepath.Join(directory, "empty-folder")
+	if err := os.MkdirAll(emptyFolder, 0o755); err != nil {
+		t.Fatalf("mkdir empty folder: %v", err)
+	}
+
+	start := bundle.Duplicates.StartScan(models.DuplicateScanRequest{
+		Directories: []string{directory},
+		Mode:        models.ScanModeEmptyFiles,
+	})
+	if !start.Success {
+		t.Fatalf("start scan: %s", start.Message)
+	}
+	var scan models.DuplicateScanState
+	testutil.Eventually(t, 10*time.Second, 5*time.Millisecond, func() bool {
+		status := bundle.Duplicates.GetScan(start.ScanID)
+		if !status.Found || status.Scan == nil {
+			return false
+		}
+		if status.Scan.Status == models.JobStatusQueued || status.Scan.Status == models.JobStatusRunning {
+			return false
+		}
+		scan = *status.Scan
+
+		return true
+	})
+	if scan.Status != models.JobStatusSuccess || len(scan.EmptyFiles) != 1 {
+		t.Fatalf("scan = %+v, want one empty file", scan)
+	}
+
+	request := models.CleanupRequest{
+		ScanID:        start.ScanID,
+		SelectedPaths: []string{emptyFile},
+	}
+	plan := bundle.Duplicates.PlanCleanup(request)
+	if !plan.Success || plan.TotalItems != 1 || plan.Action != models.CleanupActionTrash {
+		t.Fatalf("plan = %+v, want one trashable item", plan)
+	}
+	if _, err := os.Lstat(emptyFile); err != nil {
+		t.Fatalf("plan must not touch the file: %v", err)
+	}
+
+	executed := bundle.Duplicates.ExecuteCleanup(request)
+	if !executed.Success || executed.TrashedCount != 1 || executed.HistoryEntryID == "" {
+		t.Fatalf("execute = %+v, want one trashed file with history", executed)
+	}
+	if _, err := os.Lstat(emptyFile); !os.IsNotExist(err) {
+		t.Fatalf("file must be moved to trash, got %v", err)
+	}
+
+	entries := bundle.Tools.ListJobHistory()
+	if len(entries) != 1 || entries[0].JobID != executed.HistoryEntryID {
+		t.Fatalf("history entries = %+v, want the cleanup entry", entries)
+	}
+	restore := bundle.Tools.RestoreJob(executed.HistoryEntryID)
+	if !restore.Success || len(restore.Moved) != 1 || len(restore.Skipped) != 0 {
+		t.Fatalf("restore = %+v, want the file restored", restore)
+	}
+	if _, err := os.Lstat(emptyFile); err != nil {
+		t.Fatalf("restored file missing: %v", err)
+	}
+
+	// An empty folder from an emptyFolders scan is removed and recreated on
+	// restore through the same history entry.
+	folderScan := bundle.Duplicates.StartScan(models.DuplicateScanRequest{
+		Directories: []string{directory},
+		Mode:        models.ScanModeEmptyFolders,
+	})
+	if !folderScan.Success {
+		t.Fatalf("start folder scan: %s", folderScan.Message)
+	}
+	var folderState models.DuplicateScanState
+	testutil.Eventually(t, 10*time.Second, 5*time.Millisecond, func() bool {
+		status := bundle.Duplicates.GetScan(folderScan.ScanID)
+		if !status.Found || status.Scan == nil {
+			return false
+		}
+		if status.Scan.Status == models.JobStatusQueued || status.Scan.Status == models.JobStatusRunning {
+			return false
+		}
+		folderState = *status.Scan
+
+		return true
+	})
+	selected := make([]string, 0, len(folderState.EmptyFolders))
+	for _, folder := range folderState.EmptyFolders {
+		selected = append(selected, folder.Path)
+	}
+	if len(selected) == 0 {
+		t.Fatal("emptyFolders scan did not report the empty folder")
+	}
+	folderRequest := models.CleanupRequest{ScanID: folderScan.ScanID, SelectedPaths: []string{emptyFolder}}
+	folderPlan := bundle.Duplicates.PlanCleanup(folderRequest)
+	if !folderPlan.Success || folderPlan.TotalItems != 1 || folderPlan.Items[0].Kind != models.CleanupKindDirectory {
+		t.Fatalf("folder plan = %+v, want one directory", folderPlan)
+	}
+	folderExecuted := bundle.Duplicates.ExecuteCleanup(folderRequest)
+	if !folderExecuted.Success || folderExecuted.TrashedDirs != 1 {
+		t.Fatalf("folder execute = %+v, want one removed folder", folderExecuted)
+	}
+	if _, err := os.Lstat(emptyFolder); !os.IsNotExist(err) {
+		t.Fatalf("folder must be removed, got %v", err)
+	}
+	folderRestore := bundle.Tools.RestoreJob(folderExecuted.HistoryEntryID)
+	if !folderRestore.Success || len(folderRestore.Moved) != 1 {
+		t.Fatalf("folder restore = %+v", folderRestore)
+	}
+	if info, err := os.Stat(emptyFolder); err != nil || !info.IsDir() {
+		t.Fatalf("restored folder = %+v err=%v", info, err)
+	}
+
+	stale := bundle.Duplicates.PlanCleanup(models.CleanupRequest{ScanID: "missing", SelectedPaths: []string{emptyFile}})
+	if stale.Success || stale.Code != models.CleanupCodeStaleScan {
+		t.Fatalf("stale scan plan = %+v, want stale_scan failure", stale)
 	}
 }

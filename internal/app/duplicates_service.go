@@ -1,14 +1,17 @@
 package app
 
 import (
+	"fileforge-desktop/internal/cleanup"
 	"fileforge-desktop/internal/duplicates"
 	"fileforge-desktop/internal/models"
 )
 
-// DuplicatesService exposes the read-only duplicate scanner. It is not a tool:
-// its inputs are folders, so it owns a scan registry instead of a job engine.
+// DuplicatesService exposes the read-only Library scanner and the explicit,
+// undoable cleanup actions over its recent scans. It is not a tool: its inputs
+// are folders, so it owns a scan registry instead of a job engine.
 type DuplicatesService struct {
 	service *duplicates.Service
+	cleanup *cleanup.Service
 	runtime *Runtime
 }
 
@@ -57,4 +60,43 @@ func (s *DuplicatesService) ListScans() models.DuplicateScanListResponse {
 	}
 
 	return s.service.ListScans()
+}
+
+// PlanCleanup validates a cleanup request against a recent scan and returns a
+// read-only dry run with counts, bytes, a bounded preview and warnings. It
+// never touches disk.
+func (s *DuplicatesService) PlanCleanup(request models.CleanupRequest) models.CleanupPlanResponse {
+	if s.cleanup == nil {
+		return models.CleanupPlanResponse{
+			Success:  false,
+			Code:     models.CleanupCodeUnavailable,
+			Message:  "the cleanup service is not available",
+			Action:   models.CleanupActionTrash,
+			Items:    []models.CleanupItem{},
+			Warnings: []models.CleanupWarning{},
+			MaxItems: cleanup.MaxCleanupItems,
+		}
+	}
+
+	return s.cleanup.Plan(request)
+}
+
+// ExecuteCleanup re-validates a cleanup request and moves the selected files
+// to the app Trash (removing still-empty folders), recording a history entry
+// that RestoreJob can undo.
+func (s *DuplicatesService) ExecuteCleanup(request models.CleanupRequest) models.CleanupExecuteResponse {
+	if s.cleanup == nil {
+		return models.CleanupExecuteResponse{
+			Success:  false,
+			Code:     models.CleanupCodeUnavailable,
+			Message:  "the cleanup service is not available",
+			Action:   models.CleanupActionTrash,
+			Trashed:  []models.CleanupItem{},
+			Skipped:  []models.CleanupSkippedItem{},
+			Warnings: []models.CleanupWarning{},
+			MaxItems: cleanup.MaxCleanupItems,
+		}
+	}
+
+	return s.cleanup.Execute(request)
 }

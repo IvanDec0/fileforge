@@ -37,6 +37,7 @@ var registeredToolIDs = []string{
 	"tool.pdf.sign",
 	"tool.pdf.verify_signature",
 	"tool.pdf.compare",
+	"tool.pdf.redact",
 	"tool.doc.docx_to_pdf",
 	"tool.doc.md_to_pdf",
 	"tool.doc.to_markdown",
@@ -210,6 +211,14 @@ func TestIsRetryableErrorMatchesEmittedDetailCodes(t *testing.T) {
 		{name: "image annotate unsupported operation", toolID: "tool.image.annotate", detailCode: "IMAGE_ANNOTATE_OPERATION_UNSUPPORTED", want: false},
 
 		// Deterministic PDF codes never retry.
+		{name: "pdf redact failed not allowlisted", toolID: "tool.pdf.redact", detailCode: "PDF_REDACT_FAILED", want: false},
+		{name: "pdf redact encrypted", toolID: "tool.pdf.redact", detailCode: "PDF_REDACT_ENCRYPTED", want: false},
+		{name: "pdf redact invalid options", toolID: "tool.pdf.redact", detailCode: "PDF_REDACT_INVALID_OPTIONS", want: false},
+		{name: "pdf redact invalid target", toolID: "tool.pdf.redact", detailCode: "PDF_REDACT_INVALID_TARGET", want: false},
+		{name: "pdf redact unsupported", toolID: "tool.pdf.redact", detailCode: "PDF_REDACT_UNSUPPORTED", want: false},
+		{name: "pdf redact optional content", toolID: "tool.pdf.redact", detailCode: "PDF_REDACT_OPTIONAL_CONTENT", want: false},
+		{name: "pdf redact no matches", toolID: "tool.pdf.redact", detailCode: "PDF_REDACT_NO_MATCHES", want: false},
+		{name: "pdf redact verify failed", toolID: "tool.pdf.redact", detailCode: "PDF_REDACT_VERIFY_FAILED", want: false},
 		{name: "pdf split validation", toolID: "tool.pdf.split", detailCode: "PDF_SPLIT_RANGES_INVALID", want: false},
 		{name: "pdf merge protected", toolID: "tool.pdf.merge", detailCode: "PDF_PROTECTED_INPUT", want: false},
 		{name: "pdf optimize target", toolID: "tool.pdf.optimize", detailCode: "PDF_OPTIMIZE_TARGET_INVALID", want: false},

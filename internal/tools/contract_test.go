@@ -64,6 +64,7 @@ var toolIDs = []string{
 	pdf.ToolIDPDFSign,
 	pdf.ToolIDPDFVerifySignature,
 	pdf.ToolIDPDFCompare,
+	pdf.ToolIDPDFRedact,
 	video.ToolIDVideoConvert,
 	video.ToolIDVideoTrim,
 	video.ToolIDVideoMerge,
@@ -96,8 +97,8 @@ func TestToolRegistryContract(t *testing.T) {
 	}
 
 	catalog := reg.ListTools(context.Background())
-	if len(catalog) != 56 {
-		t.Fatalf("registered tools = %d, want 56", len(catalog))
+	if len(catalog) != 57 {
+		t.Fatalf("registered tools = %d, want 57", len(catalog))
 	}
 
 	seen := make(map[string]struct{}, len(catalog))

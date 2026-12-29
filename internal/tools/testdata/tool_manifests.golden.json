@@ -1188,6 +1188,33 @@
     "resourceClass": "cpu"
   },
   {
+    "toolId": "tool.pdf.redact",
+    "name": "PDF Redact",
+    "description": "Permanently remove terms, regex matches and page regions from PDF copies with verified redaction and preview",
+    "domain": "pdf",
+    "capability": "tool.pdf.redact",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "pdf"
+    ],
+    "outputExtensions": [
+      "pdf"
+    ],
+    "runtimeDependencies": [],
+    "tags": [
+      "pdf",
+      "redact",
+      "redaction",
+      "privacy",
+      "sanitize",
+      "blackout",
+      "remove"
+    ],
+    "resourceClass": "cpu"
+  },
+  {
     "toolId": "tool.pdf.remove_pages",
     "name": "PDF Remove Pages",
     "description": "Delete selected pages and keep the rest of the document",

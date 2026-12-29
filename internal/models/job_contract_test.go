@@ -468,6 +468,21 @@ func TestCanonicalErrorCodeClassifiesPDFCompareCodes(t *testing.T) {
 	})
 }
 
+func TestCanonicalErrorCodeClassifiesPDFRedactCodes(t *testing.T) {
+	assertCanonicalCodes(t, map[string]string{
+		"PDF_REDACT_ENCRYPTED":                ErrorCodeValidationInvalidInput,
+		"PDF_REDACT_INVALID_OPTIONS":          ErrorCodeValidationInvalidInput,
+		"PDF_REDACT_INVALID_TARGET":           ErrorCodeValidationInvalidInput,
+		"PDF_REDACT_LIMIT":                    ErrorCodeValidationInvalidInput,
+		"PDF_REDACT_NO_MATCHES":               ErrorCodeValidationInvalidInput,
+		"PDF_REDACT_OPTIONAL_CONTENT":         ErrorCodeValidationInvalidInput,
+		"PDF_REDACT_UNSUPPORTED":              ErrorCodeUnsupportedFormat,
+		"PDF_REDACT_FAILED":                   ErrorCodeExecIOTransient,
+		"PDF_REDACT_EXECUTION_MISSING_RESULT": ErrorCodeExecIOTransient,
+		"PDF_REDACT_VERIFY_FAILED":            ErrorCodeUnclassified,
+	})
+}
+
 func TestCanonicalErrorCodeClassifiesPDFToImagesCodes(t *testing.T) {
 	assertCanonicalCodes(t, map[string]string{
 		"PDF_TO_IMAGES_COLOR_MODE_INVALID":           ErrorCodeValidationInvalidInput,

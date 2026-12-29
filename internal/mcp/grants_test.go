@@ -30,6 +30,7 @@ func TestDefaultGrantsExposeFiveDomainsAndDenySensitiveTools(t *testing.T) {
 		"tool.files.archive",
 		"tool.metadata.scrub",
 		"tool.pdf.protect",
+		"tool.pdf.redact",
 		"tool.pdf.sign",
 		"tool.web.download",
 		"tool.automation.run",
@@ -330,6 +331,12 @@ func TestListToolsCatalogAndRunJobAgreeOnGrants(t *testing.T) {
 			name:    "defaults deny sign",
 			grants:  nil,
 			toolID:  "tool.pdf.sign",
+			allowed: false,
+		},
+		{
+			name:    "defaults deny redact",
+			grants:  nil,
+			toolID:  "tool.pdf.redact",
 			allowed: false,
 		},
 		{

@@ -36,6 +36,7 @@
   "tool.pdf.optimize",
   "tool.pdf.pdfa",
   "tool.pdf.protect",
+  "tool.pdf.redact",
   "tool.pdf.remove_pages",
   "tool.pdf.reorder",
   "tool.pdf.repair",

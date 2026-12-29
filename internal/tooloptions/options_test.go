@@ -61,6 +61,29 @@ func TestSignIsNotRememberedAndAcceptsItsOptions(t *testing.T) {
 	}
 }
 
+func TestPDFRedactAcceptsOnlyItsOptions(t *testing.T) {
+	options := map[string]any{
+		"outputDir":                     "/tmp",
+		"terms":                         "SECRET\nKEEP",
+		"useRegex":                      false,
+		"regions":                       "1,10,20,30,40",
+		"pages":                         "1-2",
+		"stripHiddenLayers":             true,
+		"removeUnsupportedImages":       true,
+		"removeUnsupportedInlineImages": true,
+	}
+	unknown, keys, found := UnknownKey("tool.pdf.redact", options)
+	if !found {
+		t.Fatal("tool.pdf.redact is not catalogued")
+	}
+	if unknown != "" {
+		t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+	}
+	if unknown, _, _ := UnknownKey("tool.pdf.redact", map[string]any{"password": "x"}); unknown != "password" {
+		t.Fatalf("unknown key = %q, want password", unknown)
+	}
+}
+
 func TestConformanceAcceptsOnlyItsOptions(t *testing.T) {
 	options := map[string]any{
 		"outputDir": "/tmp",

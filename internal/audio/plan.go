@@ -59,6 +59,14 @@ func resolveEncoderProbe(probe *engine.EncoderProbe) *engine.EncoderProbe {
 	return engine.DefaultEncoderProbe()
 }
 
+func resolveToolFilterProbe(probe *engine.FilterProbe) *engine.FilterProbe {
+	if probe != nil {
+		return probe
+	}
+
+	return engine.DefaultFilterProbe()
+}
+
 // audioRuntimeState reports a degraded tool when ffmpeg/ffprobe or any encoder
 // the domain advertises is missing. The reason always says what to install.
 func audioRuntimeState(ctx context.Context, probe engine.RuntimeProbe, encoders *engine.EncoderProbe) models.ToolRuntimeState {
@@ -96,6 +104,13 @@ func audioRuntimeState(ctx context.Context, probe engine.RuntimeProbe, encoders 
 // checkAudioRuntime checks the binaries and the encoder the resolved format
 // needs, so a missing encoder fails the plan instead of the encode.
 func checkAudioRuntime(ctx context.Context, probe engine.RuntimeProbe, encoders *engine.EncoderProbe, format engine.Format) *models.JobError {
+	return checkToolEncoder(ctx, probe, encoders, format, engine.ErrorCodeEncoderUnavailable)
+}
+
+// checkToolEncoder is checkAudioRuntime with a caller-selected detail code so
+// the cleanup, trim and merge tools can keep their typed AUDIO_*_ENCODER_*
+// contract.
+func checkToolEncoder(ctx context.Context, probe engine.RuntimeProbe, encoders *engine.EncoderProbe, format engine.Format, unavailableCode string) *models.JobError {
 	if err := resolveRuntimeProbe(probe).Check(ctx); err != nil {
 		return mapAudioError(err)
 	}
@@ -109,8 +124,31 @@ func checkAudioRuntime(ctx context.Context, probe engine.RuntimeProbe, encoders 
 	}
 	if !available {
 		return &models.JobError{
-			Code:    engine.ErrorCodeEncoderUnavailable,
+			Code:    unavailableCode,
 			Message: fmt.Sprintf("%s output needs the %s encoder, which this ffmpeg build does not provide. Install a full ffmpeg build or choose another format.", format.Name, format.Encoder),
+		}
+	}
+
+	return nil
+}
+
+// checkToolFilters probes the ffmpeg filter list and returns the tool's typed
+// unavailable error naming every missing filter.
+func checkToolFilters(ctx context.Context, filters *engine.FilterProbe, names []string, unavailableCode string) *models.JobError {
+	if len(names) == 0 {
+		return nil
+	}
+	missing, err := resolveToolFilterProbe(filters).Missing(ctx, names)
+	if err != nil {
+		return &models.JobError{
+			Code:    engine.ErrorCodeRuntimeUnavailable,
+			Message: "ffmpeg filter availability could not be checked: " + err.Error(),
+		}
+	}
+	if len(missing) > 0 {
+		return &models.JobError{
+			Code:    unavailableCode,
+			Message: fmt.Sprintf("this ffmpeg build is missing audio filters: %s", strings.Join(missing, ", ")),
 		}
 	}
 
@@ -539,6 +577,12 @@ func audioProgressMessage(stage string, index, total, percent int) string {
 		label = "Reading audio tags"
 	case "audio.tags.write":
 		label = "Writing audio tags"
+	case "audio.cleanup":
+		label = "Cleaning audio"
+	case "audio.trim_silence":
+		label = "Trimming silence"
+	case "audio.merge":
+		label = "Merging audio"
 	}
 	if total <= 1 {
 		return fmt.Sprintf("%s… %d%%", label, percent)

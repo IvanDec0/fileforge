@@ -68,11 +68,14 @@ var toolKeys = map[string][]string{
 	"tool.video.contact_sheet": {"rows", "cols", "thumbWidth", "interval", "format", "quality"},
 	"tool.video.anonymize":     {"frameStep", "method", "strength", "scoreThreshold", "expand", "outputPath"},
 
-	"tool.audio.extract":   {"format", "bitrateKbps", "startTime", "endTime", "outputPath"},
-	"tool.audio.convert":   {"format", "bitrateKbps", "outputPath"},
-	"tool.audio.normalize": {"bitrateKbps", "targetLufs", "truePeak", "outputPath"},
-	"tool.audio.chapters":  {"mode", "noiseDb", "minSilence", "minChapter", "minutes", "padIndex", "naming", "format"},
-	"tool.audio.tags":      {"mode", "fields", "perFile"},
+	"tool.audio.extract":      {"format", "bitrateKbps", "startTime", "endTime", "outputPath"},
+	"tool.audio.convert":      {"format", "bitrateKbps", "outputPath"},
+	"tool.audio.normalize":    {"bitrateKbps", "targetLufs", "truePeak", "outputPath"},
+	"tool.audio.chapters":     {"mode", "noiseDb", "minSilence", "minChapter", "minutes", "padIndex", "naming", "format"},
+	"tool.audio.tags":         {"mode", "fields", "perFile"},
+	"tool.audio.cleanup":      {"preset", "denoise", "denoiseStrength", "humFrequency", "noiseGate", "declick"},
+	"tool.audio.trim_silence": {"thresholdDb", "minSilenceSeconds", "paddingSeconds"},
+	"tool.audio.merge":        {"mode", "fadeInSeconds", "fadeOutSeconds"},
 
 	"tool.web.download": {"kind", "maxHeight", "audioBitrateKbps", "items", "outputPath"},
 

@@ -42,6 +42,24 @@ func planDeps() (engine.RuntimeProbe, *engine.EncoderProbe) {
 	return stubRuntimeProbe{}, encoderProbe()
 }
 
+func filterProbe(filters ...string) *engine.FilterProbe {
+	if len(filters) == 0 {
+		filters = append(append([]string{}, engineAudioFilters()...))
+	}
+	set := make(map[string]struct{}, len(filters))
+	for _, filter := range filters {
+		set[filter] = struct{}{}
+	}
+
+	return engine.NewFilterProbe(engine.FilterListerFunc(func(context.Context) (map[string]struct{}, error) {
+		return set, nil
+	}))
+}
+
+func engineAudioFilters() []string {
+	return []string{"afftdn", "highpass", "acompressor", "agate", "adeclick", "bandreject", "atrim", "asetpts", "concat", "amix", "afade"}
+}
+
 // stubAudioSourceDuration simulates the probe used to validate an extraction
 // range so plan tests never depend on ffprobe or real media.
 func stubAudioSourceDuration(t *testing.T, duration float64, ok bool) {
@@ -54,6 +72,20 @@ func stubAudioSourceDuration(t *testing.T, duration float64, ok bool) {
 
 	probeAudioSourceDuration = func(context.Context, string) (float64, bool) {
 		return duration, ok
+	}
+}
+
+func stubAudioSourceDurations(t *testing.T, durations map[string]float64) {
+	t.Helper()
+
+	original := probeAudioSourceDuration
+	t.Cleanup(func() {
+		probeAudioSourceDuration = original
+	})
+
+	probeAudioSourceDuration = func(_ context.Context, path string) (float64, bool) {
+		duration, ok := durations[path]
+		return duration, ok && duration > 0
 	}
 }
 

@@ -151,6 +151,43 @@ describe('GlobalDrop', () => {
     ]);
   });
 
+  it('recommends the subtitle tools for subtitle files', () => {
+    for (const path of ['/tmp/clip.srt', '/tmp/clip.vtt', '/tmp/clip.ass', '/tmp/clip.ssa']) {
+      show([path]);
+      expect(cardNames()).toEqual(['Video Subtitles']);
+      expect(
+        fixture.nativeElement.querySelector('.drop-files-warning'),
+      ).toBeNull();
+    }
+
+    show(['/tmp/clip.mp4', '/tmp/clip.srt']);
+    expect(cardNames()).toEqual([
+      'Video Convert',
+      'Video Trim',
+      'Video Enhance',
+      'Video Transcribe',
+      'Video Subtitles',
+      'Audio in Video',
+      'GIF Export',
+      'Contact Sheet',
+      'Anonymize Faces in Video',
+    ]);
+  });
+
+  it('keeps the original list for video files without subtitles', () => {
+    show(['/tmp/clip.mp4']);
+    expect(cardNames()).toEqual([
+      'Video Convert',
+      'Video Trim',
+      'Video Enhance',
+      'Video Transcribe',
+      'Audio in Video',
+      'GIF Export',
+      'Contact Sheet',
+      'Anonymize Faces in Video',
+    ]);
+  });
+
   it('recommends the document tools for Markdown, DOCX and other documents', () => {
     show(['/tmp/notes.md']);
     expect(cardNames()).toEqual(['Markdown → PDF', 'Document → Markdown']);

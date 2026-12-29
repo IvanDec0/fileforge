@@ -72,6 +72,60 @@ describe('describeToolError', () => {
     expect(verify.kind).toBe('unclassified');
   });
 
+  it('maps subtitle tool codes to deterministic copy', () => {
+    const options = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'VIDEO_SUBTITLE_OPTION_INVALID',
+      message: 'bad subtitles option',
+    });
+    expect(options.kind).toBe('invalidOptions');
+    expect(options.action).toBe('none');
+
+    const format = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'VIDEO_SUBTITLE_FORMAT_INVALID',
+      message: 'bad format',
+    });
+    expect(format.kind).toBe('invalidOptions');
+
+    const negative = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'VIDEO_SUBTITLE_RETIME_NEGATIVE',
+      message: 'negative timestamp',
+    });
+    expect(negative.kind).toBe('invalidOptions');
+
+    const parse = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'VIDEO_SUBTITLE_PARSE_FAILED',
+      message: 'malformed subtitle',
+    });
+    expect(parse.kind).toBe('invalidInput');
+    expect(parse.action).toBe('none');
+
+    const input = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'VIDEO_SUBTITLE_INPUT_TOO_LARGE',
+      message: 'too large',
+    });
+    expect(input.kind).toBe('invalidInput');
+
+    const unsupported = describeToolError({
+      code: 'UNSUPPORTED_FORMAT',
+      detail_code: 'VIDEO_SUBTITLE_INPUT_UNSUPPORTED',
+      message: 'unsupported input',
+    });
+    expect(unsupported.kind).toBe('formatUnsupported');
+
+    const verify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'VIDEO_SUBTITLE_VERIFY_FAILED',
+      message: 'verify failed',
+    });
+    expect(verify.kind).toBe('unclassified');
+    expect(verify.action).toBe('none');
+  });
+
   it('maps output collision detail codes to changeName', () => {
     const copy = describeToolError({
       code: 'VALIDATION_INVALID_INPUT',

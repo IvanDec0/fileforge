@@ -34,6 +34,9 @@ const MARKDOWN_EXTENSIONS = new Set(['md', 'markdown']);
 /** Document formats the Markdown exporter reads. DOCX also has its own route. */
 const DOCUMENT_EXTENSIONS = new Set(['docx', 'epub', 'html', 'htm', 'txt']);
 
+/** Subtitle files handled by the subtitle tools page. */
+const SUBTITLE_EXTENSIONS = new Set(['srt', 'vtt', 'ass', 'ssa']);
+
 /**
  * Archive formats the extractor reads natively or through a typed refusal.
  * `gz` is the `.tar.gz` tail; a single-stream `.gz` is refused by the extractor
@@ -63,6 +66,7 @@ export function isSupportedDropPath(path: string): boolean {
     AUDIO_EXTENSIONS.has(extension) ||
     MARKDOWN_EXTENSIONS.has(extension) ||
     DOCUMENT_EXTENSIONS.has(extension) ||
+    SUBTITLE_EXTENSIONS.has(extension) ||
     ARCHIVE_EXTENSIONS.has(extension) ||
     extension === 'pdf' ||
     extension === 'ffdoc' ||
@@ -115,6 +119,7 @@ export function recommendDropTools(
   let audioCount = 0;
   let markdownCount = 0;
   let documentCount = 0;
+  let subtitleCount = 0;
   let docxCount = 0;
   let archiveCount = 0;
   let ffdocCount = 0;
@@ -130,6 +135,8 @@ export function recommendDropTools(
       audioCount += 1;
     } else if (MARKDOWN_EXTENSIONS.has(extension)) {
       markdownCount += 1;
+    } else if (SUBTITLE_EXTENSIONS.has(extension)) {
+      subtitleCount += 1;
     } else if (DOCUMENT_EXTENSIONS.has(extension)) {
       documentCount += 1;
       if (extension === 'docx') {
@@ -208,6 +215,10 @@ export function recommendDropTools(
 
   if (documentCount > 0) {
     routes.add('/doc-to-markdown');
+  }
+
+  if (subtitleCount > 0) {
+    routes.add('/video-subtitles');
   }
 
   if (videoCount > 0) {

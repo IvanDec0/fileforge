@@ -14,7 +14,7 @@ import (
 var allChecks = []string{
 	"pdftoppm", "tesseract", "pdftotext", "gs", "verapdf", "sevenzip", "ffmpeg", "ffprobe",
 	"libvips", "heif-read", "avif-read", "avif-write", "cwebp", "pdf2docx",
-	"rembg", "upscale", "anonymize", "restore", "whisper",
+	"rembg", "upscale", "anonymize", "restore", "erase", "whisper",
 }
 
 var allBinaries = []string{
@@ -72,6 +72,10 @@ func managedReadyRuntime() ManagedRuntime {
 		RestoreReason:        "Local face restoration engine",
 		RestoreModelReady:    true,
 		RestoreModelReason:   "Local face restoration model",
+		EraseReady:           true,
+		EraseReason:          "Local object erase engine",
+		EraseModelReady:      true,
+		EraseModelReason:     "Local object erase model",
 		Whisper: engine.TranscriptionCapabilities{
 			WhisperPath:    "/data/fileforge/toolchain/whisper/whisper-cli",
 			WhisperPresent: true,
@@ -161,6 +165,7 @@ func TestDetectWithAllToolsAvailable(t *testing.T) {
 		"upscale":   false,
 		"anonymize": false,
 		"restore":   false,
+		"erase":     false,
 		"whisper":   true,
 	}
 	for id, wantRequired := range required {
@@ -203,6 +208,9 @@ func TestDetectWithAllToolsAvailable(t *testing.T) {
 	if got := byID["restore"].Detail; got != "Face restoration engine and models" {
 		t.Fatalf("unexpected restore detail: %q", got)
 	}
+	if got := byID["erase"].Detail; got != "Object erase engine and model" {
+		t.Fatalf("unexpected erase detail: %q", got)
+	}
 	if got := byID["whisper"].Detail; got != "Model: ggml-medium.bin" {
 		t.Fatalf("unexpected whisper detail: %q", got)
 	}
@@ -217,6 +225,9 @@ func TestDetectWithAllToolsAvailable(t *testing.T) {
 	}
 	if byID["restore"].Label != "Face restoration pack" {
 		t.Fatalf("unexpected restore label: %q", byID["restore"].Label)
+	}
+	if byID["erase"].Label != "Object erase pack" {
+		t.Fatalf("unexpected erase label: %q", byID["erase"].Label)
 	}
 	if len(response.OCRLanguages) != 2 || response.OCRLanguages[0] != "afr" || response.OCRLanguages[1] != "eng" {
 		t.Fatalf("unexpected OCR languages: %+v", response.OCRLanguages)
@@ -614,6 +625,74 @@ func TestDetectRestorePackStates(t *testing.T) {
 			}
 			if check.Required {
 				t.Fatal("the restore pack must not gate readiness")
+			}
+			if check.Detail != test.wantDetail {
+				t.Fatalf("detail = %q, want %q", check.Detail, test.wantDetail)
+			}
+			if check.Suggestion != test.wantSuggestion {
+				t.Fatalf("suggestion = %q, want %q", check.Suggestion, test.wantSuggestion)
+			}
+		})
+	}
+}
+
+func TestDetectErasePackStates(t *testing.T) {
+	tests := []struct {
+		name           string
+		engineReady    bool
+		engineReason   string
+		modelReady     bool
+		modelReason    string
+		wantAvailable  bool
+		wantDetail     string
+		wantSuggestion string
+	}{
+		{
+			name:           "engine missing",
+			engineReady:    false,
+			engineReason:   "The local ONNX engine shared by the image packs is not installed. Run Install / repair to download it.",
+			wantDetail:     "Not installed",
+			wantSuggestion: "The local ONNX engine shared by the image packs is not installed. Run Install / repair to download it.",
+		},
+		{
+			name:           "model missing",
+			engineReady:    true,
+			engineReason:   "Local object erase engine",
+			modelReason:    "The object erase model is not installed. Run Install / repair to download it.",
+			wantDetail:     "Engine installed, but the object erase model is not ready",
+			wantSuggestion: "The object erase model is not installed. Run Install / repair to download it.",
+		},
+		{
+			name:          "pack ready",
+			engineReady:   true,
+			engineReason:  "Local object erase engine",
+			modelReady:    true,
+			modelReason:   "Local object erase model",
+			wantAvailable: true,
+			wantDetail:    "Object erase engine and model",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			state := managedReadyRuntime()
+			state.EraseReady = test.engineReady
+			state.EraseReason = test.engineReason
+			state.EraseModelReady = test.modelReady
+			state.EraseModelReason = test.modelReason
+
+			opts := baseOptions(
+				fakeLookPath(allBinaries...),
+				fakeOCR(models.OCRCapabilitiesResponse{}),
+			)
+			opts.Managed = fakeManaged(state)
+
+			check := checksByID(t, DetectWith(context.Background(), opts))["erase"]
+			if check.Available != test.wantAvailable {
+				t.Fatalf("available = %t, want %t", check.Available, test.wantAvailable)
+			}
+			if check.Required {
+				t.Fatal("the object erase pack must not gate readiness")
 			}
 			if check.Detail != test.wantDetail {
 				t.Fatalf("detail = %q, want %q", check.Detail, test.wantDetail)

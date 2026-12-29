@@ -435,7 +435,7 @@ func (s *Service) installPdf2Docx(ctx context.Context, force bool) error {
 
 // componentIDsONNXVenv lists the components that depend on the shared ONNX
 // virtual environment. A venv failure is recorded against all of them.
-var componentIDsONNXVenv = []string{"rembg", "upscale", "anonymize", "restore"}
+var componentIDsONNXVenv = []string{"rembg", "upscale", "anonymize", "restore", "erase"}
 
 // installONNXPacks creates the shared ONNX environment once and installs the
 // pinned models for both engines. Each engine and each model is an independent
@@ -499,6 +499,15 @@ func (s *Service) installONNXPacks(ctx context.Context, force bool) error {
 		s.recordComponentFailure(err.Error(), "restore-model")
 	} else {
 		s.clearComponentFailure("restore-model")
+	}
+
+	if err := s.installEraseModel(ctx, force); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		s.recordComponentFailure(err.Error(), "erase-model")
+	} else {
+		s.clearComponentFailure("erase-model")
 	}
 
 	return nil
@@ -889,6 +898,63 @@ func (s *Service) installRestoreModel(ctx context.Context, force bool) error {
 	}
 
 	s.progress(PhaseRestore, restoreModelEndPercent, "The face restoration model is installed.", false)
+
+	return nil
+}
+
+// installEraseModel downloads the pinned object-erase model with size and
+// checksum verification. It stages the download next to its destination and
+// publishes it atomically, so a failed download or a bad checksum leaves the
+// previous model untouched.
+func (s *Service) installEraseModel(ctx context.Context, force bool) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+
+	spec := eraseModelSpec
+	target := eraseModelPath(s.root)
+	if !force && eraseModelState(s.root) {
+		s.progress(PhaseErase, eraseModelEndPercent, "The object erase model is already installed.", false)
+
+		return nil
+	}
+
+	s.progress(PhaseErase, eraseModelStartPercent, "Downloading the object erase model…", false)
+
+	modelDir := eraseHomeDir(s.root)
+	if err := os.MkdirAll(modelDir, 0o755); err != nil {
+		return fmt.Errorf("create the object erase model folder: %w", err)
+	}
+
+	tempFile, err := os.CreateTemp(modelDir, ".fileforge-erase-model-*")
+	if err != nil {
+		return fmt.Errorf("create a temporary object erase model file: %w", err)
+	}
+	tempPath := tempFile.Name()
+	_ = tempFile.Close()
+	defer func() {
+		_ = os.Remove(tempPath)
+	}()
+
+	if err := s.downloader.DownloadArtifact(ctx, EraseModelArtifact(), tempPath, s.progressRange(
+		PhaseErase, "Downloading the object erase model…",
+		eraseModelStartPercent, eraseModelEndPercent,
+	)); err != nil {
+		return fmt.Errorf("download the object erase model: %w", err)
+	}
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return ctxErr
+	}
+
+	artifact := Artifact{FileName: spec.FileName, SHA256: spec.SHA256, SizeBytes: spec.SizeBytes}
+	if err := artifact.Verify(tempPath); err != nil {
+		return fmt.Errorf("verify the object erase model: %w", err)
+	}
+	if err := fsx.ReplaceFile(tempPath, target); err != nil {
+		return fmt.Errorf("install the object erase model: %w", err)
+	}
+
+	s.progress(PhaseErase, eraseModelEndPercent, "The object erase model is installed.", false)
 
 	return nil
 }

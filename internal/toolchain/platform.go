@@ -388,6 +388,48 @@ func defaultRestoreModelSpec() RestoreModelSpec {
 // tests can substitute a small fake payload; production never overwrites it.
 var restoreModelSpec = defaultRestoreModelSpec()
 
+// Metadata for the pinned object-erase (inpainting) model used by the photo
+// erase tool. It is the LaMa fp32 ONNX export from the community repository
+// Carve/LaMa-ONNX at a commit-pinned revision. LaMa code and weights are
+// Apache-2.0, but the network was trained on Places2, whose dataset terms are
+// academic/non-commercial: the weights are disclosed with that provenance and
+// the download is pinned by exact size and SHA-256. The model takes a fixed
+// 512x512 RGB image normalized to [0, 1] and a 512x512 mask (1 = hole) and
+// returns RGB floats in 0..255.
+const (
+	eraseModelFileName        = "lama_fp32.onnx"
+	eraseModelURL             = "https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx"
+	eraseModelSizeBytes int64 = 208044816
+	eraseModelSHA256          = "1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6"
+)
+
+// EraseModelSpec describes the pinned object-erase model.
+type EraseModelSpec struct {
+	FileName  string
+	URL       string
+	SizeBytes int64
+	SHA256    string
+}
+
+// DefaultEraseModelSpec returns the validated metadata of the pinned object
+// erase model.
+func DefaultEraseModelSpec() EraseModelSpec {
+	return defaultEraseModelSpec()
+}
+
+func defaultEraseModelSpec() EraseModelSpec {
+	return EraseModelSpec{
+		FileName:  eraseModelFileName,
+		URL:       eraseModelURL,
+		SizeBytes: eraseModelSizeBytes,
+		SHA256:    eraseModelSHA256,
+	}
+}
+
+// eraseModelSpec is the model the installer manages. It is a variable so
+// tests can substitute a small fake payload; production never overwrites it.
+var eraseModelSpec = defaultEraseModelSpec()
+
 // Supported upscale models. Both models are pinned downloads installed by the
 // standard toolchain; the option values are kept for request and preference
 // compatibility. UpscaleModelAnime is the upstream name of the weight set and

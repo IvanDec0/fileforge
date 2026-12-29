@@ -325,6 +325,39 @@ func (s *Service) buildComponents(model string, languages []string, probeVersion
 	}
 	components = append(components, restoreModelComponent)
 
+	// The object erase engine runs on the same shared ONNX environment, and its
+	// pinned inpainting model is part of the standard install. Neither gates
+	// startup.
+	eraseReady, eraseDetail := eraseRuntimeState(s.root, s.platform.OS)
+	eraseComponent := models.ToolchainComponent{
+		ID:       "erase",
+		Label:    "Object erase engine",
+		Ready:    eraseReady,
+		Required: false,
+		Standard: true,
+		Detail:   eraseDetail,
+		Error:    s.componentFailure("erase"),
+	}
+	if eraseReady {
+		eraseComponent.Path = onnxVenvPythonPath(s.root, s.platform.OS)
+	}
+	components = append(components, eraseComponent)
+
+	eraseModelReady, eraseModelDetail := eraseModelReadyState(s.root)
+	eraseModelComponent := models.ToolchainComponent{
+		ID:       "erase-model",
+		Label:    "Object erase model",
+		Ready:    eraseModelReady,
+		Required: false,
+		Standard: true,
+		Detail:   eraseModelDetail,
+		Error:    s.componentFailure("erase-model"),
+	}
+	if eraseModelReady {
+		eraseModelComponent.Path = eraseModelPath(s.root)
+	}
+	components = append(components, eraseModelComponent)
+
 	return components
 }
 

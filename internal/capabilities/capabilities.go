@@ -56,6 +56,10 @@ type ManagedRuntime struct {
 	RestoreReason        string
 	RestoreModelReady    bool
 	RestoreModelReason   string
+	EraseReady           bool
+	EraseReason          string
+	EraseModelReady      bool
+	EraseModelReason     string
 	Whisper              engine.TranscriptionCapabilities
 }
 
@@ -231,6 +235,22 @@ func DetectWith(ctx context.Context, opts Options) models.LocalCapabilitiesRespo
 			"Run Install / repair to download the face detection model.")
 	}
 
+	// Object erase needs the shared ONNX engine and its own LaMa model.
+	eraseAvailable := managedState.EraseReady && managedState.EraseModelReady
+	eraseDetail := "Not installed"
+	eraseSuggestion := ""
+	switch {
+	case eraseAvailable:
+		eraseDetail = "Object erase engine and model"
+	case !managedState.EraseReady:
+		eraseSuggestion = managedReason(managedState.EraseReason,
+			"Run Install / repair to install the object erase engine.")
+	case !managedState.EraseModelReady:
+		eraseDetail = "Engine installed, but the object erase model is not ready"
+		eraseSuggestion = managedReason(managedState.EraseModelReason,
+			"Run Install / repair to download the object erase model.")
+	}
+
 	whisper := managedState.Whisper
 	whisperAvailable := whisper.Available()
 	whisperDetail := "Not installed"
@@ -393,6 +413,14 @@ func DetectWith(ctx context.Context, opts Options) models.LocalCapabilitiesRespo
 			Suggestion: restoreSuggestion,
 		},
 		{
+			ID:         "erase",
+			Label:      "Object erase pack",
+			Available:  eraseAvailable,
+			Required:   false,
+			Detail:     eraseDetail,
+			Suggestion: eraseSuggestion,
+		},
+		{
 			ID:         "whisper",
 			Label:      "Whisper model",
 			Available:  whisperAvailable,
@@ -433,6 +461,8 @@ func detectManagedRuntime() ManagedRuntime {
 	state.AnonymizeModelReady, state.AnonymizeModelReason = toolchain.ManagedAnonymizeModelState(dataDir)
 	state.RestoreReady, state.RestoreReason = toolchain.ManagedRestoreRuntimeState(dataDir)
 	state.RestoreModelReady, state.RestoreModelReason = toolchain.ManagedRestoreModelState(dataDir)
+	state.EraseReady, state.EraseReason = toolchain.ManagedEraseRuntimeState(dataDir)
+	state.EraseModelReady, state.EraseModelReason = toolchain.ManagedEraseModelState(dataDir)
 	state.Whisper = engine.DetectTranscriptionCapabilities("", "")
 
 	return state

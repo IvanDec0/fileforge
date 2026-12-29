@@ -21,6 +21,7 @@ import (
 //	                      and models/anime/<model>.onnx
 //	anonymize/            face detection model for the anonymisation tools
 //	restore/              face restoration model for the photo restoration tool
+//	erase/                object erase model for the photo erase tool
 //	manifest.json
 //
 // The helpers below are the single source of truth for those paths.
@@ -204,6 +205,35 @@ func ManagedRestoreRuntimeState(dataDir string) (bool, string) {
 // installed and complete. The reason is user-facing.
 func ManagedRestoreModelState(dataDir string) (bool, string) {
 	return restoreModelReadyState(ToolchainDir(dataDir))
+}
+
+// ManagedErasePythonPath returns the interpreter of the shared ONNX virtual
+// environment, which also runs the object erase bridge.
+func ManagedErasePythonPath(dataDir string) (string, bool) {
+	path := onnxVenvPythonPath(ToolchainDir(dataDir), runtime.GOOS)
+
+	return path, fileWithContent(path)
+}
+
+// ManagedEraseModelPath returns the pinned LaMa ONNX file when it is present
+// with the expected size.
+func ManagedEraseModelPath(dataDir string) (string, bool) {
+	root := ToolchainDir(dataDir)
+	path := eraseModelPath(root)
+
+	return path, eraseModelState(root)
+}
+
+// ManagedEraseRuntimeState reports whether the shared ONNX engine is installed
+// and verified.
+func ManagedEraseRuntimeState(dataDir string) (bool, string) {
+	return eraseRuntimeState(ToolchainDir(dataDir), runtime.GOOS)
+}
+
+// ManagedEraseModelState reports whether the pinned object erase model is
+// installed and complete. The reason is user-facing.
+func ManagedEraseModelState(dataDir string) (bool, string) {
+	return eraseModelReadyState(ToolchainDir(dataDir))
 }
 
 // tessdataPDFAssets lists the Tesseract data files required by the searchable
@@ -675,6 +705,46 @@ func restoreRuntimeState(root, goos string) (bool, string) {
 	ready, reason := onnxRuntimeState(root, goos)
 	if ready {
 		return true, "Local face restoration engine"
+	}
+
+	return false, reason
+}
+
+// eraseHomeDir returns the folder that holds the object erase model.
+func eraseHomeDir(root string) string {
+	return filepath.Join(root, "erase")
+}
+
+// eraseModelPath returns the pinned LaMa ONNX file.
+func eraseModelPath(root string) string {
+	return filepath.Join(eraseHomeDir(root), eraseModelSpec.FileName)
+}
+
+// eraseModelState reports whether the pinned model is present with its exact
+// size. The checksum is only verified during install because hashing the file
+// on every status poll would be wasteful.
+func eraseModelState(root string) bool {
+	return fileHasExactSize(eraseModelPath(root), eraseModelSpec.SizeBytes)
+}
+
+// eraseModelReadyState is the user-facing readiness of the pinned model.
+func eraseModelReadyState(root string) (bool, string) {
+	if eraseModelState(root) {
+		return true, "Local object erase model"
+	}
+	if fileWithContent(eraseModelPath(root)) {
+		return false, "The object erase model is incomplete. Run Install / repair to download it again."
+	}
+
+	return false, "The object erase model is not installed. Run Install / repair to download it."
+}
+
+// eraseRuntimeState verifies the object erase engine, which runs on the shared
+// ONNX environment.
+func eraseRuntimeState(root, goos string) (bool, string) {
+	ready, reason := onnxRuntimeState(root, goos)
+	if ready {
+		return true, "Local object erase engine"
 	}
 
 	return false, reason

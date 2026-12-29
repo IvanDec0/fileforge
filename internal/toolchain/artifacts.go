@@ -21,6 +21,8 @@ import (
 //     v0.67.0 ONNX float archive and its extracted files.
 //   - restore: SHA-256 and size of the commit-pinned RestoreFormer++ fp16w ONNX
 //     export from Saimon8420/restoreformer-pp-web on Hugging Face.
+//   - erase: SHA-256 and size of the commit-pinned LaMa fp32 ONNX export from
+//     Carve/LaMa-ONNX on Hugging Face.
 
 const (
 	// MicromambaReleaseTag pins the micromamba release. The previous code used
@@ -221,6 +223,19 @@ func FaceModelArtifact() Artifact {
 // reads restoreModelSpec so tests can substitute a small fake payload.
 func RestoreModelArtifact() Artifact {
 	spec := restoreModelSpec
+
+	return Artifact{
+		URL:       spec.URL,
+		SHA256:    spec.SHA256,
+		SizeBytes: spec.SizeBytes,
+		FileName:  spec.FileName,
+	}
+}
+
+// EraseModelArtifact returns the pinned object-erase model artifact. It reads
+// eraseModelSpec so tests can substitute a small fake payload.
+func EraseModelArtifact() Artifact {
+	spec := eraseModelSpec
 
 	return Artifact{
 		URL:       spec.URL,

@@ -115,9 +115,9 @@ func (e videoEncoding) withBitrateOnly(bitrateKbps int) videoEncoding {
 	return e
 }
 
-// appendVideoEncodingArgs appends the codec, tuning and audio arguments shared
-// by every re-encode path.
-func appendVideoEncodingArgs(args []string, encoding videoEncoding, removeAudio bool) []string {
+// appendVideoEncodingStreamArgs appends the shared video codec and tuning
+// arguments without deciding what happens to the audio stream.
+func appendVideoEncodingStreamArgs(args []string, encoding videoEncoding) []string {
 	args = append(args, "-c:v", encoding.videoCodec, "-b:v", encoding.videoBitrate)
 	if encoding.videoCRF != "" {
 		args = append(args, "-crf", encoding.videoCRF)
@@ -135,11 +135,40 @@ func appendVideoEncodingArgs(args []string, encoding videoEncoding, removeAudio 
 		args = append(args, "-preset", encoding.x264Preset, "-pix_fmt", "yuv420p")
 	}
 
+	return args
+}
+
+// appendVideoEncodingArgs appends the codec, tuning and audio arguments shared
+// by every re-encode path.
+func appendVideoEncodingArgs(args []string, encoding videoEncoding, removeAudio bool) []string {
+	args = appendVideoEncodingStreamArgs(args, encoding)
+
 	if removeAudio {
 		return append(args, "-an")
 	}
 
 	args = append(args, "-c:a", encoding.audioCodec, "-b:a", encoding.audioBitrate)
+	if encoding.faststart {
+		args = append(args, "-movflags", "+faststart")
+	}
+
+	return args
+}
+
+// appendVideoEncodingArgsWithAudioCopy is appendVideoEncodingArgs for paths
+// that can stream-copy a compatible source audio track instead of re-encoding
+// it. The final argument order matches appendVideoEncodingArgs.
+func appendVideoEncodingArgsWithAudioCopy(args []string, encoding videoEncoding, hasAudio, audioCopy bool) []string {
+	args = appendVideoEncodingStreamArgs(args, encoding)
+
+	if !hasAudio {
+		return append(args, "-an")
+	}
+	if audioCopy {
+		args = append(args, "-c:a", "copy")
+	} else {
+		args = append(args, "-c:a", encoding.audioCodec, "-b:a", encoding.audioBitrate)
+	}
 	if encoding.faststart {
 		args = append(args, "-movflags", "+faststart")
 	}

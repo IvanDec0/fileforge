@@ -277,6 +277,27 @@ func TestVerifyPathsWebPArchiveAndHTML(t *testing.T) {
 	}
 }
 
+func TestVerifyPathsJSONReportIsAClassifiedDocument(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "report.json")
+	if err := os.WriteFile(path, []byte(`{"schemaVersion":1}`), 0o644); err != nil {
+		t.Fatalf("write JSON report: %v", err)
+	}
+
+	report := VerifyPaths([]string{path})
+	if !report.Success {
+		t.Fatalf("expected a JSON report to verify, got %s (%v)", report.Message, report.Warnings)
+	}
+	output := report.Outputs[0]
+	if output.Kind != "document" {
+		t.Fatalf("JSON kind = %q, want document", output.Kind)
+	}
+	checks := checksByKey(output)
+	if passed, ok := checks[checkKind]; !ok || !passed {
+		t.Fatalf("expected the JSON kind check to pass, got %v", checks)
+	}
+}
+
 func TestVerifyPathsValidPDFReportsPageCount(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "document.pdf")

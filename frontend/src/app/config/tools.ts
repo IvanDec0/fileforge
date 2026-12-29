@@ -5,6 +5,7 @@ import {
   LucideArrowUpDown as ArrowUpDown,
   LucideCaptions as Captions,
   LucideChartNoAxesColumn as ChartNoAxesColumn,
+  LucideColumns3 as Columns3,
   LucideCombine as Combine,
   LucideCrop as Crop,
   LucideDownload as Download,
@@ -238,7 +239,7 @@ export const DUPLICATES_TOOL: ToolDefinition = {
   ],
 };
 
-/** The fifty-five conversion tools. Ids mirror the backend toolId contract. */
+/** The fifty-six conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -1072,6 +1073,18 @@ export const TOOLS: readonly ToolDefinition[] = [
     ],
   },
   {
+    id: 'tool.pdf.compare',
+    name: 'PDF Compare',
+    navName: 'Compare',
+    description:
+      'Compare two PDFs with per-page text line diffs, visual pixel metrics and diff images.',
+    route: '/pdf-compare',
+    category: 'pdf',
+    icon: Columns3,
+    formats: ['PDF', 'JSON', 'PNG'],
+    keywords: ['pdf', 'compare', 'diff', 'text', 'visual', 'report', 'side by side'],
+  },
+  {
     id: 'tool.files.rename',
     name: 'Batch Rename',
     navName: 'Rename',
@@ -1183,7 +1196,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 62-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 63-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

@@ -358,7 +358,7 @@ func kindFromExtension(extension string) string {
 		return kindVideo
 	case "mp3", "m4a", "aac", "opus", "ogg", "wav", "flac", "wma", "aiff", "aif":
 		return kindAudio
-	case "md", "markdown", "docx", "html", "htm", "txt", "srt", "vtt":
+	case "md", "markdown", "docx", "html", "htm", "txt", "srt", "vtt", "json":
 		return kindDocument
 	case "zip":
 		return kindArchive

@@ -238,6 +238,11 @@ export const toolsEs = {
   'tools.tool.pdf.pdfa.description':
     'Convierte PDF a PDF/A-1b, PDF/A-2b o PDF/A-3b con Ghostscript y valida el resultado.',
 
+  'tools.tool.pdf.compare.name': 'Comparar PDF',
+  'tools.tool.pdf.compare.navName': 'Comparar',
+  'tools.tool.pdf.compare.description':
+    'Compara dos PDF con diferencias de texto por página, métricas visuales de píxeles e imágenes de diferencias.',
+
   'tools.tool.pdf.repair.name': 'Reparar PDF',
   'tools.tool.pdf.repair.navName': 'Reparar',
   'tools.tool.pdf.repair.description':

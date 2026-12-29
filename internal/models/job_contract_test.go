@@ -445,6 +445,29 @@ func TestCanonicalErrorCodeClassifiesConformanceCodes(t *testing.T) {
 	})
 }
 
+func TestCanonicalErrorCodeClassifiesPDFCompareCodes(t *testing.T) {
+	assertCanonicalCodes(t, map[string]string{
+		"PDF_COMPARE_DPI_INVALID":              ErrorCodeValidationInvalidInput,
+		"PDF_COMPARE_ENCRYPTED":                ErrorCodeValidationInvalidInput,
+		"PDF_COMPARE_INPUT_COUNT":              ErrorCodeValidationInvalidInput,
+		"PDF_COMPARE_INPUT_INVALID":            ErrorCodeValidationInvalidInput,
+		"PDF_COMPARE_MODE_INVALID":             ErrorCodeValidationInvalidInput,
+		"PDF_COMPARE_OPTION_INVALID":           ErrorCodeValidationInvalidInput,
+		"PDF_COMPARE_PAGE_LIMIT":               ErrorCodeValidationInvalidInput,
+		"PDF_COMPARE_PAGE_TOO_LARGE":           ErrorCodeValidationInvalidInput,
+		"PDF_COMPARE_THRESHOLD_INVALID":        ErrorCodeValidationInvalidInput,
+		"PDF_COMPARE_PDFTOTEXT_MISSING":        ErrorCodeRuntimeDepMissing,
+		"PDF_COMPARE_PDFTOPPM_MISSING":         ErrorCodeRuntimeDepMissing,
+		"PDF_COMPARE_DIFF_FAILED":              ErrorCodeExecIOTransient,
+		"PDF_COMPARE_EXECUTION_MISSING_RESULT": ErrorCodeExecIOTransient,
+		"PDF_COMPARE_OUTPUT_WRITE_FAILED":      ErrorCodeExecIOTransient,
+		"PDF_COMPARE_PUBLISH_FAILED":           ErrorCodeExecIOTransient,
+		"PDF_COMPARE_RENDER_FAILED":            ErrorCodeExecIOTransient,
+		"PDF_COMPARE_TEXT_FAILED":              ErrorCodeExecIOTransient,
+		"PDF_COMPARE_VERIFY_FAILED":            ErrorCodeUnclassified,
+	})
+}
+
 func TestCanonicalErrorCodeClassifiesPDFToImagesCodes(t *testing.T) {
 	assertCanonicalCodes(t, map[string]string{
 		"PDF_TO_IMAGES_COLOR_MODE_INVALID":           ErrorCodeValidationInvalidInput,

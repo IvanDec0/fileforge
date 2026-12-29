@@ -36,6 +36,7 @@ var registeredToolIDs = []string{
 	"tool.pdf.einvoice",
 	"tool.pdf.sign",
 	"tool.pdf.verify_signature",
+	"tool.pdf.compare",
 	"tool.doc.docx_to_pdf",
 	"tool.doc.md_to_pdf",
 	"tool.doc.to_markdown",

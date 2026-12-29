@@ -22,6 +22,7 @@
   "tool.image.upscale",
   "tool.image.watermark",
   "tool.metadata.scrub",
+  "tool.pdf.compare",
   "tool.pdf.conformance",
   "tool.pdf.crop",
   "tool.pdf.einvoice",

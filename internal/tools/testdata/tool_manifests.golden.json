@@ -819,6 +819,37 @@
     "resourceClass": "cpu"
   },
   {
+    "toolId": "tool.pdf.compare",
+    "name": "PDF Compare",
+    "description": "Compare two PDFs with per-page text line diffs, visual pixel metrics and diff images",
+    "domain": "pdf",
+    "capability": "tool.pdf.compare",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": false,
+    "inputExtensions": [
+      "pdf"
+    ],
+    "outputExtensions": [
+      "json",
+      "png"
+    ],
+    "runtimeDependencies": [
+      "pdftotext",
+      "pdftoppm"
+    ],
+    "tags": [
+      "pdf",
+      "compare",
+      "diff",
+      "text",
+      "visual",
+      "report"
+    ],
+    "resourceClass": "cpu",
+    "maxWorkers": 1
+  },
+  {
     "toolId": "tool.pdf.conformance",
     "name": "PDF Conformance",
     "description": "Check PDF/A and PDF/UA readiness, or validate against a profile with veraPDF",

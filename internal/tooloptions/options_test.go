@@ -100,6 +100,28 @@ func TestPDFAAcceptsOnlyProfile(t *testing.T) {
 	}
 }
 
+func TestPDFCompareAcceptsOnlyItsOptions(t *testing.T) {
+	options := map[string]any{
+		"outputDir":        "/tmp",
+		"mode":             "both",
+		"visualDpi":        120,
+		"threshold":        24,
+		"ignoreWhitespace": false,
+	}
+
+	unknown, keys, found := UnknownKey("tool.pdf.compare", options)
+	if !found {
+		t.Fatal("tool.pdf.compare is not catalogued")
+	}
+	if unknown != "" {
+		t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+	}
+
+	if unknown, _, _ := UnknownKey("tool.pdf.compare", map[string]any{"pages": "1-2"}); unknown != "pages" {
+		t.Fatalf("unknown key = %q, want pages", unknown)
+	}
+}
+
 func TestRepairAcceptsOnlyOutputDir(t *testing.T) {
 	unknown, keys, found := UnknownKey("tool.pdf.repair", map[string]any{"outputDir": "/tmp"})
 	if !found {

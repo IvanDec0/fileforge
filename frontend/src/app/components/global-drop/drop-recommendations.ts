@@ -162,6 +162,7 @@ export function recommendDropTools(
   if (pdfCount > 0) {
     if (pdfCount >= 2) {
       routes.add('/pdf-merge');
+      routes.add('/pdf-compare');
     }
     routes.add('/pdf-split');
     routes.add('/pdf-crop');

@@ -55,6 +55,11 @@ export const toolsEn = {
   'tools.tool.image.upscale.description':
     'Enlarge images 2x or 4x locally with an optional ONNX model pack.',
 
+  'tools.tool.image.restore.name': 'Restore Faces',
+  'tools.tool.image.restore.navName': 'Restore',
+  'tools.tool.image.restore.description':
+    'Restore faces in photos locally with pinned ONNX models.',
+
   'tools.tool.image.anonymize.name': 'Anonymize Faces',
   'tools.tool.image.anonymize.navName': 'Anonymize',
   'tools.tool.image.anonymize.description':

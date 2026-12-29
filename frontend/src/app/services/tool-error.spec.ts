@@ -41,6 +41,46 @@ describe('describeToolError', () => {
     expect(verify.action).toBe('none');
   });
 
+  it('maps face restoration codes', () => {
+    const runtime = describeToolError({
+      code: 'RUNTIME_DEP_MISSING',
+      detail_code: 'IMAGE_RESTORE_MODEL_UNAVAILABLE',
+      message: 'model missing',
+    });
+    expect(runtime.kind).toBe('dependencyMissing');
+    expect(runtime.action).toBe('installDependency');
+
+    const detector = describeToolError({
+      code: 'RUNTIME_DEP_MISSING',
+      detail_code: 'IMAGE_RESTORE_DETECTOR_UNAVAILABLE',
+      message: 'detector missing',
+    });
+    expect(detector.kind).toBe('dependencyMissing');
+
+    const options = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'IMAGE_RESTORE_OPTION_INVALID',
+      message: 'bad blend',
+    });
+    expect(options.kind).toBe('invalidOptions');
+    expect(options.action).toBe('none');
+
+    const input = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'IMAGE_RESTORE_INPUT_TOO_LARGE',
+      message: 'too large',
+    });
+    expect(input.kind).toBe('invalidInput');
+
+    const verify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'IMAGE_RESTORE_VERIFY_FAILED',
+      message: 'verify failed',
+    });
+    expect(verify.kind).toBe('unclassified');
+    expect(verify.action).toBe('none');
+  });
+
   it('maps video enhance codes', () => {
     const options = describeToolError({
       code: 'VALIDATION_INVALID_INPUT',

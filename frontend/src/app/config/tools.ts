@@ -276,7 +276,7 @@ export const SEARCH_TOOL: ToolDefinition = {
   ],
 };
 
-/** The sixty-eight conversion tools. Ids mirror the backend toolId contract. */
+/** The sixty-nine conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -414,6 +414,27 @@ export const TOOLS: readonly ToolDefinition[] = [
       'resolution',
       'real-esrgan',
       'onnx',
+    ],
+  },
+  {
+    id: 'tool.image.restore',
+    name: 'Restore Faces',
+    navName: 'Restore',
+    description: 'Restore faces in photos locally with pinned ONNX models.',
+    route: '/image-restore',
+    category: 'image',
+    icon: Sparkles,
+    formats: ['PNG', 'JPG', 'WebP'],
+    keywords: [
+      'image',
+      'restore',
+      'restoration',
+      'face',
+      'faces',
+      'repair',
+      'photo',
+      'onnx',
+      'restoreformer',
     ],
   },
   {
@@ -1498,7 +1519,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates, Search and Settings: the full 76-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates, Search and Settings: the full 77-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,

@@ -17,6 +17,7 @@ var registeredToolIDs = []string{
 	"tool.image.background",
 	"tool.image.watermark",
 	"tool.image.anonymize",
+	"tool.image.restore",
 	"tool.image.resize",
 	"tool.image.compare",
 	"tool.pdf.merge",
@@ -218,6 +219,10 @@ func TestIsRetryableErrorMatchesEmittedDetailCodes(t *testing.T) {
 		{name: "image ocr verify", toolID: "tool.image.ocr", detailCode: "IMAGE_OCR_VERIFY_FAILED", want: false},
 		{name: "image background model", toolID: "tool.image.background", detailCode: "IMAGE_BACKGROUND_MODEL_UNAVAILABLE", want: false},
 		{name: "image background verify", toolID: "tool.image.background", detailCode: "IMAGE_BACKGROUND_VERIFY_FAILED", want: false},
+		// Face restoration is intentionally absent from the retry allowlist.
+		{name: "image restore execution", toolID: "tool.image.restore", detailCode: "IMAGE_RESTORE_EXECUTION", want: false},
+		{name: "image restore process", toolID: "tool.image.restore", detailCode: "IMAGE_RESTORE_PROCESS_FAILED", want: false},
+		{name: "image restore verify", toolID: "tool.image.restore", detailCode: "IMAGE_RESTORE_VERIFY_FAILED", want: false},
 		{name: "image watermark validation", toolID: "tool.image.watermark", detailCode: "IMAGE_WATERMARK_TEXT_REQUIRED", want: false},
 		{name: "image annotate unsupported operation", toolID: "tool.image.annotate", detailCode: "IMAGE_ANNOTATE_OPERATION_UNSUPPORTED", want: false},
 

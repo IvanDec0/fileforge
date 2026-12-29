@@ -33,6 +33,7 @@ import { imageResizeEn } from './image-resize';
 import { imageAnonymizeEn } from './image-anonymize';
 import { imageCompareEn } from './image-compare';
 import { imageUpscaleEn } from './image-upscale';
+import { imageRestoreEn } from './image-restore';
 import { imageCompressEn } from './image-compress';
 import { imageConverterEn } from './image-converter';
 import { imageCropEn } from './image-crop';
@@ -134,6 +135,7 @@ export const en = {
   ...imageOcrEn,
   ...imageBackgroundEn,
   ...imageUpscaleEn,
+  ...imageRestoreEn,
   ...imageResizeEn,
   ...imageAnonymizeEn,
   ...imageCompareEn,

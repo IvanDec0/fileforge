@@ -164,6 +164,7 @@ export function recommendDropTools(
     routes.add('/image-ocr');
     routes.add('/image-background');
     routes.add('/image-upscale');
+    routes.add('/image-restore');
     routes.add('/image-resize');
     routes.add('/image-anonymize');
     if (imageCount >= 2) {

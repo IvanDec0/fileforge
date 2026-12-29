@@ -29,6 +29,8 @@ export const toolchainEs = {
     'Descargando el modelo de eliminación de fondos',
   'toolchain.phase.installingUpscale':
     'Descargando los modelos de ampliación',
+  'toolchain.phase.installingRestore':
+    'Descargando el modelo de restauración de rostros',
   'toolchain.phase.verifying': 'Verificando',
   'toolchain.phase.ready': 'Listo',
   'toolchain.phase.cancelling': 'Cancelando',

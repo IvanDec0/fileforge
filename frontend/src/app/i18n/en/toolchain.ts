@@ -29,6 +29,8 @@ export const toolchainEn = {
     'Downloading the background removal model',
   'toolchain.phase.installingUpscale':
     'Downloading the upscale models',
+  'toolchain.phase.installingRestore':
+    'Downloading the face restoration model',
   'toolchain.phase.verifying': 'Verifying',
   'toolchain.phase.ready': 'Ready',
   'toolchain.phase.cancelling': 'Cancelling',

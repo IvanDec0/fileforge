@@ -53,6 +53,11 @@ export const toolsEs = {
   'tools.tool.image.upscale.description':
     'Amplía imágenes 2x o 4x localmente con un paquete opcional de modelos ONNX.',
 
+  'tools.tool.image.restore.name': 'Restaurar rostros',
+  'tools.tool.image.restore.navName': 'Restaurar',
+  'tools.tool.image.restore.description':
+    'Restaura rostros en fotos localmente con modelos ONNX fijados.',
+
   'tools.tool.image.anonymize.name': 'Anonimizar rostros',
   'tools.tool.image.anonymize.navName': 'Anonimizar',
   'tools.tool.image.anonymize.description':

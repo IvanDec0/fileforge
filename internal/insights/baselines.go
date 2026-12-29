@@ -62,6 +62,10 @@ var baselines = map[string]baseline{
 		Minutes:          4,
 		ManualEquivalent: "read the text out of one image and retype it",
 	},
+	"tool.image.restore": {
+		Minutes:          10,
+		ManualEquivalent: "restore a damaged portrait by hand in a photo editor",
+	},
 	"tool.image.upscale": {
 		Minutes:          2,
 		ManualEquivalent: "enlarge one image with an editor",

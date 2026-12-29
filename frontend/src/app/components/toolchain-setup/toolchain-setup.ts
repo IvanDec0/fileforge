@@ -121,6 +121,8 @@ export class ToolchainSetup implements OnInit {
         return this.i18n.t('toolchain.phase.installingBackgroundRemoval');
       case 'upscale':
         return this.i18n.t('toolchain.phase.installingUpscale');
+      case 'restore':
+        return this.i18n.t('toolchain.phase.installingRestore');
       case 'finalize':
         return this.i18n.t('toolchain.phase.verifying');
       case 'ready':

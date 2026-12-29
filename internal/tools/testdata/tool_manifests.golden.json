@@ -943,6 +943,44 @@
     "resourceClass": "cpu"
   },
   {
+    "toolId": "tool.image.restore",
+    "name": "Restore Faces",
+    "description": "Restore faces in photos locally with pinned ONNX models",
+    "domain": "image",
+    "capability": "tool.image.restore",
+    "version": "1.0",
+    "supportsSingle": true,
+    "supportsBatch": true,
+    "inputExtensions": [
+      "jpg",
+      "jpeg",
+      "png",
+      "webp"
+    ],
+    "outputExtensions": [
+      "jpg",
+      "jpeg",
+      "png",
+      "webp"
+    ],
+    "runtimeDependencies": [
+      "restore",
+      "restore-model",
+      "anonymize-model"
+    ],
+    "tags": [
+      "image",
+      "restore",
+      "restoration",
+      "face",
+      "faces",
+      "onnx",
+      "restoreformer"
+    ],
+    "resourceClass": "cpu",
+    "maxWorkers": 1
+  },
+  {
     "toolId": "tool.image.upscale",
     "name": "Upscale Image",
     "description": "Upscale images 2x or 4x locally with a pinned ONNX model",

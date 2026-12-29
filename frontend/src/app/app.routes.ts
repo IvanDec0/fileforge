@@ -96,6 +96,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'image-restore',
+    loadComponent: () =>
+      import('./components/image-restore/image-restore').then(
+        (m) => m.ImageRestore,
+      ),
+  },
+  {
     path: 'image-resize',
     loadComponent: () =>
       import('./components/image-resize/image-resize').then(

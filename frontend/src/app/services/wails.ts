@@ -10,6 +10,17 @@ import { LazyReplayStream } from './lazy-replay-stream';
 import { WailsIpc } from './wails-ipc';
 
 /** Narrows an unknown wire steps array into the frontend step result shape. */
+function emptySearchSummary(): SearchIndexSummary {
+  return {
+    roots: 0,
+    files: 0,
+    indexedFiles: 0,
+    skippedFiles: 0,
+    errorFiles: 0,
+    totalTextBytes: 0,
+  };
+}
+
 function normalizeAutomationStepResults(raw: unknown): AutomationStepResult[] {
   if (!Array.isArray(raw)) {
     return [];
@@ -597,6 +608,39 @@ export interface DuplicateScanListResponse
 
 export type DuplicateScanActionResponse = Models.DuplicateScanActionResponse;
 
+// Local content search. Generated nullable arrays are normalized by the facade.
+export type SearchError = Models.SearchError;
+export type SearchRoot = Models.SearchRoot;
+export type SearchRequest = Models.SearchRequest;
+export type SearchHit = Models.SearchHit;
+export type SearchIndexSummary = Models.SearchIndexSummary;
+export type SearchIndexTotals = Models.SearchIndexTotals;
+export type SearchRootActionResponse = Models.SearchRootActionResponse;
+export type SearchActionResponse = Models.SearchActionResponse;
+export type SearchIndexStartResponse = Models.SearchIndexStartResponse;
+
+export interface SearchIndexState extends Models.SearchIndexState {
+  warnings: string[];
+}
+
+export interface SearchProgressEvent extends Models.SearchProgressEvent {
+  totals: SearchIndexTotals;
+}
+
+export interface SearchRootsResponse extends Omit<Models.SearchRootsResponse, 'roots'> {
+  roots: SearchRoot[];
+}
+
+export interface SearchIndexStatusResponse
+  extends Omit<Models.SearchIndexStatusResponse, 'state' | 'warnings'> {
+  state?: SearchIndexState;
+  warnings: string[];
+}
+
+export interface SearchResponse extends Omit<Models.SearchResponse, 'hits'> {
+  hits: SearchHit[];
+}
+
 export type CleanupRequest = Models.CleanupRequest;
 export type CleanupGroupSelection = Models.CleanupGroupSelection;
 export type CleanupItem = Models.CleanupItem;
@@ -1036,6 +1080,54 @@ export class Wails {
 
   // A late UI gets the last installer event replayed, then polls the install
   // state for the rest.
+  // Local search streams: progress carries the run totals, state is the full
+  // indexer snapshot emitted on start and terminal status.
+  private readonly searchProgressStream =
+    new LazyReplayStream<SearchProgressEvent>({
+      register: (emit) =>
+        Events.On('search/progress', (ev: { data?: unknown }) => {
+          const payload = ev?.data;
+          if (!payload || typeof payload !== 'object') {
+            return;
+          }
+
+          const candidate = payload as Partial<Models.SearchProgressEvent>;
+          if (!candidate.progress || !candidate.totals) {
+            return;
+          }
+
+          emit({
+            runId: typeof candidate.runId === 'string' ? candidate.runId : '',
+            status:
+              typeof candidate.status === 'string'
+                ? candidate.status
+                : 'running',
+            progress: candidate.progress,
+            totals: this.normalizeSearchTotals(candidate.totals),
+          });
+        }),
+    });
+
+  private readonly searchStateStream = new LazyReplayStream<SearchIndexState>({
+    register: (emit) =>
+      Events.On('search/state', (ev: { data?: unknown }) => {
+        const payload = ev?.data;
+        if (!payload || typeof payload !== 'object') {
+          return;
+        }
+
+        const candidate = payload as Partial<Models.SearchIndexState>;
+        if (
+          typeof candidate.status !== 'string' ||
+          candidate.status.trim().length === 0
+        ) {
+          return;
+        }
+
+        emit(this.normalizeSearchState(candidate as Models.SearchIndexState));
+      }),
+  });
+
   private readonly toolchainInstallStream =
     new LazyReplayStream<ToolchainInstallEvent>({
       register: (emit) =>
@@ -1153,6 +1245,12 @@ export class Wails {
 
   public readonly duplicateState$: Observable<DuplicateScanState> =
     this.duplicateStateStream.observable;
+
+  public readonly searchProgress$: Observable<SearchProgressEvent> =
+    this.searchProgressStream.observable;
+
+  public readonly searchState$: Observable<SearchIndexState> =
+    this.searchStateStream.observable;
 
   public readonly updateProgress$: Observable<UpdateProgressEvent> =
     this.updateProgressStream.observable;
@@ -1452,6 +1550,132 @@ export class Wails {
    * Reads the full Insights dashboard for one range. The backend validates the
    * range and never throws; arrays are normalised so the page can iterate.
    */
+  // Local content search.
+  async getSearchStatus(): Promise<SearchIndexStatusResponse> {
+    try {
+      const response = await this.ipc.getSearchStatus();
+      return {
+        ...response,
+        state: response.state
+          ? this.normalizeSearchState(response.state)
+          : undefined,
+        summary: response.summary ?? emptySearchSummary(),
+        warnings: response.warnings ?? [],
+      };
+    } catch (error) {
+      const message = this.formatMessage('Get search status failed', error);
+      return {
+        success: false,
+        message,
+        running: false,
+        summary: emptySearchSummary(),
+        warnings: [],
+        error: { code: 'SEARCH_STORE_FAILED', message },
+      };
+    }
+  }
+
+  async listSearchRoots(): Promise<SearchRootsResponse> {
+    try {
+      const response = await this.ipc.listSearchRoots();
+      return { ...response, roots: response.roots ?? [] };
+    } catch (error) {
+      const message = this.formatMessage('List search roots failed', error);
+      return {
+        success: false,
+        message,
+        roots: [],
+        error: { code: 'SEARCH_STORE_FAILED', message },
+      };
+    }
+  }
+
+  async addSearchRoot(dir: string): Promise<SearchRootActionResponse> {
+    try {
+      return await this.ipc.addSearchRoot(dir);
+    } catch (error) {
+      const message = this.formatMessage('Add search root failed', error);
+      return {
+        success: false,
+        message,
+        error: { code: 'SEARCH_STORE_FAILED', message },
+      };
+    }
+  }
+
+  async removeSearchRoot(rootId: number): Promise<SearchActionResponse> {
+    try {
+      return await this.ipc.removeSearchRoot(rootId);
+    } catch (error) {
+      const message = this.formatMessage('Remove search root failed', error);
+      return {
+        success: false,
+        message,
+        error: { code: 'SEARCH_STORE_FAILED', message },
+      };
+    }
+  }
+
+  async startSearchIndex(
+    forceFull: boolean,
+  ): Promise<SearchIndexStartResponse> {
+    try {
+      return await this.ipc.startSearchIndex(forceFull);
+    } catch (error) {
+      const message = this.formatMessage('Start search index failed', error);
+      return {
+        success: false,
+        message,
+        error: { code: 'SEARCH_STORE_FAILED', message },
+      };
+    }
+  }
+
+  async cancelSearchIndex(): Promise<SearchActionResponse> {
+    try {
+      return await this.ipc.cancelSearchIndex();
+    } catch (error) {
+      const message = this.formatMessage('Cancel search index failed', error);
+      return {
+        success: false,
+        message,
+        error: { code: 'SEARCH_STORE_FAILED', message },
+      };
+    }
+  }
+
+  async clearSearchIndex(): Promise<SearchActionResponse> {
+    try {
+      return await this.ipc.clearSearchIndex();
+    } catch (error) {
+      const message = this.formatMessage('Clear search index failed', error);
+      return {
+        success: false,
+        message,
+        error: { code: 'SEARCH_STORE_FAILED', message },
+      };
+    }
+  }
+
+  async searchDocuments(request: SearchRequest): Promise<SearchResponse> {
+    try {
+      const response = await this.ipc.searchDocuments(request);
+      return { ...response, hits: response.hits ?? [] };
+    } catch (error) {
+      const message = this.formatMessage('Search failed', error);
+      return {
+        success: false,
+        message,
+        hits: [],
+        total: 0,
+        totalCapped: false,
+        limit: request.limit ?? 50,
+        offset: request.offset ?? 0,
+        error: { code: 'SEARCH_STORE_FAILED', message },
+      };
+    }
+  }
+
   async getInsights(range: InsightsRange | string): Promise<InsightsResponse> {
     try {
       const response = await this.ipc.getInsights(range);
@@ -3584,6 +3808,43 @@ export class Wails {
       documentTextContains: rule.documentTextContains ?? undefined,
       ocrTextContains: rule.ocrTextContains ?? undefined,
       lastOutputs: rule.lastOutputs ?? undefined,
+    };
+  }
+
+  private normalizeSearchState(state: Models.SearchIndexState): SearchIndexState {
+    return {
+      ...state,
+      progress: state.progress ?? {
+        current: 0,
+        total: 0,
+        stage: 'walking',
+        message: '',
+      },
+      totals: this.normalizeSearchTotals(state.totals),
+      warnings: state.warnings ?? [],
+    };
+  }
+
+  private normalizeSearchTotals(
+    totals: Partial<Models.SearchIndexTotals> | null | undefined,
+  ): SearchIndexTotals {
+    return {
+      roots: typeof totals?.roots === 'number' ? totals.roots : 0,
+      filesScanned:
+        typeof totals?.filesScanned === 'number' ? totals.filesScanned : 0,
+      filesIndexed:
+        typeof totals?.filesIndexed === 'number' ? totals.filesIndexed : 0,
+      filesUnchanged:
+        typeof totals?.filesUnchanged === 'number'
+          ? totals.filesUnchanged
+          : 0,
+      filesSkipped:
+        typeof totals?.filesSkipped === 'number' ? totals.filesSkipped : 0,
+      filesRemoved:
+        typeof totals?.filesRemoved === 'number' ? totals.filesRemoved : 0,
+      filesErrors:
+        typeof totals?.filesErrors === 'number' ? totals.filesErrors : 0,
+      textBytes: typeof totals?.textBytes === 'number' ? totals.textBytes : 0,
     };
   }
 

@@ -2083,6 +2083,180 @@ export interface SaveUserRecipeRequest {
 }
 
 /**
+ * SearchActionResponse is the result of a control action such as cancel or
+ * clear.
+ */
+export interface SearchActionResponse {
+    "success": boolean;
+    "message": string;
+    "error"?: SearchError | null;
+}
+
+/**
+ * SearchError is a typed search failure. Code is stable for the UI and tests;
+ * Message is safe to show to the user.
+ */
+export interface SearchError {
+    "code": string;
+    "message": string;
+}
+
+/**
+ * SearchHit is one matched file. Snippet contains the FTS5 highlight markers
+ * U+0001 and U+0002 around matched terms; the UI renders them as text spans.
+ */
+export interface SearchHit {
+    "id": number;
+    "rootId": number;
+    "path": string;
+    "name": string;
+    "kind": string;
+    "extension": string;
+    "sizeBytes": number;
+    "modifiedAt": number;
+    "textBytes": number;
+    "truncated": boolean;
+    "snippet": string;
+    "rank": number;
+}
+
+/**
+ * SearchIndexStartResponse is returned when an indexing run is accepted.
+ */
+export interface SearchIndexStartResponse {
+    "success": boolean;
+    "message": string;
+    "runId"?: string;
+    "error"?: SearchError | null;
+}
+
+/**
+ * SearchIndexState is the live or last snapshot of the indexer.
+ */
+export interface SearchIndexState {
+    "runId"?: string;
+    "status": string;
+    "success": boolean;
+    "message": string;
+    "progress": JobProgress;
+    "totals": SearchIndexTotals;
+    "startedAt": number;
+    "endedAt"?: number;
+    "warnings": string[] | null;
+}
+
+/**
+ * SearchIndexStatusResponse reports the current run (when any) and the
+ * persisted index summary plus any store recovery warnings.
+ */
+export interface SearchIndexStatusResponse {
+    "success": boolean;
+    "message": string;
+    "running": boolean;
+    "state"?: SearchIndexState | null;
+    "summary": SearchIndexSummary;
+    "warnings": string[] | null;
+    "error"?: SearchError | null;
+}
+
+/**
+ * SearchIndexSummary is the persisted index counters read from SQLite.
+ */
+export interface SearchIndexSummary {
+    "roots": number;
+    "files": number;
+    "indexedFiles": number;
+    "skippedFiles": number;
+    "errorFiles": number;
+    "totalTextBytes": number;
+    "lastIndexedAt"?: number;
+}
+
+/**
+ * SearchIndexTotals are the counters of one indexing run.
+ */
+export interface SearchIndexTotals {
+    "roots": number;
+    "filesScanned": number;
+    "filesIndexed": number;
+    "filesUnchanged": number;
+    "filesSkipped": number;
+    "filesRemoved": number;
+    "filesErrors": number;
+    "textBytes": number;
+}
+
+/**
+ * SearchProgressEvent is emitted while an indexing run walks or extracts.
+ */
+export interface SearchProgressEvent {
+    "runId"?: string;
+    "status": string;
+    "progress": JobProgress;
+    "totals": SearchIndexTotals;
+}
+
+/**
+ * SearchRequest is one bounded full-text query. Query supports quoted phrases
+ * and leading-minus negation; terms are ANDed. Filters are optional.
+ */
+export interface SearchRequest {
+    "query": string;
+    "kinds"?: string[] | null;
+    "extensions"?: string[] | null;
+    "rootId"?: number | null;
+    "folder"?: string;
+    "minSizeBytes"?: number | null;
+    "maxSizeBytes"?: number | null;
+    "limit"?: number;
+    "offset"?: number;
+}
+
+/**
+ * SearchResponse is the bounded result of one query.
+ */
+export interface SearchResponse {
+    "success": boolean;
+    "message": string;
+    "hits": SearchHit[] | null;
+    "total": number;
+    "totalCapped": boolean;
+    "limit": number;
+    "offset": number;
+    "error"?: SearchError | null;
+}
+
+/**
+ * SearchRoot is one indexed folder. Path is absolute and cleaned; AddedAt is
+ * Unix milliseconds.
+ */
+export interface SearchRoot {
+    "id": number;
+    "path": string;
+    "addedAt": number;
+}
+
+/**
+ * SearchRootActionResponse is the result of adding or removing a root.
+ */
+export interface SearchRootActionResponse {
+    "success": boolean;
+    "message": string;
+    "root"?: SearchRoot | null;
+    "error"?: SearchError | null;
+}
+
+/**
+ * SearchRootsResponse lists configured roots.
+ */
+export interface SearchRootsResponse {
+    "success": boolean;
+    "message": string;
+    "roots": SearchRoot[] | null;
+    "error"?: SearchError | null;
+}
+
+/**
  * ShredTrashResponse is the ToolService response for a secure trash empty.
  */
 export interface ShredTrashResponse {

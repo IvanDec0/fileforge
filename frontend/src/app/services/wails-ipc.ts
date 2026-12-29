@@ -13,6 +13,7 @@ import {
   PrivacyService,
   RecipeService,
   RedactionService,
+  SearchService,
   SystemService,
   ToolService,
   ToolchainService,
@@ -323,6 +324,39 @@ export class WailsIpc {
     request: Models.CleanupRequest,
   ): Promise<Models.CleanupExecuteResponse> {
     return DuplicatesService.ExecuteCleanup(request);
+  }
+
+  // Local content search.
+  getSearchStatus(): Promise<Models.SearchIndexStatusResponse> {
+    return SearchService.GetSearchStatus();
+  }
+
+  listSearchRoots(): Promise<Models.SearchRootsResponse> {
+    return SearchService.ListSearchRoots();
+  }
+
+  addSearchRoot(dir: string): Promise<Models.SearchRootActionResponse> {
+    return SearchService.AddSearchRoot(dir);
+  }
+
+  removeSearchRoot(rootId: number): Promise<Models.SearchActionResponse> {
+    return SearchService.RemoveSearchRoot(rootId);
+  }
+
+  startSearchIndex(forceFull: boolean): Promise<Models.SearchIndexStartResponse> {
+    return SearchService.StartSearchIndex(forceFull);
+  }
+
+  cancelSearchIndex(): Promise<Models.SearchActionResponse> {
+    return SearchService.CancelSearchIndex();
+  }
+
+  searchDocuments(request: Models.SearchRequest): Promise<Models.SearchResponse> {
+    return SearchService.SearchDocuments(request);
+  }
+
+  clearSearchIndex(): Promise<Models.SearchActionResponse> {
+    return SearchService.ClearSearchIndex();
   }
 
   // Insights.

@@ -26,6 +26,8 @@ declare module "@wailsio/runtime" {
             "jobs/state": models$0.JobResult;
             "recipes/progress": models$0.RecipeProgressEvent;
             "recipes/state": models$0.RecipeResult;
+            "search/progress": models$0.SearchProgressEvent;
+            "search/state": models$0.SearchIndexState;
             "toolchain/install": models$0.ToolchainInstallEvent;
             "update/error": update$0.ErrorEvent;
             "update/progress": update$0.ProgressEvent;

@@ -26,6 +26,7 @@ import (
 	"fileforge-desktop/internal/preview"
 	"fileforge-desktop/internal/recipes"
 	"fileforge-desktop/internal/registry"
+	"fileforge-desktop/internal/search"
 	"fileforge-desktop/internal/services"
 	"fileforge-desktop/internal/toolchain"
 	_ "fileforge-desktop/internal/video"
@@ -46,6 +47,7 @@ type Services struct {
 	System     *SystemService
 	Notifier   *Notifier
 	Duplicates *DuplicatesService
+	Search     *SearchService
 	Update     *UpdateService
 	Windows    *WindowService
 	Media      *MediaService
@@ -70,6 +72,7 @@ type App struct {
 	previewService    *preview.PreviewService
 	toolchainService  *toolchain.Service
 	duplicatesService *duplicates.Service
+	searchService     *search.Service
 }
 
 // New builds the full service graph and returns the bound-service bundle.
@@ -117,6 +120,7 @@ func New(notifier *Notifier) *Services {
 	previewService := preview.NewPreviewService(preview.Config{AllowedRoots: allowed, MaxQueue: 1024})
 	toolchainService := newToolchainService()
 	duplicatesService := duplicates.NewService(duplicates.Config{Bus: WailsBus{}})
+	searchService := search.NewService(search.Config{Bus: WailsBus{}})
 	cleanupService := cleanup.NewService(cleanup.Config{
 		Scans:   duplicatesService,
 		History: toolingService.JobHistory(),
@@ -137,6 +141,7 @@ func New(notifier *Notifier) *Services {
 		previewService:    previewService,
 		toolchainService:  toolchainService,
 		duplicatesService: duplicatesService,
+		searchService:     searchService,
 	}
 
 	return &Services{
@@ -149,6 +154,7 @@ func New(notifier *Notifier) *Services {
 		System:     &SystemService{runtime: runtime, notifier: notifier},
 		Notifier:   notifier,
 		Duplicates: &DuplicatesService{service: duplicatesService, cleanup: cleanupService, runtime: runtime},
+		Search:     &SearchService{service: searchService, runtime: runtime},
 		Update:     newUpdateService(runtime),
 		Windows:    NewWindowService(toolingService),
 		Media:      NewMediaService(),
@@ -231,6 +237,13 @@ func (a *App) shutdown(ctx context.Context) error {
 	if a.duplicatesService != nil {
 		if err := a.duplicatesService.Shutdown(ctx); err != nil && firstErr == nil {
 			firstErr = fmt.Errorf("app duplicates: %w", err)
+		}
+	}
+	// Search indexing writes to its own SQLite store; cancel and close it
+	// before the remaining services flush their stores.
+	if a.searchService != nil {
+		if err := a.searchService.Shutdown(ctx); err != nil && firstErr == nil {
+			firstErr = fmt.Errorf("app search: %w", err)
 		}
 	}
 	// shutdown preview service

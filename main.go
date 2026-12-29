@@ -57,6 +57,7 @@ func main() {
 			application.NewService(bundle.System),
 			application.NewService(bundle.Notifier),
 			application.NewService(bundle.Duplicates),
+			application.NewService(bundle.Search),
 			application.NewService(bundle.Update),
 			application.NewService(bundle.Windows),
 			application.NewService(bundle.Media),

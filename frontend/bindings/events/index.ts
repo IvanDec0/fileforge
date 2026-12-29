@@ -49,6 +49,16 @@ export const RecipesProgress = "recipes/progress";
 export const RecipesState = "recipes/state";
 
 /**
+ * Name of the custom event "search/progress".
+ */
+export const SearchProgress = "search/progress";
+
+/**
+ * Name of the custom event "search/state".
+ */
+export const SearchState = "search/state";
+
+/**
  * Name of the custom event "toolchain/install".
  */
 export const ToolchainInstall = "toolchain/install";

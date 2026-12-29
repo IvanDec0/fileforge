@@ -2,6 +2,30 @@ package tooloptions
 
 import "testing"
 
+func TestImageRestoreAcceptsOnlyItsOptions(t *testing.T) {
+	for _, options := range []map[string]any{
+		{"blendPercent": 70},
+		{"outputDir": "/tmp", "blendPercent": 0},
+		{"outputDir": "/tmp", "blendPercent": 100},
+	} {
+		unknown, keys, found := UnknownKey("tool.image.restore", options)
+		if !found {
+			t.Fatal("tool.image.restore is not catalogued")
+		}
+		if unknown != "" {
+			t.Fatalf("unknown key %q (allowed: %v)", unknown, keys)
+		}
+	}
+	for _, key := range []string{"format", "quality", "modelPath", "outputPath"} {
+		if unknown, _, _ := UnknownKey("tool.image.restore", map[string]any{key: "x"}); unknown != key {
+			t.Fatalf("unknown key = %q, want %q", unknown, key)
+		}
+	}
+	if !RememberOptions("tool.image.restore") {
+		t.Fatal("tool.image.restore options are safe to remember")
+	}
+}
+
 func TestNewAudioToolsAcceptOnlyTheirOptions(t *testing.T) {
 	cases := map[string]map[string]any{
 		"tool.audio.cleanup": {

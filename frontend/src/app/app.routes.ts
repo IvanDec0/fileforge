@@ -103,6 +103,13 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'image-compare',
+    loadComponent: () =>
+      import('./components/image-compare/image-compare').then(
+        (m) => m.ImageCompare,
+      ),
+  },
+  {
     path: 'pdf-merge',
     loadComponent: () =>
       import('./components/pdf-merge/pdf-merge').then((m) => m.PdfMerge),
@@ -228,6 +235,13 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./components/pdf-redact/pdf-redact').then(
         (m) => m.PdfRedact,
+      ),
+  },
+  {
+    path: 'pdf-page-labels',
+    loadComponent: () =>
+      import('./components/pdf-page-labels/pdf-page-labels').then(
+        (m) => m.PdfPageLabels,
       ),
   },
   {

@@ -1,0 +1,358 @@
+<div class="page">
+  <header class="page-head">
+    <div class="page-head-row">
+      <div class="page-head-copy">
+        <p class="eyebrow">{{ i18n.t('pdfPageLabels.page.eyebrow') }}</p>
+        <h1 class="page-title">
+          {{ i18n.t('pdfPageLabels.page.titleLead') }}
+          <em>{{ i18n.t('pdfPageLabels.page.titleTail') }}</em>
+        </h1>
+        <p class="page-sub">{{ i18n.t('pdfPageLabels.page.sub') }}</p>
+      </div>
+
+      <span class="badge badge-neutral page-local">
+        <svg [lucideIcon]="shieldIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+        {{ i18n.t('pdfPageLabels.page.localBadge') }}
+      </span>
+      <app-open-window-action />
+    </div>
+  </header>
+
+  <div class="page-stack">
+    <div class="flow-grid">
+      <section class="panel intake-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('pdfPageLabels.intake.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('pdfPageLabels.intake.sub') }}</p>
+          </div>
+          <span class="badge badge-neutral">{{ fileCountLabel() }}</span>
+        </div>
+
+        <div class="panel-body">
+          <app-file-drop
+            [accept]="acceptAttribute"
+            [title]="i18n.t('pdfPageLabels.intake.dropTitle')"
+            [hint]="i18n.t('pdfPageLabels.intake.dropHint')"
+            [ariaLabel]="i18n.t('pdfPageLabels.intake.dropAria')"
+            [nativePicker]="true"
+            (pathsSelected)="onPathsSelected($event)"
+            (browseRequested)="chooseFiles()"
+          ></app-file-drop>
+
+          <div class="toolbar" role="group" [attr.aria-label]="i18n.t('pdfPageLabels.intake.actionsAria')">
+            <button type="button" class="btn btn-secondary btn-sm" (click)="chooseFiles()">
+              <svg [lucideIcon]="folderIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('pdfPageLabels.intake.choose') }}
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm toolbar-end"
+              [disabled]="selectedPaths().length === 0"
+              (click)="clear()"
+            >
+              <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              {{ i18n.t('pdfPageLabels.intake.clear') }}
+            </button>
+          </div>
+
+          @if (notice(); as note) {
+            <div
+              class="banner error-banner"
+              [class.banner-warning]="note.tone === 'warning'"
+              [class.banner-danger]="note.tone === 'danger'"
+              role="alert"
+            >
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ note.text }}</span>
+            </div>
+          }
+
+          @if (fileItems().length > 0) {
+            <app-file-queue [items]="fileItems()" (remove)="removeFile($event)"></app-file-queue>
+          }
+        </div>
+      </section>
+
+      <section class="panel outcome-panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">{{ i18n.t('pdfPageLabels.output.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('pdfPageLabels.output.sub') }}</p>
+          </div>
+          <span class="badge badge-neutral" data-page-labels-badge>
+            <svg [lucideIcon]="listIcon" [size]="12" [strokeWidth]="2" aria-hidden="true"></svg>
+            {{ outputBadge() }}
+          </span>
+        </div>
+
+        <div class="panel-body">
+          <div class="field">
+            <span class="label" id="pdf-page-labels-mode-label">{{ i18n.t('pdfPageLabels.mode.label') }}</span>
+            <div class="preset-grid" role="group" aria-labelledby="pdf-page-labels-mode-label">
+              @for (option of modes; track option) {
+                <button
+                  type="button"
+                  class="preset-card"
+                  [class.is-active]="option === mode()"
+                  [attr.aria-pressed]="option === mode()"
+                  [attr.data-page-labels-mode]="option"
+                  (click)="selectMode(option)"
+                >
+                  <span class="preset-label">{{ modeLabel(option) }}</span>
+                </button>
+              }
+            </div>
+            <p class="field-help">{{ modeHelp(mode()) }}</p>
+          </div>
+
+          @if (mode() === 'set') {
+            <div class="field label-rows" data-page-labels-rows>
+              <div class="panel-head label-rows-head">
+                <div>
+                  <span class="label">{{ i18n.t('pdfPageLabels.rows.title') }}</span>
+                  <p class="field-help">{{ i18n.t('pdfPageLabels.rows.sub') }}</p>
+                </div>
+                <span class="badge badge-neutral" data-page-labels-count>
+                  {{ i18n.t('pdfPageLabels.rows.count', { count: rows().length }) }}
+                </span>
+              </div>
+
+              @if (rows().length === 0) {
+                <p class="field-help">{{ i18n.t('pdfPageLabels.rows.empty') }}</p>
+              } @else {
+                <table class="label-rows-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ i18n.t('pdfPageLabels.rows.startPage') }}</th>
+                      <th scope="col">{{ i18n.t('pdfPageLabels.rows.style') }}</th>
+                      <th scope="col">{{ i18n.t('pdfPageLabels.rows.prefix') }}</th>
+                      <th scope="col">{{ i18n.t('pdfPageLabels.rows.startNumber') }}</th>
+                      <th scope="col"><span class="sr-only">{{ i18n.t('pdfPageLabels.rows.remove') }}</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (row of rows(); track row.id; let i = $index) {
+                      <tr data-label-row [attr.data-label-row-id]="row.id">
+                        <td>
+                          <input
+                            class="input"
+                            type="number"
+                            min="1"
+                            step="1"
+                            inputmode="numeric"
+                            [attr.aria-label]="i18n.t('pdfPageLabels.rows.startPage')"
+                            [attr.data-label-field]="'startPage'"
+                            [placeholder]="i18n.t('pdfPageLabels.rows.startPagePlaceholder')"
+                            [value]="row.startPage"
+                            (input)="updateRow(row.id, 'startPage', $any($event.target).value)"
+                          />
+                        </td>
+                        <td>
+                          <select
+                            class="select"
+                            [attr.aria-label]="i18n.t('pdfPageLabels.rows.style')"
+                            [attr.data-label-field]="'style'"
+                            [value]="row.style"
+                            (change)="updateRow(row.id, 'style', $any($event.target).value)"
+                          >
+                            @for (style of styles; track style) {
+                              <option [value]="style" [selected]="style === row.style">
+                                {{ styleLabel(style) }}
+                              </option>
+                            }
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            class="input"
+                            type="text"
+                            [attr.aria-label]="i18n.t('pdfPageLabels.rows.prefix')"
+                            [attr.data-label-field]="'prefix'"
+                            [placeholder]="i18n.t('pdfPageLabels.rows.prefixPlaceholder')"
+                            [value]="row.prefix"
+                            (input)="updateRow(row.id, 'prefix', $any($event.target).value)"
+                          />
+                        </td>
+                        <td>
+                          <input
+                            class="input label-number"
+                            type="number"
+                            min="0"
+                            step="1"
+                            inputmode="numeric"
+                            [attr.aria-label]="i18n.t('pdfPageLabels.rows.startNumber')"
+                            [attr.data-label-field]="'startNumber'"
+                            [placeholder]="i18n.t('pdfPageLabels.rows.startNumberPlaceholder')"
+                            [value]="row.startNumber"
+                            (input)="updateRow(row.id, 'startNumber', $any($event.target).value)"
+                          />
+                        </td>
+                        <td class="label-row-actions">
+                          <button
+                            type="button"
+                            class="btn btn-ghost btn-sm"
+                            data-page-labels-remove
+                            [attr.aria-label]="i18n.t('pdfPageLabels.rows.removeAria', { index: i + 1 })"
+                            (click)="removeRow(row.id)"
+                          >
+                            <svg [lucideIcon]="closeIcon" [size]="14" [strokeWidth]="1.75" aria-hidden="true"></svg>
+                          </button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
+
+              <div class="label-rows-actions">
+                <button type="button" class="btn btn-secondary btn-sm" data-page-labels-add (click)="addRow()">
+                  {{ i18n.t('pdfPageLabels.rows.add') }}
+                </button>
+              </div>
+              @if (rowsError(); as error) {
+                <p class="field-error" role="alert">{{ error }}</p>
+              }
+            </div>
+          } @else {
+            <div class="banner banner-warning page-labels-clear-note" role="note">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ i18n.t('pdfPageLabels.clear.note') }}</span>
+            </div>
+          }
+
+          <div class="banner banner-warning page-labels-policy" role="note">
+            <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+            <span>{{ i18n.t('pdfPageLabels.note.policy') }}</span>
+          </div>
+
+          <app-output-plan-card
+            [plan]="plan()"
+            [loading]="planLoading()"
+            [destinationLabel]="destinationLabel()"
+            [isDefaultDestination]="isDefaultDestination()"
+            (changeDestination)="chooseOutputFolder()"
+          ></app-output-plan-card>
+
+          @if (!isDefaultDestination()) {
+            <div class="destination-actions">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="useOriginalFolder()">
+                {{ i18n.t('pdfPageLabels.output.useOriginalFolder') }}
+              </button>
+            </div>
+          }
+
+          @if (jobErrorCopy(); as error) {
+            <div class="banner banner-danger error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <div class="banner-copy">
+                <strong>{{ error.title }}</strong>
+                <span>{{ error.description }}</span>
+              </div>
+            </div>
+          }
+
+          @if (actionMessage(); as message) {
+            <div class="banner banner-warning error-banner" role="alert">
+              <svg [lucideIcon]="alertIcon" [size]="16" [strokeWidth]="1.75" aria-hidden="true"></svg>
+              <span>{{ message }}</span>
+            </div>
+          }
+
+          @if (actionHelper(); as helper) {
+            <p class="action-helper">{{ helper }}</p>
+          }
+
+          <div class="action-row">
+            <button
+              type="button"
+              class="btn btn-primary btn-lg action-primary"
+              data-page-labels-run
+              [disabled]="!canRun()"
+              (click)="run()"
+            >
+              {{ primaryLabel() }}
+            </button>
+
+            @if (isPolling()) {
+              <button type="button" class="btn btn-ghost" (click)="cancel()">
+                {{ i18n.t('pdfPageLabels.action.cancel') }}
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+    </div>
+
+    @if (showProgress()) {
+      <section class="panel progress-panel" [attr.aria-label]="i18n.t('pdfPageLabels.progress.aria')">
+        <div class="panel-body progress-body">
+          <app-job-card [job]="jobResult()"></app-job-card>
+        </div>
+      </section>
+    }
+
+    @if (results().length > 0) {
+      <section class="panel label-results" data-page-labels-results aria-labelledby="page-labels-results-title">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title" id="page-labels-results-title">{{ i18n.t('pdfPageLabels.results.title') }}</h2>
+            <p class="panel-sub">{{ i18n.t('pdfPageLabels.results.sub') }}</p>
+          </div>
+        </div>
+
+        <div class="panel-body label-results-body">
+          @for (result of results(); track result.outputPath || result.inputPath) {
+            <article class="label-result" data-page-labels-result [attr.data-result]="result.inputPath">
+              <header class="label-result-head">
+                <div>
+                  <h3 class="label-result-title">{{ resultTitle(result) }}</h3>
+                  <p class="field-help">{{ resultMeta(result) }}</p>
+                </div>
+                <span class="badge badge-success" data-page-labels-verdict>
+                  {{ verdictLabel(result) }}
+                </span>
+              </header>
+
+              @if (result.outputPath) {
+                <p class="field-help mono" data-page-labels-output>
+                  {{ i18n.t('pdfPageLabels.results.outputPath', { path: result.outputPath }) }}
+                </p>
+              }
+
+              @if (result.mode === 'set' && result.ranges.length > 0) {
+                <div class="label-result-ranges">
+                  <h4 class="label-result-section">{{ i18n.t('pdfPageLabels.results.rangesTitle') }}</h4>
+                  <ul class="label-result-list">
+                    @for (range of result.ranges; track $index) {
+                      <li data-label-range>{{ rangeSummary(range) }}</li>
+                    }
+                  </ul>
+                </div>
+              } @else if (result.mode === 'clear') {
+                <p class="field-help" data-page-labels-no-labels>{{ i18n.t('pdfPageLabels.results.noLabels') }}</p>
+              }
+            </article>
+          }
+        </div>
+      </section>
+    }
+
+    @if (terminalJob(); as job) {
+      <app-result-card
+        [job]="job"
+        [fileInfos]="outputInfos()"
+        [verification]="verification()"
+        [verificationLoading]="verificationLoading()"
+        [verificationUnavailable]="verificationUnavailable()"
+        toolLabel="PDF"
+        verbPast="labeled"
+        (open)="onOpen($event)"
+        (reveal)="onReveal($event)"
+        (retryFailed)="retry()"
+        (reset)="reset()"
+        (runAgainStarted)="onRunAgainStarted($event)"
+      ></app-result-card>
+    }
+  </div>
+</div>

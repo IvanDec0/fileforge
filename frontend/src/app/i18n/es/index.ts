@@ -27,6 +27,7 @@ import { imageAnnotateEs } from './image-annotate';
 import { imageBackgroundEs } from './image-background';
 import { imageResizeEs } from './image-resize';
 import { imageAnonymizeEs } from './image-anonymize';
+import { imageCompareEs } from './image-compare';
 import { imageUpscaleEs } from './image-upscale';
 import { imageCompressEs } from './image-compress';
 import { imageConverterEs } from './image-converter';
@@ -45,6 +46,7 @@ import { pdfFlattenEs } from './pdf-flatten';
 import { pdfFormsEs } from './pdf-forms';
 import { pdfCompareEs } from './pdf-compare';
 import { pdfRedactEs } from './pdf-redact';
+import { pdfPageLabelsEs } from './pdf-page-labels';
 import { pdfConformanceEs } from './pdf-conformance';
 import { pdfPdfaEs } from './pdf-pdfa';
 import { pdfRepairEs } from './pdf-repair';
@@ -123,6 +125,7 @@ export const es: Record<TranslationKey, DictionaryValue> = {
   ...imageUpscaleEs,
   ...imageResizeEs,
   ...imageAnonymizeEs,
+  ...imageCompareEs,
   ...pdfMergeEs,
   ...pdfSplitEs,
   ...pdfNupEs,
@@ -138,6 +141,7 @@ export const es: Record<TranslationKey, DictionaryValue> = {
   ...pdfFormsEs,
   ...pdfCompareEs,
   ...pdfRedactEs,
+  ...pdfPageLabelsEs,
   ...pdfConformanceEs,
   ...pdfPdfaEs,
   ...pdfRepairEs,

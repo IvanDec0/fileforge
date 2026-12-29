@@ -64,5 +64,11 @@ export const toolErrorEs = {
     'Este PDF tiene capas ocultas o indeterminadas.',
   'toolError.redactionOptionalContent.description':
     'Activa Quitar capas ocultas para las capas ocultas, o elimina las capas y la visibilidad indeterminada antes de censurar.',
+  'toolError.invalidOptions.title': 'Revisa las entradas y opciones.',
+  'toolError.invalidOptions.description':
+    'Corrige los valores marcados y vuelve a intentarlo.',
+  'toolError.invalidInput.title': 'Ese archivo no se puede usar.',
+  'toolError.invalidInput.description':
+    'Comprueba que el archivo sea válido y coincida con lo que espera la herramienta.',
   'toolError.generic.title': 'Algo salió mal.',
 } as const;

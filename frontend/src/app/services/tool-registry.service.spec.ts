@@ -19,12 +19,12 @@ describe('ToolRegistryService', () => {
     localStorage.removeItem(PREFERENCES_STORAGE_KEY);
   });
 
-  it('exposes the fifty-seven conversion tools', () => {
-    expect(service.tools.length).toBe(57);
+  it('exposes the fifty-nine conversion tools', () => {
+    expect(service.tools.length).toBe(59);
   });
 
-  it('exposes sixty-four navigation entries', () => {
-    expect(service.navigation.length).toBe(64);
+  it('exposes sixty-six navigation entries', () => {
+    expect(service.navigation.length).toBe(66);
     expect(service.navigation[0].route).toBe('/');
     expect(service.navigation[service.navigation.length - 3].route).toBe(
       '/automations',
@@ -129,10 +129,10 @@ describe('ToolRegistryService', () => {
     ).toBe(5);
     expect(
       service.navGroups.find((group) => group.id === 'image')?.items.length,
-    ).toBe(10);
+    ).toBe(11);
     expect(
       service.navGroups.find((group) => group.id === 'pdf')?.items.length,
-    ).toBe(25);
+    ).toBe(26);
     expect(
       service.navGroups.find((group) => group.id === 'video')?.items.length,
     ).toBe(9);
@@ -242,6 +242,7 @@ describe('ToolRegistryService', () => {
       'tool.pdf.verify_signature',
       'tool.pdf.compare',
       'tool.pdf.redact',
+      'tool.pdf.page_labels',
     ]);
 
     const rotate = service.findByRoute('/pdf-rotate');
@@ -283,6 +284,31 @@ describe('ToolRegistryService', () => {
     const flatten = service.findByRoute('/pdf-flatten');
     expect(flatten?.id).toBe('tool.pdf.flatten');
     expect(flatten?.formats).toEqual(['PDF']);
+
+    const pageLabels = service.findByRoute('/pdf-page-labels');
+    expect(pageLabels?.id).toBe('tool.pdf.page_labels');
+    expect(pageLabels?.category).toBe('pdf');
+    expect(pageLabels?.formats).toEqual(['PDF']);
+  });
+
+  it('registers the image compare tool in the Image group', () => {
+    const imageGroup = service.navGroups.find((group) => group.id === 'image');
+    expect(imageGroup?.items.map((item) => item.id)).toContain(
+      'tool.image.compare',
+    );
+
+    const compare = service.findByRoute('/image-compare');
+    expect(compare?.id).toBe('tool.image.compare');
+    expect(compare?.category).toBe('image');
+    expect(compare?.formats).toEqual([
+      'PNG',
+      'JPG',
+      'WebP',
+      'GIF',
+      'BMP',
+      'TIFF',
+      'JSON',
+    ]);
   });
 
   it('registers the duplicates page as a non-tool system entry', () => {
@@ -306,8 +332,8 @@ describe('ToolRegistryService', () => {
   it('exposes the seven recipes as navigation entries outside the tool counts', () => {
     expect(service.recipes.length).toBe(8);
     expect(service.recipeNav.length).toBe(8);
-    expect(service.navigation.length).toBe(64);
-    expect(service.tools.length).toBe(57);
+    expect(service.navigation.length).toBe(66);
+    expect(service.tools.length).toBe(59);
   });
 
   it('resolves recipes by route', () => {

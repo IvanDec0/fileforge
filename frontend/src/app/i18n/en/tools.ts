@@ -60,6 +60,11 @@ export const toolsEn = {
   'tools.tool.image.anonymize.description':
     'Blur or mosaic detected faces in images locally with a pinned ONNX model.',
 
+  'tools.tool.image.compare.name': 'Image Compare',
+  'tools.tool.image.compare.navName': 'Compare',
+  'tools.tool.image.compare.description':
+    'Compare two images pixel by pixel with MAE, RMSE, PSNR, SSIM metrics, size-mismatch reporting and a diff image.',
+
   'tools.tool.pdf.merge.name': 'PDF Merge',
   'tools.tool.pdf.merge.navName': 'Merge',
   'tools.tool.pdf.merge.description':
@@ -249,6 +254,11 @@ export const toolsEn = {
   'tools.tool.pdf.redact.navName': 'Redact',
   'tools.tool.pdf.redact.description':
     'Permanently remove terms, regex matches and page regions from PDF copies with verified redaction and preview.',
+
+  'tools.tool.pdf.page_labels.name': 'PDF Page Labels',
+  'tools.tool.pdf.page_labels.navName': 'Labels',
+  'tools.tool.pdf.page_labels.description':
+    'Set or clear the page numbers PDF viewers display with roman, alpha or decimal styles, prefixes and starting numbers.',
 
   'tools.tool.pdf.repair.name': 'PDF Repair',
   'tools.tool.pdf.repair.navName': 'Repair',

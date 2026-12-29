@@ -58,6 +58,11 @@ export const toolsEs = {
   'tools.tool.image.anonymize.description':
     'Difumina o aplica mosaico a los rostros detectados en imágenes localmente con un modelo ONNX fijado.',
 
+  'tools.tool.image.compare.name': 'Comparar imágenes',
+  'tools.tool.image.compare.navName': 'Comparar',
+  'tools.tool.image.compare.description':
+    'Compara dos imágenes píxel por píxel con métricas MAE, RMSE, PSNR, SSIM, reporte de tamaños distintos e imagen de diferencias.',
+
   'tools.tool.pdf.merge.name': 'Unir PDF',
   'tools.tool.pdf.merge.navName': 'Unir',
   'tools.tool.pdf.merge.description':
@@ -247,6 +252,11 @@ export const toolsEs = {
   'tools.tool.pdf.redact.navName': 'Censurar',
   'tools.tool.pdf.redact.description':
     'Elimina permanentemente términos, coincidencias regex y regiones de página en copias PDF con censura verificada y vista previa.',
+
+  'tools.tool.pdf.page_labels.name': 'Etiquetas de páginas PDF',
+  'tools.tool.pdf.page_labels.navName': 'Etiquetas',
+  'tools.tool.pdf.page_labels.description':
+    'Define o quita los números de página que muestran los visores PDF con estilos romanos, alfabéticos o decimales, prefijos y números iniciales.',
 
   'tools.tool.pdf.repair.name': 'Reparar PDF',
   'tools.tool.pdf.repair.navName': 'Reparar',

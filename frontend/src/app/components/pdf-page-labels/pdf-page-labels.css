@@ -1,0 +1,139 @@
+:host {
+  display: block;
+}
+
+.label-rows {
+  margin-bottom: 12px;
+}
+
+.label-rows-head {
+  margin-bottom: 8px;
+}
+
+.label-rows-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.label-rows-table th,
+.label-rows-table td {
+  padding: 6px 8px 6px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.label-rows-table thead th {
+  color: var(--text-soft);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.label-rows-table .input,
+.label-rows-table .select {
+  width: 100%;
+  min-width: 0;
+}
+
+.label-rows-table .label-number {
+  max-width: 110px;
+}
+
+.label-row-actions {
+  width: 40px;
+  padding-right: 0;
+  text-align: right;
+}
+
+.label-rows-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 8px;
+}
+
+.page-labels-policy,
+.page-labels-clear-note {
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+
+.label-results-body {
+  display: grid;
+  gap: 12px;
+}
+
+.label-result {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.label-result-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.label-result-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.label-result-section {
+  margin: 10px 0 6px;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.label-result-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.label-result-list li {
+  padding: 6px 10px;
+  border-left: 2px solid var(--accent, var(--border));
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+  .flow-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .page-head-row {
+    flex-direction: column;
+  }
+
+  .label-rows-table {
+    display: block;
+    overflow-x: auto;
+  }
+}

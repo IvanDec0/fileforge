@@ -63,5 +63,11 @@ export const toolErrorEn = {
     'This PDF has hidden or undetermined layers.',
   'toolError.redactionOptionalContent.description':
     'Turn on Strip hidden layers for hidden layers, or remove the layers and undetermined visibility before redacting.',
+  'toolError.invalidOptions.title': 'Check the inputs and options.',
+  'toolError.invalidOptions.description':
+    'Fix the highlighted values and try again.',
+  'toolError.invalidInput.title': "That file can't be used.",
+  'toolError.invalidInput.description':
+    'Check that the file is valid and matches what the tool expects.',
   'toolError.generic.title': 'Something went wrong.',
 } as const;

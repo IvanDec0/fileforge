@@ -74,6 +74,7 @@ describe('GlobalDrop', () => {
       'Upscale Image',
       'Image Resize',
       'Anonymize Faces',
+      'Image Compare',
       'Images to PDF',
       'Metadata Scrub',
     ]);
@@ -116,6 +117,7 @@ describe('GlobalDrop', () => {
       'PDF Sign',
       'PDF Verify Signature',
       'PDF Redact',
+      'PDF Page Labels',
       'Metadata Scrub',
     ]);
 
@@ -144,6 +146,7 @@ describe('GlobalDrop', () => {
       'PDF Verify Signature',
       'PDF Compare',
       'PDF Redact',
+      'PDF Page Labels',
       'Metadata Scrub',
     ]);
   });
@@ -322,6 +325,7 @@ describe('GlobalDrop', () => {
       'PDF Sign',
       'PDF Verify Signature',
       'PDF Redact',
+      'PDF Page Labels',
       'Metadata Scrub',
     ]);
   });

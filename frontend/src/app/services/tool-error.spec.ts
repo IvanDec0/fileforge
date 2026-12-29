@@ -234,6 +234,48 @@ describe('describeToolError', () => {
     expect(failed.action).toBe('retry');
   });
 
+  it('maps image compare and page labels codes to deterministic copy', () => {
+    const options = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'IMAGE_COMPARE_THRESHOLD_INVALID',
+      message: 'threshold must be between 0 and 255',
+    });
+    expect(options.kind).toBe('invalidOptions');
+    expect(options.action).toBe('none');
+
+    const ranges = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_PAGE_LABELS_INVALID_RANGES',
+      message: 'ranges must be sorted',
+    });
+    expect(ranges.kind).toBe('invalidOptions');
+    expect(ranges.action).toBe('none');
+
+    const input = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'IMAGE_COMPARE_INPUT_INVALID',
+      message: 'input image could not be decoded',
+    });
+    expect(input.kind).toBe('invalidInput');
+    expect(input.action).toBe('none');
+
+    const encrypted = describeToolError({
+      code: 'VALIDATION_INVALID_INPUT',
+      detail_code: 'PDF_PAGE_LABELS_ENCRYPTED',
+      message: 'password-protected PDF',
+    });
+    expect(encrypted.kind).toBe('protectedInput');
+    expect(encrypted.action).toBe('none');
+
+    const verify = describeToolError({
+      code: 'ERROR_UNCLASSIFIED',
+      detail_code: 'PDF_PAGE_LABELS_VERIFY_FAILED',
+      message: 'labels did not match',
+    });
+    expect(verify.kind).toBe('unclassified');
+    expect(verify.action).toBe('none');
+  });
+
   it('maps cancellation codes', () => {
     const copy = describeToolError({
       code: 'CANCELLED_BY_USER',

@@ -155,6 +155,9 @@ export function recommendDropTools(
     routes.add('/image-upscale');
     routes.add('/image-resize');
     routes.add('/image-anonymize');
+    if (imageCount >= 2) {
+      routes.add('/image-compare');
+    }
     routes.add('/pdf-from-images');
     routes.add('/metadata-scrub');
   }
@@ -185,6 +188,7 @@ export function recommendDropTools(
     routes.add('/pdf-sign');
     routes.add('/pdf-verify-signature');
     routes.add('/pdf-redact');
+    routes.add('/pdf-page-labels');
     routes.add('/metadata-scrub');
   }
 

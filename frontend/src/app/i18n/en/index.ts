@@ -24,6 +24,7 @@ import { imageAnnotateEn } from './image-annotate';
 import { imageBackgroundEn } from './image-background';
 import { imageResizeEn } from './image-resize';
 import { imageAnonymizeEn } from './image-anonymize';
+import { imageCompareEn } from './image-compare';
 import { imageUpscaleEn } from './image-upscale';
 import { imageCompressEn } from './image-compress';
 import { imageConverterEn } from './image-converter';
@@ -42,6 +43,7 @@ import { pdfFlattenEn } from './pdf-flatten';
 import { pdfFormsEn } from './pdf-forms';
 import { pdfCompareEn } from './pdf-compare';
 import { pdfRedactEn } from './pdf-redact';
+import { pdfPageLabelsEn } from './pdf-page-labels';
 import { pdfConformanceEn } from './pdf-conformance';
 import { pdfPdfaEn } from './pdf-pdfa';
 import { pdfRepairEn } from './pdf-repair';
@@ -120,6 +122,7 @@ export const en = {
   ...imageUpscaleEn,
   ...imageResizeEn,
   ...imageAnonymizeEn,
+  ...imageCompareEn,
   ...pdfMergeEn,
   ...pdfSplitEn,
   ...pdfNupEn,
@@ -135,6 +138,7 @@ export const en = {
   ...pdfFormsEn,
   ...pdfCompareEn,
   ...pdfRedactEn,
+  ...pdfPageLabelsEn,
   ...pdfConformanceEn,
   ...pdfPdfaEn,
   ...pdfRepairEn,

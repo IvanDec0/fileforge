@@ -40,6 +40,17 @@ const LAZY_ROUTES: readonly LazyRouteSample[] = [
     expectText: false,
   },
   {
+    path: '/image-compare',
+    tag: 'app-image-compare',
+    selector: '#image-compare-threshold',
+    expectText: false,
+  },
+  {
+    path: '/pdf-page-labels',
+    tag: 'app-pdf-page-labels',
+    selector: 'h1.page-title',
+  },
+  {
     path: '/pdf-sign',
     tag: 'app-pdf-sign',
     selector: '#pdf-sign-certificate',

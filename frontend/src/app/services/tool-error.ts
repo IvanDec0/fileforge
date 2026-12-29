@@ -30,6 +30,8 @@ export type ToolErrorKind =
   | 'redactionNoMatches'
   | 'redactionUnsupported'
   | 'redactionOptionalContent'
+  | 'invalidOptions'
+  | 'invalidInput'
   | 'unclassified'
   | 'generic';
 
@@ -200,6 +202,20 @@ const REDACTION_OPTIONAL_CONTENT: ToolErrorSeed = {
   action: 'none',
 };
 
+const INVALID_OPTIONS: ToolErrorSeed = {
+  kind: 'invalidOptions',
+  title: 'Check the inputs and options.',
+  description: 'Fix the highlighted values and try again.',
+  action: 'none',
+};
+
+const INVALID_INPUT: ToolErrorSeed = {
+  kind: 'invalidInput',
+  title: "That file can't be used.",
+  description: 'Check that the file is valid and matches what the tool expects.',
+  action: 'none',
+};
+
 /**
  * The backend returns ERROR_UNCLASSIFIED when no canonical family applies. It is
  * explicitly deterministic: never promise a retry, because the job engine will
@@ -298,6 +314,22 @@ const REDACTION_NO_MATCHES_CODES = ['PDF_REDACT_NO_MATCHES'];
 const REDACTION_UNSUPPORTED_CODES = ['PDF_REDACT_UNSUPPORTED'];
 const REDACTION_OPTIONAL_CONTENT_CODES = ['PDF_REDACT_OPTIONAL_CONTENT'];
 const REDACTION_VERIFY_FAILED_CODES = ['PDF_REDACT_VERIFY_FAILED'];
+const INVALID_OPTIONS_CODES = [
+  'IMAGE_COMPARE_INPUT_COUNT',
+  'IMAGE_COMPARE_THRESHOLD_INVALID',
+  'IMAGE_COMPARE_OPTION_INVALID',
+  'PDF_PAGE_LABELS_INVALID_OPTIONS',
+  'PDF_PAGE_LABELS_INVALID_RANGES',
+  'PDF_PAGE_LABELS_PAGE_OUT_OF_BOUNDS',
+];
+const INVALID_INPUT_CODES = [
+  'IMAGE_COMPARE_INPUT_INVALID',
+  'PDF_PAGE_LABELS_INVALID_INPUT',
+];
+const NEW_TOOL_VERIFY_FAILED_CODES = [
+  'IMAGE_COMPARE_VERIFY_FAILED',
+  'PDF_PAGE_LABELS_VERIFY_FAILED',
+];
 
 function globMatch(value: string, pattern: string): boolean {
   if (pattern.startsWith('*') && pattern.endsWith('*') && pattern.length > 2) {
@@ -363,6 +395,15 @@ function seedForCode(code: string): ToolErrorSeed | null {
     return REDACTION_OPTIONAL_CONTENT;
   }
   if (matchesAny(code, REDACTION_VERIFY_FAILED_CODES)) {
+    return UNCLASSIFIED;
+  }
+  if (matchesAny(code, INVALID_OPTIONS_CODES)) {
+    return INVALID_OPTIONS;
+  }
+  if (matchesAny(code, INVALID_INPUT_CODES)) {
+    return INVALID_INPUT;
+  }
+  if (matchesAny(code, NEW_TOOL_VERIFY_FAILED_CODES)) {
     return UNCLASSIFIED;
   }
   if (matchesAny(code, UNCLASSIFIED_CODES)) {

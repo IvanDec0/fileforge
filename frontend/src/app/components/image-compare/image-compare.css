@@ -1,0 +1,18 @@
+:host {
+  display: block;
+}
+
+.compare-mismatch {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--warning);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text-soft);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.compare-result .field-help {
+  margin: 0 0 8px;
+}

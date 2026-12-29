@@ -25,6 +25,7 @@ import {
   LucideImages as Images,
   LucideLayers as Layers,
   LucideLayoutGrid as LayoutGrid,
+  LucideListOrdered as ListOrdered,
   LucideMinimize2 as Minimize2,
   LucidePenTool as PenTool,
   LucideRotateCw as RotateCw,
@@ -239,7 +240,7 @@ export const DUPLICATES_TOOL: ToolDefinition = {
   ],
 };
 
-/** The fifty-seven conversion tools. Ids mirror the backend toolId contract. */
+/** The fifty-nine conversion tools. Ids mirror the backend toolId contract. */
 export const TOOLS: readonly ToolDefinition[] = [
   {
     id: 'tool.image.convert',
@@ -421,6 +422,27 @@ export const TOOLS: readonly ToolDefinition[] = [
       'mosaic',
       'privacy',
       'gdpr',
+    ],
+  },
+  {
+    id: 'tool.image.compare',
+    name: 'Image Compare',
+    navName: 'Compare',
+    description:
+      'Compare two images pixel by pixel with MAE, RMSE, PSNR, SSIM metrics, size-mismatch reporting and a diff image.',
+    route: '/image-compare',
+    category: 'image',
+    icon: Columns3,
+    formats: ['PNG', 'JPG', 'WebP', 'GIF', 'BMP', 'TIFF', 'JSON'],
+    keywords: [
+      'image',
+      'compare',
+      'diff',
+      'difference',
+      'pixel',
+      'metrics',
+      'ssim',
+      'psnr',
     ],
   },
   {
@@ -1106,6 +1128,27 @@ export const TOOLS: readonly ToolDefinition[] = [
     ],
   },
   {
+    id: 'tool.pdf.page_labels',
+    name: 'PDF Page Labels',
+    navName: 'Labels',
+    description:
+      'Set or clear the page numbers PDF viewers display with roman, alpha or decimal styles, prefixes and starting numbers.',
+    route: '/pdf-page-labels',
+    category: 'pdf',
+    icon: ListOrdered,
+    formats: ['PDF'],
+    keywords: [
+      'pdf',
+      'labels',
+      'page labels',
+      'page numbers',
+      'numbering',
+      'roman',
+      'prefix',
+      'index',
+    ],
+  },
+  {
     id: 'tool.files.rename',
     name: 'Batch Rename',
     navName: 'Rename',
@@ -1217,7 +1260,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   },
 ];
 
-/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 64-entry navigation model. */
+/** Home, Insights, every tool, the document editor, then System Status, Automations, Duplicates and Settings: the full 66-entry navigation model. */
 export const NAVIGATION: readonly ToolDefinition[] = [
   HOME_TOOL,
   INSIGHTS_TOOL,
